@@ -952,6 +952,49 @@ INTERNAL_LAYERS = {
 }
 
 
+# ── v2.2.0 (Dec 5 2026): BERRI SUCCESSION WATCH ────────────────────────────
+# Speaker Berri (b. Jan 1938) has led Amal and Parliament since 1992 with no
+# agreed successor. His exit -- by health or otherwise -- reshapes Amal, the
+# speakership, and the Shia balance with Hizballah. Public reporting only.
+# A layer counts ONLY when the article also names Berri (anchor) -- a bare
+# "hospital" or "death" is everywhere in a war. Arabic anchors are full names:
+# a bare "بري" also matches Britain and post.
+BERRI_ANCHORS = ['berri', 'نبيه بري', 'الرئيس بري', 'رئيس مجلس النواب', 'נביה ברי']
+BERRI_FALSE_FRIENDS = ['visits wounded', 'visited the wounded', 'visits injured', 'visited injured',
+                       'condemns the death', 'condoles', 'condolence', 'mourns', 'يعزي', 'عزاء']
+BERRI_WATCH = {
+    'berri_health': [
+        'hospitalized', 'hospitalised', 'admitted to hospital', 'admitted to the hospital',
+        'in hospital', 'medical center', 'intensive care', 'health condition', 'health scare',
+        'his health', 'ill health', 'surgery', 'medical tests', 'medical checkup', 'unwell',
+        'وعكة صحية', 'الوضع الصحي', 'وضعه الصحي', 'صحة الرئيس', 'نقل إلى المستشفى', 'المستشفى',
+        'العناية الفائقة', 'אושפז', 'מצבו הבריאותי',
+    ],
+    'berri_absence': [
+        'missed the session', 'absent from', 'did not attend', 'empty seat', 'not seen in public',
+        'deputy speaker chaired', 'deputy speaker presided', 'chaired in his absence',
+        'غياب الرئيس بري', 'تغيب', 'غاب عن', 'ترأس نائب رئيس المجلس',
+    ],
+    'berri_succession': [
+        'succession', 'successor', 'after berri', 'post-berri', ' heir ', ' heir-', 'next speaker',
+        'replace berri', 'who will lead amal', 'خلافة بري', 'خليفة بري', 'ما بعد بري', 'وريث',
+        'خلافة الرئيس', 'יורשו של ברי',
+    ],
+    'berri_reassurance': [
+        'in good health', 'good health', 'denies rumours', 'denies rumors', 'denied rumours',
+        'denied rumors', 'rumours about his health', 'rumors about his health', 'health rumours',
+        'صحته جيدة', 'بصحة جيدة', 'نفي شائعات', 'شائعات حول صحة',
+    ],
+    'berri_death_report': [
+        'berri dies', 'berri died', 'berri has died', 'berri passed away', 'death of nabih berri',
+        'death of speaker berri', 'death of lebanese speaker', 'berri dead',
+        'وفاة الرئيس نبيه بري', 'وفاة نبيه بري', 'وفاة الرئيس بري', 'رحيل الرئيس نبيه بري',
+        'رحيل نبيه بري', 'رحيل الرئيس بري', 'نعي الرئيس بري',
+        'נביה ברי מת', 'מותו של נביה ברי', 'נביה ברי נפטר',
+    ],
+}
+
+
 def _two_outlet_level(raw_max, level_sources):
     """v2.1.0 -- L3+ needs two DISTINCT outlets at or above that level.
 
@@ -2307,7 +2350,7 @@ def _build_empty_result():
         'alerts': [],
         'awaiting_scan': True,
         'message': 'No data yet — scan in progress',
-        'version': '2.1.1',
+        'version': '2.2.0',
     }
 
 
@@ -2780,7 +2823,7 @@ def run_rhetoric_scan(days=3):
     _vec_src = {vk: {} for vk in ('ground_ops', 'rockets', 'ceasefire',
                                   'crossborder', 'internal_fracture')}
     _actor_src = {aid: {} for aid in actor_results}
-    internal_layers = {k: {'outlets': set(), 'examples': []} for k in INTERNAL_LAYERS}
+    internal_layers = {k: {'outlets': set(), 'examples': []} for k in list(INTERNAL_LAYERS) + list(BERRI_WATCH)}
 
     for article in articles:
         # v1.2.0 (Slice 1b): escalation-blind framework pool -- runs BEFORE actor
@@ -2794,7 +2837,9 @@ def run_rhetoric_scan(days=3):
         if isinstance(_src_name, dict):
             _src_name = _src_name.get('name') or 'Unknown'
         _src_key = str(_src_name).strip().lower()
-        for _layer, _kws in INTERNAL_LAYERS.items():
+        _berri_on = (any(_a in _fw_text for _a in BERRI_ANCHORS)
+                     and not any(_ff in _fw_text for _ff in BERRI_FALSE_FRIENDS))
+        for _layer, _kws in list(INTERNAL_LAYERS.items()) + (list(BERRI_WATCH.items()) if _berri_on else []):
             if any(_k in _fw_text for _k in _kws):
                 _L = internal_layers[_layer]
                 if _src_key not in _L['outlets'] and len(_L['examples']) < 3:
@@ -3093,7 +3138,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.1.1',
+        'version': '2.2.0',
     }
 
     # ── Save to Redis cache ──

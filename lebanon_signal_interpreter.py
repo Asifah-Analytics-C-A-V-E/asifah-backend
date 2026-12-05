@@ -1678,6 +1678,104 @@ _FRAMEWORK_BAND_META = {
 }
 
 
+# ── v1.5.0 (Dec 5 2026): BERRI SUCCESSION WATCH ──────────────────────────
+# Public label "Succession Watch". Public reporting only -- never private
+# knowledge, never medical inference beyond what outlets print.
+BERRI_BORN = (1938, 1, 28)          # per standard biographies (Jan 1938)
+BERRI_SPEAKER_SINCE = (1992, 10, 20)
+
+_BERRI_RIPPLES = {
+    'country': ('Amal has no agreed successor, so the movement faces an open leadership contest while '
+                'Parliament must elect a new speaker (a post held by a Shia under Lebanon\'s power-sharing '
+                'convention). Until it does, legislative business stalls. Hizballah gains a say over who '
+                'inherits both roles, and the state loses the Shia figure it has used to talk to Hizballah.'),
+    'region': ('Berri has been the channel for indirect talks with Israel (the Nov 2024 ceasefire ran through '
+               'him). Iran loses a buffer that let it deny direct control of the Shia file; Gulf states and '
+               'Egypt lose their established Shia interlocutor in Beirut.'),
+    'continent': ('Lebanese Shia diaspora networks (West Africa, the Gulf, Latin America) have long divided '
+                  'their loyalties between Amal and Hizballah. A succession fight would travel through them, '
+                  'along with their money.'),
+    'globe': ('Washington and Paris have used Berri as the Shia counterpart on ceasefire and framework '
+              'implementation. His successor\'s posture on the Trilateral Framework would decide whether '
+              'that channel survives.'),
+}
+_BERRI_QUESTIONS = [
+    'Does Amal pick a successor from its own ranks, or does Hizballah shape the choice?',
+    'Who chairs Parliament in the meantime, and can it legislate for the framework without a speaker?',
+    'Does the Shia split visible in December 2026 widen without Berri, or does Iran close it?',
+    'Who becomes the Shia channel for US and French envoys?',
+]
+
+
+def _years_since(y, m, d):
+    t = datetime.now(timezone.utc).date()
+    return t.year - y - ((t.month, t.day) < (m, d))
+
+
+def _score_berri_succession(scan_data):
+    """v1.5.0 -- Succession Watch on Speaker Berri. Convergence read, never a
+    prediction and never a medical judgement.
+
+    States:
+      steady              no health / absence / succession reporting this cycle
+                          (structural risk still shown: age, tenure, no successor)
+      chatter             one thin signal (one health or absence report, or
+                          succession commentary)
+      health_watch        health reported by 2+ outlets, or health + absence
+      unconfirmed_report  a single outlet reports his death, or reports are
+                          met with denials -- held, not called
+      reported            2+ outlets report his death and no denial is reported
+    """
+    health = _layer_n(scan_data, 'berri_health')
+    absence = _layer_n(scan_data, 'berri_absence')
+    succ = _layer_n(scan_data, 'berri_succession')
+    reass = _layer_n(scan_data, 'berri_reassurance')
+    death = _layer_n(scan_data, 'berri_death_report')
+
+    if death >= 2 and reass == 0:
+        state, color = 'reported', '#dc2626'
+        reading = ('%d outlets report Speaker Berri\'s death. Confirm against an official Amal or Parliament '
+                   'statement before acting on it.' % death)
+    elif death >= 1:
+        state, color = 'unconfirmed_report', '#f97316'
+        reading = ('A report of Berri\'s death is circulating (%d outlet%s%s). Held as unconfirmed until a '
+                   'second independent outlet or an official statement carries it.'
+                   % (death, '' if death == 1 else 's', '; denials also reported' if reass else ''))
+    elif health >= 2 or (health >= 1 and absence >= 1):
+        state, color = 'health_watch', '#f59e0b'
+        reading = ('Health or absence reporting on Berri from %d outlet(s)%s.'
+                   % (max(health, absence), '; on-record reassurance also reported' if reass else ''))
+    elif health or absence or succ:
+        state, color = 'chatter', '#eab308'
+        bits = []
+        if health: bits.append('a health report (one outlet)')
+        if absence: bits.append('a reported absence')
+        if succ: bits.append('succession commentary from %d outlet(s)' % succ)
+        reading = 'Thin signal: ' + ', '.join(bits) + '. Commentary about succession is not news about his health.'
+    else:
+        state, color = 'steady', '#6b7280'
+        reading = 'No health, absence or succession reporting this cycle.'
+
+    age = _years_since(*BERRI_BORN)
+    tenure = _years_since(*BERRI_SPEAKER_SINCE)
+    return {
+        'state': state, 'color': color, 'reading': reading,
+        'public_label': 'Succession Watch',
+        'structural': ('Speaker since October 1992 (%d years) and Amal leader throughout; age %d; no agreed '
+                       'successor has been named publicly.' % (tenure, age)),
+        'age': age, 'tenure_years': tenure,
+        'counts': {'health': health, 'absence': absence, 'succession_talk': succ,
+                   'reassurance': reass, 'death_report': death},
+        'examples': (_layer_examples(scan_data, 'berri_death_report') + _layer_examples(scan_data, 'berri_health')
+                     + _layer_examples(scan_data, 'berri_absence') + _layer_examples(scan_data, 'berri_succession'))[:5],
+        'ripples': _BERRI_RIPPLES,
+        'follow_on_questions': _BERRI_QUESTIONS,
+        'note': ('Public reporting only. Lebanese social media regularly circulates false reports about '
+                 'senior figures, so a death report needs two independent outlets or an official statement. '
+                 'Convergence read, not a prediction, and not a medical judgement.'),
+    }
+
+
 def _score_framework_implementation(scan_data):
     """Lebanon Trilateral Framework IMPLEMENTATION read (Slice 2).
 
@@ -1890,6 +1988,7 @@ def interpret_signals(scan_data):
         berri_internal = _detect_berri_internal(scan_data)
         two_front      = _score_two_front_test(scan_data)
         internal_scn   = _score_internal_scenario(scan_data, berri_internal)
+        berri_succ     = _score_berri_succession(scan_data)
         if isinstance(so_what, dict):
             so_what['internal_scenario'] = internal_scn['band']
             so_what['internal_scenario_color'] = internal_scn['color']
@@ -1907,6 +2006,9 @@ def interpret_signals(scan_data):
                                'cabinet); still rejects the framework. Watch whether the internal break carries '
                                'over to disarmament, or Iran mends it.'))
             _wl.insert(0, 'Next step on the civil-peace ladder: ' + internal_scn['next_step_indicator'])
+            if berri_succ['state'] in ('health_watch', 'unconfirmed_report', 'reported'):
+                _ki.insert(0, 'BERRI SUCCESSION WATCH -- %s: %s' % (berri_succ['state'].replace('_', ' ').upper(),
+                                                                    berri_succ['reading']))
             so_what['key_indicators'] = _ki
             so_what['watch_list'] = _wl
 
@@ -1936,7 +2038,8 @@ def interpret_signals(scan_data):
             'internal_scenario':   internal_scn,
             'two_front_test':      two_front,
             'berri_internal':      berri_internal,
-            'interpreter_version': '1.4.0',
+            'berri_succession':    berri_succ,
+            'interpreter_version': '1.5.0',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 
@@ -1961,7 +2064,7 @@ def interpret_signals(scan_data):
             'civil_war_convergence': {'band': 'Latent', 'level': 0, 'active_layers': [],
                                       'amplifier_count': 0, 'answer': '', 'assessment': '',
                                       'precedent': [], 'disclaimer': '', 'coverage': ''},
-            'interpreter_version': '1.2.0',
+            'interpreter_version': '1.5.0-error',
             'error':              str(e)[:200],
         }
 
@@ -2105,6 +2208,21 @@ def build_top_signals(scan_data):
             'short_text': '🇱🇧 LEBANON: Civil peace -- %s' % isc['band'],
             'long_text':  ('%s %s Next step: %s' % (isc.get('detail', ''), isc.get('shia_modifier', ''),
                                                     isc.get('next_step_indicator', '')))[:480],
+        })
+
+    # ── v1.5.0: Berri Succession Watch -> BLUF / GPI (only when it moves) ──
+    bs = interp.get('berri_succession') or {}
+    if bs.get('state') in ('health_watch', 'unconfirmed_report', 'reported'):
+        _p = {'health_watch': 9, 'unconfirmed_report': 11, 'reported': 14}[bs['state']]
+        signals.append({
+            'priority':   _p,
+            'category':   'berri_succession',
+            'theatre':    'lebanon',
+            'level':      {'health_watch': 2, 'unconfirmed_report': 3, 'reported': 4}[bs['state']],
+            'icon':       '🏛️',
+            'color':      bs.get('color', '#f59e0b'),
+            'short_text': '🇱🇧 LEBANON: Berri Succession Watch -- %s' % bs['state'].replace('_', ' '),
+            'long_text':  ('%s %s' % (bs.get('reading', ''), bs.get('structural', '')))[:480],
         })
 
     # ── Framework Implementation (Slice 2/3) -> BLUF / GPI ──
