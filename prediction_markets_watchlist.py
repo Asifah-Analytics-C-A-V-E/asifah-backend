@@ -1,5 +1,13 @@
 """
-Asifah Analytics -- Prediction Markets WATCHLIST  (v1.1.0, Nov 21 2026)
+Asifah Analytics -- Prediction Markets WATCHLIST  (v1.2.0, Dec 5 2026)
+
+v1.2.0 (Dec 5 2026 review): THE YEAR-END CLIFF. 12 of the 55 questions resolve on
+31 Dec 2026 ("before 2027", "end of 2026"). Each now fades on 3 Jan and drops on
+10 Jan, after the settled result has had its week on the pages. The UK recession
+question drops after the Q4 GDP release. Successors ("before 2028" etc.) are
+chosen from /api/markets/discover in the first week of January -- slugs are only
+added once they exist and have money behind them. The FAA outage questions
+retire on 8 Dec as planned. Next full review: 9 Jan 2027 (with the voice review).
 
 v1.1.0 (Nov 21 2026): 55 markets (was 37). us_iran_ceasefire re-pointed (the
 "continues through" ladder ran out after the ceasefire broke); Iran blockade,
@@ -74,11 +82,13 @@ WATCHLIST = [
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'kinetic',
      'pages': ['gpi', 'military', 'region:me', 'iran', 'israel'], 'countries': ['iran', 'israel'],
      'status_quo': True},
-    {'id': 'us_invade_iran', 'label': 'US ground offensive into Iran before 2027?',
+    {'id': 'us_invade_iran', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'US ground offensive into Iran before 2027?',
      'source': 'polymarket', 'ref': 'will-the-us-invade-iran-before-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['military', 'region:me', 'iran'], 'countries': ['iran']},
-    {'id': 'iran_regime_fall', 'label': 'Iranian regime falls before 2027?',
+    {'id': 'iran_regime_fall', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'Iranian regime falls before 2027?',
      'source': 'polymarket', 'ref': 'will-the-iranian-regime-fall-by-the-end-of-2026',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'governance',
      'pages': ['region:me', 'iran'], 'countries': ['iran']},
@@ -116,11 +126,13 @@ WATCHLIST = [
      'source': 'polymarket', 'ref': 'next-israeli-government-formed-by',
      'selector': 'ladder', 'yes_means': 'neutral', 'axis': 'governance',
      'pages': ['region:me', 'israel'], 'countries': ['israel']},
-    {'id': 'netanyahu_out', 'label': 'Netanyahu out of office?',
+    {'id': 'netanyahu_out', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'Netanyahu out of office?',
      'source': 'polymarket', 'ref': 'netanyahu-out-before-2027',
      'selector': 'ladder', 'yes_means': 'neutral', 'axis': 'governance',
      'pages': ['region:me', 'israel'], 'countries': ['israel']},
-    {'id': 'israel_turkey_clash', 'label': 'Israel-Turkey military clash before 2027?',
+    {'id': 'israel_turkey_clash', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'Israel-Turkey military clash before 2027?',
      'source': 'polymarket', 'ref': 'israel-x-turkey-military-clash-before-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['military', 'region:me', 'region:europe', 'turkey', 'israel'],
@@ -166,7 +178,8 @@ WATCHLIST = [
      'source': 'polymarket', 'ref': 'turkey-rejoins-f-35-program-byptptpt-20260708215709215',
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'diplomatic',
      'pages': ['region:europe', 'turkey'], 'countries': ['turkey']},
-    {'id': 'turkey_early_election', 'label': 'Turkey calls an early presidential election in 2026?',
+    {'id': 'turkey_early_election', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'Turkey calls an early presidential election in 2026?',
      'source': 'polymarket', 'ref': 'will-turkey-schedule-early-presidential-elections-in-2026',
      'selector': 'single', 'yes_means': 'neutral', 'axis': 'governance',
      'pages': ['region:europe', 'turkey'], 'countries': ['turkey']},
@@ -186,17 +199,20 @@ WATCHLIST = [
      'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['gpi', 'military', 'region:europe', 'russia'], 'countries': ['russia'],
      'note': 'Strikes that hit EU territory only; intercepted munitions, drones shot down and cyber do not count.'},
-    {'id': 'putin_out', 'label': 'Putin out as president?',
+    {'id': 'putin_out', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'Putin out as president?',
      'source': 'polymarket', 'ref': 'putin-out-before-2027',
      'selector': 'ladder', 'yes_means': 'neutral', 'axis': 'governance',
      'pages': ['region:europe', 'russia'], 'countries': ['russia']},
-    {'id': 'uk_recession', 'label': 'UK recession in 2026?',
+    {'id': 'uk_recession', 'retire_after': '2027-03-31',   # v1.2.0: settles on Q4 2026 GDP (published Feb 2027)
+      'label': 'UK recession in 2026?',
      'source': 'polymarket', 'ref': 'uk-recession-in-2026',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'economic',
      'pages': ['region:europe', 'uk', 'market-watch'], 'countries': ['uk']},
 
     # ── Asia ───────────────────────────────────────────────────────────
-    {'id': 'china_taiwan_clash', 'label': 'China-Taiwan military clash before 2027?',
+    {'id': 'china_taiwan_clash', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'China-Taiwan military clash before 2027?',
      'source': 'polymarket', 'ref': 'china-x-taiwan-military-clash-before-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['gpi', 'military', 'region:asia', 'china', 'taiwan'], 'countries': ['china', 'taiwan']},
@@ -204,11 +220,13 @@ WATCHLIST = [
      'source': 'polymarket', 'ref': 'will-china-invade-taiwan-by-december-31-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['military', 'region:asia', 'china', 'taiwan'], 'countries': ['china', 'taiwan']},
-    {'id': 'china_philippines_clash', 'label': 'China-Philippines military clash before 2027?',
+    {'id': 'china_philippines_clash', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'China-Philippines military clash before 2027?',
      'source': 'polymarket', 'ref': 'china-x-philippines-military-clash-before-2027-20260723214807932',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['military', 'region:asia', 'philippines', 'china'], 'countries': ['china', 'philippines']},
-    {'id': 'dprk_invades', 'label': 'North Korea invades South Korea before 2027?',
+    {'id': 'dprk_invades', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'North Korea invades South Korea before 2027?',
      'source': 'polymarket', 'ref': 'will-north-korea-invade-south-korea-before-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['military', 'region:asia', 'north_korea', 'south_korea'], 'countries': ['dprk', 'south_korea']},
@@ -218,7 +236,8 @@ WATCHLIST = [
      'pages': ['military', 'region:asia', 'india', 'pakistan'], 'countries': ['india', 'pakistan']},
 
     # ── Western Hemisphere ─────────────────────────────────────────────
-    {'id': 'venezuela_leader', 'label': 'Who leads Venezuela at the end of 2026?',
+    {'id': 'venezuela_leader', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'Who leads Venezuela at the end of 2026?',
      'source': 'polymarket', 'ref': 'venezuela-leader-end-of-2026',
      'selector': 'field', 'yes_means': 'neutral', 'axis': 'governance',
      'pages': ['region:wha', 'venezuela'], 'countries': ['venezuela']},
@@ -244,7 +263,8 @@ WATCHLIST = [
      'source': 'polymarket', 'ref': 'sudan-civil-war-ceasefire-by',
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'kinetic',
      'pages': ['region:africa', 'sudan'], 'countries': ['sudan']},
-    {'id': 'ebola_spread', 'label': 'Which countries see an Ebola case in 2026?',
+    {'id': 'ebola_spread', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'Which countries see an Ebola case in 2026?',
      'source': 'polymarket', 'ref': 'which-countries-will-have-an-ebola-case-in-2026',
      'selector': 'field', 'yes_means': 'more_pressure', 'axis': 'humanitarian',
      'pages': ['gpi', 'region:africa', 'drc', 'south_sudan'], 'countries': ['drc', 'kenya', 'south_sudan', 'uganda'],
@@ -322,7 +342,8 @@ WATCHLIST = [
      'selector': 'field', 'yes_means': 'neutral', 'axis': 'economic',
      'pages': ['market-watch'], 'countries': [],
      'note': 'Interim CEOs do not count. "Jensen Huang (No Change)" means no successor is named by end-2028.'},
-    {'id': 'largest_company', 'label': 'World\'s largest company at the end of December?',
+    {'id': 'largest_company', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+      'label': 'World\'s largest company at the end of December?',
      'source': 'polymarket', 'ref': 'largest-company-end-of-december-2026',
      'selector': 'field', 'yes_means': 'neutral', 'axis': 'economic',
      'pages': ['market-watch'], 'countries': []},

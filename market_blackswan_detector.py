@@ -97,7 +97,7 @@ except Exception as _lens_err:               # pragma: no cover
     LENS_AVAILABLE = False
     print(f'[Market BlackSwan] analog lens unavailable ({_lens_err})')
 
-VERSION = '1.6.1'   # Nov 22 2026: PROVISIONAL episode 'ai_unwind_2026' (the week of Nov 16-20) -- carried, but excluded from matching and backtests until reviewed (Dec 5) | v1.6.0 Nov 11 2026 (pm): week-on-week match trend + who-carried-it to the GPI | v1.5.2 Nov 11 2026: + Paraguay ueno bank failure episode; library reseeds on a version change | v1.5.1 Nov 4 2026: the UK 10-year gilt reaches the lens (read from the Europe backend's
+VERSION = '1.7.0'   # Dec 5 2026: library review -- ai_unwind_2026 confirmed (credit HELD: filed beside 2018/2022, not 2008) and kept out of matching until 2027-03 via match_after; + four GEOPOLITICAL episodes (Gulf War 1990, Lebanon 2019, Ukraine 2022, SVB 2023) | v1.6.1 Nov 22 2026: PROVISIONAL episode 'ai_unwind_2026' (the week of Nov 16-20) -- carried, but excluded from matching and backtests until reviewed (Dec 5) | v1.6.0 Nov 11 2026 (pm): week-on-week match trend + who-carried-it to the GPI | v1.5.2 Nov 11 2026: + Paraguay ueno bank failure episode; library reseeds on a version change | v1.5.1 Nov 4 2026: the UK 10-year gilt reaches the lens (read from the Europe backend's
                     # uk_city_pulse via shared Redis) | v1.5.0 Nov 3 2026: market-by-market reads (each market on its own index + currency, matched
                     # against every episode) and the analog lens (chain, interval, effects, live checks)
                     # via market_analog_lens.py | v1.4.0 Oct 5 2026: +4 majors (HSI/KOSPI/BVSP/TA35), +8 episodes
@@ -1014,15 +1014,17 @@ EPISODES = [
               'Small market, big mechanism; Paraguay is also Taiwan\'s last South '
               'American ally, so who lends it the money matters beyond markets.')},
 
-    # Nov 22 2026 -- PROVISIONAL. Rachel: "my spidy sense is we will look back at
-    # this as something to add to our library for future comparisons."
-    # 'provisional': True keeps it OUT of similarity matching (the current month
-    # would otherwise match itself at ~100%) and out of the lead-time backtest
-    # (the event is still unfolding). At review (calendar: Dec 5 2026): confirm
-    # the label, the drawdown, whether CREDIT held or cracked, then drop the flag.
-    {'id': 'ai_unwind_2026', 'region': 'wha', 'provisional': True,
+    # Nov 22 2026 -- added PROVISIONAL (Rachel: "my spidy sense is we will look
+    # back at this as something to add to our library for future comparisons").
+    # Dec 5 2026 REVIEW: CONFIRMED. Credit HELD -- high-yield ETFs steady through
+    # the Nvidia hearings, the S&P 500 ~7% off its high two weeks later -- so this
+    # is a repricing of hopes, filed beside 2018 and 2022, NOT beside 2008. Still
+    # unfolding (Nvidia delayed its 10-Q on Dec 4), so match_after keeps it out
+    # of similarity matching until 2027-03: until then the current market would
+    # simply match itself.
+    {'id': 'ai_unwind_2026', 'region': 'wha', 'match_after': '2027-03',
      'source_url': 'https://theglassdesk.substack.com/p/weekly-market-review-nov-20-2026',
-     'label': 'AI-leader unwind (PROVISIONAL)', 'anchor': '2026-10', 'event_month': '2026-11',
+     'label': 'AI-leader unwind (Nov 2026)', 'anchor': '2026-10', 'event_month': '2026-11',
      'type': 'correction',
      'drawdown': 'week of Nov 16-20: Nasdaq -10%, S&P -8.6% (-11.6% from the Oct record), NVIDIA -23%, VIX 35.9',
      'data_spine': 'full',
@@ -1030,13 +1032,74 @@ EPISODES = [
                    'a reported SEC accounting inquiry (Nov 20) -> chip stocks fall twice as hard as the '
                    'market -> near-term fear inverts the VIX curve -> forced selling takes gold, silver and '
                    'crypto down WITH stocks -> bonds rally and oil falls (slowdown priced) while the Fed is '
-                   'still expected to hike -> credit (so far) holds'),
-     'note': ('PROVISIONAL until reviewed. Weekly fear fingerprint from market_week.py: ai_unwind, panic, '
-              'forced_selling, growth_scare, no_fed_put, dollar_squeeze, global_contagion; credit NOT '
-              'cracking (junk bonds -0.8%, banks held up better than the index). Context: outages '
-              '(FAA, banks, cloud) officially not a cyberattack; oil fell while Hormuz traffic read '
-              'near-halted. The question for the review: did credit hold (a repricing of hopes) or '
-              'crack (a funding crisis)? That decides whether this is filed beside 2018/2022 or 2008.')},
+                   'still expected to hike -> credit holds'),
+     'note': ('Reviewed Dec 5 2026: CREDIT HELD -- a repricing of hopes (beside 2018 / 2022), not a funding '
+              'crisis (2008). Weekly fear fingerprint from market_week.py: ai_unwind, panic, forced_selling, '
+              'growth_scare, no_fed_put, dollar_squeeze, global_contagion. Still unfolding: Nvidia delayed its '
+              'quarterly filing on Dec 4. Re-check at the March 2027 match_after date: if credit has cracked by '
+              'then, re-file beside 2008.')},
+
+    # ════════════════════════════════════════════════════════════════════
+    # GEOPOLITICAL EPISODES (Dec 5 2026 library review)
+    # ════════════════════════════════════════════════════════════════════
+    # The library had one war-shaped episode (the 1973 embargo) for a platform
+    # whose whole subject is war-shaped pressure. These four are where the
+    # rhetoric and kinetic layers SAW IT FIRST and the tape followed -- which
+    # is the reading Asifah exists to make. None is a null case: each had a
+    # visible geopolitical build-up, even where the market did not.
+    {'id': 'gulf_war_1990', 'region': 'me',
+     'source_url': 'https://en.wikipedia.org/wiki/1990_oil_price_shock',
+     'label': 'Iraq invades Kuwait / 1990 oil shock', 'anchor': '1990-06', 'event_month': '1990-08',
+     'type': 'stress_event',
+     'drawdown': 'oil more than doubled (about $17 in July to above $40 in October); S&P 500 about -20% Jul-Oct',
+     'data_spine': 'full',
+     'mechanism': ('troops mass on a border while the market reads it as posturing -> invasion on 2 Aug '
+                   '-> oil doubles in weeks -> an economy already slowing tips into recession -> stocks '
+                   'fall a fifth -> recovery only once the war\'s end is in sight (Jan 1991)'),
+     'note': ('The closest historical shape to a Gulf supply shock: the geopolitical build-up was public for '
+              'weeks (Iraqi troops on the Kuwaiti border in late July) and the market priced little of it '
+              'until the tanks moved. The lesson for this detector: an oil-driven stress event can arrive with '
+              'calm market conditions -- the warning lives in the kinetic and rhetoric layers, not here.')},
+    {'id': 'lebanon_2019', 'region': 'me',
+     'source_url': 'https://en.wikipedia.org/wiki/Lebanese_liquidity_crisis',
+     'label': 'Lebanon: banking collapse and peg break', 'anchor': '2019-08', 'event_month': '2019-10',
+     'type': 'stress_event',
+     'drawdown': 'lira lost over 90% against the dollar on the parallel market; first-ever Eurobond default (Mar 2020)',
+     'data_spine': 'partial',
+     'mechanism': ('a decades-old dollar peg funded by ever-higher deposit rates -> dollar inflows stop -> '
+                   'a parallel exchange rate appears -> protests (17 Oct) and a two-week bank closure -> '
+                   'informal capital controls trap deposits -> sovereign default -> the currency collapses '
+                   'and the middle class with it'),
+     'note': ('The textbook PEG-EDGE episode, and the one most relevant to the platform\'s Lebanon work: the '
+              'crisis was visible in a parallel exchange rate months before any official price moved, because '
+              'the official rate was held fixed. The standing lesson: when a peg holds, the stress shows up in '
+              'the gap between the official and street rates -- not in the official rate. Carried for pattern '
+              'matching; the data spine (US series) cannot backtest it.')},
+    {'id': 'ukraine_2022', 'region': 'europe',
+     'source_url': 'https://en.wikipedia.org/wiki/Economic_impact_of_the_Russian_invasion_of_Ukraine',
+     'label': 'Russia invades Ukraine / energy shock', 'anchor': '2022-01', 'event_month': '2022-02',
+     'type': 'stress_event',
+     'drawdown': 'Brent briefly above $130 (Mar 2022); European gas prices at records (Aug 2022)',
+     'data_spine': 'full',
+     'mechanism': ('months of troop build-up and public warnings -> invasion on 24 Feb -> sanctions and '
+                   'self-sanctioning cut Russian supply -> oil and European gas spike -> inflation broadens '
+                   '-> central banks tighten faster -> a market already falling from its 2021 top falls further'),
+     'note': ('A war shock landing on a market already rolling over (see everything_2021, one month earlier): '
+              'the two are hard to separate on the tape, which is itself the lesson -- a geopolitical shock '
+              'and a valuation unwind can share a quarter. Europe carried the energy cost; the US carried the '
+              'rate cost.')},
+    {'id': 'svb_2023', 'region': 'wha',
+     'source_url': 'https://en.wikipedia.org/wiki/2023_United_States_banking_crisis',
+     'label': 'SVB / US regional bank crisis', 'anchor': '2023-01', 'event_month': '2023-03',
+     'type': 'stress_event',
+     'drawdown': 'US bank stocks down about a quarter in March; S&P 500 under -10%; Credit Suisse rescued by UBS',
+     'data_spine': 'full',
+     'mechanism': ('fast rate rises leave long bonds underwater on bank balance sheets -> uninsured, '
+                   'concentrated depositors run in hours (10 Mar) -> two more US banks fail -> contagion '
+                   'reaches Credit Suisse -> emergency lending facility and a forced merger stop the run'),
+     'note': ('The modern template for a DIGITAL bank run -- deposits left by app in hours. Kept beside '
+              'Paraguay\'s ueno (Nov 2026), where the same speed toppled a government. Like the UK gilt '
+              'crisis, the leverage was a rate exposure that had no market price until it was forced.')},
 ]
 
 CONTROL_MONTHS = ['1995-06', '2004-06', '2013-06', '2016-06']
@@ -1076,6 +1139,8 @@ def similarity_matches(current_active, library, top_n=3):
     for ep in library:
         if ep.get('provisional'):
             continue                     # v1.6.1: unreviewed / still unfolding -- never a match
+        if ep.get('match_after') and datetime.now(timezone.utc).strftime('%Y-%m') < ep['match_after']:
+            continue                     # v1.7.0: reviewed but too recent -- the market would match itself
         j = _jaccard(current_active, ep.get('active_features', []))
         scored.append({'id': ep['id'], 'label': ep['label'],
                        'region': ep.get('region', 'wha'),   # v1.4.0
