@@ -1546,6 +1546,34 @@ def _write_crosstheater_signal(result):
 
         _redis_set(CROSSTHEATER_KEY, existing, ttl=8 * 3600)
         print(f"[Lebanon Rhetoric] ✅ Cross-theater fingerprint written")
+
+        # ── v2.3.4 (Dec 5 2026): Lebanon on the HIZBALLAH wheel ──
+        # Hizballah is now a sub-hub of Iran (spoke_wheel_reader v1.7.0): a spoke
+        # on the Iran wheel that runs its own rim (Lebanon, the Tri-Border Area,
+        # Venezuela...). Lebanon is its home base. The level is Hizballah's OWN
+        # (military / political actors), never the Lebanon theatre level.
+        try:
+            _hz = {aid: actors.get(aid, {}).get('max_escalation_level', 0) or 0
+                   for aid in ('hezbollah_military', 'hezbollah_political')}
+            _hz_lv = int(max(_hz.values()) if _hz else 0)
+            _top = ''
+            for aid in ('hezbollah_military', 'hezbollah_political'):
+                _arts = actors.get(aid, {}).get('top_articles', []) or []
+                if _arts:
+                    _top = _arts[0].get('title', '')
+                    break
+            _redis_set('spoke:hizballah:lebanon', {
+                'ts': datetime.now(timezone.utc).isoformat(),
+                'hub': 'hizballah', 'country': 'lebanon', 'level': _hz_lv,
+                'node_class': 'home_base', 'relationship': 'home_base',
+                'actor_levels': _hz,
+                'top_signal': ('Lebanon: Hizballah at L%d%s' % (_hz_lv, (' -- "%s"' % _top[:110]) if _top else ''))[:180],
+                'why': 'Hizballah\'s home base: its military wing, its political party and its constituency.',
+                'theatre_level': result.get('theatre_escalation_level', 0),
+                'source': 'rhetoric_tracker (Lebanon)',
+            }, ttl=30 * 3600)
+        except Exception as _e:
+            print(f"[Lebanon Rhetoric] Hizballah spoke write error: {_e}")
     except Exception as e:
         print(f"[Lebanon Rhetoric] Cross-theater write error: {e}")
 
@@ -2420,7 +2448,7 @@ def _build_empty_result():
         'alerts': [],
         'awaiting_scan': True,
         'message': 'No data yet — scan in progress',
-        'version': '2.3.3',
+        'version': '2.3.4',
     }
 
 
@@ -3246,7 +3274,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.3.3',
+        'version': '2.3.4',
     }
 
     # ── Save to Redis cache ──

@@ -1,7 +1,30 @@
 """
 spoke_wheel_reader.py
 Asifah Analytics -- SHARED MODULE (deploy byte-identical to ALL backends)
-v1.6.0 -- Nov 11, 2026  (v1.5.1 Nov 4 2026; v1.5.0 Oct 11 2026; v1.4.0 Oct 5 2026; v1.0.6 Jul 25 2026)
+v1.7.0 -- Dec 5, 2026  (v1.6.0 Nov 11 2026; v1.5.1 Nov 4 2026; v1.5.0 Oct 11 2026; v1.4.0 Oct 5 2026; v1.0.6 Jul 25 2026)
+
+v1.7.0: NON-STATE HUBS. A hub no longer has to be a state. Three join:
+  'isis'      -- the Islamic State's provinces (Mozambique, the DRC, Somalia,
+                 the Sahel, Syria/Iraq remnants, Afghanistan)
+  'aq'        -- al-Qaeda's affiliates (al-Shabaab in Somalia, JNIM in the
+                 Sahel, AQAP in Yemen)
+  'hizballah' -- a SUB-HUB of Iran: a spoke on the Iran wheel (like the
+                 Houthis and Kataib Hizballah) that runs its own rim (Lebanon,
+                 the Tri-Border Area, Venezuela; West Africa when built).
+Four rules come with them:
+  1. A non-state hub reads ONLY an explicit hub-specific signal (a
+     spoke:{hub}:{country} key or a {hub}_spoke block). A country's theatre
+     level never stands in for a group's level -- Somalia's L4 is mostly
+     al-Shabaab, and must never light the Islamic State's Somalia spoke.
+  2. Hub-to-hub links (peer, patron, rival, sub_hub) are never rim: they do
+     not count toward lit_count, breadth or contested spokes.
+  3. A sub-hub is drawn on its parent's wheel as a link (summary of its own
+     wheel, read in the same panel call -- no extra Redis reads) and is
+     never counted twice: in contested spokes a child and its parent on the
+     same country collapse into the parent.
+  4. RIVALS: when two hubs that classify each other 'rival' are lit on the
+     same country, the contest is flagged (IS vs al-Qaeda in Somalia and
+     the Sahel). The rivalry is itself a signal.
 
 v1.6.0: DIPLOMATIC TRACK. A spoke may declare track='diplomatic' (Oman on the
 Iran wheel when the Muscat channel is what is lit). It stays state='lit' so
@@ -99,7 +122,8 @@ import json
 import requests
 from datetime import datetime, timezone
 
-__version__ = '1.6.4'   # Nov 27 2026: UGANDA hub (small wheel); drc on the US and UAE wheels
+__version__ = '1.7.0'   # Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
+# v1.6.4 Nov 27 2026: UGANDA hub (small wheel); drc on the US and UAE wheels
 # v1.6.3 Nov 22 2026: RWANDA hub (mini wheel); car on the UAE, China and US wheels
 # v1.6.2 Nov 21 2026: lebanon on the Turkey wheel (expansion_vector)
 
@@ -165,7 +189,9 @@ HUB_REGISTRY = {
             'bahrain': 'friction', 'pakistan': 'friction', 'armenia': 'friction',
             'russia': 'peer', 'china': 'peer',
             'niger': 'reported_interest',      # v1.6.1 -- uranium interest, RUMOUR TIER (unconfirmed)
+            'hizballah': 'sub_hub',            # v1.7.0 -- a spoke that runs its own wheel
         },
+        'sub_hubs': ['hizballah'],
     },
     # China runs the LARGEST wheel on the platform -- BRI corridors reach three
     # continents. Populated Jul 25 2026 when Asia went live.
@@ -329,7 +355,97 @@ HUB_REGISTRY = {
             'south_sudan': 'security_partner',
         },
     },
+
+    # ══════════════════════════════════════════════════════════════════
+    # v1.7.0 Dec 5 2026 -- NON-STATE HUBS
+    # kind='non_state': no capital, no home country, no theatre level of its
+    # own. Every spoke must carry an EXPLICIT group-specific signal (rule 1 in
+    # the module docstring). Rims list only countries with a tracker; a
+    # registry country with no writer yet renders NOT REPORTING -- the build
+    # list, said aloud. Classes name the relationship, never a strength.
+    # ══════════════════════════════════════════════════════════════════
+    # The Islamic State: a core in Syria/Iraq reduced to remnants, and
+    # provinces that now do most of the fighting -- in Africa above all.
+    'isis': {
+        'title': 'ISLAMIC STATE NETWORK',
+        'icon': '⚫',
+        'kind': 'non_state',
+        'home_region': 'transnational',
+        'node_classes': {
+            'mozambique':   'province',        # IS-Mozambique (locally "al-Shabaab") -- writer live 5 Dec 2026
+            'somalia':      'province',        # IS-Somalia (Puntland)                -- writer live 5 Dec 2026
+            'drc':          'province',        # ADF / IS Central Africa              -- needs a group actor
+            'niger':        'province',        # IS-Sahel                              -- needs a group actor
+            'mali':         'province',        # IS-Sahel                              -- needs a writer
+            'burkina_faso': 'province',        # IS-Sahel                              -- needs a writer
+            'syria':        'core_remnant',
+            'iraq':         'core_remnant',
+            'afghanistan':  'province',        # ISKP
+            # Nigeria (ISWAP) joins when a Nigeria rhetoric tracker exists.
+            'aq':           'rival',
+        },
+    },
+    # Al-Qaeda: fewer provinces, deeper roots. Al-Shabaab is its largest
+    # affiliate by territory; JNIM its fastest-growing.
+    'aq': {
+        'title': 'AL-QAEDA NETWORK',
+        'icon': '⚪',
+        'kind': 'non_state',
+        'home_region': 'transnational',
+        'node_classes': {
+            'somalia':      'affiliate',       # al-Shabaab                           -- writer live 5 Dec 2026
+            'mali':         'affiliate',       # JNIM                                 -- needs a writer
+            'burkina_faso': 'affiliate',       # JNIM                                 -- needs a writer
+            'niger':        'affiliate',       # JNIM                                 -- needs a group actor
+            'yemen':        'affiliate',       # AQAP
+            'afghanistan':  'sanctuary',       # leadership presence reported by the UN monitoring team
+            'isis':         'rival',
+        },
+    },
+    # Hizballah: Iran's largest partner, and the one with a network of its
+    # own. A SUB-HUB: it sits on the Iran wheel (iran -> 'sub_hub') and runs
+    # this rim. Finance-network classes are what US Treasury designations and
+    # court records describe; pages attribute them.
+    'hizballah': {
+        'title': 'HIZBALLAH NETWORK',
+        'icon': '🟨',
+        'kind': 'non_state',
+        'parent': 'iran',
+        'home_region': 'middle_east',
+        'node_classes': {
+            'lebanon':   'home_base',          # writer live 5 Dec 2026 (Lebanon tracker)
+            'syria':     'ruptured',           # the land bridge, cut since Dec 2024
+            'iraq':      'sister_network',     # Kataib Hizballah and the Iraqi factions
+            'yemen':     'sister_network',     # the Houthis
+            'venezuela': 'reported_finance',
+            'paraguay':  'tri_border_finance', # Ciudad del Este
+            'argentina': 'tri_border_finance', # AMIA (1994) and the Tri-Border Area
+            # Brazil (the TBA's third leg), Ghana, Cote d'Ivoire and Nigeria join
+            # when their rhetoric trackers exist.
+            'iran':      'patron',
+        },
+    },
 }
+
+# v1.7.0 -- hub-to-hub classes. NEVER rim: not force-rendered as missing,
+# not counted in lit_count / breadth / contested spokes.
+HUB_LINK_CLASSES = ('peer', 'patron', 'rival', 'sub_hub')
+
+
+def hub_kind(hub):
+    """'state' (default) or 'non_state'."""
+    return (HUB_REGISTRY.get(str(hub).lower(), {}) or {}).get('kind', 'state')
+
+
+def hub_parent(hub):
+    return (HUB_REGISTRY.get(str(hub).lower(), {}) or {}).get('parent')
+
+
+def _hub_region(hub):
+    """Where a HUB lives. A state hub lives in its country's region; a
+    non-state hub declares one ('transnational' for IS and al-Qaeda)."""
+    reg = HUB_REGISTRY.get(str(hub).lower(), {}) or {}
+    return reg.get('home_region') or region_of(hub)
 
 # Payload fields that betray hub affinity on a hub-AGNOSTIC canonical
 # fingerprint. Checked when a country writes crosstheater:{c}:fingerprint
@@ -466,7 +582,7 @@ def _breadth(spokes):
         # they must never be double-counted as proxies. Without this filter a
         # Russia wheel lit on Iran + China + DPRK alone reports span=2 --
         # "multi-region reach" -- when nothing regional is happening at all.
-        if sp.get('node_class') == 'peer':
+        if sp.get('node_class') in HUB_LINK_CLASSES or sp.get('link_only'):
             if sp.get('state') == 'lit':
                 peers_excluded.append(_display(sp.get('country')))
             continue
@@ -556,7 +672,8 @@ _NESTED_HUB_CONTAINERS = ('inbound', 'outbound', 'hub_touches', 'external',
 # so it stops being counted as a contested THIRD country there. Correct -- a hub
 # touching a hub is not a node being fought over -- but it is a visible change.
 _KNOWN_HUBS = ('russia', 'turkey', 'iran', 'china', 'israel', 'dprk', 'us',
-               'uae', 'rwanda', 'uganda')   # v1.6.3 rwanda, v1.6.4 uganda
+               'uae', 'rwanda', 'uganda',   # v1.6.3 rwanda, v1.6.4 uganda
+               'isis', 'aq', 'hizballah')   # v1.7.0 non-state (token match: 'aq_spoke', never 'iraq')
 
 
 def _hub_tokens(key):
@@ -693,7 +810,8 @@ def _coerce_level(fp):
 
 
 _ACRONYMS = {'car': 'CAR', 'drc': 'DRC', 'uae': 'UAE', 'dprk': 'DPRK',
-             'us': 'US', 'usa': 'USA', 'ksa': 'KSA', 'eu': 'EU', 'uk': 'UK'}
+             'us': 'US', 'usa': 'USA', 'ksa': 'KSA', 'eu': 'EU', 'uk': 'UK',
+             'isis': 'Islamic State', 'aq': 'al-Qaeda'}   # v1.7.0 non-state hub names
 
 
 def _display(name):
@@ -843,6 +961,18 @@ def _resolve_spoke(hub, country, collective=None):
     fp = _redis_get_json('spoke:%s:%s' % (hub, country))
     if isinstance(fp, dict) and fp:
         return fp, 'spoke_key'
+
+    # ── v1.7.0 NON-STATE RULE ────────────────────────────────────────
+    # A group's level must come from a group-specific signal. The canonical
+    # fingerprint is accepted only through a {hub}_spoke / {hub}_axis block;
+    # the bare fingerprint, the collective slice and hub self-reports are
+    # never accepted (each would report a COUNTRY's level as the GROUP's).
+    if hub_kind(hub) == 'non_state':
+        fp = _redis_get_json('crosstheater:%s:fingerprint' % country)
+        detail = _extract_hub_detail(fp, hub) if isinstance(fp, dict) and fp else None
+        if detail is not None:
+            return detail, 'canonical_hub_block'
+        return None, ('no_hub_block' if isinstance(fp, dict) and fp else 'absent')
 
     fp = _redis_get_json('crosstheater:%s:fingerprint' % country)
     if isinstance(fp, dict) and fp:
@@ -1091,6 +1221,11 @@ def read_wheel(hub, extra_spokes=None, freshness_hours=DEFAULT_FRESHNESS_HOURS,
         'spokes': [], 'lit_count': 0, 'dark_count': 0, 'unreported_count': 0,
         'converged': False, 'readable': True,
         'freshness_hours': freshness_hours,
+        # v1.7.0 -- what kind of hub this is, and where it hangs
+        'kind': hub_kind(hub),
+        'parent': hub_parent(hub),
+        'sub_hubs': list((HUB_REGISTRY.get(hub, {}) or {}).get('sub_hubs') or []),
+        'home_region': _hub_region(hub),
     }
     try:
         if not _redis_alive():
@@ -1117,7 +1252,7 @@ def read_wheel(hub, extra_spokes=None, freshness_hours=DEFAULT_FRESHNESS_HOURS,
         # double-counted as proxies. They still appear if genuinely discovered;
         # they are simply not force-rendered as missing rim.
         _classes = (HUB_REGISTRY.get(hub, {}) or {}).get('node_classes', {}) or {}
-        expected = {c for c, nc in _classes.items() if nc != 'peer'}
+        expected = {c for c, nc in _classes.items() if nc not in HUB_LINK_CLASSES}
         roster = sorted(discovered | expected | {str(c).lower() for c in (extra_spokes or [])})
         if not roster:
             out['readable'] = False
@@ -1344,7 +1479,7 @@ def _contested_spokes(wheels):
             c = sp.get('country')
             if c in _KNOWN_HUBS:        # hub-on-hub, not a contested third country
                 continue
-            if sp.get('node_class') == 'peer':
+            if sp.get('node_class') in HUB_LINK_CLASSES or sp.get('link_only'):
                 continue
             by_country.setdefault(c, []).append({
                 'hub': hub,
@@ -1356,6 +1491,10 @@ def _contested_spokes(wheels):
 
     out = []
     for country, entries in by_country.items():
+        # v1.7.0 -- a sub-hub and its parent on the same country are ONE
+        # pressure, not two (Hizballah and Iran on Lebanon). Keep the parent.
+        _hubs_here = {e['hub'] for e in entries}
+        entries = [e for e in entries if hub_parent(e['hub']) not in _hubs_here]
         if len(entries) < 2:
             continue
         entries.sort(key=lambda e: (-int(e.get('level') or 0), str(e.get('hub'))))
@@ -1367,7 +1506,7 @@ def _contested_spokes(wheels):
         # Do the contesting hubs sit in DIFFERENT regions from each other, or
         # from the contested country? That is what makes a contest invisible to
         # every regional BLUF and readable only at GPI altitude.
-        hub_regions = sorted({region_of(h) for h in hubs})
+        hub_regions = sorted({_hub_region(h) for h in hubs})
         c_region = region_of(country)
         out.append({
             'country': country,
@@ -1381,6 +1520,9 @@ def _contested_spokes(wheels):
             'hub_regions': hub_regions,
             'cross_region': bool([r for r in hub_regions if r != c_region]),
             'unclassified_pair': not rel,
+            # v1.7.0 -- two hubs that call each other 'rival', lit on one node
+            'rival_contest': any(v == 'rival' for v in rel.values()),
+            'non_state_hubs': sorted(h for h in hubs if hub_kind(h) == 'non_state'),
         })
     out.sort(key=lambda x: (-x['hub_count'], -x['max_level'], x['country']))
     return out
@@ -1471,6 +1613,36 @@ def build_convergence_panel(resident_hubs, local_countries=(), extra_spokes=None
         # resident hubs.
         _contested = _contested_spokes(panel['resident_wheels'])
         panel['contested_spokes'] = _contested
+        panel['rival_contests'] = [c for c in _contested if c.get('rival_contest')]
+
+        # ── Sub-hub links (v1.7.0) ────────────────────────────────────
+        # Hizballah on the Iran wheel. Drawn as a LINK on the parent's rim,
+        # summarising the child wheel read in this same call (no extra Redis
+        # reads). link_only: it never counts toward the parent's lit_count,
+        # breadth or convergence -- those were computed before this append,
+        # and the child's spokes already speak for themselves.
+        _by_hub = {w.get('hub'): w for w in panel['resident_wheels'] if w.get('readable')}
+        for w in panel['resident_wheels']:
+            for child in (w.get('sub_hubs') or []):
+                cw = _by_hub.get(child)
+                if not cw:
+                    continue
+                lit = [sp for sp in (cw.get('spokes') or [])
+                       if sp.get('state') == 'lit' and not sp.get('link_only')
+                       and sp.get('node_class') not in HUB_LINK_CLASSES]
+                rep = [sp for sp in (cw.get('spokes') or []) if sp.get('state') != 'not_reporting']
+                w['spokes'].append({
+                    'country': child, 'display': _display(child), 'region': _hub_region(child),
+                    'hub': w.get('hub'), 'node_class': 'sub_hub', 'link_only': True,
+                    'state': 'lit' if lit else ('dark' if rep else 'not_reporting'),
+                    'level': max([int(sp.get('level') or 0) for sp in lit] or [0]),
+                    'reason': '' if rep else 'absent', 'age_hours': None, 'source': 'sub_hub',
+                    'relationship': 'sub_hub', 'direction': '', 'trajectory': None,
+                    'hub_declared': False, 'track': '',
+                    'top_signal': ('%s network: %d of %d spokes lit%s'
+                                   % (_display(child), len(lit), len(cw.get('spokes') or []),
+                                      (' (%s)' % ', '.join(sp.get('display', '') for sp in lit)) if lit else '')),
+                })
 
         # ── Back channels (v1.6.0) ────────────────────────────────────
         # Every lit diplomatic-track spoke, hoisted for the GPI's Diplomatic

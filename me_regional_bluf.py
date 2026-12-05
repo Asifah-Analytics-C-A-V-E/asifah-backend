@@ -4,6 +4,7 @@ Asifah Analytics -- ME Backend Module
 v2.4.1  (Oct 11 2026; v2.4.0 Oct 5 2026)
 
 VERSION HISTORY AT A GLANCE
+  v2.6.4 Dec 5 2026  -- Hizballah joins RESIDENT_HUBS as a sub-hub of Iran.
   v2.6.3 Nov 11 2026 -- humanitarian country signals are ME countries only.
                        The global humanitarian cache covers the world, so the
                        ME BLUF was listing Angola, Comoros, Malawi, Madagascar
@@ -84,7 +85,7 @@ import os
 # The marker itself fires at the BOTTOM of this file, because _CANON_AVAILABLE
 # does not exist yet up here -- printing it at import-time would NameError.
 # ════════════════════════════════════════════════════════════════════
-BLUF_VERSION = '2.6.3'
+BLUF_VERSION = '2.6.4'   # Dec 5 2026: Hizballah sub-hub resident (spoke_wheel_reader v1.7.0)
 
 UPSTASH_REDIS_URL   = os.environ.get('UPSTASH_REDIS_URL', '')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN', '')
@@ -2557,7 +2558,12 @@ def _me_prose_v2_to_blocks(md):
 # NOT modelled here: IMEC vs BRI. Corridor competition is a route-and-chokepoint
 # contest, not a hub radiating to spokes -- forcing it into this panel would
 # misrepresent both. It needs its own component.
-RESIDENT_HUBS = ['iran', 'israel']
+# v2.6.4 Dec 5 2026: Hizballah joins as a SUB-HUB of Iran (spoke_wheel_reader
+# v1.7.0). It sits on the Iran wheel as a link and runs its own rim (Lebanon,
+# the Tri-Border Area, Venezuela). Read here so the Iran -> Hizballah link is
+# drawn in the same call; never double-counted (the reader collapses a sub-hub
+# into its parent on any shared country).
+RESIDENT_HUBS = ['iran', 'israel', 'hizballah']
 
 
 def _build_convergence_panel():
