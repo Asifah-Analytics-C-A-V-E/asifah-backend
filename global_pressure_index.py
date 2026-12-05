@@ -958,7 +958,7 @@ def _motion_line(full):
 _LAST_RAW_SIGNALS = []
 
 # Cache
-GPI_VERSION     = '3.23.5'   # v3.23.5 (Dec 5 2026): non-state hub names in the wheel prose (Islamic State, al-Qaeda, Hizballah networks). v3.23.4 (Nov 11 2026): market-fragility read carries the week-on-week match change, and -- at a STRONG match only -- who carried the losses last time. v3.23.3 (Nov 6 2026): L5 is shown only for a NEW front -- the kinetic axis and its motion tag follow the novelty gate (was 'Kinetic L5 NEW' under 'No new L5 front in 14 days'). v3.23.2 (Nov 6 2026): sustained-gate line never ends 'continues: .'. v3.23.1 (Nov 6 2026): hybrid 'mode' survives the regional-signal copy (the Cyber pill never showed). v3.23.0 (Nov 5 2026): de-escalation signals (green lines, diplomatic tracks, off-ramps) no longer set an axis level -- a peace BREAKTHROUGH was reading 'L4 talks collapsed'; signals carry direction + hybrid mode. v3.22.0 (Nov 5 2026): scheduled rebuild every 6h (the voice no longer waits for a page visit). v3.21.1 (Nov 4 2026): Argentina / Canada / Paraguay (+ Bolivia, Ecuador, Uruguay, UK) recognised in country tags; Falklands, Northwest Passage, Northern Sea Route, Magellan, Drake, Tri-Border geo features; WHA populations for the mass-casualty bar.
+GPI_VERSION     = '3.24.0'   # v3.24.0 (Dec 5 2026): NETWORK PATTERN READS -- the Islamic State, al-Qaeda and Hizballah wheels matched against dated precedents (network_patterns.py): what happened then, competing readings, what it does not imply. v3.23.5 (Dec 5 2026): non-state hub names in the wheel prose (Islamic State, al-Qaeda, Hizballah networks). v3.23.4 (Nov 11 2026): market-fragility read carries the week-on-week match change, and -- at a STRONG match only -- who carried the losses last time. v3.23.3 (Nov 6 2026): L5 is shown only for a NEW front -- the kinetic axis and its motion tag follow the novelty gate (was 'Kinetic L5 NEW' under 'No new L5 front in 14 days'). v3.23.2 (Nov 6 2026): sustained-gate line never ends 'continues: .'. v3.23.1 (Nov 6 2026): hybrid 'mode' survives the regional-signal copy (the Cyber pill never showed). v3.23.0 (Nov 5 2026): de-escalation signals (green lines, diplomatic tracks, off-ramps) no longer set an axis level -- a peace BREAKTHROUGH was reading 'L4 talks collapsed'; signals carry direction + hybrid mode. v3.22.0 (Nov 5 2026): scheduled rebuild every 6h (the voice no longer waits for a page visit). v3.21.1 (Nov 4 2026): Argentina / Canada / Paraguay (+ Bolivia, Ecuador, Uruguay, UK) recognised in country tags; Falklands, Northwest Passage, Northern Sea Route, Magellan, Drake, Tri-Border geo features; WHA populations for the mass-casualty bar.
 # previous: v3.21.0 (Nov 4 2026): axis signals carry meaning / not_implied / standing to the writer. v3.20.1 (Nov 2 2026): Philippines joins the SCS axis. v3.12.0 -- payload 'version' reads this (was a literal '3.0.0')
 GPI_CACHE_KEY   = 'gpi:global:latest'
 GPI_CACHE_TTL   = 12 * 3600   # 12h
@@ -1255,6 +1255,64 @@ def _narrative_hub_network_breadth(blufs):
             'color':    '#7c3aed',
             'headline': headline,
             'detail':   detail,
+        })
+    return out or None
+
+
+# ── v3.24.0 (Dec 5 2026) NETWORK PATTERN READS ─────────────────────────
+# Pattern recognition for the non-state wheels: "has this shape happened
+# before, what happened, what could it mean?" (Rachel: "this is where we
+# shine -- by reading the patterns"). Influence read, ranked below kinetic
+# and below contested spokes. Never scored; carries competing readings and
+# what it does NOT imply to the writer.
+try:
+    from network_patterns import match_patterns as _match_network_patterns
+except Exception:
+    _match_network_patterns = None
+
+
+def _narrative_network_patterns(blufs):
+    if not _match_network_patterns:
+        return None
+    panel = _get_convergence_panel()
+    if not panel:
+        return None
+    try:
+        matches = _match_network_patterns(panel)
+    except Exception as e:
+        print('[GPI] network patterns failed (non-fatal): %s' % str(e)[:120])
+        return None
+    out = []
+    seen_hubs = set()
+    for m in matches:
+        if m['hub'] in seen_hubs:          # one pattern per network per cycle -- the strongest
+            continue
+        seen_hubs.add(m['hub'])
+        where = _serial([str(c).replace('_', ' ').title() if c not in ('drc',) else 'DRC'
+                         for c in m.get('lit_now') or []])
+        headline = ('%s: %s -- the shape matches "%s" (%s)'
+                    % (_hub_label(m['hub']), where or 'several spokes lit', m['label'], m['when']))
+        detail = 'PATTERN READ (precedent, not prediction). What happened then: %s ' % m['what_happened']
+        detail += 'Competing readings now: %s ' % ' / '.join(
+            '(%d) %s' % (i + 1, r) for i, r in enumerate(m['readings']))
+        if m.get('tell_apart'):
+            detail += 'How to tell them apart: %s ' % m['tell_apart']
+        detail += 'Not implied: %s ' % m['not_implied']
+        if m.get('watch'):
+            detail += 'Watch: %s.' % '; '.join(m['watch'])
+        out.append({
+            'priority': 8 if m['strength'] == 'strong' else 7,
+            'category': 'network_pattern',
+            'regions': ['global'],
+            'icon': '\U0001f9ed',
+            'color': '#7c3aed',
+            'headline': headline,
+            'detail': detail,
+            'pattern': {'id': m['id'], 'hub': m['hub'], 'strength': m['strength'],
+                        'source_url': m.get('source_url', ''), 'as_of': m.get('as_of')},
+            'what_it_means': {'meaning': ' / '.join(m['readings'])[:600],
+                              'not_implied': m['not_implied'],
+                              'precedent': m['what_happened'][:600]},
         })
     return out or None
 
@@ -4975,6 +5033,7 @@ NARRATIVE_DETECTORS = [
     _narrative_iran_axis_convergence,                    # Iran Unity-of-Fronts / proxy-arena influence read (Jun 29 2026)
     _narrative_hub_network_breadth,                      # ANY hub: depth (countries/region) or span (regions) — Slice 2, Aug 2026
     _narrative_contested_spoke,                          # MANY hubs on ONE node — Abu al-Duhur geometry, Aug 2026
+    _narrative_network_patterns,                         # non-state wheels vs dated precedents — Dec 5 2026
     _narrative_emplacement_precursor,                    # redline tempo × denial tempo — tasking trigger, Aug 2026
     _narrative_policy_branch_convergence,                # Lebanon/Gaza/West Bank branching together — Slice 5, Aug 2026
     _narrative_israel_formation_window,                  # caretaker Israel x hot Iran axis — Oct 28 2026

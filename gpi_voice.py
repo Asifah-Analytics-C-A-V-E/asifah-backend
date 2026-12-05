@@ -101,7 +101,7 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '1.5.1'   # Nov 21 2026: (1.5.1) markets rows carry asifah_vs_traders; Nov 5 2026: (1.5.0) attention layer as labelled context; (1.4.0) traders' odds as labelled context; (1.3.1) the writer sees its previous read (no same-headline days); (1.3.0) freshness block + status of every check + one retry; (1.2.0) what_it_means
+__version__ = '1.6.0'   # Dec 5 2026: (1.6.0) the So What follows the pyramid (Minto) as a discipline, not a template -- a governing thought and a named unasked question; armed-network pattern reads (precedent, competing readings, not_implied). Nov 21 2026: (1.5.1) markets rows carry asifah_vs_traders; Nov 5 2026: (1.5.0) attention layer as labelled context; (1.4.0) traders' odds as labelled context; (1.3.1) the writer sees its previous read (no same-headline days); (1.3.0) freshness block + status of every check + one retry; (1.2.0) what_it_means
 
 VOICE_MODEL       = os.environ.get('VOICE_MODEL', 'claude-sonnet-5-5')
 VOICE_DAILY_CAP   = int(os.environ.get('VOICE_DAILY_CAP', '6'))
@@ -143,6 +143,12 @@ VOICE
 - Calm and specific. Name the countries, the evidence and the numbers that are in the fact sheet. No throat-clearing, no filler.
 - Judgment words are yours to choose ("likely", "appears to", "suggests", "probably"), but never claim more certainty than the evidence carries. Never write "will" about the future.
 - Answer the unasked question: after reading, the reader should know what changed, what did not, and why they should care.
+
+THE SO WHAT -- A PYRAMID, NOT A TEMPLATE
+- Before writing each view, decide its governing thought: the one sentence the reader must leave with. The headline and the first sentence of "so_what" carry it; everything else supports it.
+- Name the unasked question in "unasked_question": the question a smart reader should be asking after these facts but probably is not (for example "Who pays the guard if the money stops?" or "Is the quiet at home the reason for the activity abroad?"). The "so_what" answers it. Never pose a question the fact sheet cannot help answer.
+- Supports: at most three, each making a different point; together they cover what the reader needs. No two may say the same thing in different words.
+- Use the contrast between what is standing and what changed only when that contrast IS the news. Never write the words "situation", "complication", "question" or "answer", and do not open every view the same way: the structure should be felt, not seen.
 
 LEVELS
 - Asifah grades pressure L0-L6. In prose, say it in words first, with the level in parentheses the first time it appears in each view, e.g. "heavy but steady (L4)". After that, words only.
@@ -194,6 +200,10 @@ WHAT PEOPLE ARE SAYING
 - Attribute it: "commentators", "commentary across the spectrum", "right-leaning outlets". It is talk, not evidence. Never present a surge in commentary as an event, and never say who is right.
 - Use at most one sentence for it in all_vectors and only where it adds to the picture: the useful case is a mismatch ("commentary on X has tripled while Asifah's sensors stay quiet" or the reverse). Never lead a headline with it.
 
+ARMED NETWORKS
+- Stories carrying "precedent", "readings" and "not_implied" are pattern reads on non-state networks (the Islamic State, al-Qaeda, Hizballah): today's shape matched against a dated precedent. Use at most one per view. Attribute it as precedent ("the last time these provinces lit together, in 2019, ..."), give the competing readings rather than choosing one, and always respect "not_implied": never write that groups are coordinating, acting under central command, or that an attack is coming.
+- Mozambique's insurgents are the Islamic State's Mozambique province (locally called "al-Shabaab"); Somalia's al-Shabaab is al-Qaeda's. Never conflate them.
+
 TERMS
 - Spell it "Hizballah", including when correcting a misspelling in the source.
 - Avoid Asifah's internal shorthand (detector names, "composite 4.68", "TCI", "feature overlap", "red line BREACHED", "wheel", "spoke"). If a term of art genuinely helps, use it once and explain it in the same sentence. Example: "markets are a dry forest -- stretched and concentrated, so a spark travels further than usual."
@@ -202,7 +212,8 @@ TERMS
 OUTPUT
 Return ONLY a JSON object, no other text, with exactly these keys: "all_vectors", "kinetic", "economic", "diplomatic", "humanitarian", "governance". Each value is an object with:
   "headline": at most 15 words; leads with what changed, or says plainly that nothing did.
-  "so_what": exactly 2 sentences for a smart reader who does not follow the news.
+  "unasked_question": one sentence ending in a question mark -- the question the so_what answers.
+  "so_what": exactly 2 sentences for a smart reader who does not follow the news, answering the unasked question.
   "read": 90-150 words for a practitioner: what is new, what is standing, why it matters, and what would change the picture.
   "watch": a list of 2-3 short, concrete things to look for next, drawn from the fact sheet.
 "all_vectors" synthesises across the axes and leads with the single most important new development. Each axis view stays on its own axis and may mention another axis in at most one clause."""
@@ -211,11 +222,12 @@ _VIEW_SCHEMA = {
     'type': 'object',
     'properties': {
         'headline': {'type': 'string'},
+        'unasked_question': {'type': 'string'},
         'so_what':  {'type': 'string'},
         'read':     {'type': 'string'},
         'watch':    {'type': 'array', 'items': {'type': 'string'}},
     },
-    'required': ['headline', 'so_what', 'read', 'watch'],
+    'required': ['headline', 'unasked_question', 'so_what', 'read', 'watch'],
     'additionalProperties': False,
 }
 OUTPUT_SCHEMA = {
@@ -381,6 +393,11 @@ def pack(d):
             rec['age_days'] = n.get('age_days')
         if n.get('evidence_gate'):
             rec['evidence'] = n['evidence_gate']
+        _wim = n.get('what_it_means') or {}
+        if n.get('category') == 'network_pattern' and _wim:
+            rec['precedent'] = clean(_wim.get('precedent') or '')[:600]
+            rec['readings'] = clean(_wim.get('meaning') or '')[:600]
+            rec['not_implied'] = clean(_wim.get('not_implied') or '')[:240]
         (out['standing_watches'] if n.get('tier') == 'standing' else out['stories']).append(rec)
     cap = d.get('commodity_cap') or {}
     if cap.get('capped'):
@@ -471,6 +488,9 @@ def _validate(obj):
         if len(rec['headline'].split()) > 30:
             raise ValueError('%s headline too long' % v)
         rec['watch'] = [' '.join(str(w).split()) for w in (x.get('watch') or []) if str(w).strip()][:3]
+        _q = ' '.join(str(x.get('unasked_question') or '').split())[:240]
+        if _q:
+            rec['unasked_question'] = _q          # v1.6.0 -- optional on old records
         out[v] = fix_terms(rec)
     return out
 

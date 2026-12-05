@@ -1,5 +1,12 @@
 """
-Asifah Analytics -- Prediction Markets WATCHLIST  (v1.2.0, Dec 5 2026)
+Asifah Analytics -- Prediction Markets WATCHLIST  (v1.2.1, Dec 5 2026)
+
+v1.2.1 (Dec 5 2026, from the live /debug and /discover reads): the FAA cause and
+both NVIDIA questions have no open market left -- retired today. Added from
+/discover: the US-Iran "ceasefire continues through" ladder (opened 30 Nov),
+the Iranian-regime 2027 successor, and China blockades Taiwan (to 2028).
+nato_russia_clash's slug ends "-in-2025" but the event is live (Dec 31 at 13%);
+kept, checked.
 
 v1.2.0 (Dec 5 2026 review): THE YEAR-END CLIFF. 12 of the 55 questions resolve on
 31 Dec 2026 ("before 2027", "end of 2026"). Each now fades on 3 Jan and drops on
@@ -77,6 +84,13 @@ WATCHLIST = [
      'pages': ['gpi', 'military', 'region:me', 'iran'], 'countries': ['iran', 'us'],
      'note': 'Settles YES only after 14 straight days with no US air or missile strike hitting Iran '
              '(re-pointed Nov 21: the "ceasefire continues" contract ran out when the ceasefire broke).'},
+    # v1.2.1 (Dec 5 2026): the "continues through" ladder for the new US-Iran ceasefire (from /discover).
+    {'id': 'us_iran_ceasefire_holds', 'label': 'Does the US-Iran ceasefire hold?',
+     'source': 'polymarket', 'ref': 'us-iran-effective-ceasefire-continues-throughptptpt-20261130',
+     'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'kinetic',
+     'pages': ['gpi', 'military', 'region:me', 'iran'], 'countries': ['iran', 'us'],
+     'status_quo': True,
+     'note': 'A status-quo ladder: YES only means nothing happened. An early NO is the news.'},
     {'id': 'israel_iran_ceasefire', 'label': 'Does the Israel-Iran ceasefire hold?',
      'source': 'polymarket', 'ref': 'israel-x-iran-ceasefire-continues-throughptptpt-20260716224448963',
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'kinetic',
@@ -90,6 +104,11 @@ WATCHLIST = [
     {'id': 'iran_regime_fall', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
       'label': 'Iranian regime falls before 2027?',
      'source': 'polymarket', 'ref': 'will-the-iranian-regime-fall-by-the-end-of-2026',
+     'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'governance',
+     'pages': ['region:me', 'iran'], 'countries': ['iran']},
+    # v1.2.1: the 2027 successor (from /discover); runs beside the 2026 contract until it retires.
+    {'id': 'iran_regime_fall_2027', 'label': 'Iranian regime falls before 2028?',
+     'source': 'polymarket', 'ref': 'will-the-iranian-regime-fall-by-the-end-of-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'governance',
      'pages': ['region:me', 'iran'], 'countries': ['iran']},
     {'id': 'us_iran_deal', 'label': 'US-Iran final nuclear deal?',
@@ -216,6 +235,11 @@ WATCHLIST = [
      'source': 'polymarket', 'ref': 'china-x-taiwan-military-clash-before-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['gpi', 'military', 'region:asia', 'china', 'taiwan'], 'countries': ['china', 'taiwan']},
+    # v1.2.1: a blockade is the likelier coercive step than an invasion, and runs to 2028 (from /discover).
+    {'id': 'china_blockade_taiwan', 'label': 'China blockades Taiwan?',
+     'source': 'polymarket', 'ref': 'will-china-blockade-taiwan-by-in-2026',
+     'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'kinetic',
+     'pages': ['gpi', 'military', 'region:asia', 'china', 'taiwan'], 'countries': ['china', 'taiwan']},
     {'id': 'china_invades_taiwan', 'label': 'China invades Taiwan by end of 2027?',
      'source': 'polymarket', 'ref': 'will-china-invade-taiwan-by-december-31-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
@@ -327,17 +351,19 @@ WATCHLIST = [
     {'id': 'faa_cause', 'label': 'What do officials say caused the FAA ground stop?',
      'source': 'polymarket', 'ref': 'what-technical-failure-caused-the-faas-nationwide-ground-stop',
      'selector': 'field', 'yes_means': 'neutral', 'axis': 'governance',
-     'pages': ['market-watch', 'cyber'], 'countries': [], 'fades_after': '2026-11-30', 'retire_after': '2026-12-08',
+     'pages': ['market-watch', 'cyber'], 'countries': [], 'fades_after': '2026-11-30', 'retire_after': '2026-12-05',   # v1.2.1: no open market left
      'osint': 'none',
      'note': 'Not a single race: several causes can settle YES. Shows the likeliest.'},
 
     # ── NVIDIA after Huang (Nov 21 2026) ───────────────────────────────
-    {'id': 'nvidia_huang_return', 'label': 'Jensen Huang returns to a formal role at NVIDIA?',
+    {'id': 'nvidia_huang_return', 'retire_after': '2026-12-05',   # v1.2.1: no open market left
+     'label': 'Jensen Huang returns to a formal role at NVIDIA?',
      'source': 'polymarket', 'ref': 'jensen-huang-rejoins-nvidia-byptptpt',
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'economic',
      'pages': ['market-watch'], 'countries': [],
      'note': 'NVIDIA announced his resignation as CEO and director on Nov 12 2026. Honorary or informal roles do not count.'},
-    {'id': 'nvidia_next_ceo', 'label': 'Who is named NVIDIA\'s next CEO?',
+    {'id': 'nvidia_next_ceo', 'retire_after': '2026-12-05',   # v1.2.1: no open market left
+     'label': 'Who is named NVIDIA\'s next CEO?',
      'source': 'polymarket', 'ref': 'next-ceo-of-nvidia',
      'selector': 'field', 'yes_means': 'neutral', 'axis': 'economic',
      'pages': ['market-watch'], 'countries': [],
