@@ -1791,6 +1791,62 @@ def _score_berri_succession(scan_data):
     }
 
 
+# ── v1.6.0 (Dec 5 2026): RHETORIC SHIFT WATCH ────────────────────────────
+# Reports CHANGES in how Hizballah's leadership frames the fight. Never scored:
+# rhetoric is the leading edge, not the event. "new" = first seen < 72h ago.
+_SHIFT_META = {
+    'existential': (
+        'Existential framing',
+        'The fight is being described as a battle for Hizballah\'s survival, not a political dispute. '
+        'Existential language raises the price the base is asked to accept, and it usually comes before '
+        'mobilisation rather than after it.'),
+    'framework_as_surrender': (
+        'Framework cast as surrender',
+        'The state\'s framework is described as stripping Lebanon of its strength under Israeli and US '
+        'dictate. That recasts the government as the foreign agent, which is the justification for '
+        'street pressure on it.'),
+    'amal_alliance_claim': (
+        'Public claim on Amal',
+        'Hizballah is publicly binding itself to Amal. A public claim on an ally usually means the alliance '
+        'is under strain; Berri\'s answer, or his silence, is the tell.'),
+    'us_blamed_for_rift': (
+        'US blamed for the rift',
+        'Hizballah blames Washington for setting the army and Amal against it. This can cut toward '
+        'de-escalation: it lets Hizballah step back from the army without losing face, by naming an '
+        'outside culprit.'),
+}
+
+
+def _score_rhetoric_shift(scan_data):
+    layers = scan_data.get('internal_layers') or {}
+    now = datetime.now(timezone.utc)
+    shifts = []
+    for key, (label, why) in _SHIFT_META.items():
+        L = layers.get('shift_' + key) or {}
+        n = int(L.get('outlets', 0) or 0)
+        if n < 1:
+            continue
+        first = L.get('first_seen')
+        new = False
+        if first:
+            try:
+                fs = datetime.fromisoformat(str(first).replace('Z', '+00:00'))
+                new = (now - fs).total_seconds() < 72 * 3600
+            except Exception:
+                pass
+        shifts.append({'id': key, 'label': label, 'why': why, 'outlets': n,
+                       'firm': n >= 2, 'new': new, 'first_seen': first,
+                       'examples': (L.get('examples') or [])[:2]})
+    shifts.sort(key=lambda x: (not x['new'], -x['outlets']))
+    headline = ('No change in Hizballah\'s framing this cycle.' if not shifts else
+                '%d framing shift(s) in Hizballah\'s rhetoric%s.' % (
+                    len(shifts), (', %d new in the last 72 hours' % sum(1 for x in shifts if x['new']))
+                    if any(x['new'] for x in shifts) else ''))
+    return {'shifts': shifts, 'headline': headline,
+            'note': ('Rhetoric is the leading edge, not the event. Never scored. One outlet is shown but held '
+                     'as thin; "new" means first seen in the last 72 hours.')}
+
+
 def _score_framework_implementation(scan_data):
     """Lebanon Trilateral Framework IMPLEMENTATION read (Slice 2).
 
@@ -2004,6 +2060,7 @@ def interpret_signals(scan_data):
         two_front      = _score_two_front_test(scan_data)
         internal_scn   = _score_internal_scenario(scan_data, berri_internal)
         berri_succ     = _score_berri_succession(scan_data)
+        rhet_shift     = _score_rhetoric_shift(scan_data)
         if isinstance(so_what, dict):
             so_what['internal_scenario'] = internal_scn['band']
             so_what['internal_scenario_color'] = internal_scn['color']
@@ -2021,6 +2078,10 @@ def interpret_signals(scan_data):
                                'cabinet); still rejects the framework. Watch whether the internal break carries '
                                'over to disarmament, or Iran mends it.'))
             _wl.insert(0, 'Next step on the civil-peace ladder: ' + internal_scn['next_step_indicator'])
+            _new_firm = [x for x in rhet_shift['shifts'] if x['new'] and x['firm']]
+            if _new_firm:
+                _ki.insert(0, 'RHETORIC SHIFT -- NEW: ' + '; '.join(
+                    '%s (%d outlets): %s' % (x['label'], x['outlets'], x['why']) for x in _new_firm[:2]))
             if berri_succ['state'] in ('health_watch', 'unconfirmed_report', 'reported'):
                 _ki.insert(0, 'BERRI SUCCESSION WATCH -- %s: %s' % (berri_succ['state'].replace('_', ' ').upper(),
                                                                     berri_succ['reading']))
@@ -2054,7 +2115,8 @@ def interpret_signals(scan_data):
             'two_front_test':      two_front,
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
-            'interpreter_version': '1.5.1',
+            'rhetoric_shift':      rhet_shift,
+            'interpreter_version': '1.6.0',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 
@@ -2223,6 +2285,20 @@ def build_top_signals(scan_data):
             'short_text': '🇱🇧 LEBANON: Civil peace -- %s' % isc['band'],
             'long_text':  ('%s %s Next step: %s' % (isc.get('detail', ''), isc.get('shia_modifier', ''),
                                                     isc.get('next_step_indicator', '')))[:480],
+        })
+
+    # ── v1.6.0: Rhetoric shift -> BLUF (new AND firm only) ──
+    rs = interp.get('rhetoric_shift') or {}
+    for x in [y for y in (rs.get('shifts') or []) if y.get('new') and y.get('firm')][:1]:
+        signals.append({
+            'priority':   10,
+            'category':   'rhetoric_shift',
+            'theatre':    'lebanon',
+            'level':      3,
+            'icon':       '🗣️',
+            'color':      '#a855f7',
+            'short_text': '🇱🇧 LEBANON: Rhetoric shift -- %s' % x['label'],
+            'long_text':  ('%s (%d outlets, first seen in the last 72h). %s' % (x['label'], x['outlets'], x['why']))[:480],
         })
 
     # ── v1.5.0: Berri Succession Watch -> BLUF / GPI (only when it moves) ──

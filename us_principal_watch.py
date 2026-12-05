@@ -1,6 +1,9 @@
 """
 us_principal_watch.py -- Asifah Analytics, ME backend
 v1.0.0  (Dec 5 2026)
+v1.0.4  (Dec 5 2026) -- a US STATE's secretary of state ("she's not stepping
+        away", Frederick News-Post) filed as Rubio; "Navy chief he fired"
+        (pronoun agent) counted as a Hegseth exit.
 v1.0.3  (Dec 5 2026) -- second live run: "Westhampton Beach trustee Rob Rubio
         steps down" filed as the Secretary (bare surname); "Naval officer fired
         BY Hegseth" counted as a Hegseth exit (passive agent); "calling for"
@@ -70,7 +73,7 @@ try:
 except ImportError:
     FEEDPARSER_AVAILABLE = False
 
-VERSION = '1.0.3'
+VERSION = '1.0.4'
 UPSTASH_REDIS_URL = os.environ.get('UPSTASH_REDIS_URL') or os.environ.get('UPSTASH_REDIS_REST_URL')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('UPSTASH_REDIS_REST_TOKEN')
 CACHE_KEY = 'us:principal_watch:latest'
@@ -83,7 +86,8 @@ INITIAL_DELAY = 240
 ROLES_AS_OF = '2026-12-05'
 ROLES = [
     {'id': 'secstate', 'label': 'Secretary of State',
-     'match': ['secretary of state', 'marco rubio', 'secretary rubio', 'sec. rubio', 'rubio as secretary'],
+     'match': ['marco rubio', 'secretary rubio', 'sec. rubio', 'rubio as secretary', 'u.s. secretary of state',
+               'us secretary of state', "america's top diplomat", 'top us diplomat', 'top u.s. diplomat'],
      'why': 'Owns the diplomatic track with Iran and the Lebanon framework.'},
     {'id': 'secdef', 'label': 'Secretary of Defense / War',
      'match': ['secretary of defense', 'secretary of war', 'defense secretary', 'war secretary',
@@ -243,6 +247,8 @@ LOW_QUALITY_SOURCES = ('newsbreak', 'facebook', 'instagram', 'tiktok', 'reddit',
 def _agent_of_firing(t, terms):
     """True when the principal is the one DOING the firing ("Hegseth fired her",
     "officer fired by Hegseth")."""
+    if re.search(r'\b(?:he|she|who)\s+%s\b' % AGENT_VERBS, t):
+        return True
     for m in terms:
         if re.search(r'%s\s+by\s+(?:defense secretary |secretary |pete |marco )?%s' % (AGENT_VERBS, re.escape(m.strip())), t):
             return True

@@ -952,6 +952,36 @@ INTERNAL_LAYERS = {
 }
 
 
+# ── v2.3.0 (Dec 5 2026): RHETORIC SHIFT WATCH ───────────────────────────────
+# Catches CHANGES in how Hizballah's leadership frames the fight -- the kind of
+# shift that tends to come before action (5 Dec 2026: Qassem moved from
+# political to existential framing). Never scored. Each framing records when it
+# was FIRST seen (Redis, 30 days), so the page can say "new" vs "standing".
+SHIFT_ANCHOR = ['qassem', 'qasim', 'hezbollah', 'hizballah', 'قاسم', 'حزب الله', 'חזבאללה', 'קאסם']
+RHETORIC_SHIFTS = {
+    'existential': [
+        'defend our existence', 'battle for our existence', 'existential battle', 'existential threat',
+        'fight for survival', 'battle for survival',
+        'الدفاع عن وجودنا', 'معركة وجود', 'معركة وجودية', 'أزمته الوجودية', 'معركة للدفاع عن وجود',
+        'להגנה על קיומו', 'מאבק על קיומו', 'מלחמה על קיומו',
+    ],
+    'framework_as_surrender': [
+        'stripped lebanon of its strength', 'israeli dictate', 'subject to israeli', 'surrender agreement',
+        'جرّد لبنان', 'جرد لبنان', 'الإملاءات الإسرائيلية', 'اتفاق الإذعان', 'استسلام',
+    ],
+    'amal_alliance_claim': [
+        'alliance between hezbollah and the amal', 'hezbollah and amal are one', 'strategic alliance with amal',
+        'تحالف استراتيجي مصيري', 'تحالف استراتيجي بين حزب الله وحركة أمل', 'حزب الله وحركة أمل واحد',
+        'التحالف الاستراتيجي بين الحزب وحركة أمل',
+    ],
+    'us_blamed_for_rift': [
+        'sedition between the army', 'wedge between hezbollah and amal', 'drive a wedge',
+        'الفتنة بين الجيش', 'إيجاد شرخ', 'شرخ بين', 'إشعال الفتنة',
+    ],
+}
+SHIFT_SEEN_KEY = 'rhetoric_shift:lebanon:first_seen'
+
+
 # v2.2.1 (Dec 5 2026): the ARMED layer needs anchors. First live run counted a
 # Hebrew Telegram post about Daraa (southern Syria) and an IDF probe into a Golan
 # cell as "armed Hizballah vs the Lebanese state" -- the bare Hebrew for "live
@@ -2374,7 +2404,7 @@ def _build_empty_result():
         'alerts': [],
         'awaiting_scan': True,
         'message': 'No data yet — scan in progress',
-        'version': '2.2.1',
+        'version': '2.3.0',
     }
 
 
@@ -2847,7 +2877,8 @@ def run_rhetoric_scan(days=3):
     _vec_src = {vk: {} for vk in ('ground_ops', 'rockets', 'ceasefire',
                                   'crossborder', 'internal_fracture')}
     _actor_src = {aid: {} for aid in actor_results}
-    internal_layers = {k: {'outlets': set(), 'examples': []} for k in list(INTERNAL_LAYERS) + list(BERRI_WATCH)}
+    internal_layers = {k: {'outlets': set(), 'examples': []}
+                       for k in list(INTERNAL_LAYERS) + list(BERRI_WATCH) + ['shift_' + x for x in RHETORIC_SHIFTS]}
 
     for article in articles:
         # v1.2.0 (Slice 1b): escalation-blind framework pool -- runs BEFORE actor
@@ -2857,13 +2888,19 @@ def run_rhetoric_scan(days=3):
         # Collection-only -- no vector/escalation scoring impact.
         _fw_text = (f"{article.get('title') or ''} {article.get('description') or ''} "
                     f"{article.get('content') or ''}").lower()
+        # v2.3.0: undo Telegram filter-dodging ("حـ.ـزب الله", "المقـ.ـاومة"):
+        # drop tatweel and dots sitting inside Arabic words before matching.
+        _fw_text = re.sub(r'(?<=[\u0600-\u06FF])\.(?=[\u0600-\u06FF])', '', _fw_text.replace('\u0640', ''))
         _src_name = (article.get('source') or 'Unknown')
         if isinstance(_src_name, dict):
             _src_name = _src_name.get('name') or 'Unknown'
         _src_key = str(_src_name).strip().lower()
         _berri_on = (any(_a in _fw_text for _a in BERRI_ANCHORS)
                      and not any(_ff in _fw_text for _ff in BERRI_FALSE_FRIENDS))
-        for _layer, _kws in list(INTERNAL_LAYERS.items()) + (list(BERRI_WATCH.items()) if _berri_on else []):
+        _shift_on = any(_a in _fw_text for _a in SHIFT_ANCHOR)
+        for _layer, _kws in (list(INTERNAL_LAYERS.items())
+                             + (list(BERRI_WATCH.items()) if _berri_on else [])
+                             + ([('shift_' + _k, _v) for _k, _v in RHETORIC_SHIFTS.items()] if _shift_on else [])):
             if any(_k in _fw_text for _k in _kws):
                 if _layer == 'armed_hezbollah_vs_state' and not _armed_anchor_ok(_fw_text):
                     continue
@@ -3033,6 +3070,23 @@ def run_rhetoric_scan(days=3):
             'non_telegram': len([o for o in v['outlets'] if not o.startswith('telegram')])}
         for k, v in internal_layers.items()
     }
+    # v2.3.0: first-seen dates for rhetoric shifts (2 Redis commands per scan)
+    try:
+        _seen = _redis_get(SHIFT_SEEN_KEY) or {}
+        _now_iso = datetime.now(timezone.utc).isoformat()
+        _changed = False
+        for _k in RHETORIC_SHIFTS:
+            if internal_layers_out.get('shift_' + _k, {}).get('outlets', 0) >= 1 and _k not in _seen:
+                _seen[_k] = _now_iso
+                _changed = True
+        for _k in RHETORIC_SHIFTS:
+            if 'shift_' + _k in internal_layers_out:
+                internal_layers_out['shift_' + _k]['first_seen'] = _seen.get(_k)
+        if _changed:
+            _redis_set(SHIFT_SEEN_KEY, _seen, ttl=30 * 24 * 3600)
+    except Exception as _e:
+        print(f"[Lebanon Rhetoric] shift first-seen error (non-fatal): {_e}")
+
     for actor_id, ar in actor_results.items():
         # Silence detection (static baseline, Redis-backed in future scans)
         baseline = LEBANON_ACTORS[actor_id].get('baseline_statements_per_week', 3)
@@ -3166,7 +3220,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.2.1',
+        'version': '2.3.0',
     }
 
     # ── Save to Redis cache ──
