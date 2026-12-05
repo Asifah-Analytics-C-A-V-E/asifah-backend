@@ -1,6 +1,16 @@
 """
 us_principal_watch.py -- Asifah Analytics, ME backend
 v1.0.0  (Dec 5 2026)
+v1.0.2  (Dec 5 2026) -- first live run called three wrong "confirmed"s:
+        * "Top Rubio aide resigns" filed as the SECRETARY leaving -> aide guard
+          routes staff stories to the staff role;
+        * "Hegseth fired her from the Navy" filed as Hegseth fired -> agent
+          guard (principal as the one doing the firing is not a departure);
+        * "Trump gives Hegseth vote of confidence" counted as a firing ->
+          denial bucket (report + on-record denial = speculation, flagged);
+        * "Congressmen call for Witkoff to be removed" -> pressure, not exit;
+        * a prison-sentence story about a FORMER NSA -> historical, skipped;
+        * Waltz UN -> press secretary is now a MOVE with to_role, not an exit.
 
 WHY THIS EXISTS
 ---------------
@@ -41,6 +51,7 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 
 import os
 import json
+import re
 import threading
 import time
 from datetime import datetime, timezone
@@ -54,7 +65,7 @@ try:
 except ImportError:
     FEEDPARSER_AVAILABLE = False
 
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 UPSTASH_REDIS_URL = os.environ.get('UPSTASH_REDIS_URL') or os.environ.get('UPSTASH_REDIS_REST_URL')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('UPSTASH_REDIS_REST_TOKEN')
 CACHE_KEY = 'us:principal_watch:latest'
@@ -198,36 +209,105 @@ def _fetch():
     return out
 
 
+# ── v1.0.2 classifier guards ─────────────────────────────────────────────
+AIDE_WORDS = [' aide', ' aides', "'s chief of staff", ' deputy ', ' top adviser', ' top advisor',
+              ' adviser to', ' advisor to', ' senior official', ' staffer']
+# Principal -> the staff role a story about their aide belongs to.
+STAFF_ROLE_FOR = {'secstate': 'state_seventh_floor'}
+AGENT_VERBS = r'(?:fired|fires|ousted|ousts|removed|removes|dismissed|dismisses|sacked|sacks|replaced|replaces|purged|purges)'
+AGENT_STOP = r'(?:by|as|amid|after|over|in|on|following|from|for|at|and|or|today|yesterday)'
+DENIAL = ['vote of confidence', 'denies', 'denied', 'dismisses report', 'rebuk', 'not going anywhere',
+          'full confidence', 'fake news', 'no plans to', 'is not leaving', 'isn\'t leaving', 'stands by']
+PRESSURE = ['call for', 'calls for', 'called for', 'urge', 'urges', 'demand', 'demands', 'petition',
+            'should resign', 'should be fired', 'must go']
+HISTORICAL = ['former ', 'prison', 'sentence', 'sentenced', 'memoir', 'last year', 'first term',
+              'years ago', 'in 2025', 'in 2024', 'anniversary', 'ex-']
+NEW_TITLES = [('white house press secretary', 'White House press secretary'),
+              ('press secretary', 'White House press secretary'),
+              ('chief of staff', 'chief of staff'), ('national security adviser', 'National Security Adviser'),
+              ('secretary of state', 'Secretary of State'), ('spokesperson', 'spokesperson')]
+WAVE = ['latest senior official', 'latest official to', 'exodus', 'string of departures', 'wave of departures',
+        'latest to leave', 'latest departure']
+
+
+def _agent_of_firing(t, terms):
+    """True when the principal is the one DOING the firing ("Hegseth fired her")."""
+    for m in terms:
+        if re.search(r'\b%s\s+%s\s+(?!%s\b)[a-z0-9]' % (re.escape(m.strip()), AGENT_VERBS, AGENT_STOP), t):
+            return True
+    return False
+
+
+def _to_role(t, own_terms):
+    for k, label in NEW_TITLES:
+        if k in t and not any(k in o or o in k for o in own_terms):
+            return label
+    return None
+
+
 def classify(articles):
     """Pure function (testable): group articles into role -> state."""
     roles = {}
+    role_by_id = {r['id']: r for r in ROLES}
     for a in articles:
         t = ' %s %s ' % ((a.get('title') or '').lower(), (a.get('summary') or '').lower())
         kind = ('departure' if any(w in t for w in DEPARTURE)
                 else 'appointment' if any(w in t for w in APPOINTMENT) else None)
         if not kind:
             continue
-        spec = any(w in t for w in SPECULATION)
+        if any(w in t for w in HISTORICAL):
+            continue
+        denial = any(w in t for w in DENIAL)
+        pressure = any(w in t for w in PRESSURE)
+        spec = denial or pressure or any(w in t for w in SPECULATION)
         for role in ROLES:
-            if any(m in t for m in role['match']):
-                R = roles.setdefault(role['id'], {'role': role['label'], 'why': role['why'],
-                                                  'firm_outlets': set(), 'spec_outlets': set(),
-                                                  'kinds': set(), 'examples': []})
-                (R['spec_outlets'] if spec else R['firm_outlets']).add(a.get('source', '?').lower())
-                R['kinds'].add(kind)
-                if len(R['examples']) < 3:
-                    R['examples'].append({'title': a.get('title', '')[:160], 'source': a.get('source', ''),
-                                          'url': a.get('url', ''), 'speculative': spec})
-                break
+            if not any(m in t for m in role['match']):
+                continue
+            if _agent_of_firing(t, role['match']):
+                break                       # the principal fired someone else
+            target = role
+            if any(w in t for w in AIDE_WORDS) and role['id'] in STAFF_ROLE_FOR:
+                target = role_by_id[STAFF_ROLE_FOR[role['id']]]
+            elif any(w in t for w in AIDE_WORDS) and role['id'] != 'state_seventh_floor':
+                break                       # an aide's exit, not the principal's
+            k = kind
+            to_role = _to_role(t, target['match'])
+            if kind == 'appointment' and to_role:
+                k = 'move'
+            R = roles.setdefault(target['id'], {'role': target['label'], 'why': target['why'],
+                                                'firm_outlets': set(), 'spec_outlets': set(),
+                                                'kinds': set(), 'examples': [], 'denied': False,
+                                                'pressure': False, 'to_role': None, 'wave': False})
+            (R['spec_outlets'] if spec else R['firm_outlets']).add(a.get('source', '?').lower())
+            R['kinds'].add(k)
+            R['denied'] = R['denied'] or denial
+            R['pressure'] = R['pressure'] or pressure
+            R['wave'] = R['wave'] or any(w in t for w in WAVE)
+            if k == 'move' and to_role:
+                R['to_role'] = to_role
+            if len(R['examples']) < 3:
+                R['examples'].append({'title': a.get('title', '')[:160], 'source': a.get('source', ''),
+                                      'url': a.get('url', ''), 'speculative': spec,
+                                      'denial': denial, 'pressure': pressure})
+            break
     changes = []
     for rid, R in roles.items():
         firm = len(R['firm_outlets'])
         on_record = any(o.startswith(ON_RECORD_SOURCES) for o in R['firm_outlets'])
         state = ('confirmed' if (firm >= 2 or on_record) else 'reported' if firm == 1 else 'speculation')
-        changes.append({'role_id': rid, 'role': R['role'], 'state': state,
-                        'kind': 'departure' if 'departure' in R['kinds'] else 'appointment',
-                        'outlets': firm + len(R['spec_outlets']), 'why_it_matters': R['why'],
-                        'examples': R['examples']})
+        kind = ('move' if 'move' in R['kinds'] else 'departure' if 'departure' in R['kinds'] else 'appointment')
+        c = {'role_id': rid, 'role': R['role'], 'state': state, 'kind': kind,
+             'outlets': firm + len(R['spec_outlets']), 'firm_outlets': firm,
+             'why_it_matters': R['why'], 'examples': R['examples']}
+        if R['to_role']:
+            c['to_role'] = R['to_role']
+        if R['denied'] and state != 'confirmed':
+            c['qualifier'] = 'reported, then denied on the record'
+        elif R['pressure'] and state != 'confirmed':
+            c['qualifier'] = 'public pressure to remove, no exit reported'
+        if R['wave']:
+            c['wave'] = True
+        changes.append(c)
     order = {'confirmed': 0, 'reported': 1, 'speculation': 2}
     changes.sort(key=lambda c: (order[c['state']], -c['outlets']))
     return changes
@@ -250,7 +330,8 @@ def build(force=False):
         firm = [c for c in changes if c['state'] in ('confirmed', 'reported')]
         if firm:
             headline = '%d reported change(s) at the top: %s' % (
-                len(firm), '; '.join('%s (%s, %s)' % (c['role'], c['kind'], c['state']) for c in firm[:4]))
+                len(firm), '; '.join('%s (%s%s, %s)' % (c['role'], c['kind'],
+                    (' to ' + c['to_role']) if c.get('to_role') else '', c['state']) for c in firm[:4]))
         elif changes:
             headline = 'No confirmed changes; speculation about: %s' % ', '.join(c['role'] for c in changes[:4])
         else:

@@ -145,6 +145,8 @@ RHETORIC_CACHE_KEY    = 'rhetoric:lebanon:latest'
 RHETORIC_HISTORY_KEY  = 'rhetoric:lebanon:history'       # lpush rolling list (120 entries)
 RHETORIC_LEGACY_HISTORY_KEY = 'rhetoric:lebanon:history:intraday'  # old key, kept for compat
 BASELINE_KEY          = 'rhetoric_baseline:lebanon'
+BASELINE_SCHEMA       = 'share-v2.1.1'   # v2.1.1: share-based baselines
+SILENCE_MIN_CORPUS    = 60               # under this, feeds are thin: unread, not quiet
 CROSSTHEATER_KEY      = 'rhetoric:crosstheater:fingerprints'  # shared with Yemen/Iraq/Syria
 
 # ════════════════════════════════════════════════════════════════════
@@ -1137,23 +1139,34 @@ def _compute_delta():
 # ACTOR BASELINE TRACKING
 # ========================================
 
-def _update_actor_baselines(actor_results):
+def _update_actor_baselines(actor_results, corpus_n=0):
     """
-    Exponential moving average of statement_count and max_level per actor.
-    Stored in Redis as rhetoric_baseline:lebanon. 30-day TTL.
+    Exponential moving average of statement SHARE (statements / classified
+    articles) and max_level per actor. Stored in Redis as
+    rhetoric_baseline:lebanon. 30-day TTL.
+
+    v2.1.1: baselines are SHARE-based, not raw counts. Raw counts made a
+    smaller corpus (3-day window, hard recency drop) read as "Hizballah went
+    quiet" in the loudest week of the year. Old raw-count baselines carry no
+    schema tag and are discarded, so the detector re-learns for 5 scans.
     """
     try:
         existing = _redis_get(BASELINE_KEY) or {}
-        updated = {}
+        if existing.get('_schema') != BASELINE_SCHEMA:
+            existing = {}
+        updated = {'_schema': BASELINE_SCHEMA}
         alpha = 0.2
+        denom = max(corpus_n, 1)
 
         for actor_id, ar in actor_results.items():
             current_statements = ar.get('statement_count', 0)
+            current_share = current_statements / denom
             current_level = ar.get('max_escalation_level', 0)
             prev = existing.get(actor_id, {})
 
             if not prev:
                 updated[actor_id] = {
+                    'avg_share': round(current_share, 4),
                     'avg_statements': current_statements,
                     'avg_level': current_level,
                     'scans': 1,
@@ -1161,6 +1174,9 @@ def _update_actor_baselines(actor_results):
             else:
                 scans = prev.get('scans', 1)
                 updated[actor_id] = {
+                    'avg_share': round(
+                        alpha * current_share + (1 - alpha) * prev.get('avg_share', current_share), 4
+                    ),
                     'avg_statements': round(
                         alpha * current_statements + (1 - alpha) * prev.get('avg_statements', current_statements), 2
                     ),
@@ -1171,42 +1187,69 @@ def _update_actor_baselines(actor_results):
                 }
 
         _redis_set(BASELINE_KEY, updated, ttl=30 * 24 * 3600)
-        print(f"[Lebanon Rhetoric] ✅ Actor baselines updated")
+        print(f"[Lebanon Rhetoric] ✅ Actor baselines updated (share-based, corpus {corpus_n})")
         return updated
     except Exception as e:
         print(f"[Lebanon Rhetoric] Baseline update error: {e}")
         return {}
 
 
-def _detect_silence_anomalies(actor_results, baselines):
+def _detect_silence_anomalies(actor_results, baselines, corpus_n=0):
     """
-    Flag actors whose current statement count is significantly below baseline.
-    Needs at least 5 scans of history before flagging.
+    Flag actors whose SHARE of the corpus has fallen well below baseline.
+
+    v2.1.1 guards (each one a false alarm seen live on 5 Dec 2026):
+      - share-based, so a smaller corpus is not "silence";
+      - corpus floor: under SILENCE_MIN_CORPUS classified articles the feeds
+        are thin, and thin feeds are unread, not quiet;
+      - an actor with a fresh (<48h) article at L1+ is talking, not silent;
+      - needs 5 share-based scans of history before flagging.
     """
     anomalies = []
     try:
+        if corpus_n < SILENCE_MIN_CORPUS:
+            return anomalies
+        now = datetime.now(timezone.utc)
         for actor_id, ar in actor_results.items():
-            baseline = baselines.get(actor_id, {})
-            avg_statements = baseline.get('avg_statements', 0)
+            baseline = baselines.get(actor_id, {}) if isinstance(baselines, dict) else {}
+            avg_share = baseline.get('avg_share', 0)
             scans = baseline.get('scans', 0)
 
-            if scans < 5 or avg_statements < 3:
+            if scans < 5 or avg_share <= 0:
+                continue
+            expected = avg_share * corpus_n
+            if expected < 3:
+                continue
+
+            # Talking right now? Then not silent, whatever the ratio says.
+            fresh_loud = False
+            for a in ar.get('top_articles', []) or []:
+                try:
+                    pub = datetime.fromisoformat(str(a.get('published', '')).replace('Z', '+00:00'))
+                    if pub.tzinfo is None:
+                        pub = pub.replace(tzinfo=timezone.utc)
+                    if (now - pub).total_seconds() < 48 * 3600 and (a.get('escalation_level') or 0) >= 1:
+                        fresh_loud = True
+                        break
+                except Exception:
+                    continue
+            if fresh_loud:
                 continue
 
             actual = ar.get('statement_count', 0)
-            if actual < avg_statements * 0.30:
-                pct_below = round((1 - actual / avg_statements) * 100)
+            if actual < expected * 0.30:
+                pct_below = round((1 - actual / expected) * 100)
                 actor_info = LEBANON_ACTORS.get(actor_id, {})
                 anomalies.append({
                     'actor_id': actor_id,
                     'actor_name': actor_info.get('name', actor_id),
                     'actor_flag': actor_info.get('flag', ''),
-                    'expected_statements': round(avg_statements),
+                    'expected_statements': round(expected),
                     'actual_statements': actual,
-                    'deviation': f'{pct_below}% below baseline',
+                    'deviation': f'{pct_below}% below baseline share',
                     'signal': 'Unusual quiet — possible operational security or patron direction',
                 })
-                print(f"[Lebanon Rhetoric] 🔇 Silence anomaly: {actor_id} ({actual} vs avg {avg_statements:.1f})")
+                print(f"[Lebanon Rhetoric] 🔇 Silence anomaly: {actor_id} ({actual} vs expected {expected:.1f})")
     except Exception as e:
         print(f"[Lebanon Rhetoric] Silence detection error: {e}")
     return anomalies
@@ -2264,7 +2307,7 @@ def _build_empty_result():
         'alerts': [],
         'awaiting_scan': True,
         'message': 'No data yet — scan in progress',
-        'version': '2.0.0',
+        'version': '2.1.1',
     }
 
 
@@ -3050,7 +3093,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.1.0',
+        'version': '2.1.1',
     }
 
     # ── Save to Redis cache ──
@@ -3101,8 +3144,9 @@ def run_rhetoric_scan(days=3):
     _save_daily_snapshot(result)
 
     # ── Actor baselines + silence anomalies ──
-    baselines = _update_actor_baselines(actor_results)
-    result['silence_anomalies'] = _detect_silence_anomalies(actor_results, baselines)
+    _corpus_n = result.get('articles_classified') or 0
+    baselines = _update_actor_baselines(actor_results, _corpus_n)
+    result['silence_anomalies'] = _detect_silence_anomalies(actor_results, baselines, _corpus_n)
 
     # ── TEMPO EMITTER — Hezbollah actor slice ──
     # Hezbollah CLAIMS its operations, so it is a mode='actor' target: silence
