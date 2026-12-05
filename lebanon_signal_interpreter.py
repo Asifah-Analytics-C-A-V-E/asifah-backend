@@ -2062,6 +2062,16 @@ def interpret_signals(scan_data):
         berri_succ     = _score_berri_succession(scan_data)
         rhet_shift     = _score_rhetoric_shift(scan_data)
         if isinstance(so_what, dict):
+            # v1.6.1: the headline scenario was written for the EXTERNAL front only,
+            # so it read "MONITORING -- Below Escalation Threshold" above a page saying
+            # civil peace = State paralysis. When the internal track is the driver and
+            # the external read is only monitoring, the headline says so.
+            if (internal_scn['band'] in ('State paralysis', 'Armed confrontation')
+                    and str(so_what.get('scenario', '')).upper().startswith('MONITORING')):
+                so_what['external_scenario'] = so_what.get('scenario')
+                so_what['scenario'] = ('INTERNAL CRISIS -- %s (Blue Line quiet)' % internal_scn['band'])
+                so_what['scenario_color'] = internal_scn['color']
+                so_what['scenario_icon'] = '\U0001f3db\ufe0f'
             so_what['internal_scenario'] = internal_scn['band']
             so_what['internal_scenario_color'] = internal_scn['color']
             so_what['two_front_state'] = two_front['state']
@@ -2116,7 +2126,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.6.0',
+            'interpreter_version': '1.6.1',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 

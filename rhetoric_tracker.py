@@ -962,7 +962,7 @@ RHETORIC_SHIFTS = {
     'existential': [
         'defend our existence', 'battle for our existence', 'existential battle', 'existential threat',
         'fight for survival', 'battle for survival',
-        'الدفاع عن وجودنا', 'معركة وجود', 'معركة وجودية', 'أزمته الوجودية', 'معركة للدفاع عن وجود',
+        'الدفاع عن وجودنا', 'للدفاع عن وجودنا', 'عن وجودنا', 'معركة وجود', 'معركة وجودية', 'أزمته الوجودية', 'معركة للدفاع عن وجود',
         'להגנה על קיומו', 'מאבק על קיומו', 'מלחמה על קיומו',
     ],
     'framework_as_surrender': [
@@ -2404,7 +2404,7 @@ def _build_empty_result():
         'alerts': [],
         'awaiting_scan': True,
         'message': 'No data yet — scan in progress',
-        'version': '2.3.0',
+        'version': '2.3.1',
     }
 
 
@@ -3220,7 +3220,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.3.0',
+        'version': '2.3.1',
     }
 
     # ── Save to Redis cache ──
