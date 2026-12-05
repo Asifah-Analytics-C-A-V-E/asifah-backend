@@ -54,7 +54,7 @@ try:
 except ImportError:
     FEEDPARSER_AVAILABLE = False
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 UPSTASH_REDIS_URL = os.environ.get('UPSTASH_REDIS_URL') or os.environ.get('UPSTASH_REDIS_REST_URL')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('UPSTASH_REDIS_REST_TOKEN')
 CACHE_KEY = 'us:principal_watch:latest'
@@ -121,6 +121,16 @@ QUERIES = [
     '"special envoy" resigns OR replaced OR named Witkoff OR Barrack OR Boulos OR Ortagus',
 ]
 
+# v1.0.1 (Dec 5 2026): direct feeds. Axios broke the Dec 2026 State departures
+# first; the President announces appointments on Truth Social (the same RSS the
+# Iran and Israel trackers already read). X/Twitter is not scraped (cost).
+DIRECT_FEEDS = [
+    ('https://api.axios.com/feed/', 'Axios'),
+    ('https://truthsocial.com/@realDonaldTrump.rss', 'Truth Social (@realDonaldTrump)'),
+]
+# A principal's own post is on the record: one is enough to call it confirmed.
+ON_RECORD_SOURCES = ('truth social',)
+
 _lock = threading.Lock()
 _running = False
 
@@ -170,6 +180,21 @@ def _fetch():
         except Exception as ex:
             print('[Principal Watch] RSS error: %s' % str(ex)[:100])
         time.sleep(0.4)
+    for url, name in DIRECT_FEEDS:
+        try:
+            feed = feedparser.parse(url)
+            for e in feed.entries[:40]:
+                link = e.get('link', '')
+                if link in seen:
+                    continue
+                seen.add(link)
+                summary = e.get('summary', '') or e.get('description', '')
+                import re as _re
+                summary = _re.sub(r'<[^>]+>', ' ', summary)
+                out.append({'title': (e.get('title') or summary[:200]).strip(), 'summary': summary[:600],
+                            'source': name, 'url': link, 'published': e.get('published', '')})
+        except Exception as ex:
+            print('[Principal Watch] feed %s error: %s' % (name, str(ex)[:100]))
     return out
 
 
@@ -177,7 +202,7 @@ def classify(articles):
     """Pure function (testable): group articles into role -> state."""
     roles = {}
     for a in articles:
-        t = ' %s ' % (a.get('title') or '').lower()
+        t = ' %s %s ' % ((a.get('title') or '').lower(), (a.get('summary') or '').lower())
         kind = ('departure' if any(w in t for w in DEPARTURE)
                 else 'appointment' if any(w in t for w in APPOINTMENT) else None)
         if not kind:
@@ -197,7 +222,8 @@ def classify(articles):
     changes = []
     for rid, R in roles.items():
         firm = len(R['firm_outlets'])
-        state = 'confirmed' if firm >= 2 else 'reported' if firm == 1 else 'speculation'
+        on_record = any(o.startswith(ON_RECORD_SOURCES) for o in R['firm_outlets'])
+        state = ('confirmed' if (firm >= 2 or on_record) else 'reported' if firm == 1 else 'speculation')
         changes.append({'role_id': rid, 'role': R['role'], 'state': state,
                         'kind': 'departure' if 'departure' in R['kinds'] else 'appointment',
                         'outlets': firm + len(R['spec_outlets']), 'why_it_matters': R['why'],
