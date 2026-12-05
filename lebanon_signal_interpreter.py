@@ -1,7 +1,19 @@
 """
 lebanon_signal_interpreter.py
 Asifah Analytics -- ME Backend Module
-v1.3.0
+v1.4.0 (Dec 5 2026)
+
+v1.4.0 -- the internal axis, the week Hizballah supporters fought the army:
+  - CIVIL PEACE scenario track (third track beside military + diplomatic):
+    Contained -> Street pressure -> State paralysis -> Armed confrontation,
+    with the Shia-house split as a modifier.
+  - TWO-FRONT TEST: working assumption that a weakened Hizballah cannot fight
+    Israel and the Lebanese state at once (Iran wants street pressure short of
+    violence, strength held for the Blue Line). quiet / consistent / testing /
+    contrary -- 'contrary' is an ALERT.
+  - Berri on the INTERNAL axis, read separately from his framework posture.
+  - Civil-war text names the active pattern (street vs armed vs 1975-style
+    remilitarization) instead of one canned story.
 
 Signal interpretation engine for the Lebanon Rhetoric Tracker.
 
@@ -1426,9 +1438,23 @@ def _score_civil_war_convergence(scan_data):
             ' followed a similar convergence of communal grievance, parallel armed authority, and state paralysis.'
         )
 
+    # v1.4.0 (Dec 5 2026): say WHICH internal pattern is driving the band. The
+    # Acute text above was written for non-Hezbollah remilitarization (the 1975
+    # path); in Dec 2026 the driver was Hizballah's own supporters fighting the
+    # army (the 2008 path), and the canned text described the wrong war.
+    pattern = _internal_pattern(scan_data)
+    if band in ('Acute', 'Critical') and pattern['id'] in ('street', 'armed'):
+        answer = pattern['answer']
+        assessment = pattern['assessment'] + amp_clause.replace('; co-occurring with', ' Co-occurring with') \
+            + ('.' if amp_clause else '')
+    elif band == 'Elevated' and pattern['id'] == 'street':
+        answer = pattern['answer']
+        assessment = pattern['assessment']
+
     return {
         'band':            band,                 # Latent / Elevated / Acute / Critical
         'level':           fr,                   # internal-fracture spine level (0-5)
+        'pattern':         pattern['id'],        # v1.4.0: street | armed | remilitarization | diffuse
         'active_layers':   layers,
         'amplifier_count': amps,
         'answer':          answer,               # one-line murmurings-vs-push read
@@ -1437,6 +1463,197 @@ def _score_civil_war_convergence(scan_data):
         'disclaimer':      _CIVIL_WAR_DISCLAIMER,
         'coverage':        'rhetoric-grounded; IDP/humanitarian load and internal GDELT events not yet folded in (Slice 2b)',
     }
+
+
+def _layer_n(scan_data, key):
+    return int(((scan_data.get('internal_layers') or {}).get(key) or {}).get('outlets', 0) or 0)
+
+
+def _layer_examples(scan_data, key, n=2):
+    return [e for e in (((scan_data.get('internal_layers') or {}).get(key) or {}).get('examples') or [])][:n]
+
+
+def _internal_pattern(scan_data):
+    """v1.4.0 -- which KIND of internal pressure is driving the read."""
+    armed = _layer_n(scan_data, 'armed_hezbollah_vs_state')
+    street = _layer_n(scan_data, 'state_vs_hezbollah_street')
+    remil = _layer_n(scan_data, 'non_hezbollah_remilitarization')
+    if armed >= 2:
+        return {'id': 'armed',
+                'answer': ('Armed confrontation: organised, armed Hizballah action against the state is '
+                           'reported by two or more outlets.'),
+                'assessment': ('Reports describe armed Hizballah members, not only supporters, acting against '
+                               'the army or state institutions. This is consistent with the May 2008 clashes, '
+                               'when Hizballah fighters took West Beirut after the cabinet moved against its '
+                               'telecoms network (resolved only by the Doha Agreement).')}
+    if street >= 2:
+        return {'id': 'street',
+                'answer': ('State vs Hizballah, in the street: Hizballah supporters are confronting the army '
+                           'and the government, short of armed clashes.'),
+                'assessment': ('Two or more outlets report Hizballah supporters clashing with the army and '
+                               'security forces (road blocks, stones, fireworks, Molotovs; soldiers hurt). '
+                               'This is a confrontation between the state and the armed party it is trying to '
+                               'bring under its authority, not the communal remilitarization that preceded 1975. '
+                               'The nearest precedent is May 2008, when a cabinet decision against Hizballah '
+                               'brought its fighters into the streets.')}
+    if remil >= 2:
+        return {'id': 'remilitarization', 'answer': '', 'assessment': ''}
+    return {'id': 'diffuse', 'answer': '', 'assessment': ''}
+
+
+def _detect_berri_internal(scan_data):
+    """v1.4.0 -- Berri / Amal on the INTERNAL axis (separate from the framework).
+
+    The framework posture (accept/reject disarmament) and the internal posture
+    (with the state and army vs with Hizballah's street campaign) are different
+    questions. In Dec 2026 Berri still rejected the framework but backed the
+    army and kept Amal off the streets -- the leading indicator the so-what had
+    been watching for, on the axis it was not watching.
+    """
+    with_state = _layer_n(scan_data, 'berri_with_state')
+    split = _layer_n(scan_data, 'shia_split')
+    if with_state >= 2 or (with_state >= 1 and split >= 1) or split >= 2:
+        posture, basis = 'with_state', 'reported'
+    elif with_state or split:
+        posture, basis = 'leaning_state', 'one outlet only -- held as thin'
+    else:
+        posture, basis = 'unclear', 'no reporting this cycle'
+    return {'posture': posture, 'basis': basis, 'with_state_outlets': with_state,
+            'split_outlets': split,
+            'examples': _layer_examples(scan_data, 'berri_with_state') + _layer_examples(scan_data, 'shia_split'),
+            'note': ('Internal axis only. Berri\'s FRAMEWORK posture (disarmament) is read separately and '
+                     'can stay "reject" while he backs the army against Hizballah\'s street campaign.')}
+
+
+_TWO_FRONT_DOCTRINE = (
+    "Working assumption (analytic consensus, Dec 2026): a weakened Hizballah cannot fight Israel and the "
+    "Lebanese state at the same time. Iran is assumed to prefer street pressure that stays short of real "
+    "violence, so Hizballah keeps its strength for the Blue Line if that front reopens. This test alerts "
+    "when the evidence starts to contradict that assumption."
+)
+
+
+def _score_two_front_test(scan_data):
+    """v1.4.0 (Dec 5 2026) -- the TWO-FRONT TEST (Rachel's doctrine).
+
+    States:
+      quiet       no street campaign against the state this cycle
+      consistent  street pressure, restraint signals, no armed action, Blue Line quiet
+      testing     one contrary indicator (single-outlet armed report, Amal joining,
+                  or street escalation while the Blue Line heats up)
+      contrary    ALERT -- armed Hizballah action against the state on 2+ outlets,
+                  or street confrontation AND an active southern front at once
+    Convergence read, not prediction.
+    """
+    street = _layer_n(scan_data, 'state_vs_hezbollah_street')
+    armed = _layer_n(scan_data, 'armed_hezbollah_vs_state')
+    restraint = _layer_n(scan_data, 'restraint')
+    iran_med = _layer_n(scan_data, 'iran_mediation')
+    split = _layer_n(scan_data, 'shia_split')
+    south = max(int(scan_data.get('rockets_level', 0) or 0),
+                int(scan_data.get('ground_ops_level', 0) or 0))
+
+    contrary, consistent = [], []
+    if armed >= 2:
+        contrary.append('armed Hizballah action against the state reported by %d outlets' % armed)
+    elif armed == 1:
+        contrary.append('one outlet reports armed Hizballah action against the state (unconfirmed)')
+    if street >= 2 and south >= 4:
+        contrary.append('street confrontation in Beirut while the southern front reads L%d' % south)
+    elif street >= 2 and south == 3:
+        contrary.append('street confrontation while southern-front rhetoric rises (L3)')
+    if restraint:
+        consistent.append('%d outlet(s) report restraint (e.g. "won\'t clash with the army", army-Hizballah liaison)' % restraint)
+    if iran_med:
+        consistent.append('Iran is mediating inside the Shia house (%d outlet(s))' % iran_med)
+    if split:
+        consistent.append('Amal/Berri is keeping its distance (%d outlet(s)), which limits how far Hizballah can push' % split)
+    if street >= 2 and armed == 0:
+        consistent.append('the pressure is supporters in the street, not fighters')
+    if south <= 2:
+        consistent.append('the southern front is quiet (L%d)' % south)
+
+    if street < 2 and armed < 2:
+        state = 'quiet'
+    elif armed >= 2 or (street >= 2 and south >= 4):
+        state = 'contrary'
+    elif contrary:
+        state = 'testing'
+    else:
+        state = 'consistent'
+
+    reading = {
+        'quiet': 'No street campaign against the state this cycle; the test is not engaged.',
+        'consistent': ('Consistent with the assumption: Hizballah is applying street pressure on the state '
+                       'while keeping it short of armed confrontation, and the southern front is quiet. This '
+                       'is the pattern expected if Tehran wants Hizballah\'s strength held for the Blue Line.'),
+        'testing': ('One indicator now cuts against the assumption (%s). Not yet a pattern: watch whether a '
+                    'second outlet or a second indicator follows.' % '; '.join(contrary)),
+        'contrary': ('ALERT: the evidence contradicts the assumption that Hizballah will not fight on two fronts '
+                     '(%s). Either Hizballah judges itself stronger than assessed, or the decision is no longer '
+                     'restrained by Tehran -- both change the regional read.' % '; '.join(contrary)),
+    }[state]
+    return {'state': state, 'reading': reading, 'doctrine': _TWO_FRONT_DOCTRINE,
+            'contrary_indicators': contrary, 'consistent_indicators': consistent,
+            'evidence': {'street_outlets': street, 'armed_outlets': armed, 'restraint_outlets': restraint,
+                         'iran_mediation_outlets': iran_med, 'shia_split_outlets': split,
+                         'southern_front_level': south},
+            'armed_examples': _layer_examples(scan_data, 'armed_hezbollah_vs_state', 3),
+            'watch': ['Armed members (not supporters) firing on the army, or Hizballah units deployed in Beirut',
+                      'Rockets or ground fire across the Blue Line while the street campaign continues',
+                      'Amal supporters joining the protests, or Berri\'s ministers resigning',
+                      'Iranian official language endorsing confrontation with the Lebanese state',
+                      'The airport, ports or main roads held rather than blocked'],
+            'disclaimer': ('Convergence read, not prediction. It reports which indicators are present for and '
+                           'against the working assumption; the reader completes the inference.')}
+
+
+_INTERNAL_BANDS = {
+    'Contained':           ('#22c55e', 1),
+    'Street pressure':     ('#f59e0b', 2),
+    'State paralysis':     ('#f97316', 3),
+    'Armed confrontation': ('#dc2626', 4),
+}
+
+
+def _score_internal_scenario(scan_data, berri_internal):
+    """v1.4.0 -- the third Lebanon scenario track: CIVIL PEACE.
+    Contained -> Street pressure -> State paralysis -> Armed confrontation,
+    with the Shia-house split as a modifier (it can cut both ways)."""
+    street = _layer_n(scan_data, 'state_vs_hezbollah_street')
+    armed = _layer_n(scan_data, 'armed_hezbollah_vs_state')
+    paralysis = _layer_n(scan_data, 'state_paralysis')
+    if armed >= 2:
+        band = 'Armed confrontation'
+        detail = 'Armed Hizballah action against the state is reported by two or more outlets.'
+    elif street >= 2 and paralysis >= 2:
+        band = 'State paralysis'
+        detail = ('The street campaign is aimed at stopping the state from working: the government seat, the '
+                  'airport road and cabinet walk-outs (%d outlets on paralysis).' % paralysis)
+    elif street >= 2:
+        band = 'Street pressure'
+        detail = 'Hizballah supporters are confronting the army and government in the street (%d outlets).' % street
+    else:
+        band = 'Contained'
+        detail = 'No sustained street campaign against the state this cycle.'
+    if berri_internal.get('posture') == 'with_state' and band != 'Contained':
+        modifier = ('Berri and Amal are with the state on this one: that isolates Hizballah (de-escalatory for '
+                    'civil war) but opens a rift inside the Shia community that Iran is now trying to close.')
+    elif berri_internal.get('posture') == 'leaning_state' and band != 'Contained':
+        modifier = 'One outlet reports Amal keeping its distance from Hizballah; held as thin.'
+    else:
+        modifier = ''
+    color, lvl = _INTERNAL_BANDS[band]
+    next_step = {
+        'Contained': 'Street pressure: supporters clashing with the army on two or more outlets.',
+        'Street pressure': 'State paralysis: sustained blockade of the government seat or airport, or ministers resigning.',
+        'State paralysis': 'Armed confrontation: armed members, not supporters, acting against the army.',
+        'Armed confrontation': 'Wider fighting, or a Doha-style settlement under outside mediation.',
+    }[band]
+    return {'band': band, 'color': color, 'level': lvl, 'detail': detail, 'shia_modifier': modifier,
+            'next_step_indicator': next_step,
+            'ladder': list(_INTERNAL_BANDS.keys()),
+            'disclaimer': 'Convergence read, not prediction.'}
 
 
 _FRAMEWORK_PRECEDENTS = (
@@ -1669,6 +1886,29 @@ def interpret_signals(scan_data):
         framework_impl = _score_framework_implementation(scan_data)
         so_what      = _build_so_what(scan_data, red_lines, historical,
                                       green_lines, diplomatic)
+        # v1.4.0 (Dec 5 2026): internal track, two-front test, Berri on the internal axis
+        berri_internal = _detect_berri_internal(scan_data)
+        two_front      = _score_two_front_test(scan_data)
+        internal_scn   = _score_internal_scenario(scan_data, berri_internal)
+        if isinstance(so_what, dict):
+            so_what['internal_scenario'] = internal_scn['band']
+            so_what['internal_scenario_color'] = internal_scn['color']
+            so_what['two_front_state'] = two_front['state']
+            _ki = list(so_what.get('key_indicators') or [])
+            _wl = list(so_what.get('watch_list') or [])
+            if internal_scn['band'] != 'Contained':
+                _ki.insert(0, ('CIVIL PEACE -- %s: %s %s' % (internal_scn['band'].upper(), internal_scn['detail'],
+                                                              internal_scn['shia_modifier'])).strip())
+            if two_front['state'] in ('testing', 'contrary'):
+                _ki.insert(0, 'TWO-FRONT TEST -- %s: %s' % (two_front['state'].upper(), two_front['reading']))
+            if berri_internal['posture'] in ('with_state', 'leaning_state'):
+                _wl = [w for w in _wl if not w.lower().startswith('speaker berri')]
+                _wl.insert(0, ('Speaker Berri / Amal -- MOVED on the internal axis (backing the army, staying in '
+                               'cabinet); still rejects the framework. Watch whether the internal break carries '
+                               'over to disarmament, or Iran mends it.'))
+            _wl.insert(0, 'Next step on the civil-peace ladder: ' + internal_scn['next_step_indicator'])
+            so_what['key_indicators'] = _ki
+            so_what['watch_list'] = _wl
 
         breached    = [r for r in red_lines if r['status'] == 'BREACHED']
         approaching = [r for r in red_lines if r['status'] == 'APPROACHING']
@@ -1693,7 +1933,10 @@ def interpret_signals(scan_data):
             'framework_implementation': framework_impl,
             'historical_matches':  historical,
             'civil_war_convergence': civil_war,
-            'interpreter_version': '1.2.0',
+            'internal_scenario':   internal_scn,
+            'two_front_test':      two_front,
+            'berri_internal':      berri_internal,
+            'interpreter_version': '1.4.0',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 
@@ -1834,6 +2077,34 @@ def build_top_signals(scan_data):
                            f'(internal fracture L{internal_fracture_lvl})'),
             'long_text':  ((cw.get('answer', '') + ' ' + cw.get('assessment', '') + ' '
                             + cw.get('disclaimer', '')).strip())[:480],
+        })
+
+    # ── v1.4.0: Two-front test + civil-peace track -> BLUF / GPI ──
+    tf = interp.get('two_front_test') or {}
+    if tf.get('state') in ('testing', 'contrary'):
+        _alert = tf['state'] == 'contrary'
+        signals.append({
+            'priority':   14 if _alert else 9,
+            'category':   'two_front_test',
+            'theatre':    'lebanon',
+            'level':      4 if _alert else 3,
+            'icon':       '🚨' if _alert else '⚖️',
+            'color':      '#dc2626' if _alert else '#f59e0b',
+            'short_text': ('🇱🇧 LEBANON: Two-front test %s' % ('CONTRARY -- alert' if _alert else 'being tested')),
+            'long_text':  (tf.get('reading', '') + ' ' + tf.get('disclaimer', ''))[:480],
+        })
+    isc = interp.get('internal_scenario') or {}
+    if isc.get('band') and isc['band'] != 'Contained':
+        signals.append({
+            'priority':   {'Street pressure': 9, 'State paralysis': 11, 'Armed confrontation': 13}.get(isc['band'], 8),
+            'category':   'internal_scenario',
+            'theatre':    'lebanon',
+            'level':      isc.get('level', 2) + 1,
+            'icon':       '🏛️',
+            'color':      isc.get('color', '#f59e0b'),
+            'short_text': '🇱🇧 LEBANON: Civil peace -- %s' % isc['band'],
+            'long_text':  ('%s %s Next step: %s' % (isc.get('detail', ''), isc.get('shia_modifier', ''),
+                                                    isc.get('next_step_indicator', '')))[:480],
         })
 
     # ── Framework Implementation (Slice 2/3) -> BLUF / GPI ──

@@ -1,8 +1,32 @@
 """
 iran_strike_window_detector.py
 ================================================================
-ASIFAH ANALYTICS — Iran Strike Window Detector v1.1.0
+ASIFAH ANALYTICS — Iran Strike Window Detector v1.3.0
 ================================================================
+
+Updated Dec 5 2026 (v1.3.0):
+  (1) MULTI-DAY RELIGIOUS WINDOWS. Hanukkah was stored as one day, so on its
+      second day the detector said "ended 2 days ago". Holidays now have a
+      start AND an end (Hanukkah 4-12 Dec 2026, Hajj, Ramadan, Passover) and
+      read "during" while they run. Day counts use calendar dates.
+  (2) DECISION GATE. A principal can name a precondition for action. On
+      3 Dec 2026 the US President said renewed Israeli strikes on Iran "would
+      certainly make sense" once a new Israeli government is formed; Eisenkot
+      planned to announce his government on Sun 6 Dec, swearing-in expected
+      by Wed 9 Dec. The gate is tracked through its stages (forming ->
+      announced -> confidence vote -> sworn in) and scores only when a
+      principal has tied action to it AND the gate is passing.
+  (3) ON-RECORD IS NOT RUMOUR. A presidential statement relayed by an OSINT
+      influencer channel was counted as a 0.5 "rumoured" signal. Statements
+      with on-record attribution ("Trump said") are now excluded from the
+      rumour count and read by the decision gate instead.
+  (4) HOSTILITIES ALREADY UNDER WAY. Aircraft downed near Hormuz, tankers
+      hit, Iranian boats destroyed were matching "air defenses" in the
+      PREPARATION list. They are now a separate context flag
+      (hostilities_active, two-outlet rule) and are kept out of the
+      preparation signal. The composite measures conditions for a RETURN TO
+      STRIKES ON IRANIAN TERRITORY, not whether fighting is happening at sea.
+  (5) US LEADERSHIP CHURN (context, never scored) from us_principal_watch.
 
 Built May 22 2026.
 Updated Oct 31 2026 (v1.2.0): (1) CALENDAR HONESTY -- the religious-date
@@ -126,7 +150,7 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('U
 STRIKE_WINDOW_CACHE_KEY  = 'iran_strike_window:current'
 STRIKE_WINDOW_CACHE_TTL  = 6 * 3600   # 6h
 
-DETECTOR_VERSION = '1.2.0'
+DETECTOR_VERSION = '1.3.0'
 DEFAULT_HOURS_BACK = 48   # 2-day look-back for environmental signals
 
 OSINT_SIGNAL_WEIGHT  = 1.0
@@ -475,7 +499,27 @@ def _is_us_long_weekend(now=None):
 # sighting and can shift by a day; Nowruz (20/21 Mar) matters for Iran in its
 # own right. EXTEND THIS LIST before RELIGIOUS_CALENDAR_ENDS -- the result
 # reports calendar_coverage so an expired list is visible, not silent.
-RELIGIOUS_DATES = [
+# v1.3.0: (name, start, end) -- end == start for one-day observances.
+_U = timezone.utc
+RELIGIOUS_WINDOWS = [
+    ('Hajj',              datetime(2026, 5, 24, tzinfo=_U), datetime(2026, 5, 29, tzinfo=_U)),
+    ('Eid al-Adha',       datetime(2026, 5, 27, tzinfo=_U), datetime(2026, 5, 27, tzinfo=_U)),
+    ('Ashura',            datetime(2026, 6, 26, tzinfo=_U), datetime(2026, 6, 26, tzinfo=_U)),
+    ("Tisha B'Av",        datetime(2026, 7, 23, tzinfo=_U), datetime(2026, 7, 23, tzinfo=_U)),
+    ('Mawlid al-Nabi',    datetime(2026, 8, 25, tzinfo=_U), datetime(2026, 8, 25, tzinfo=_U)),
+    ('Rosh Hashanah',     datetime(2026, 9, 12, tzinfo=_U), datetime(2026, 9, 13, tzinfo=_U)),
+    ('Yom Kippur',        datetime(2026, 9, 21, tzinfo=_U), datetime(2026, 9, 21, tzinfo=_U)),
+    ('Hanukkah',          datetime(2026, 12, 4, tzinfo=_U), datetime(2026, 12, 12, tzinfo=_U)),
+    ('Ramadan',           datetime(2027, 2, 8, tzinfo=_U),  datetime(2027, 3, 9, tzinfo=_U)),
+    ('Eid al-Fitr',       datetime(2027, 3, 10, tzinfo=_U), datetime(2027, 3, 10, tzinfo=_U)),
+    ('Nowruz',            datetime(2027, 3, 21, tzinfo=_U), datetime(2027, 3, 21, tzinfo=_U)),
+    ('Passover',          datetime(2027, 4, 21, tzinfo=_U), datetime(2027, 4, 29, tzinfo=_U)),
+    ('Hajj',              datetime(2027, 5, 14, tzinfo=_U), datetime(2027, 5, 19, tzinfo=_U)),
+    ('Eid al-Adha',       datetime(2027, 5, 16, tzinfo=_U), datetime(2027, 5, 16, tzinfo=_U)),
+    ('Ashura',            datetime(2027, 6, 15, tzinfo=_U), datetime(2027, 6, 15, tzinfo=_U)),
+]
+# Kept for anything that still reads the old one-date list.
+RELIGIOUS_DATES_LEGACY = [
     ('Eid al-Adha',       datetime(2026, 5, 27, tzinfo=timezone.utc)),
     ('Hajj (begins)',     datetime(2026, 5, 24, tzinfo=timezone.utc)),
     ('Hajj (ends)',       datetime(2026, 5, 29, tzinfo=timezone.utc)),
@@ -493,7 +537,8 @@ RELIGIOUS_DATES = [
     ('Eid al-Adha',       datetime(2027, 5, 16, tzinfo=timezone.utc)),
     ('Ashura',            datetime(2027, 6, 15, tzinfo=timezone.utc)),
 ]
-RELIGIOUS_CALENDAR_ENDS = max(d for _n, d in RELIGIOUS_DATES)
+RELIGIOUS_DATES = [(n, st) for n, st, _e in RELIGIOUS_WINDOWS]
+RELIGIOUS_CALENDAR_ENDS = max(e for _n, _s, e in RELIGIOUS_WINDOWS)
 
 
 def _calendar_coverage(now=None):
@@ -512,7 +557,52 @@ def _is_religious_window(now=None):
                 'rationale': 'Religious calendar list ended %s -- window unread, not inactive.'
                              % RELIGIOUS_CALENDAR_ENDS.strftime('%Y-%m-%d')}
 
-    for name, date in RELIGIOUS_DATES:
+    today = now.date()
+    # v1.3.0: DURING a multi-day observance comes first.
+    for name, start, end in RELIGIOUS_WINDOWS:
+        if start.date() <= today <= end.date():
+            day_n = (today - start.date()).days + 1
+            length = (end.date() - start.date()).days + 1
+            return {
+                'active': True,
+                'name': f'{name} (under way)' if length > 1 else name,
+                'phase': 'during',
+                'day': day_n, 'of_days': length,
+                'ends': end.strftime('%Y-%m-%d'),
+                'rationale': (f"{name} is under way (day {day_n} of {length}, ends "
+                              f"{end.strftime('%d %b')}) -- religious-calendar operational consideration."
+                              if length > 1 else
+                              f"{name} today -- religious-calendar operational consideration."),
+            }
+    for name, start, end in RELIGIOUS_WINDOWS:
+        days_diff = (start.date() - today).days
+        if 0 < days_diff <= 7:
+            return {
+                'active': True, 'phase': 'upcoming',
+                'name': name,
+                'days_until': days_diff,
+                'rationale': (
+                    f"{name} begins in {days_diff} day(s) — "
+                    f"strategic operational consideration to act before/after religious window."
+                ),
+            }
+        since = (today - end.date()).days
+        if 0 < since <= 3:
+            return {
+                'active': True, 'phase': 'just_ended',
+                'name': f'{name} (just ended)',
+                'days_since': since,
+                'rationale': (
+                    f"{name} ended {since} day(s) ago — "
+                    f"post-religious window operational consideration."
+                ),
+            }
+    return {'active': False}
+
+
+def _is_religious_window_legacy(now=None):
+    now = now or datetime.now(timezone.utc)
+    for name, date in RELIGIOUS_DATES_LEGACY:
         days_diff = (date - now).days
         if 0 <= days_diff <= 7:
             return {
@@ -762,6 +852,8 @@ def _preparation_from_pool(articles):
         t = _article_text(art)
         if not t or not any(c in t for c in _IRAN_CTX):
             continue
+        if _is_hostility_article(t):
+            continue   # v1.3.0: a downed jet is fighting, not preparation
         kw = next((k for k in PREPARATION_KEYWORDS if k in t), None)
         if kw:
             hits.append({'article': art, 'keyword': kw})
@@ -904,7 +996,8 @@ def detect_rumored_signals(articles):
                     'keyword': '(influencer + iran context)',
                 })
 
-    all_matches = matches + influencer_matches
+    all_matches = [m for m in (matches + influencer_matches)
+                   if not any(p in _article_text(m['article']) for p in ON_RECORD_PATTERNS)]
     if not all_matches:
         return {'active': False}
 
@@ -936,6 +1029,172 @@ def detect_rumored_signals(articles):
             f'RUMORED CONFIDENCE — flagged accordingly, weight 0.5.'
         ),
     }
+
+
+# ════════════════════════════════════════════════════════════════════════
+# v1.3.0 (Dec 5 2026) -- DECISION GATE, ON-RECORD STATEMENTS, HOSTILITIES
+# ════════════════════════════════════════════════════════════════════════
+# On-record attribution: these mark a statement as a principal's own words,
+# not an influencer's claim, whatever channel relayed it.
+ON_RECORD_PATTERNS = [
+    'trump said', 'trump says', 'trump told', 'president donald trump said',
+    'president trump said', 'the president said', 'netanyahu said', 'eisenkot said',
+    'hegseth said', 'rubio said', 'vance said', 'white house said', 'pentagon said',
+    'centcom said', 'centcom announced', 'idf said', 'said in an interview',
+]
+
+# A decision gate = a precondition a principal has named in public. Dated, so it
+# expires instead of lingering. Add new gates here as they appear.
+DECISION_GATES = [
+    {
+        'id': 'israel_new_government_dec2026',
+        'label': 'New Israeli government (Eisenkot)',
+        'opened': '2026-12-03',
+        'expires': '2027-02-15',
+        'principal_statement': ('3 Dec 2026, US President (NewsNation): renewed Israeli strikes on Iran '
+                                'once a new Israeli government is formed "would certainly make sense".'),
+        'context': ('On 3 Dec 2026 the US President said renewed Israeli strikes on Iran "would certainly '
+                    'make sense" once a new Israeli government is formed. Eisenkot planned to announce his '
+                    'government on Sun 6 Dec; swearing-in was expected by Wed 9 Dec, subject to a Knesset '
+                    'confidence vote. Eisenkot had said in November he opposed strikes before a new '
+                    'government forms (attributed).'),
+        'subject': ['eisenkot', 'new israeli government', 'new government in israel', "israel's next government",
+                    'israeli government', 'אייזנקוט', 'ממשלה חדשה'],
+        'stages': [
+            # (stage, weight, patterns) -- highest matching stage wins
+            ('sworn_in', 1.0, ['sworn in as prime minister', 'was sworn in', 'were sworn in',
+                               'has been sworn in', 'new government sworn in', 'government is sworn in',
+                               'wins confidence vote', 'won the confidence vote', 'won a confidence vote',
+                               'takes office', 'took office', 'השבעת הממשלה']),
+            ('confidence_vote', 0.6, ['confidence vote', 'vote of confidence', 'knesset vote on the government']),
+            ('announced', 0.5, ['informed herzog', 'informs herzog', 'notified herzog', 'notify president',
+                                'notifies president', 'has formed a government', 'formed a government',
+                                'announces new government', 'announced a new government', 'presents his government']),
+            ('forming', 0.0, ['coalition', 'form a government', 'forming a government', 'mandate']),
+        ],
+        'not_yet': ['expected to be sworn', 'could be sworn', 'will be sworn', 'to be sworn in', 'aims to see',
+                    'by wednesday', 'next week'],
+        'linkage': ['would certainly make sense', 'make sense', 'once a new government', 'after a new government',
+                    'new government is formed', 'until a new government', 'until its next government',
+                    'delay new iran strikes', 'hold off on'],
+    },
+]
+
+
+def detect_decision_gate(articles, now=None):
+    """v1.3.0 -- is a publicly named precondition for action being met?
+
+    Scores only when BOTH (a) a principal has tied action to the gate in this
+    pool or in the gate's dated context, and (b) the gate is passing (announced
+    or later). Reports the stage either way, so a pending gate is visible."""
+    now = now or datetime.now(timezone.utc)
+    out = []
+    for g in DECISION_GATES:
+        try:
+            if now.date() > datetime.strptime(g['expires'], '%Y-%m-%d').date():
+                continue
+        except Exception:
+            pass
+        best = ('pending', 0.0)
+        stage_src = {}
+        linked = []
+        examples = []
+        order = [st[0] for st in g['stages']]
+        for art in articles or []:
+            t = _article_text(art)
+            if not t or not any(k in t for k in g['subject']):
+                continue
+            src = _article_source(art)
+            if any(l in t for l in g['linkage']) and ('iran' in t or 'strike' in t):
+                linked.append(src)
+            for stage, weight, pats in g['stages']:
+                if any(p in t for p in pats):
+                    if stage == 'sworn_in' and any(n in t for n in g['not_yet']):
+                        continue   # "expected to be sworn in by Wednesday" is not a swearing-in
+                    stage_src.setdefault(stage, set()).add(src)
+                    if len(examples) < 4:
+                        examples.append({'title': (art.get('title') or '')[:140], 'source': src,
+                                         'url': art.get('url', ''), 'stage': stage})
+                    break
+        # highest stage confirmed by 2 outlets (or 1 for forming/announced, which are public filings)
+        for stage, weight, _p in g['stages']:
+            need = 2 if stage == 'sworn_in' else 1
+            if len(stage_src.get(stage, ())) >= need:
+                best = (stage, weight)
+                break
+        # The gate exists BECAUSE a principal tied action to it on the record (dated in
+        # 'principal_statement'); pool linkage is shown as corroboration, not required.
+        principal_linked = bool(g.get('principal_statement')) or bool(linked)
+        active = principal_linked and best[1] > 0
+        out.append({
+            'id': g['id'], 'label': g['label'], 'stage': best[0],
+            'stages_order': [st for st in order],
+            'outlets_by_stage': {k: len(v) for k, v in stage_src.items()},
+            'principal_linkage_in_pool': len(set(linked)),
+            'active': active, 'weight': best[1] if active else 0.0,
+            'context': g['context'], 'principal_statement': g.get('principal_statement'),
+            'examples': examples,
+        })
+    live = [g for g in out if g['active']]
+    if not live:
+        return {'active': False, 'gates': out,
+                'rationale': ('Decision gate(s) pending: ' + '; '.join('%s -- %s' % (g['label'], g['stage'])
+                                                                         for g in out)) if out else ''}
+    top = max(live, key=lambda g: g['weight'])
+    return {
+        'active': True, 'confidence': 'osint', 'weight': OSINT_SIGNAL_WEIGHT * top['weight'],
+        'gates': out,
+        'rationale': ('Decision gate passing: %s -- stage "%s". A principal has publicly tied action to this '
+                      'precondition. %s' % (top['label'], top['stage'].replace('_', ' '), top['context'])),
+    }
+
+
+HOSTILITIES_PATTERNS = [
+    'shot down', 'brought down', 'downed', 'f-16', 'f-15', 'f-35', 'mq-9', 'reaper drone',
+    'tanker struck', 'tanker hit', 'vessel struck', 'ship struck', 'struck by a projectile',
+    'hit by a projectile', 'unknown projectile', 'ukmto', 'maritime trade operations',
+    'unmanned surface vessel', 'usv', 'destroyed an iranian', 'centcom announced',
+    'sank', 'boarded', 'seized a tanker',
+    'مقذوف مجهول', 'عمليات التجارة البحرية البريطانية', 'إسقاط',
+]
+_HOSTILITY_CTX = ('iran', 'hormuz', 'persian gulf', 'gulf of oman', 'fujairah', 'iranian', 'إيران', 'هرمز', 'الفجيرة')
+
+
+def _is_hostility_article(t):
+    return bool(t) and any(c in t for c in _HOSTILITY_CTX) and any(p in t for p in HOSTILITIES_PATTERNS)
+
+
+def detect_active_hostilities(articles):
+    """v1.3.0 -- context flag, NOT added to the composite. Two-outlet rule."""
+    srcs, ex = set(), []
+    for art in articles or []:
+        t = _article_text(art)
+        if _is_hostility_article(t):
+            src = _article_source(art)
+            if src not in srcs and len(ex) < 5:
+                ex.append({'title': (art.get('title') or '')[:140], 'source': src, 'url': art.get('url', '')})
+            srcs.add(src)
+    active = len(srcs) >= 2
+    return {
+        'active': active, 'outlets': len(srcs), 'examples': ex,
+        'scored': False,
+        'rationale': ('Hostilities already under way at sea and in the air around Hormuz (%d outlets: aircraft '
+                      'lost, ships hit, Iranian boats destroyed). This detector measures the conditions for a '
+                      'RETURN TO STRIKES ON IRANIAN TERRITORY; the at-sea fighting is context, not one of its '
+                      'signals.' % len(srcs)) if active else
+                     ('%d outlet(s) on at-sea hostilities -- below the two-outlet rule.' % len(srcs)),
+    }
+
+
+def _read_leadership_churn():
+    try:
+        from us_principal_watch import get_cached_principal_watch
+        w = get_cached_principal_watch() or {}
+    except Exception:
+        return {'available': False, 'scored': False}
+    return {'available': bool(w), 'scored': False,
+            'headline': w.get('headline', ''), 'changes': (w.get('changes') or [])[:6],
+            'as_of': w.get('checked_at')}
 
 
 # ════════════════════════════════════════════════════════════════════════
@@ -1167,7 +1426,10 @@ def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=No
         'adversary_defensive': detect_adversary_defensive(articles),
         'principal_friction':  detect_principal_friction(articles),
         'rumored':             detect_rumored_signals(articles),
+        'decision_gate':       detect_decision_gate(articles, now),
     }
+    hostilities = detect_active_hostilities(articles)
+    leadership_churn = _read_leadership_churn()
 
     calendar_multipliers = {
         'us_long_weekend':   _is_us_long_weekend(now),
@@ -1253,6 +1515,13 @@ def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=No
             f"{rationale} | DIPLOMATIC CONTEXT: "
             f"{diplomatic_suppression['rationale']}"
         )
+    # v1.3.0: say plainly when fighting is already happening at sea
+    if hostilities.get('active'):
+        rationale = f"AT SEA: {hostilities['rationale']} | {rationale}"
+    _dg = signals.get('decision_gate') or {}
+    if _dg.get('gates'):
+        rationale = f"{rationale} | GATE: " + '; '.join(
+            '%s -- %s' % (g['label'], g['stage'].replace('_', ' ')) for g in _dg['gates'])
 
     result = {
         'timestamp': now.isoformat(),
@@ -1274,6 +1543,9 @@ def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=No
         'rationale': rationale,
         'disclaimer': disclaimer,
         'articles_analyzed': len(articles),
+        # v1.3.0 context (never scored)
+        'hostilities_active': hostilities,
+        'leadership_churn': leadership_churn,
     }
 
     _redis_set(STRIKE_WINDOW_CACHE_KEY, result, ttl=STRIKE_WINDOW_CACHE_TTL)

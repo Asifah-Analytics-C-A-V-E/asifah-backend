@@ -1,6 +1,19 @@
 """
-Asifah Analytics — Lebanon Rhetoric & Escalation Tracker v2.0.0
-March 2026
+Asifah Analytics — Lebanon Rhetoric & Escalation Tracker v2.1.0
+March 2026 · v2.1.0 Dec 5 2026
+
+v2.1.0 (Dec 5 2026) -- the week Hizballah supporters fought the army in Beirut:
+  - TWO-OUTLET RULE for every vector and actor at L3+. One Telegram post
+    ("point of no return", about protest arrests) had set cross-border AND the
+    government actor to L4.
+  - RECENCY GATE: articles past the 45-day horizon are dropped before counting
+    (year-old Al-Manar evergreen pages were the Hezbollah Military top evidence).
+  - Internal-fracture vocabulary for the state-vs-Hizballah street fight
+    (clash with army, soldiers wounded, day of rage, Molotov, "cut off the hand").
+  - INTERNAL_LAYERS: which KIND of internal pressure (street vs armed vs paralysis
+    vs Shia split vs restraint vs Iranian mediation), counted in distinct outlets.
+  - Internal fracture now counts toward theatre_level; theatre_driver names it.
+  - Football pages kept out of the framework pool.
 
 Re-architected to match Yemen gold standard (v2.0.0):
   - Multi-vector threat scoring (Ground Ops, Rockets, Ceasefire/Diplomacy, Cross-border)
@@ -800,6 +813,14 @@ INTERNAL_FRACTURE_TRIGGERS = {
         'firing in the air', 'fired in the air', 'flashed pistols',
         'pistols and rifles',
         'تسليح الدروز', 'احتجاجات مسلحة',
+        # v2.1.0 (Dec 5 2026): state-vs-Hizballah street confrontation turning
+        # physical -- soldiers hurt, threats at the state, "no turning back".
+        'soldiers wounded', 'soldiers injured', 'soldiers were wounded',
+        'troops wounded', 'hurled grenades', 'grenades at soldiers',
+        'attacked soldiers', 'attacking soldiers', 'attack on the army',
+        'cut off the hand', "'cut off' hand", 'cut off hand', 'no turning back',
+        'new phase of confrontation', 'controlled by embassies', 'run from embassies',
+        'لا عودة إلى الوراء', 'جرح عسكريين',
     ],
     3: [
         # Sectarian friction / displacement-driven communal tension
@@ -817,6 +838,15 @@ INTERNAL_FRACTURE_TRIGGERS = {
         'where is the state', 'selective enforcement', 'uneven implementation',
         'clashes with security forces',
         'توتر طائفي', 'فلتان أمني',
+        # v2.1.0 (Dec 5 2026): the vocabulary of the Dec 2026 protests. Before
+        # this, "supporters clash with army" matched nothing in this vector.
+        'clash with army', 'clash with the army', 'clashed with the army',
+        'clashes with the army', 'clash with security forces',
+        'clashed with security forces', 'clash with troops', 'clashed with troops',
+        'troops face off', 'hurl stones', 'hurled stones', 'threw stones',
+        'molotov', 'tear gas', 'day of rage', 'popular anger',
+        'burning tires', 'burning tyres',
+        'يوم الغضب', 'الغضب الشعبي', 'اشتباك مع الجيش', 'قطع الطرق',
     ],
     2: [
         # Early grievance / civil-war discourse / communal tension
@@ -825,6 +855,9 @@ INTERNAL_FRACTURE_TRIGGERS = {
         'distrust between sects', 'discrimination sectarian',
         'shunned', 'green line beirut',
         'حرب أهلية', 'فتنة',
+        # v2.1.0: the trigger case and the pressure points, without violence
+        'judicial council', 'grand serail', 'airport road', 'sit-in',
+        'المجلس العدلي',
     ],
     1: [
         # Background sectarian mentions
@@ -832,6 +865,111 @@ INTERNAL_FRACTURE_TRIGGERS = {
         'طائفي',
     ],
 }
+
+
+# ============================================================================
+# v2.1.0 (Dec 5 2026) INTERNAL LAYERS
+# ----------------------------------------------------------------------------
+# The internal_fracture vector says HOW HIGH internal pressure is. These layers
+# say WHAT KIND it is -- the reading changes completely depending on which:
+#   state_vs_hezbollah_street  Hizballah supporters vs the army/government
+#                              (Dec 2026; the May 2008 precedent)
+#   armed_hezbollah_vs_state   ORGANISED armed Hizballah action against the
+#                              state -- the TWO-FRONT alert (see the interpreter)
+#   state_paralysis            the government blocked from functioning
+#   shia_split / berri_with_state   Amal and Berri parting ways with Hizballah
+#   restraint                  signals that the street pressure is being KEPT
+#                              short of violence (consistent with consensus)
+#   iran_mediation             Tehran managing the Shia house
+#   non_hezbollah_remilitarization   LF / Druze / Sunni arming (1975 precedent)
+# Each layer counts DISTINCT OUTLETS (an outlet counts once per layer), so a
+# single channel repeating itself cannot light a layer. Collection-only: these
+# do not change any score; the interpreter reads them.
+# ============================================================================
+INTERNAL_LAYERS = {
+    'state_vs_hezbollah_street': [
+        'clash with army', 'clash with the army', 'clashed with the army',
+        'clashes with the army', 'clashed with army', 'clash with security forces',
+        'clashed with security forces', 'clashes with security forces',
+        'clash with troops', 'clashed with troops', 'troops face off',
+        'skirmishes', 'hurl stones', 'hurled stones', 'threw stones', 'molotov',
+        'tear gas', 'day of rage', 'popular anger', 'burning tires', 'burning tyres',
+        'soldiers wounded', 'soldiers injured', 'soldiers were wounded',
+        'hezbollah supporters', 'hezbollah protesters',
+        'يوم الغضب', 'الغضب الشعبي', 'اشتباك مع الجيش', 'قطع الطرق',
+        'תומכי חזבאללה', 'תומכי חיזבאללה',
+    ],
+    'armed_hezbollah_vs_state': [
+        'hezbollah gunmen', 'armed hezbollah members', 'hezbollah fighters deployed in beirut',
+        'hezbollah members opened fire', 'opened fire on the army', 'opened fire on soldiers',
+        'fired on the army', 'fired on soldiers', 'shot at soldiers', 'live fire at troops',
+        'gunmen opened fire', 'armed men in black', 'radwan force in beirut',
+        'seized the airport', 'took over the airport', 'took control of west beirut',
+        'military wing deployed', 'rpg', 'machine-gun fire',
+        'مسلحو حزب الله', 'إطلاق نار على الجيش', 'انتشار مسلح',
+        'יורים אש חיה', 'ירי חי לעבר', 'פעילי חזבאללה יורים',
+    ],
+    'state_paralysis': [
+        'ministers walked out', 'walked out of the cabinet', 'walked out of tuesday',
+        'ministers resign', 'resign from the government', 'cabinet boycott',
+        'boycott the cabinet', 'paralyse the state', 'paralyze the state',
+        'paralyse the workings', 'blocked the airport road', 'road to the airport',
+        'airport road', 'outside the serail', 'grand serail',
+        'استقالة الوزراء', 'مقاطعة الحكومة', 'شل الدولة',
+    ],
+    'shia_split': [
+        'amal distances', 'amal distanced', 'berri distances', 'berri keeps distance',
+        'berri refused', 'berri refuses', 'amal ministers stayed', 'amal stayed',
+        'amal supporters', 'rift between amal', 'amal and hezbollah rift',
+        'trust erodes between berri', 'split the two shiite', 'split the shiite',
+        'خلاف بين بري وحزب الله', 'تباين بين أمل وحزب الله',
+    ],
+    'berri_with_state': [
+        'berri backs the army', 'berri supports the army', 'berri reaffirmed his support',
+        'berri reaffirms support', 'berri stands with', 'support for the government and the army',
+        'stand with everyone in the military', 'his ministers do not plan to resign',
+        'بري يدعم الجيش', 'بري مع الجيش',
+    ],
+    'restraint': [
+        "won't clash with army", "won't clash with the army", 'will not clash with the army',
+        'not clash with the army', 'peaceful nature of the protests', 'civil peace',
+        'refrain from attacking the security forces', 'army commander met',
+        'urged restraint', 'urges restraint',
+        'لن نصطدم بالجيش', 'السلم الأهلي',
+    ],
+    'iran_mediation': [
+        'iranian delegation', 'iran delegation', 'sobhani', 'iran mediat',
+        'tehran moves to contain', 'iranian deputy foreign minister', 'وفد إيراني',
+    ],
+    'non_hezbollah_remilitarization': [
+        'lebanese forces militia', 'lebanese forces fighters', 'lebanese forces arming',
+        'druze arming', 'druze militia', 'druze fighters', 'jumblatt fighters', 'psp militia',
+        'sunni gunmen', 'sunni militia', 'sectarian militias', 'militias rearm',
+        'factions arming', 'تسليح الدروز',
+    ],
+}
+
+
+def _two_outlet_level(raw_max, level_sources):
+    """v2.1.0 -- L3+ needs two DISTINCT outlets at or above that level.
+
+    level_sources: {level: set(outlets)} for articles that scored >= 3.
+    Returns (level, held) -- held=True when one outlet alone claimed more.
+    Before this, one Telegram post saying "point of no return" (about arrests
+    at a protest) set Lebanon's cross-border vector AND the government actor
+    to L4 on 5 Dec 2026.
+    """
+    raw_max = int(raw_max or 0)
+    if raw_max < 3:
+        return raw_max, False
+    for lvl in range(raw_max, 2, -1):
+        outlets = set()
+        for l2, srcs in level_sources.items():
+            if l2 >= lvl:
+                outlets |= srcs
+        if len(outlets) >= 2:
+            return lvl, lvl < raw_max
+    return 2, True
 
 
 # Conditional Threats — "if X then Y" tripwire language
@@ -2548,6 +2686,18 @@ def run_rhetoric_scan(days=3):
         print("[Rhetoric Scan] No articles fetched, returning empty result")
         return _build_empty_result()
 
+    # v2.1.0 (Dec 5 2026): DROP articles past the recency horizon before they are
+    # counted. They already scored zero, but they still filled actor statement
+    # counts and top_articles -- on 5 Dec the Hezbollah (Military) card showed
+    # year-old Al-Manar evergreen pages ("Broadcast Frequencies") as its top
+    # evidence. Undated items are kept and counted.
+    _n_before = len(articles)
+    _undated = sum(1 for a in articles if _parse_pub_date(a.get('publishedAt')) is None)
+    articles = [a for a in articles if _recency_weight(a.get('publishedAt')) > 0]
+    recency_dropped = _n_before - len(articles)
+    print(f"[Rhetoric Scan] Recency gate: kept {len(articles)}/{_n_before} "
+          f"(dropped {recency_dropped} older than {RECENCY_ZERO_DAYS}d; {_undated} undated kept)")
+
     # Per-actor analysis state
     actor_results = {}
     for actor_id, actor_data in LEBANON_ACTORS.items():
@@ -2583,6 +2733,11 @@ def run_rhetoric_scan(days=3):
     total_classified = 0
     coordination_timeline = []
     framework_articles = []   # v1.2.0 (Slice 1b): escalation-blind framework pool
+    # v2.1.0: outlets behind every L3+ reading (two-outlet rule) + internal layers
+    _vec_src = {vk: {} for vk in ('ground_ops', 'rockets', 'ceasefire',
+                                  'crossborder', 'internal_fracture')}
+    _actor_src = {aid: {} for aid in actor_results}
+    internal_layers = {k: {'outlets': set(), 'examples': []} for k in INTERNAL_LAYERS}
 
     for article in articles:
         # v1.2.0 (Slice 1b): escalation-blind framework pool -- runs BEFORE actor
@@ -2592,7 +2747,22 @@ def run_rhetoric_scan(days=3):
         # Collection-only -- no vector/escalation scoring impact.
         _fw_text = (f"{article.get('title') or ''} {article.get('description') or ''} "
                     f"{article.get('content') or ''}").lower()
-        if any(_fk in _fw_text for _fk in FRAMEWORK_ARTICLE_KEYWORDS):
+        _src_name = (article.get('source') or 'Unknown')
+        if isinstance(_src_name, dict):
+            _src_name = _src_name.get('name') or 'Unknown'
+        _src_key = str(_src_name).strip().lower()
+        for _layer, _kws in INTERNAL_LAYERS.items():
+            if any(_k in _fw_text for _k in _kws):
+                _L = internal_layers[_layer]
+                if _src_key not in _L['outlets'] and len(_L['examples']) < 3:
+                    _L['examples'].append({'title': (article.get('title') or '')[:160],
+                                           'source': str(_src_name),
+                                           'url': article.get('url', ''),
+                                           'published': article.get('publishedAt', '')})
+                _L['outlets'].add(_src_key)
+        if (any(_fk in _fw_text for _fk in FRAMEWORK_ARTICLE_KEYWORDS)
+                and '/sport' not in (article.get('url') or '').lower()
+                and 'مباراة' not in _fw_text):   # v2.1.0: football is not diplomacy
             framework_articles.append({
                 'title':     article.get('title', '')[:160],
                 'url':       article.get('url', ''),
@@ -2619,6 +2789,12 @@ def run_rhetoric_scan(days=3):
             for _vk in ('ground_ops', 'rockets', 'ceasefire', 'crossborder', 'internal_fracture'):
                 _lvl, _kw = vectors[_vk]
                 vectors[_vk] = (_decay_level(_lvl, _rec_w), _kw)
+
+        # v2.1.0: remember which outlets stand behind each L3+ vector reading
+        for _vk in _vec_src:
+            _lv = vectors[_vk][0]
+            if _lv >= 3:
+                _vec_src[_vk].setdefault(_lv, set()).add(_src_key)
 
         # Update theatre vector maxes
         if vectors['ground_ops'][0] > theatre_vectors['ground_ops_max']:
@@ -2664,6 +2840,8 @@ def run_rhetoric_scan(days=3):
             # Score with actor context (v2.1 reporting downgrade)
             escalation_level, trigger_phrase = score_escalation(article, actor_id)
             escalation_level = _decay_level(escalation_level, _rec_w)  # recency decay
+            if escalation_level >= 3:
+                _actor_src[actor_id].setdefault(escalation_level, set()).add(_src_key)
 
             if escalation_level > ar['max_escalation_level']:
                 ar['max_escalation_level'] = escalation_level
@@ -2714,6 +2892,31 @@ def run_rhetoric_scan(days=3):
 
     # Post-processing
     print(f"[Rhetoric] Classification: {total_classified}/{len(articles)} articles matched")
+
+    # v2.1.0: two-outlet rule -- vectors and actors at L3+ need 2 distinct outlets
+    two_outlet = {'vectors': {}, 'actors': {}}
+    for _vk in _vec_src:
+        _raw = theatre_vectors[_vk + '_max']
+        _lvl, _held = _two_outlet_level(_raw, _vec_src[_vk])
+        theatre_vectors[_vk + '_max'] = _lvl
+        if _held:
+            two_outlet['vectors'][_vk] = {'raw': _raw, 'held_at': _lvl}
+    for _aid, _ar in actor_results.items():
+        _raw = _ar['max_escalation_level']
+        _lvl, _held = _two_outlet_level(_raw, _actor_src.get(_aid, {}))
+        if _held:
+            two_outlet['actors'][_aid] = {'raw': _raw, 'held_at': _lvl,
+                                          'phrase': _ar['max_escalation_phrase']}
+            _ar['max_escalation_level'] = _lvl
+            _ar['escalation_label'] = ESCALATION_LEVELS[_lvl]['label']
+            _ar['escalation_color'] = ESCALATION_LEVELS[_lvl]['color']
+            _ar['held_by_two_outlet_rule'] = True
+    if two_outlet['vectors'] or two_outlet['actors']:
+        print(f"[Rhetoric] Two-outlet rule held: {two_outlet}")
+    internal_layers_out = {
+        k: {'outlets': len(v['outlets']), 'examples': v['examples']}
+        for k, v in internal_layers.items()
+    }
     for actor_id, ar in actor_results.items():
         # Silence detection (static baseline, Redis-backed in future scans)
         baseline = LEBANON_ACTORS[actor_id].get('baseline_statements_per_week', 3)
@@ -2746,8 +2949,15 @@ def run_rhetoric_scan(days=3):
     max_actor_level = max(
         (ar['max_escalation_level'] for ar in actor_results.values()), default=0
     )
-    theatre_level = max(ground_ops_level, rockets_level, crossborder_level, max_actor_level)
+    # v2.1.0: internal fracture now counts toward the theatre level. A state-vs-
+    # Hizballah confrontation in Beirut is a Lebanon stability event, not a
+    # sidebar. theatre_driver says which vector set the level.
+    _drivers = {'ground operations': ground_ops_level, 'rockets': rockets_level,
+                'cross-border': crossborder_level, 'internal fracture': internal_fracture_level,
+                'actor rhetoric': max_actor_level}
+    theatre_level = max(_drivers.values())
     theatre_level = min(theatre_level, 5)
+    theatre_driver = [k for k, v in _drivers.items() if v == theatre_level and v > 0]
     theatre_info  = ESCALATION_LEVELS[theatre_level]
 
     # Rhetoric score
@@ -2792,6 +3002,11 @@ def run_rhetoric_scan(days=3):
         # ── INTERNAL FRACTURE / CIVIL WAR PRESSURE (Slice 1) ──
         'internal_fracture_level': internal_fracture_level,
         'internal_fracture_label': ESCALATION_LEVELS[internal_fracture_level]['label'],
+        # v2.1.0 (Dec 5 2026)
+        'internal_layers': internal_layers_out,
+        'theatre_driver': theatre_driver,
+        'two_outlet_rule': two_outlet,
+        'recency_dropped': recency_dropped,
         # ── DIPLOMATIC TRACK FIELDS ──
         # Active negotiations REDUCE the threat score (see _calculate_rhetoric_score).
         # These fields expose the diplomatic posture to the frontend sidebar
@@ -2835,7 +3050,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.0.0',
+        'version': '2.1.0',
     }
 
     # ── Save to Redis cache ──

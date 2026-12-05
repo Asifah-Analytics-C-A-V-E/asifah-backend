@@ -1,0 +1,268 @@
+"""
+us_principal_watch.py -- Asifah Analytics, ME backend
+v1.0.0  (Dec 5 2026)
+
+WHY THIS EXISTS
+---------------
+Who is in the room matters most when a decision window is open. In the week of
+5 Dec 2026 -- a possible return to strikes on Iran, Lebanon's state facing
+Hizballah in the street -- the question of who holds the top US national-
+security jobs, and whether that is changing, is part of the picture.
+
+This module watches PUBLIC REPORTING of departures, firings and appointments at
+the top of the US national-security apparatus. It never uses anything that has
+not been reported publicly, and it never scores: it is CONTEXT, read by the
+strike-window detector and shown beside it.
+
+STATES PER ROLE
+---------------
+  confirmed     a departure or appointment reported by 2+ outlets
+  reported      reported by one outlet
+  speculation   only "could", "considering", "expected to" coverage
+  (absent)      nothing this week -- quiet, not proof of stability
+
+SO WHAT
+-------
+A change at the top during an open decision window changes who frames the
+options; a departure of the official who owns a file (a negotiation, a
+framework) changes its continuity. Churn is a signal about process, not about
+intent.
+
+ENDPOINTS
+  GET /api/us-principal-watch              (cached 6h)
+  GET /api/us-principal-watch?refresh=true (re-reads public RSS; no Claude calls)
+
+Redis: us:principal_watch:latest (6h). Costs: a handful of free Google News RSS
+reads per refresh, one Redis SET.
+
+Convergence, not prediction.
+COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
+"""
+
+import os
+import json
+import threading
+import time
+from datetime import datetime, timezone
+from urllib.parse import quote_plus
+
+import requests
+
+try:
+    import feedparser
+    FEEDPARSER_AVAILABLE = True
+except ImportError:
+    FEEDPARSER_AVAILABLE = False
+
+VERSION = '1.0.0'
+UPSTASH_REDIS_URL = os.environ.get('UPSTASH_REDIS_URL') or os.environ.get('UPSTASH_REDIS_REST_URL')
+UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('UPSTASH_REDIS_REST_TOKEN')
+CACHE_KEY = 'us:principal_watch:latest'
+CACHE_TTL = 6 * 3600
+REFRESH_SECONDS = 6 * 3600
+INITIAL_DELAY = 240
+
+# Roles watched. Names are aliases AS OF the date given -- titles carry the
+# weight, so the watch keeps working when a name changes.
+ROLES_AS_OF = '2026-12-05'
+ROLES = [
+    {'id': 'secstate', 'label': 'Secretary of State',
+     'match': ['secretary of state', 'rubio'],
+     'why': 'Owns the diplomatic track with Iran and the Lebanon framework.'},
+    {'id': 'secdef', 'label': 'Secretary of Defense / War',
+     'match': ['secretary of defense', 'secretary of war', 'defense secretary', 'war secretary',
+               'pentagon chief', 'hegseth'],
+     'why': 'Frames and executes the military options.'},
+    {'id': 'nsa', 'label': 'National Security Adviser',
+     'match': ['national security adviser', 'national security advisor'],
+     'why': 'Runs the process by which strike options reach the President.'},
+    {'id': 'wh_cos', 'label': 'White House Chief of Staff',
+     'match': ['white house chief of staff'],
+     'why': 'Controls access to the President.'},
+    {'id': 'cjcs', 'label': 'Chairman of the Joint Chiefs',
+     'match': ['chairman of the joint chiefs', 'joint chiefs chairman'],
+     'why': "The President's principal military adviser."},
+    {'id': 'centcom', 'label': 'CENTCOM Commander',
+     'match': ['centcom commander', 'central command commander', 'head of centcom', 'centcom chief'],
+     'why': 'Commands US forces in the Gulf and the Levant.'},
+    {'id': 'dni_cia', 'label': 'DNI / CIA Director',
+     'match': ['director of national intelligence', 'cia director', 'gabbard', 'ratcliffe'],
+     'why': 'Owns the intelligence picture behind any decision.'},
+    {'id': 'state_seventh_floor', 'label': 'State Department senior staff (Counselor, Chief of Staff, Spokesperson)',
+     'match': ['state department counselor', 'counselor to the secretary', 'counselor of the state department',
+               'state department chief of staff', 'state department spokesperson',
+               'state department spokesman', 'state department spokeswoman'],
+     'why': "The Secretary's inner circle; departures often precede or follow wider change."},
+    {'id': 'envoys', 'label': 'Special envoys (Middle East, Lebanon, Syria, Iran)',
+     'match': ['witkoff', 'special envoy', 'barrack', 'boulos', 'ortagus'],
+     'why': 'Carry the live negotiating channels.'},
+    {'id': 'un_amb', 'label': 'Ambassador to the UN',
+     'match': ['ambassador to the united nations', 'un ambassador', 'waltz'],
+     'why': 'The Security Council voice on Iran and Lebanon.'},
+]
+
+DEPARTURE = ['resigns', 'resigned', 'resignation', 'steps down', 'stepped down', 'stepping down',
+             'fired', 'ousted', 'out as', 'leaves post', 'to leave', 'departure', 'departs', 'quits', 'quit',
+             'removed', 'dismissed', 'sacked', ' fire ', 'firing', ' oust', 'replace ']
+APPOINTMENT = ['named', 'nominated', 'nominates', 'tapped', 'appointed', 'appoints', 'returns as', 'return as',
+               'to replace', 'replaces', 'replaced by', 'successor', 'acting secretary', 'sworn in']
+SPECULATION = ['could', 'considering', 'considers', 'weighs', 'weighing', 'expected to', 'may ', 'might',
+               'on thin ice', 'rumor', 'rumour', 'reportedly considering', 'frustration with', 'speculation',
+               'mulls', 'would be', 'shortlist']
+
+QUERIES = [
+    '"Secretary of State" resigns OR resignation OR fired OR "steps down"',
+    'Rubio resign OR resignation OR "steps down"',
+    'Hegseth fired OR resigns OR ousted OR replaced',
+    '"national security adviser" named OR resigns OR fired OR replaced',
+    '"State Department" counselor OR spokesperson OR "chief of staff" resigns OR named OR "steps down"',
+    'CENTCOM commander replaced OR named OR fired',
+    'Waltz spokesperson OR "United Nations" ambassador named OR returns',
+    '"special envoy" resigns OR replaced OR named Witkoff OR Barrack OR Boulos OR Ortagus',
+]
+
+_lock = threading.Lock()
+_running = False
+
+
+def _redis_get(key):
+    if not UPSTASH_REDIS_URL or not UPSTASH_REDIS_TOKEN:
+        return None
+    try:
+        r = requests.get('%s/get/%s' % (UPSTASH_REDIS_URL, key),
+                         headers={'Authorization': 'Bearer %s' % UPSTASH_REDIS_TOKEN}, timeout=6)
+        raw = r.json().get('result') if r.status_code == 200 else None
+        return json.loads(raw) if raw else None
+    except Exception:
+        return None
+
+
+def _redis_set(key, value, ttl=CACHE_TTL):
+    if not UPSTASH_REDIS_URL or not UPSTASH_REDIS_TOKEN:
+        return False
+    try:
+        r = requests.post(UPSTASH_REDIS_URL, headers={'Authorization': 'Bearer %s' % UPSTASH_REDIS_TOKEN},
+                          json=['SET', key, json.dumps(value, default=str), 'EX', str(int(ttl))], timeout=6)
+        return r.status_code == 200
+    except Exception:
+        return False
+
+
+def _fetch():
+    if not FEEDPARSER_AVAILABLE:
+        return []
+    out, seen = [], set()
+    for q in QUERIES:
+        url = ('https://news.google.com/rss/search?q=%s+when:7d&hl=en-US&gl=US&ceid=US:en' % quote_plus(q))
+        try:
+            feed = feedparser.parse(url)
+            for e in feed.entries[:25]:
+                title = e.get('title', '')
+                src = ''
+                if ' - ' in title:
+                    title, src = title.rsplit(' - ', 1)
+                link = e.get('link', '')
+                if link in seen:
+                    continue
+                seen.add(link)
+                out.append({'title': title.strip(), 'source': (src or 'Google News').strip(),
+                            'url': link, 'published': e.get('published', '')})
+        except Exception as ex:
+            print('[Principal Watch] RSS error: %s' % str(ex)[:100])
+        time.sleep(0.4)
+    return out
+
+
+def classify(articles):
+    """Pure function (testable): group articles into role -> state."""
+    roles = {}
+    for a in articles:
+        t = ' %s ' % (a.get('title') or '').lower()
+        kind = ('departure' if any(w in t for w in DEPARTURE)
+                else 'appointment' if any(w in t for w in APPOINTMENT) else None)
+        if not kind:
+            continue
+        spec = any(w in t for w in SPECULATION)
+        for role in ROLES:
+            if any(m in t for m in role['match']):
+                R = roles.setdefault(role['id'], {'role': role['label'], 'why': role['why'],
+                                                  'firm_outlets': set(), 'spec_outlets': set(),
+                                                  'kinds': set(), 'examples': []})
+                (R['spec_outlets'] if spec else R['firm_outlets']).add(a.get('source', '?').lower())
+                R['kinds'].add(kind)
+                if len(R['examples']) < 3:
+                    R['examples'].append({'title': a.get('title', '')[:160], 'source': a.get('source', ''),
+                                          'url': a.get('url', ''), 'speculative': spec})
+                break
+    changes = []
+    for rid, R in roles.items():
+        firm = len(R['firm_outlets'])
+        state = 'confirmed' if firm >= 2 else 'reported' if firm == 1 else 'speculation'
+        changes.append({'role_id': rid, 'role': R['role'], 'state': state,
+                        'kind': 'departure' if 'departure' in R['kinds'] else 'appointment',
+                        'outlets': firm + len(R['spec_outlets']), 'why_it_matters': R['why'],
+                        'examples': R['examples']})
+    order = {'confirmed': 0, 'reported': 1, 'speculation': 2}
+    changes.sort(key=lambda c: (order[c['state']], -c['outlets']))
+    return changes
+
+
+def build(force=False):
+    global _running
+    if not force:
+        c = _redis_get(CACHE_KEY)
+        if c:
+            c['cached'] = True
+            return c
+    with _lock:
+        if _running:
+            return _redis_get(CACHE_KEY) or {'status': 'refreshing'}
+        _running = True
+    try:
+        arts = _fetch()
+        changes = classify(arts)
+        firm = [c for c in changes if c['state'] in ('confirmed', 'reported')]
+        if firm:
+            headline = '%d reported change(s) at the top: %s' % (
+                len(firm), '; '.join('%s (%s, %s)' % (c['role'], c['kind'], c['state']) for c in firm[:4]))
+        elif changes:
+            headline = 'No confirmed changes; speculation about: %s' % ', '.join(c['role'] for c in changes[:4])
+        else:
+            headline = 'No reported changes at the top this week (quiet, not proof of stability).'
+        out = {'version': VERSION, 'checked_at': datetime.now(timezone.utc).isoformat(),
+               'roles_as_of': ROLES_AS_OF, 'articles_read': len(arts), 'changes': changes,
+               'headline': headline, 'scored': False,
+               'note': ('Public reporting only. Never scored. A change at the top during an open decision '
+                        'window changes who frames the options; churn is a signal about process, not intent.')}
+        _redis_set(CACHE_KEY, out)
+        return out
+    finally:
+        with _lock:
+            _running = False
+
+
+def get_cached_principal_watch():
+    return _redis_get(CACHE_KEY)
+
+
+def _loop():
+    time.sleep(INITIAL_DELAY)
+    while True:
+        try:
+            build(force=True)
+        except Exception as e:
+            print('[Principal Watch] error: %s' % str(e)[:120])
+        time.sleep(REFRESH_SECONDS)
+
+
+def register_principal_watch_endpoints(app, start_background=True):
+    from flask import jsonify, request
+
+    @app.route('/api/us-principal-watch', methods=['GET'])
+    def api_us_principal_watch():
+        force = request.args.get('refresh', '').lower() in ('true', '1', 'yes')
+        return jsonify(build(force=force))
+
+    if start_background:
+        threading.Thread(target=_loop, daemon=True, name='PrincipalWatch').start()
+    print('[Principal Watch] /api/us-principal-watch registered')

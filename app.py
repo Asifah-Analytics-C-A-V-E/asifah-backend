@@ -1718,6 +1718,13 @@ if register_uae_rhetoric_routes:
 #   POST /api/iran-strike-window/log-event    — manually label event
 if STRIKE_WINDOW_AVAILABLE:
     register_strike_window_endpoints(app)
+
+# Dec 5 2026: US leadership-churn watch (context for the strike window; never scored)
+try:
+    from us_principal_watch import register_principal_watch_endpoints
+    register_principal_watch_endpoints(app, start_background=True)
+except Exception as _e:
+    print(f"[App] us_principal_watch not available: {_e}")
     print("[ME Backend] ✅ Strike Window endpoints registered: /api/iran-strike-window, /history, /log-event")
 
 if register_oman_rhetoric_routes:
