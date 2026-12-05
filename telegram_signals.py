@@ -81,6 +81,7 @@ Usage:
 """
 
 import os
+import re
 import json
 import time
 import asyncio
@@ -114,7 +115,29 @@ TELEGRAM_API_HASH = os.environ.get('TELEGRAM_API_HASH')
 TELEGRAM_PHONE    = os.environ.get('TELEGRAM_PHONE')
 SESSION_NAME      = 'asifah_session'
 
-VERSION = '2.1.0'
+VERSION = '2.2.0'
+
+# ---- v2.2.0 (Dec 5 2026): undo filter-dodging spellings ----
+# Channels such as Al-Manar write "حـ.ـزب الله" / "المقـ.ـاومة" (stretch character
+# plus a dot inside the word) to slip past platform filters. Every tracker's
+# keyword matching missed them. Cleaned once here, at ingestion, so every
+# theatre (Lebanon, Iraq, Yemen, Iran, Syria, Israel, Libya) benefits.
+# Raw text is kept in 'title_raw' when it changed.
+_AR = '\u0600-\u06FF'
+# The trick always pairs the stretch character (tatweel, U+0640) with a dot,
+# middot, bullet or asterisk inside the word: "حـ.ـزب". Only that pairing is
+# removed, so an ordinary full stop with a missing space survives. Underscores
+# and hyphens are left alone (hashtags like #الشيخ_الأمين), and so is the
+# Persian half-space ZWNJ (U+200C), which Persian spelling needs.
+_INWORD_JUNK = re.compile('(?<=[%s])(?:\u0640+[.\u00B7\u2022*]+\u0640*|\u0640*[.\u00B7\u2022*]+\u0640+)(?=[%s])' % (_AR, _AR))
+_INVISIBLE = re.compile('[\u0640\u200B\u2060\u00AD\uFEFF]')
+
+
+def clean_obfuscation(text):
+    if not text:
+        return text
+    t = _INWORD_JUNK.sub('', text)
+    return _INVISIBLE.sub('', t)
 
 # Per-channel message cap. Scales with the requested window so a 24h pull on
 # a high-volume channel is not silently truncated at 50.
@@ -869,9 +892,10 @@ async def _async_fetch_messages(channels, hours_back=24):
                 channel_count = 0
                 for msg in history.messages:
                     if msg.date and msg.date.replace(tzinfo=timezone.utc) > since and msg.message:
-                        messages.append({
-                            'title': msg.message[:500],
-                            'body': msg.message,
+                        _clean = clean_obfuscation(msg.message)
+                        _rec = {
+                            'title': _clean[:500],
+                            'body': _clean,
                             'url': f'https://t.me/{channel}/{msg.id}',
                             'published': msg.date.replace(tzinfo=timezone.utc).isoformat(),
                             'query': f'telegram_{channel}',
@@ -882,7 +906,10 @@ async def _async_fetch_messages(channels, hours_back=24):
                             'channel': channel,
                             'source_tier': meta['tier'],
                             'source_lang': meta['lang'],
-                        })
+                        }
+                        if _clean != msg.message:
+                            _rec['title_raw'] = msg.message[:500]
+                        messages.append(_rec)
                         channel_count += 1
 
                 sweep['fetched'] += 1
