@@ -1905,19 +1905,23 @@ def _score_framework_implementation(scan_data):
              'مصادرة سلاح'], ['lebanese_government']),
         'verification': _scan(
             ['verification team', 'verified disarmament', 'third party verifies', 'inspectors confirm',
-             'تحقق', 'فريق التحقق']),
+             # v1.6.2: bare 'تحقق' also means "be realised" -- Qassem's "we will not allow
+             # the Israeli project to be realised (يتحقق)" was scoring as a verification
+             # milestone. Only verification-body phrases count now.
+             'فريق التحقق', 'لجنة التحقق', 'آلية التحقق', 'التحقق من نزع السلاح', 'التحقق من خلو']),
         'mcg_active': _scan(
             ['mcg4l meets', 'mcg4l session', 'coordination group convenes', 'deconfliction cell',
              'military coordination group meets', 'لجنة التنسيق العسكري']),
         'idf_redeploy': _scan(
             ['idf withdraws', 'israel withdraws', 'israeli pullback', 'idf redeploys', 'israel pulls back',
-             'troops withdraw lebanon', 'israeli redeployment', 'الانسحاب الإسرائيلي', 'انسحاب القوات',
+             'troops withdraw lebanon', 'israeli redeployment', 'بدء الانسحاب الإسرائيلي', 'انسحاب القوات الإسرائيلية من',
              'נסיגה מלבנון'], ['israel_lebanon']),
         'cbm': _scan(
             ['detainees released', 'prisoners released', 'remains returned', 'bodies handed over',
              'return of remains', 'الإفراج عن المعتقلين', 'إعادة الرفات']),
         'reconstruction': _scan(
-            ['reconstruction begins', 'rebuilding begins', 'reconstruction underway', 'إعادة الإعمار']),
+            ['reconstruction begins', 'rebuilding begins', 'reconstruction underway',
+             'بدء إعادة الإعمار', 'انطلاق ورشة إعادة الإعمار', 'انطلاق إعادة الإعمار']),
     }
     progress = [k for k, v in milestones.items() if v]
 
@@ -2126,7 +2130,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.6.1',
+            'interpreter_version': '1.6.2',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 
