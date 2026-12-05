@@ -2404,7 +2404,7 @@ def _build_empty_result():
         'alerts': [],
         'awaiting_scan': True,
         'message': 'No data yet — scan in progress',
-        'version': '2.3.1',
+        'version': '2.3.2',
     }
 
 
@@ -2441,6 +2441,9 @@ FRAMEWORK_ARTICLE_KEYWORDS = [
     'berri', 'nabih berri', 'amal movement', 'speaker berri',
     'frangieh', 'sleiman frangieh', 'treasury', 'ofac', 'sanction',
     'us sanctions', 'designated', 'designation',
+    # -- v2.3.2: sovereignty track (part two) + Friends of Lebanon --
+    'sovereignty initiative', 'friends of lebanon',
+    'مبادرة السيادة', 'مبادرة سيادة لبنان', 'أصدقاء لبنان', 'יוזמת הריבונות', 'ידידי לבנון',
     # -- Arabic --
     'اتفاق الإطار', 'الإطار الثلاثي', 'اتفاق واشنطن', 'الملحق الأمني',
     'نزع السلاح', 'تسليم السلاح', 'لا تطبيع', 'الانسحاب غير المشروط',
@@ -3220,7 +3223,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.3.1',
+        'version': '2.3.2',
     }
 
     # ── Save to Redis cache ──

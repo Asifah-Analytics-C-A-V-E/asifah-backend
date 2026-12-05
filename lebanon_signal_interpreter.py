@@ -210,7 +210,43 @@ RED_LINES = [
 # NEW v1.1.0 -- mirrors RED_LINES structure but tracks
 # de-escalation and diplomatic momentum.
 # ============================================================
+# v1.6.3 (Dec 5 2026): sovereignty track, part two of the Trilateral Framework.
+SOVEREIGNTY_INITIATIVE_KEYWORDS = [
+    'lebanon sovereignty initiative', 'lebanese sovereignty initiative', 'sovereignty initiative',
+    'مبادرة السيادة', 'مبادرة سيادة لبنان', 'المبادرة السيادية',
+    'יוזמת הריבונות', 'יוזמת ריבונות לבנון',
+]
+FRIENDS_OF_LEBANON_KEYWORDS = [
+    'friends of lebanon', 'friends-of-lebanon', 'أصدقاء لبنان', 'مجموعة أصدقاء لبنان', 'ידידי לבנון',
+]
+
 GREEN_LINES = [
+    # ── v1.6.3 (Dec 5 2026): sovereignty track, part two of the framework ──
+    {
+        'id':       'sovereignty_initiative',
+        'label':    'Lebanon Sovereignty Initiative',
+        'detail':   'Follow-on to the Trilateral Framework, aimed at backing the state (President Aoun, '
+                    'PM Salam) on sovereignty and a state monopoly on arms. Status is read from current '
+                    'reporting each scan.',
+        'momentum': 3,
+        'color':    '#10b981',
+        'icon':     '🛡️',
+        'category': 'framework',
+        'source':   'Tracked from news reporting (EN/AR/HE). ACTIVE = 2+ outlets this cycle; SIGNALED = 1.',
+    },
+    {
+        'id':       'friends_of_lebanon',
+        'label':    'Friends of Lebanon (like-minded states backing the state)',
+        'detail':   'Group of governments publicly backing the Lebanese state on sovereignty and a state '
+                    'monopoly on arms. First joint statement: UK, US, Australia, Canada and Japan embassies, '
+                    'Beirut, 5 Nov 2026. Watch for new members and for Hizballah\'s response.',
+        'momentum': 2,
+        'color':    '#10b981',
+        'icon':     '🤝',
+        'category': 'international_backing',
+        'source':   'U.S. Embassy Beirut statement, 5 Nov 2026; Hizballah MP Ali Ammar called it '
+                    '"brazen interference" (Asharq Al-Awsat / Arab News). ACTIVE = 2+ outlets this cycle.',
+    },
     {
         'id':       'direct_israel_lebanon_talks',
         'label':    'Direct Israel-Lebanon Diplomatic Contact',
@@ -878,6 +914,31 @@ def _score_green_lines(scan_data):
             'trigger': 'Speaker Berri / Amal tone shift toward the Framework detected -- '
                        'leading indicator that Shia-bloc posture may be moving.',
         })
+
+    # ── v1.6.3: Lebanon Sovereignty Initiative + Friends of Lebanon (reporting-driven) ──
+    def _outlets(keywords):
+        srcs, ex = set(), []
+        pool = list(scan_data.get('framework_articles') or [])
+        for aid in ('lebanese_government', 'israel_lebanon', 'france', 'hezbollah_political'):
+            pool += actors.get(aid, {}).get('top_articles', []) or []
+        for art in pool:
+            t = (art.get('title', '') or '').lower()
+            if any(k in t for k in keywords):
+                src = str(art.get('source', '?')).lower()
+                if src not in srcs and len(ex) < 2:
+                    ex.append((art.get('title') or '')[:120])
+                srcs.add(src)
+        return len(srcs), ex
+    for gid, kws in (('sovereignty_initiative', SOVEREIGNTY_INITIATIVE_KEYWORDS),
+                     ('friends_of_lebanon', FRIENDS_OF_LEBANON_KEYWORDS)):
+        n, ex = _outlets(kws)
+        if n:
+            triggered.append({
+                **next(g for g in GREEN_LINES if g['id'] == gid),
+                'status': 'ACTIVE' if n >= 2 else 'SIGNALED',
+                'trigger': ('Reported by %d outlet(s) this cycle%s' % (n, (': "' + ex[0] + '"') if ex else '')),
+                'outlets': n,
+            })
 
     # Sort by momentum descending
     triggered.sort(key=lambda x: -x['momentum'])
@@ -2130,7 +2191,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.6.2',
+            'interpreter_version': '1.6.3',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 
