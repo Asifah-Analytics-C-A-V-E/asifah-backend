@@ -210,29 +210,42 @@ RED_LINES = [
 # NEW v1.1.0 -- mirrors RED_LINES structure but tracks
 # de-escalation and diplomatic momentum.
 # ============================================================
-# v1.6.3 (Dec 5 2026): sovereignty track, part two of the Trilateral Framework.
-SOVEREIGNTY_INITIATIVE_KEYWORDS = [
+# v1.6.4 (Dec 5 2026): US-led international support initiative, as REPORTED.
+# Public reporting only: Asharq (4 Dec) reported a US-prepared "coordinated
+# international initiative" to back the government and LAF on the state arms
+# monopoly, plus economic recovery, reconstruction and humanitarian support;
+# announcement possibly the following week. Its name, "Lebanon Sovereignty
+# Initiative", is not secret (Rachel, 5 Dec) but not yet in reporting: track
+# both the name and the reported wording.
+INTL_SUPPORT_INITIATIVE_KEYWORDS = [
     'lebanon sovereignty initiative', 'lebanese sovereignty initiative', 'sovereignty initiative',
-    'مبادرة السيادة', 'مبادرة سيادة لبنان', 'المبادرة السيادية',
-    'יוזמת הריבונות', 'יוזמת ריבונות לבנון',
+    'مبادرة السيادة', 'مبادرة سيادة لبنان', 'יוזמת הריבונות',
+    'coordinated international initiative', 'international initiative to support lebanon',
+    'international initiative to support the lebanese', 'us-led initiative for lebanon',
+    'us initiative to support the lebanese army', 'international support initiative',
+    'مبادرة دولية منسقة', 'مبادرة دولية لدعم لبنان', 'مبادرة دولية لدعم الحكومة', 'مبادرة أميركية لدعم',
+    'مبادرة أمريكية لدعم', 'مبادرة دولية لدعم الجيش',
+    'יוזמה בינלאומית לתמיכה בלבנון',
 ]
 FRIENDS_OF_LEBANON_KEYWORDS = [
     'friends of lebanon', 'friends-of-lebanon', 'أصدقاء لبنان', 'مجموعة أصدقاء لبنان', 'ידידי לבנון',
 ]
 
 GREEN_LINES = [
-    # ── v1.6.3 (Dec 5 2026): sovereignty track, part two of the framework ──
+    # ── v1.6.4 (Dec 5 2026): reported follow-on to the framework ──
     {
-        'id':       'sovereignty_initiative',
-        'label':    'Lebanon Sovereignty Initiative',
-        'detail':   'Follow-on to the Trilateral Framework, aimed at backing the state (President Aoun, '
-                    'PM Salam) on sovereignty and a state monopoly on arms. Status is read from current '
-                    'reporting each scan.',
+        'id':       'intl_support_initiative',
+        'label':    'Lebanon Sovereignty Initiative (US-led international support)',
+        'detail':   'Reported by Asharq (4 Dec 2026): a US-prepared, coordinated international initiative to back '
+                    'the Lebanese government and army on the state monopoly over arms, and to rally support for '
+                    'economic recovery, reconstruction and humanitarian aid. Announcement reported as possible '
+                    'the following week. Status is read from current reporting each scan.',
         'momentum': 3,
         'color':    '#10b981',
         'icon':     '🛡️',
         'category': 'framework',
-        'source':   'Tracked from news reporting (EN/AR/HE). ACTIVE = 2+ outlets this cycle; SIGNALED = 1.',
+        'source':   'Asharq News report, 4 Dec 2026; tracked from news reporting (EN/AR/HE). ACTIVE = 2+ outlets '
+                    'this cycle; SIGNALED = 1.',
     },
     {
         'id':       'friends_of_lebanon',
@@ -915,7 +928,7 @@ def _score_green_lines(scan_data):
                        'leading indicator that Shia-bloc posture may be moving.',
         })
 
-    # ── v1.6.3: Lebanon Sovereignty Initiative + Friends of Lebanon (reporting-driven) ──
+    # ── v1.6.4: reported international support initiative + Friends of Lebanon (reporting-driven) ──
     def _outlets(keywords):
         srcs, ex = set(), []
         pool = list(scan_data.get('framework_articles') or [])
@@ -929,7 +942,7 @@ def _score_green_lines(scan_data):
                     ex.append((art.get('title') or '')[:120])
                 srcs.add(src)
         return len(srcs), ex
-    for gid, kws in (('sovereignty_initiative', SOVEREIGNTY_INITIATIVE_KEYWORDS),
+    for gid, kws in (('intl_support_initiative', INTL_SUPPORT_INITIATIVE_KEYWORDS),
                      ('friends_of_lebanon', FRIENDS_OF_LEBANON_KEYWORDS)):
         n, ex = _outlets(kws)
         if n:
@@ -1719,6 +1732,22 @@ def _score_internal_scenario(scan_data, berri_internal):
         modifier = 'One outlet reports Amal keeping its distance from Hizballah; held as thin.'
     else:
         modifier = ''
+    # v1.6.4: attacks on the homes/offices of Hizballah's political opponents
+    # (5 Dec 2026: Sunni MP Fouad Makhzoumi's home). That moves the fight from
+    # "Hizballah vs the state" toward "Hizballah vs its rivals" -- the step that
+    # made May 2008 sectarian (West Beirut, rival party offices).
+    opp = _layer_n(scan_data, 'opponents_targeted')
+    opp_L = (scan_data.get('internal_layers') or {}).get('opponents_targeted') or {}
+    opp_nt = int(opp_L.get('non_telegram', opp) or 0)
+    opponent_note = ''
+    if opp >= 2 and opp_nt >= 1:
+        opponent_note = ('Hizballah\'s political opponents are being targeted at home (%d outlets). That moves the '
+                         'fight from the state toward rival communities, the step that made May 2008 sectarian.' % opp)
+    elif opp >= 1:
+        opponent_note = ('One outlet reports an attack on a Hizballah opponent\'s home or office; held as thin. If '
+                         'confirmed, the street campaign is widening from the state to political rivals.')
+    if opponent_note:
+        modifier = (modifier + ' ' + opponent_note).strip()
     color, lvl = _INTERNAL_BANDS[band]
     next_step = {
         'Contained': 'Street pressure: supporters clashing with the army on two or more outlets.',
@@ -1727,6 +1756,8 @@ def _score_internal_scenario(scan_data, berri_internal):
         'Armed confrontation': 'Wider fighting, or a Doha-style settlement under outside mediation.',
     }[band]
     return {'band': band, 'color': color, 'level': lvl, 'detail': detail, 'shia_modifier': modifier,
+            'opponents_targeted': {'outlets': opp, 'news_outlets': opp_nt,
+                                   'examples': _layer_examples(scan_data, 'opponents_targeted')[:3]},
             'next_step_indicator': next_step,
             'ladder': list(_INTERNAL_BANDS.keys()),
             'disclaimer': 'Convergence read, not prediction.'}
@@ -2191,7 +2222,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.6.3',
+            'interpreter_version': '1.6.4',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 

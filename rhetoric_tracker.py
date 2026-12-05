@@ -982,6 +982,22 @@ RHETORIC_SHIFTS = {
 SHIFT_SEEN_KEY = 'rhetoric_shift:lebanon:first_seen'
 
 
+# v2.3.3 (Dec 5 2026): attacks on the homes/offices of Hizballah's political
+# opponents (5 Dec: Sunni MP Fouad Makhzoumi). Needs an ATTACK word, a
+# TARGET (politician) word AND a PLACE word -- Makhzoumi is vocal and appears in the news daily; only an
+# attack on his (or another politician's) home or office counts.
+OPPONENT_ATTACK_WORDS = ['attack', 'attacked', 'damaged', 'vandal', 'stormed', 'set fire', 'torched',
+                         'shots fired at', 'gunfire at', 'smashed', 'pelted',
+                         'اعتداء', 'هجوم على', 'تكسير', 'إحراق', 'إطلاق نار على', 'استهداف منزل', 'رشق',
+                         'תקפו', 'הותקף', 'ניזוק']
+OPPONENT_TARGET_WORDS = ['makhzoumi', 'makhzumi', 'مخزومي', ' mp ', "mp's", 'lawmaker', 'minister',
+                         'النائب', 'الوزير', 'حزب القوات', 'تيار المستقبل', 'הח"כ', 'חבר הפרלמנט']
+# ...AND a place: the home or office itself must be the thing attacked.
+OPPONENT_PLACE_WORDS = ['home', 'house', 'residence', 'office', 'headquarters',
+                        'منزل', 'بيت', 'دارة', 'مكتب', 'مقر',
+                        'בית', 'ביתו', 'משרד']
+
+
 # v2.2.1 (Dec 5 2026): the ARMED layer needs anchors. First live run counted a
 # Hebrew Telegram post about Daraa (southern Syria) and an IDF probe into a Golan
 # cell as "armed Hizballah vs the Lebanese state" -- the bare Hebrew for "live
@@ -2404,7 +2420,7 @@ def _build_empty_result():
         'alerts': [],
         'awaiting_scan': True,
         'message': 'No data yet — scan in progress',
-        'version': '2.3.2',
+        'version': '2.3.3',
     }
 
 
@@ -2441,9 +2457,11 @@ FRAMEWORK_ARTICLE_KEYWORDS = [
     'berri', 'nabih berri', 'amal movement', 'speaker berri',
     'frangieh', 'sleiman frangieh', 'treasury', 'ofac', 'sanction',
     'us sanctions', 'designated', 'designation',
-    # -- v2.3.2: sovereignty track (part two) + Friends of Lebanon --
-    'sovereignty initiative', 'friends of lebanon',
-    'مبادرة السيادة', 'مبادرة سيادة لبنان', 'أصدقاء لبنان', 'יוזמת הריבונות', 'ידידי לבנון',
+    # -- v2.3.3: reported international support initiative + Friends of Lebanon --
+    'sovereignty initiative', 'coordinated international initiative', 'international initiative to support',
+    'friends of lebanon', 'مبادرة السيادة', 'مبادرة سيادة لبنان', 'יוזמת הריבונות',
+    'مبادرة دولية منسقة', 'مبادرة دولية لدعم', 'مبادرة أميركية لدعم', 'مبادرة أمريكية لدعم', 'أصدقاء لبنان',
+    'יוזמה בינלאומית', 'ידידי לבנון',
     # -- Arabic --
     'اتفاق الإطار', 'الإطار الثلاثي', 'اتفاق واشنطن', 'الملحق الأمني',
     'نزع السلاح', 'تسليم السلاح', 'لا تطبيع', 'الانسحاب غير المشروط',
@@ -2881,7 +2899,8 @@ def run_rhetoric_scan(days=3):
                                   'crossborder', 'internal_fracture')}
     _actor_src = {aid: {} for aid in actor_results}
     internal_layers = {k: {'outlets': set(), 'examples': []}
-                       for k in list(INTERNAL_LAYERS) + list(BERRI_WATCH) + ['shift_' + x for x in RHETORIC_SHIFTS]}
+                       for k in list(INTERNAL_LAYERS) + list(BERRI_WATCH) + ['shift_' + x for x in RHETORIC_SHIFTS]
+                       + ['opponents_targeted']}
 
     for article in articles:
         # v1.2.0 (Slice 1b): escalation-blind framework pool -- runs BEFORE actor
@@ -2901,9 +2920,13 @@ def run_rhetoric_scan(days=3):
         _berri_on = (any(_a in _fw_text for _a in BERRI_ANCHORS)
                      and not any(_ff in _fw_text for _ff in BERRI_FALSE_FRIENDS))
         _shift_on = any(_a in _fw_text for _a in SHIFT_ANCHOR)
+        _opp_hit = (any(_w in _fw_text for _w in OPPONENT_ATTACK_WORDS)
+                    and any(_w in _fw_text for _w in OPPONENT_TARGET_WORDS)
+                    and any(_w in _fw_text for _w in OPPONENT_PLACE_WORDS))
         for _layer, _kws in (list(INTERNAL_LAYERS.items())
                              + (list(BERRI_WATCH.items()) if _berri_on else [])
-                             + ([('shift_' + _k, _v) for _k, _v in RHETORIC_SHIFTS.items()] if _shift_on else [])):
+                             + ([('shift_' + _k, _v) for _k, _v in RHETORIC_SHIFTS.items()] if _shift_on else [])
+                             + ([('opponents_targeted', OPPONENT_TARGET_WORDS)] if _opp_hit else [])):
             if any(_k in _fw_text for _k in _kws):
                 if _layer == 'armed_hezbollah_vs_state' and not _armed_anchor_ok(_fw_text):
                     continue
@@ -3223,7 +3246,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.3.2',
+        'version': '2.3.3',
     }
 
     # ── Save to Redis cache ──
