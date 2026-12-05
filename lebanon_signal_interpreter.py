@@ -1473,12 +1473,21 @@ def _layer_examples(scan_data, key, n=2):
     return [e for e in (((scan_data.get('internal_layers') or {}).get(key) or {}).get('examples') or [])][:n]
 
 
+def _armed_confirmed(scan_data):
+    """v1.5.1 -- armed Hizballah-vs-state counts as CONFIRMED only with 2+ outlets
+    including at least one news outlet (not only Telegram channels)."""
+    L = (scan_data.get('internal_layers') or {}).get('armed_hezbollah_vs_state') or {}
+    n = int(L.get('outlets', 0) or 0)
+    nt = int(L.get('non_telegram', n) or 0)
+    return n >= 2 and nt >= 1
+
+
 def _internal_pattern(scan_data):
     """v1.4.0 -- which KIND of internal pressure is driving the read."""
     armed = _layer_n(scan_data, 'armed_hezbollah_vs_state')
     street = _layer_n(scan_data, 'state_vs_hezbollah_street')
     remil = _layer_n(scan_data, 'non_hezbollah_remilitarization')
-    if armed >= 2:
+    if _armed_confirmed(scan_data):
         return {'id': 'armed',
                 'answer': ('Armed confrontation: organised, armed Hizballah action against the state is '
                            'reported by two or more outlets.'),
@@ -1554,10 +1563,15 @@ def _score_two_front_test(scan_data):
                 int(scan_data.get('ground_ops_level', 0) or 0))
 
     contrary, consistent = [], []
-    if armed >= 2:
+    # v1.5.1: an ALERT needs 2+ outlets AND at least one that is not a Telegram
+    # channel. Telegram-only armed reports hold the test at "testing".
+    armed_nt = int(((scan_data.get('internal_layers') or {}).get('armed_hezbollah_vs_state') or {})
+                   .get('non_telegram', armed) or 0)
+    if armed >= 2 and armed_nt >= 1:
         contrary.append('armed Hizballah action against the state reported by %d outlets' % armed)
-    elif armed == 1:
-        contrary.append('one outlet reports armed Hizballah action against the state (unconfirmed)')
+    elif armed >= 1:
+        contrary.append('%d Telegram/single-outlet report(s) of armed Hizballah action against the state '
+                        '(unconfirmed by a news outlet)' % armed)
     if street >= 2 and south >= 4:
         contrary.append('street confrontation in Beirut while the southern front reads L%d' % south)
     elif street >= 2 and south == 3:
@@ -1575,7 +1589,7 @@ def _score_two_front_test(scan_data):
 
     if street < 2 and armed < 2:
         state = 'quiet'
-    elif armed >= 2 or (street >= 2 and south >= 4):
+    elif (armed >= 2 and armed_nt >= 1) or (street >= 2 and south >= 4):
         state = 'contrary'
     elif contrary:
         state = 'testing'
@@ -1595,7 +1609,8 @@ def _score_two_front_test(scan_data):
     }[state]
     return {'state': state, 'reading': reading, 'doctrine': _TWO_FRONT_DOCTRINE,
             'contrary_indicators': contrary, 'consistent_indicators': consistent,
-            'evidence': {'street_outlets': street, 'armed_outlets': armed, 'restraint_outlets': restraint,
+            'evidence': {'street_outlets': street, 'armed_outlets': armed, 'armed_news_outlets': armed_nt,
+                         'restraint_outlets': restraint,
                          'iran_mediation_outlets': iran_med, 'shia_split_outlets': split,
                          'southern_front_level': south},
             'armed_examples': _layer_examples(scan_data, 'armed_hezbollah_vs_state', 3),
@@ -1623,7 +1638,7 @@ def _score_internal_scenario(scan_data, berri_internal):
     street = _layer_n(scan_data, 'state_vs_hezbollah_street')
     armed = _layer_n(scan_data, 'armed_hezbollah_vs_state')
     paralysis = _layer_n(scan_data, 'state_paralysis')
-    if armed >= 2:
+    if _armed_confirmed(scan_data):
         band = 'Armed confrontation'
         detail = 'Armed Hizballah action against the state is reported by two or more outlets.'
     elif street >= 2 and paralysis >= 2:
@@ -2039,7 +2054,7 @@ def interpret_signals(scan_data):
             'two_front_test':      two_front,
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
-            'interpreter_version': '1.5.0',
+            'interpreter_version': '1.5.1',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 

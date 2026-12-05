@@ -907,7 +907,7 @@ INTERNAL_LAYERS = {
         'fired on the army', 'fired on soldiers', 'shot at soldiers', 'live fire at troops',
         'gunmen opened fire', 'armed men in black', 'radwan force in beirut',
         'seized the airport', 'took over the airport', 'took control of west beirut',
-        'military wing deployed', 'rpg', 'machine-gun fire',
+        'military wing deployed', ' rpg ', 'machine-gun fire',
         'مسلحو حزب الله', 'إطلاق نار على الجيش', 'انتشار مسلح',
         'יורים אש חיה', 'ירי חי לעבר', 'פעילי חזבאללה יורים',
     ],
@@ -950,6 +950,30 @@ INTERNAL_LAYERS = {
         'factions arming', 'تسليح الدروز',
     ],
 }
+
+
+# v2.2.1 (Dec 5 2026): the ARMED layer needs anchors. First live run counted a
+# Hebrew Telegram post about Daraa (southern Syria) and an IDF probe into a Golan
+# cell as "armed Hizballah vs the Lebanese state" -- the bare Hebrew for "live
+# fire" is everywhere. An armed-layer hit now needs Hizballah AND a Lebanese
+# state/Beirut target named, and a Syria/Golan story only counts if it also
+# names Beirut.
+ARMED_HEZ_ANCHOR = ['hezbollah', 'hizballah', 'hizbullah', 'حزب الله', 'חזבאללה', 'חיזבאללה']
+ARMED_STATE_ANCHOR = ['army', 'soldier', 'troops', 'laf', 'beirut', 'airport', 'serail', 'security forces',
+                      'الجيش', 'بيروت', 'المطار', 'السراي', 'القوى الأمنية',
+                      'צבא לבנון', 'הצבא הלבנוני', 'חיילי', 'חייל', 'ביירות', 'שדה התעופה', 'שדה"ת']
+ARMED_ELSEWHERE = ['syria', 'daraa', 'golan', 'سوريا', 'درعا', 'الجولان', 'סוריה', 'דרעא', 'גולן']
+ARMED_HERE = ['beirut', 'بيروت', 'ביירות', 'lebanese army', 'الجيش اللبناني', 'צבא לבנון', 'הצבא הלבנוני']
+
+
+def _armed_anchor_ok(text):
+    if not any(a in text for a in ARMED_HEZ_ANCHOR):
+        return False
+    if not any(a in text for a in ARMED_STATE_ANCHOR):
+        return False
+    if any(e in text for e in ARMED_ELSEWHERE) and not any(h in text for h in ARMED_HERE):
+        return False
+    return True
 
 
 # ── v2.2.0 (Dec 5 2026): BERRI SUCCESSION WATCH ────────────────────────────
@@ -2350,7 +2374,7 @@ def _build_empty_result():
         'alerts': [],
         'awaiting_scan': True,
         'message': 'No data yet — scan in progress',
-        'version': '2.2.0',
+        'version': '2.2.1',
     }
 
 
@@ -2841,6 +2865,8 @@ def run_rhetoric_scan(days=3):
                      and not any(_ff in _fw_text for _ff in BERRI_FALSE_FRIENDS))
         for _layer, _kws in list(INTERNAL_LAYERS.items()) + (list(BERRI_WATCH.items()) if _berri_on else []):
             if any(_k in _fw_text for _k in _kws):
+                if _layer == 'armed_hezbollah_vs_state' and not _armed_anchor_ok(_fw_text):
+                    continue
                 _L = internal_layers[_layer]
                 if _src_key not in _L['outlets'] and len(_L['examples']) < 3:
                     _L['examples'].append({'title': (article.get('title') or '')[:160],
@@ -3002,7 +3028,9 @@ def run_rhetoric_scan(days=3):
     if two_outlet['vectors'] or two_outlet['actors']:
         print(f"[Rhetoric] Two-outlet rule held: {two_outlet}")
     internal_layers_out = {
-        k: {'outlets': len(v['outlets']), 'examples': v['examples']}
+        k: {'outlets': len(v['outlets']), 'examples': v['examples'],
+            # v2.2.1: outlets that are NOT Telegram channels -- an alert needs one
+            'non_telegram': len([o for o in v['outlets'] if not o.startswith('telegram')])}
         for k, v in internal_layers.items()
     }
     for actor_id, ar in actor_results.items():
@@ -3138,7 +3166,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.2.0',
+        'version': '2.2.1',
     }
 
     # ── Save to Redis cache ──

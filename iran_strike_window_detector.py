@@ -150,7 +150,7 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('U
 STRIKE_WINDOW_CACHE_KEY  = 'iran_strike_window:current'
 STRIKE_WINDOW_CACHE_TTL  = 6 * 3600   # 6h
 
-DETECTOR_VERSION = '1.3.0'
+DETECTOR_VERSION = '1.3.1'
 DEFAULT_HOURS_BACK = 48   # 2-day look-back for environmental signals
 
 OSINT_SIGNAL_WEIGHT  = 1.0
@@ -1107,6 +1107,9 @@ def detect_decision_gate(articles, now=None):
             src = _article_source(art)
             if any(l in t for l in g['linkage']) and ('iran' in t or 'strike' in t):
                 linked.append(src)
+                # v1.3.1: an article ABOUT the principal's conditional ("strikes would make
+                # sense once a government is formed") is not evidence of the stage itself.
+                continue
             for stage, weight, pats in g['stages']:
                 if any(p in t for p in pats):
                     if stage == 'sworn_in' and any(n in t for n in g['not_yet']):

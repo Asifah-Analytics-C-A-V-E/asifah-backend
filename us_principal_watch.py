@@ -1,6 +1,11 @@
 """
 us_principal_watch.py -- Asifah Analytics, ME backend
 v1.0.0  (Dec 5 2026)
+v1.0.3  (Dec 5 2026) -- second live run: "Westhampton Beach trustee Rob Rubio
+        steps down" filed as the Secretary (bare surname); "Naval officer fired
+        BY Hegseth" counted as a Hegseth exit (passive agent); "calling for"
+        missed by the pressure list; question headlines ("Resign to Rise?")
+        and aggregator pages (NewsBreak, Facebook) counted as firm.
 v1.0.2  (Dec 5 2026) -- first live run called three wrong "confirmed"s:
         * "Top Rubio aide resigns" filed as the SECRETARY leaving -> aide guard
           routes staff stories to the staff role;
@@ -65,7 +70,7 @@ try:
 except ImportError:
     FEEDPARSER_AVAILABLE = False
 
-VERSION = '1.0.2'
+VERSION = '1.0.3'
 UPSTASH_REDIS_URL = os.environ.get('UPSTASH_REDIS_URL') or os.environ.get('UPSTASH_REDIS_REST_URL')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('UPSTASH_REDIS_REST_TOKEN')
 CACHE_KEY = 'us:principal_watch:latest'
@@ -78,7 +83,7 @@ INITIAL_DELAY = 240
 ROLES_AS_OF = '2026-12-05'
 ROLES = [
     {'id': 'secstate', 'label': 'Secretary of State',
-     'match': ['secretary of state', 'rubio'],
+     'match': ['secretary of state', 'marco rubio', 'secretary rubio', 'sec. rubio', 'rubio as secretary'],
      'why': 'Owns the diplomatic track with Iran and the Lebanon framework.'},
     {'id': 'secdef', 'label': 'Secretary of Defense / War',
      'match': ['secretary of defense', 'secretary of war', 'defense secretary', 'war secretary',
@@ -102,7 +107,8 @@ ROLES = [
     {'id': 'state_seventh_floor', 'label': 'State Department senior staff (Counselor, Chief of Staff, Spokesperson)',
      'match': ['state department counselor', 'counselor to the secretary', 'counselor of the state department',
                'state department chief of staff', 'state department spokesperson',
-               'state department spokesman', 'state department spokeswoman'],
+               'state department spokesman', 'state department spokeswoman',
+               'rubio aide', 'aide to rubio', "rubio's chief of staff", 'holler'],
      'why': "The Secretary's inner circle; departures often precede or follow wider change."},
     {'id': 'envoys', 'label': 'Special envoys (Middle East, Lebanon, Syria, Iran)',
      'match': ['witkoff', 'special envoy', 'barrack', 'boulos', 'ortagus'],
@@ -218,7 +224,7 @@ AGENT_VERBS = r'(?:fired|fires|ousted|ousts|removed|removes|dismissed|dismisses|
 AGENT_STOP = r'(?:by|as|amid|after|over|in|on|following|from|for|at|and|or|today|yesterday)'
 DENIAL = ['vote of confidence', 'denies', 'denied', 'dismisses report', 'rebuk', 'not going anywhere',
           'full confidence', 'fake news', 'no plans to', 'is not leaving', 'isn\'t leaving', 'stands by']
-PRESSURE = ['call for', 'calls for', 'called for', 'urge', 'urges', 'demand', 'demands', 'petition',
+PRESSURE = ['call for', 'calls for', 'called for', 'calling for', 'calls to remove', 'urged to', 'urge', 'urges', 'demand', 'demands', 'petition',
             'should resign', 'should be fired', 'must go']
 HISTORICAL = ['former ', 'prison', 'sentence', 'sentenced', 'memoir', 'last year', 'first term',
               'years ago', 'in 2025', 'in 2024', 'anniversary', 'ex-']
@@ -230,9 +236,16 @@ WAVE = ['latest senior official', 'latest official to', 'exodus', 'string of dep
         'latest to leave', 'latest departure']
 
 
+# Aggregators / social reposts: never count as a firm outlet.
+LOW_QUALITY_SOURCES = ('newsbreak', 'facebook', 'instagram', 'tiktok', 'reddit', 'msn')
+
+
 def _agent_of_firing(t, terms):
-    """True when the principal is the one DOING the firing ("Hegseth fired her")."""
+    """True when the principal is the one DOING the firing ("Hegseth fired her",
+    "officer fired by Hegseth")."""
     for m in terms:
+        if re.search(r'%s\s+by\s+(?:defense secretary |secretary |pete |marco )?%s' % (AGENT_VERBS, re.escape(m.strip())), t):
+            return True
         if re.search(r'\b%s\s+%s\s+(?!%s\b)[a-z0-9]' % (re.escape(m.strip()), AGENT_VERBS, AGENT_STOP), t):
             return True
     return False
@@ -259,7 +272,9 @@ def classify(articles):
             continue
         denial = any(w in t for w in DENIAL)
         pressure = any(w in t for w in PRESSURE)
-        spec = denial or pressure or any(w in t for w in SPECULATION)
+        title_q = '?' in (a.get('title') or '')
+        low_q = (a.get('source') or '').strip().lower().startswith(LOW_QUALITY_SOURCES)
+        spec = denial or pressure or title_q or low_q or any(w in t for w in SPECULATION)
         for role in ROLES:
             if not any(m in t for m in role['match']):
                 continue
