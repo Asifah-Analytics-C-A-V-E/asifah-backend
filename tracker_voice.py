@@ -62,7 +62,7 @@ import requests
 
 import tracker_meanings as M
 
-__version__ = '1.6.1'   # Dec 5 2026: cocoa meaning + names. 1.6.0 Nov 21 2026 (b): the market desk leads with THE WEEK (market_week.py: five sessions of cross-asset prices read for which fears they fit). 1.5.1 Nov 21 2026: proxy lines (share prices) never called a commodity PRICE in the headline or So What either. 1.5.0 Nov 15 2026 (c): chokepoint SHIP COUNTS (IMF PortWatch) are facts on the military desk -- measured traffic outranks reporting; standing vs step change. 1.4.0 Nov 15 2026 (b): price moves say what they are USED FOR and what a rise or fall CAN mean; headlines must name the commodity; CHIP SUPPLY CHAIN watch (silicon + chips + rare earths + Taiwan Strait + the Market Watch semiconductor line) as one convergence item. 1.3.0: Nov 15 2026: PRICE MOVES lead the commodities read -- a commodity that moved 15%+ in 30 days is an item with why/who-feels-it facts, and a stock or fund proxy is named as one. 1.2.0: Nov 6 2026: lane status is a hard fact (no 'none disrupted' next to a Disrupted tile); chokepoint evidence picks headlines about the passage. 1.1.0 Nov 3 2026: prose first -- grouped items, sentences not labels, deterministic fallback read
+__version__ = '1.6.2'   # Dec 6 2026: also registers the COUNTRY voice (country_voice.py -- /api/country-voice), so no ME app.py edit is needed. 1.6.1 Dec 5 2026: cocoa meaning + names. 1.6.0 Nov 21 2026 (b): the market desk leads with THE WEEK (market_week.py: five sessions of cross-asset prices read for which fears they fit). 1.5.1 Nov 21 2026: proxy lines (share prices) never called a commodity PRICE in the headline or So What either. 1.5.0 Nov 15 2026 (c): chokepoint SHIP COUNTS (IMF PortWatch) are facts on the military desk -- measured traffic outranks reporting; standing vs step change. 1.4.0 Nov 15 2026 (b): price moves say what they are USED FOR and what a rise or fall CAN mean; headlines must name the commodity; CHIP SUPPLY CHAIN watch (silicon + chips + rare earths + Taiwan Strait + the Market Watch semiconductor line) as one convergence item. 1.3.0: Nov 15 2026: PRICE MOVES lead the commodities read -- a commodity that moved 15%+ in 30 days is an item with why/who-feels-it facts, and a stock or fund proxy is named as one. 1.2.0: Nov 6 2026: lane status is a hard fact (no 'none disrupted' next to a Disrupted tile); chokepoint evidence picks headlines about the passage. 1.1.0 Nov 3 2026: prose first -- grouped items, sentences not labels, deterministic fallback read
 PROMPT_VERSION = 'tracker-v7'          # part of the fingerprint: a prompt upgrade rewrites once
 
 DESKS = ('military', 'commodities', 'market')
@@ -1438,3 +1438,11 @@ def register_tracker_voice_endpoints(app, start_background=True):
         threading.Thread(target=_loop, daemon=True, name='tracker-voice').start()
     print('[Tracker voice] v%s routes: /api/tracker-voice, /api/tracker-voice/meanings '
           '(caps %d/desk, %d total per day)' % (__version__, DESK_CAP, TOTAL_CAP))
+
+    # v1.6.2 (Dec 6 2026): the country-page voice rides on this registration --
+    # same key, same $20 cap, same "reading never calls Claude" rule.
+    try:
+        from country_voice import register_country_voice_endpoints
+        register_country_voice_endpoints(app, start_background=start_background)
+    except Exception as e:
+        print('[Tracker voice] country voice unavailable (non-fatal): %s' % str(e)[:160])
