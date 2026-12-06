@@ -192,6 +192,82 @@ SUPPLY_STRUCTURAL_NOTE = (
 SCAN_INTERVAL_HOURS   = 12
 SCAN_INTERVAL_SECONDS = SCAN_INTERVAL_HOURS * 3600
 
+# ── v2.3.5 (Dec 6 2026): CRISIS CADENCE ─────────────────────────────────────
+# Normal: every 12 hours. Crisis: every 6. A 12-hour scan of a crisis that moves
+# daily can leave the page half a day behind it.
+#   ENTER crisis when ANY of these is true on a scan:
+#     - civil peace at State paralysis or Armed confrontation
+#     - civil-war pressure Acute or Critical
+#     - the two-front test reads CONTRARY
+#     - a red line BREACHED
+#     - ground operations or rockets at L4+ (the external front)
+#   LEAVE crisis only after CALM_SCANS_TO_EXIT scans in a row with none of
+#   them (12 hours of calm at the 6-hour pace), so one quiet scan in the middle
+#   of a crisis does not flip it back.
+# Cost: two more scans a day while in crisis -- free news sources and a few
+# dozen Upstash commands. No AI calls (this scan makes none).
+CRISIS_INTERVAL_HOURS = 6
+CALM_SCANS_TO_EXIT    = 2
+CADENCE_KEY           = 'rhetoric:lebanon:cadence'
+_CURRENT_INTERVAL_HOURS = SCAN_INTERVAL_HOURS
+
+
+def _crisis_reasons(result):
+    interp = result.get('interpretation') or {}
+    out = []
+    isc = (interp.get('internal_scenario') or {}).get('band')
+    if isc in ('State paralysis', 'Armed confrontation'):
+        out.append('civil peace: %s' % isc)
+    cw = (interp.get('civil_war_convergence') or {}).get('band')
+    if cw in ('Acute', 'Critical'):
+        out.append('civil-war pressure: %s' % cw)
+    if (interp.get('two_front_test') or {}).get('state') == 'contrary':
+        out.append('two-front test contrary')
+    if ((interp.get('red_lines') or {}).get('breached_count') or 0) > 0:
+        out.append('red line breached')
+    if max(int(result.get('ground_ops_level', 0) or 0), int(result.get('rockets_level', 0) or 0)) >= 4:
+        out.append('external front at L4+')
+    return out
+
+
+def _update_scan_cadence(result):
+    """Decide the next scan interval and record it on the result (2 Redis commands)."""
+    global _CURRENT_INTERVAL_HOURS
+    now = datetime.now(timezone.utc).isoformat()
+    try:
+        st = _redis_get(CADENCE_KEY) or {}
+        reasons = _crisis_reasons(result)
+        mode = st.get('mode', 'normal')
+        calm = int(st.get('calm_scans', 0) or 0)
+        if reasons:
+            if mode != 'crisis':
+                st['since'] = now
+            mode, calm = 'crisis', 0
+            st['reasons'] = reasons
+        elif mode == 'crisis':
+            calm += 1
+            if calm >= CALM_SCANS_TO_EXIT:
+                mode, calm = 'normal', 0
+                st['ended'] = now
+                st['since'] = now
+        st.update({'mode': mode, 'calm_scans': calm, 'checked_at': now,
+                   'interval_hours': CRISIS_INTERVAL_HOURS if mode == 'crisis' else SCAN_INTERVAL_HOURS})
+        if mode == 'normal':
+            st['reasons'] = []
+        _redis_set(CADENCE_KEY, st, ttl=14 * 24 * 3600)
+        _CURRENT_INTERVAL_HOURS = st['interval_hours']
+        result['scan_cadence'] = {
+            'mode': mode, 'interval_hours': st['interval_hours'], 'since': st.get('since'),
+            'reasons': st.get('reasons', []), 'calm_scans': calm, 'calm_scans_to_exit': CALM_SCANS_TO_EXIT,
+            'note': ('Crisis cadence: scanning every %dh until %d scans in a row read calm.'
+                     % (CRISIS_INTERVAL_HOURS, CALM_SCANS_TO_EXIT)) if mode == 'crisis'
+                    else 'Normal cadence: scanning every %dh.' % SCAN_INTERVAL_HOURS,
+        }
+        print('[Lebanon Rhetoric] Cadence: %s (%dh)%s' % (mode, st['interval_hours'],
+              (' -- ' + '; '.join(reasons)) if reasons else ''))
+    except Exception as e:
+        print('[Lebanon Rhetoric] cadence error (non-fatal, keeping %dh): %s' % (_CURRENT_INTERVAL_HOURS, str(e)[:120]))
+
 _scan_running = False
 _scan_lock    = threading.Lock()
 
@@ -821,6 +897,13 @@ INTERNAL_FRACTURE_TRIGGERS = {
         'troops wounded', 'hurled grenades', 'grenades at soldiers',
         'attacked soldiers', 'attacking soldiers', 'attack on the army',
         'cut off the hand', "'cut off' hand", 'cut off hand', 'no turning back',
+        # v2.3.5 (Dec 6 2026): the wording AP / Naharnet actually used
+        'security personnel hurt', 'security personnel injured', 'security personnel wounded',
+        'security forces injured', 'security forces wounded', 'soldiers hurt', 'troops injured',
+        'troops hurt', 'lebanese soldiers injured', 'lebanese soldiers wounded',
+        'grenade attack injured', 'grenade attack wounded', 'grenade attack on soldiers',
+        'grenade attack on the army', 'grenades at troops', 'threw grenades at', 'threw a grenade at',
+        'opened fire and threw grenades', 'إصابة عسكريين', 'قنبلة على الجيش',
         'new phase of confrontation', 'controlled by embassies', 'run from embassies',
         'لا عودة إلى الوراء', 'جرح عسكريين',
     ],
@@ -847,7 +930,7 @@ INTERNAL_FRACTURE_TRIGGERS = {
         'clashed with security forces', 'clash with troops', 'clashed with troops',
         'troops face off', 'hurl stones', 'hurled stones', 'threw stones',
         'molotov', 'tear gas', 'day of rage', 'popular anger',
-        'burning tires', 'burning tyres',
+        'burning tires', 'burning tyres', 'riots', 'rioters', 'rioting',
         'يوم الغضب', 'الغضب الشعبي', 'اشتباك مع الجيش', 'قطع الطرق',
     ],
     2: [
@@ -897,6 +980,9 @@ INTERNAL_LAYERS = {
         'skirmishes', 'hurl stones', 'hurled stones', 'threw stones', 'molotov',
         'tear gas', 'day of rage', 'popular anger', 'burning tires', 'burning tyres',
         'soldiers wounded', 'soldiers injured', 'soldiers were wounded',
+        # v2.3.5: only wording specific enough to need no Lebanon anchor -- this
+        # layer reads EVERY article, including world-news Telegram channels
+        'security personnel hurt', 'security personnel injured',
         'hezbollah supporters', 'hezbollah protesters',
         'يوم الغضب', 'الغضب الشعبي', 'اشتباك مع الجيش', 'قطع الطرق',
         'תומכי חזבאללה', 'תומכי חיזבאללה',
@@ -922,6 +1008,7 @@ INTERNAL_LAYERS = {
     'shia_split': [
         'amal distances', 'amal distanced', 'berri distances', 'berri keeps distance',
         'berri refused', 'berri refuses', 'amal ministers stayed', 'amal stayed',
+        'berri keeps his distance', "doesn't work for hezbollah", 'does not work for hezbollah',
         'amal supporters', 'rift between amal', 'amal and hezbollah rift',
         'trust erodes between berri', 'split the two shiite', 'split the shiite',
         'خلاف بين بري وحزب الله', 'تباين بين أمل وحزب الله',
@@ -930,6 +1017,7 @@ INTERNAL_LAYERS = {
         'berri backs the army', 'berri supports the army', 'berri reaffirmed his support',
         'berri reaffirms support', 'berri stands with', 'support for the government and the army',
         'stand with everyone in the military', 'his ministers do not plan to resign',
+        "won't lead country to 'ruin'", 'won\'t lead the country to ruin', "berri's wisdom", 'حكمة بري',
         'بري يدعم الجيش', 'بري مع الجيش',
     ],
     'restraint': [
@@ -987,11 +1075,22 @@ SHIFT_SEEN_KEY = 'rhetoric_shift:lebanon:first_seen'
 # TARGET (politician) word AND a PLACE word -- Makhzoumi is vocal and appears in the news daily; only an
 # attack on his (or another politician's) home or office counts.
 OPPONENT_ATTACK_WORDS = ['attack', 'attacked', 'damaged', 'vandal', 'stormed', 'set fire', 'torched',
+                         'target ', 'targeted', 'targets ',   # v2.3.5: JPost 6 Dec "target politician's home"
                          'shots fired at', 'gunfire at', 'smashed', 'pelted',
                          'اعتداء', 'هجوم على', 'تكسير', 'إحراق', 'إطلاق نار على', 'استهداف منزل', 'رشق',
                          'תקפו', 'הותקף', 'ניזוק']
 OPPONENT_TARGET_WORDS = ['makhzoumi', 'makhzumi', 'مخزومي', ' mp ', "mp's", 'lawmaker', 'minister',
+                         'politician',
                          'النائب', 'الوزير', 'حزب القوات', 'تيار المستقبل', 'הח"כ', 'חבר הפרלמנט']
+# v2.3.5: an Israeli strike on a home, or a Gaza story, is not Hizballah's
+# street campaign against its rivals (6 Dec: an IDF/Hamas post matched).
+OPPONENT_EXCLUDE = ['israeli strike', 'airstrike', 'air strike', 'drone strike', 'idf', 'israeli army',
+                    'gaza', 'hamas', 'غارة', 'الاحتلال', 'צה"ל']
+# Layers that must name Lebanon (6 Dec: an Iranian minister on the Houthis
+# matched 'iran_mediation' for Lebanon).
+LEBANON_ANCHOR = ['lebanon', 'lebanese', 'beirut', 'hezbollah', 'hizballah', 'berri', 'amal',
+                  'لبنان', 'بيروت', 'حزب الله', 'לבנון', 'חזבאללה']
+ANCHORED_LAYERS = ('iran_mediation', 'opponents_targeted')
 # ...AND a place: the home or office itself must be the thing attacked.
 OPPONENT_PLACE_WORDS = ['home', 'house', 'residence', 'office', 'headquarters',
                         'منزل', 'بيت', 'دارة', 'مكتب', 'مقر',
@@ -2448,7 +2547,7 @@ def _build_empty_result():
         'alerts': [],
         'awaiting_scan': True,
         'message': 'No data yet — scan in progress',
-        'version': '2.3.4',
+        'version': '2.3.5',
     }
 
 
@@ -2950,13 +3049,16 @@ def run_rhetoric_scan(days=3):
         _shift_on = any(_a in _fw_text for _a in SHIFT_ANCHOR)
         _opp_hit = (any(_w in _fw_text for _w in OPPONENT_ATTACK_WORDS)
                     and any(_w in _fw_text for _w in OPPONENT_TARGET_WORDS)
-                    and any(_w in _fw_text for _w in OPPONENT_PLACE_WORDS))
+                    and any(_w in _fw_text for _w in OPPONENT_PLACE_WORDS)
+                    and not any(_w in _fw_text for _w in OPPONENT_EXCLUDE))
         for _layer, _kws in (list(INTERNAL_LAYERS.items())
                              + (list(BERRI_WATCH.items()) if _berri_on else [])
                              + ([('shift_' + _k, _v) for _k, _v in RHETORIC_SHIFTS.items()] if _shift_on else [])
                              + ([('opponents_targeted', OPPONENT_TARGET_WORDS)] if _opp_hit else [])):
             if any(_k in _fw_text for _k in _kws):
                 if _layer == 'armed_hezbollah_vs_state' and not _armed_anchor_ok(_fw_text):
+                    continue
+                if _layer in ANCHORED_LAYERS and not any(_a in _fw_text for _a in LEBANON_ANCHOR):
                     continue
                 _L = internal_layers[_layer]
                 if _src_key not in _L['outlets'] and len(_L['examples']) < 3:
@@ -3274,7 +3376,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.3.4',
+        'version': '2.3.5',
     }
 
     # ── Save to Redis cache ──
@@ -3457,6 +3559,9 @@ def run_rhetoric_scan(days=3):
     else:
         result['top_signals'] = []
 
+    # v2.3.5: crisis cadence (decides when the next scan runs)
+    _update_scan_cadence(result)
+
     # ── Re-save with all enriched fields ──
     _redis_set(RHETORIC_CACHE_KEY, result, ttl=24 * 3600)
 
@@ -3555,7 +3660,10 @@ def register_rhetoric_endpoints(app):
 
             if not refresh and not force:
                 cached = _redis_get(RHETORIC_CACHE_KEY)
-                if cached and is_cache_fresh(cached, max_age_hours=12):
+                # v2.3.5: the cache carries its own cadence -- the instance serving
+                # this request may not be the one that scans
+                _iv = ((cached or {}).get('scan_cadence') or {}).get('interval_hours') or SCAN_INTERVAL_HOURS
+                if cached and is_cache_fresh(cached, max_age_hours=_iv):
                     cached['cached'] = True
                     return _cors_response(cached)
 
@@ -3743,8 +3851,8 @@ def register_rhetoric_endpoints(app):
                   % ('Initial' if first else 'Periodic'))
             _run_rhetoric_scan_safe()
             first = False
-            print(f"[Rhetoric Tracker] Sleeping {SCAN_INTERVAL_HOURS}h until next scan...")
-            time.sleep(SCAN_INTERVAL_SECONDS)
+            print(f"[Rhetoric Tracker] Sleeping {_CURRENT_INTERVAL_HOURS}h until next scan...")
+            time.sleep(_CURRENT_INTERVAL_HOURS * 3600)   # v2.3.5: 6h in crisis, 12h otherwise
 
     thread = threading.Thread(target=_periodic_rhetoric_scan, daemon=True)
     thread.start()

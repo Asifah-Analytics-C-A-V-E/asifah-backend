@@ -958,7 +958,7 @@ def _motion_line(full):
 _LAST_RAW_SIGNALS = []
 
 # Cache
-GPI_VERSION     = '3.24.0'   # v3.24.0 (Dec 5 2026): NETWORK PATTERN READS -- the Islamic State, al-Qaeda and Hizballah wheels matched against dated precedents (network_patterns.py): what happened then, competing readings, what it does not imply. v3.23.5 (Dec 5 2026): non-state hub names in the wheel prose (Islamic State, al-Qaeda, Hizballah networks). v3.23.4 (Nov 11 2026): market-fragility read carries the week-on-week match change, and -- at a STRONG match only -- who carried the losses last time. v3.23.3 (Nov 6 2026): L5 is shown only for a NEW front -- the kinetic axis and its motion tag follow the novelty gate (was 'Kinetic L5 NEW' under 'No new L5 front in 14 days'). v3.23.2 (Nov 6 2026): sustained-gate line never ends 'continues: .'. v3.23.1 (Nov 6 2026): hybrid 'mode' survives the regional-signal copy (the Cyber pill never showed). v3.23.0 (Nov 5 2026): de-escalation signals (green lines, diplomatic tracks, off-ramps) no longer set an axis level -- a peace BREAKTHROUGH was reading 'L4 talks collapsed'; signals carry direction + hybrid mode. v3.22.0 (Nov 5 2026): scheduled rebuild every 6h (the voice no longer waits for a page visit). v3.21.1 (Nov 4 2026): Argentina / Canada / Paraguay (+ Bolivia, Ecuador, Uruguay, UK) recognised in country tags; Falklands, Northwest Passage, Northern Sea Route, Magellan, Drake, Tri-Border geo features; WHA populations for the mass-casualty bar.
+GPI_VERSION     = '3.24.1'   # v3.24.1 (Dec 6 2026): LEBANON CIVIL PEACE at global altitude -- Hizballah's street campaign against the state named as an internal front (precedent, next rung, two-front test, unasked question), not a generic 'Lebanon L4'. v3.24.0 (Dec 5 2026): NETWORK PATTERN READS -- the Islamic State, al-Qaeda and Hizballah wheels matched against dated precedents (network_patterns.py): what happened then, competing readings, what it does not imply. v3.23.5 (Dec 5 2026): non-state hub names in the wheel prose (Islamic State, al-Qaeda, Hizballah networks). v3.23.4 (Nov 11 2026): market-fragility read carries the week-on-week match change, and -- at a STRONG match only -- who carried the losses last time. v3.23.3 (Nov 6 2026): L5 is shown only for a NEW front -- the kinetic axis and its motion tag follow the novelty gate (was 'Kinetic L5 NEW' under 'No new L5 front in 14 days'). v3.23.2 (Nov 6 2026): sustained-gate line never ends 'continues: .'. v3.23.1 (Nov 6 2026): hybrid 'mode' survives the regional-signal copy (the Cyber pill never showed). v3.23.0 (Nov 5 2026): de-escalation signals (green lines, diplomatic tracks, off-ramps) no longer set an axis level -- a peace BREAKTHROUGH was reading 'L4 talks collapsed'; signals carry direction + hybrid mode. v3.22.0 (Nov 5 2026): scheduled rebuild every 6h (the voice no longer waits for a page visit). v3.21.1 (Nov 4 2026): Argentina / Canada / Paraguay (+ Bolivia, Ecuador, Uruguay, UK) recognised in country tags; Falklands, Northwest Passage, Northern Sea Route, Magellan, Drake, Tri-Border geo features; WHA populations for the mass-casualty bar.
 # previous: v3.21.0 (Nov 4 2026): axis signals carry meaning / not_implied / standing to the writer. v3.20.1 (Nov 2 2026): Philippines joins the SCS axis. v3.12.0 -- payload 'version' reads this (was a literal '3.0.0')
 GPI_CACHE_KEY   = 'gpi:global:latest'
 GPI_CACHE_TTL   = 12 * 3600   # 12h
@@ -5008,6 +5008,67 @@ def _narrative_turkey_regional_convergence(blufs):
     }
 
 
+def _narrative_lebanon_civil_peace(blufs):
+    """v3.24.1 (Dec 6 2026): Lebanon's INTERNAL front at global altitude.
+
+    THE UNASKED QUESTION: not "is Lebanon unstable" but "is this the start of
+    a civil war, and why is Hizballah turning inward while the Blue Line is
+    quiet?" The Lebanon tracker reads it (civil peace ladder, civil-war
+    convergence, two-front test); nothing at global altitude said so. Before
+    this, Hizballah's base fighting the army reached the index as a generic
+    "Lebanon L4" that read like the Israel front.
+
+    Fires when civil peace is past Contained or civil-war pressure is Acute+.
+    Convergence, not prediction: names the precedent the evidence matches, the
+    rungs above, and the brakes present.
+    """
+    d = _redis_get('rhetoric:lebanon:latest') or {}
+    it = d.get('interpretation') or {}
+    isc = it.get('internal_scenario') or {}
+    cw = it.get('civil_war_convergence') or {}
+    tf = it.get('two_front_test') or {}
+    band = isc.get('band') or ''
+    cwb = cw.get('band') or ''
+    if band in ('', 'Contained') and cwb not in ('Acute', 'Critical'):
+        return None
+    prio = {'Street pressure': 8, 'State paralysis': 9, 'Armed confrontation': 11}.get(band, 8)
+    if tf.get('state') == 'contrary':
+        prio = min(prio + 1, 12)
+    ev = tf.get('evidence') or {}
+    sw = it.get('so_what') or {}
+    pattern = 'May 2008' if cw.get('pattern') in ('street', 'armed') else 'pre-1975 remilitarization' \
+        if cw.get('pattern') == 'remilitarization' else 'no single precedent yet'
+    headline = ('Lebanon: Hizballah vs the state -- civil peace at %s%s; Blue Line %s'
+                % (band or 'unread', (', civil-war pressure ' + cwb) if cwb else '',
+                   'quiet' if int(ev.get('southern_front_level', 0) or 0) <= 1 else 'active'))
+    detail = ('INTERNAL FRONT. %d outlets report Hizballah supporters confronting the army and government; '
+              'civil peace reads %s (ladder: Contained, Street pressure, State paralysis, Armed confrontation). '
+              'The evidence matches %s: the party\'s own base against a state trying to bring it under its '
+              'authority, not communities arming against each other. '
+              % (int(ev.get('street_outlets', 0) or 0), band or 'unread', pattern))
+    detail += ('Next rung: %s Two-front test: %s. '
+               % (isc.get('next_step_indicator', ''), (tf.get('state') or 'not read').upper()))
+    if sw.get('unasked_question'):
+        detail += 'The unasked question: %s ' % sw['unasked_question']
+    detail += ('This composite is a CONVERGENCE indicator, NOT a prediction of civil war; '
+               'the reader completes the inference.')
+    return {
+        'priority': prio,
+        'category': 'lebanon_civil_peace',
+        'regions': ['me'],
+        'icon': '\U0001f3db\ufe0f',
+        'color': isc.get('color') or '#f97316',
+        'headline': headline,
+        'detail': detail,
+        'what_it_means': {
+            'meaning': (sw.get('assessment') or cw.get('assessment') or '')[:600],
+            'not_implied': ('Not a forecast of civil war, and not a judgement that the state will back down; '
+                            'restraint statements are claims to test against the street.'),
+            'precedent': '; '.join(cw.get('precedent') or [])[:600],
+        },
+    }
+
+
 # Registry of detectors. Order doesn't matter -- sorting is by priority.
 NARRATIVE_DETECTORS = [
     _narrative_nuclear_signaling_global,
@@ -5034,6 +5095,7 @@ NARRATIVE_DETECTORS = [
     _narrative_hub_network_breadth,                      # ANY hub: depth (countries/region) or span (regions) — Slice 2, Aug 2026
     _narrative_contested_spoke,                          # MANY hubs on ONE node — Abu al-Duhur geometry, Aug 2026
     _narrative_network_patterns,                         # non-state wheels vs dated precedents — Dec 5 2026
+    _narrative_lebanon_civil_peace,                      # Lebanon internal front at global altitude — Dec 6 2026
     _narrative_emplacement_precursor,                    # redline tempo × denial tempo — tasking trigger, Aug 2026
     _narrative_policy_branch_convergence,                # Lebanon/Gaza/West Bank branching together — Slice 5, Aug 2026
     _narrative_israel_formation_window,                  # caretaker Israel x hot Iran axis — Oct 28 2026

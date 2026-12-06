@@ -1616,6 +1616,85 @@ _TWO_FRONT_DOCTRINE = (
 )
 
 
+# ── v1.6.5 (Dec 6 2026): INTERNAL FRONT PROSE ──────────────────────────────
+# Answers the reader's real question when the internal track drives the read:
+# "could this become a civil war?" -- which precedent the evidence matches, what
+# would move it up the ladder (each item tied to a layer we count), what is
+# holding it back, and the unasked question (why inward, why now).
+_INTERNAL_DRIVING_BANDS = ('State paralysis', 'Armed confrontation')
+_CW_DRIVING_BANDS = ('Acute', 'Critical')
+
+
+def _internal_front_prose(scan_data, isc, cw, tf, berri, rs):
+    try:
+        isc, cw, tf, berri, rs = isc or {}, cw or {}, tf or {}, berri or {}, rs or {}
+        if isc.get('band') not in _INTERNAL_DRIVING_BANDS and cw.get('band') not in _CW_DRIVING_BANDS:
+            return None
+        ev = tf.get('evidence') or {}
+        street = int(ev.get('street_outlets', _layer_n(scan_data, 'state_vs_hezbollah_street')) or 0)
+        paral = _layer_n(scan_data, 'state_paralysis')
+        armed = int(ev.get('armed_outlets', 0) or 0)
+        armed_news = int(ev.get('armed_news_outlets', 0) or 0)
+        restraint = int(ev.get('restraint_outlets', 0) or 0)
+        iran_med = int(ev.get('iran_mediation_outlets', 0) or 0)
+        split = int(ev.get('shia_split_outlets', 0) or 0)
+        south = int(ev.get('southern_front_level', 0) or 0)
+        remil = _layer_n(scan_data, 'non_hezbollah_remilitarization')
+        opp = (isc.get('opponents_targeted') or {})
+        opp_n, opp_news = int(opp.get('outlets', 0) or 0), int(opp.get('news_outlets', 0) or 0)
+        new_shifts = [x.get('label', '') for x in (rs.get('shifts') or []) if x.get('new') and x.get('firm')]
+
+        sit = ('INTERNAL FRONT (this is what drives the read): Hizballah supporters are confronting the army and '
+               'the government -- %d outlets report street clashes and %d report pressure on the government seat, '
+               'the airport road or the cabinet. Civil peace reads %s; civil-war pressure reads %s. '
+               % (street, paral, isc.get('band', 'unread'), cw.get('band', 'unread')))
+        if new_shifts:
+            sit += "Hizballah's leadership has changed how it frames the fight: %s. " % '; '.join(new_shifts[:3])
+        sit += ('The southern front is quiet (L%d), so this is an inward turn, not a second front with Israel. '
+                'The Trilateral Framework read continues below as background.' % south)
+
+        ladder = []
+        ladder.append('armed members, not supporters, acting against the army (%s)' % (
+            'NOT YET -- none reported' if armed == 0 else
+            ('%d report(s), %s' % (armed, 'confirmed by a news outlet' if armed_news else 'Telegram only, unconfirmed'))))
+        ladder.append("attacks widening from the state to Hizballah's political rivals (%s)" % (
+            'none reported' if opp_n == 0 else
+            ('%d report(s), %s' % (opp_n, 'confirmed by a news outlet' if opp_news else 'unconfirmed'))))
+        ladder.append('other communities arming -- the 1975 path (%s)' % (
+            'not present' if remil == 0 else '%d outlet(s)' % remil))
+        ladder.append('Amal joining the street, or its ministers leaving the cabinet (%s)' % (
+            'not reported' if split == 0 and berri.get('posture') in (None, '', 'unclear') else
+            'Berri posture: %s' % berri.get('posture')))
+        brakes = []
+        if restraint:
+            brakes.append('%d outlet(s) carry restraint messaging (e.g. "won\'t clash with the army")' % restraint)
+        if iran_med:
+            brakes.append('Iran is mediating inside the Shia house (%d outlet(s))' % iran_med)
+        if berri.get('posture') in ('with_state', 'leaning_state'):
+            brakes.append('Berri and Amal are keeping their distance from Hizballah')
+        if south <= 1:
+            brakes.append('the Blue Line is quiet, so Hizballah is not fighting on two fronts')
+
+        asm = ('Could this become a civil war? The evidence does not show one yet, but the ladder is visible. The '
+               'pattern is May 2008, not 1975: Hizballah\'s own base against the state that is trying to bring it '
+               'under its authority, not communities arming against each other. In 2008 a cabinet decision against '
+               'Hizballah turned street protest into an armed takeover of West Beirut within days (roughly 70 '
+               'killed), ended only by the Doha Agreement. What would move this up the ladder: '
+               + '; '.join('(%d) %s' % (i + 1, x) for i, x in enumerate(ladder)) + '. ')
+        if brakes:
+            asm += 'What is holding it back: ' + '; '.join(brakes) + '. '
+        asm += ('Read restraint statements as claims to test against the street, not as reassurance. This is a '
+                'CONVERGENCE read, NOT a prediction of civil war.')
+        unasked = ('Why is Hizballah turning its pressure inward while the Blue Line is quiet? If it cannot fight '
+                   'Israel and the state at once, choosing the state says it now sees disarmament through Lebanese '
+                   'institutions as the nearer threat to its existence -- its own word. That makes the cabinet\'s '
+                   'resolve and the army\'s cohesion, not the southern front, the variables to watch.')
+        return {'situation': sit, 'assessment': asm, 'unasked_question': unasked}
+    except Exception as e:
+        print('[Lebanon Interpreter] internal-front prose error (non-fatal): %s' % str(e)[:120])
+        return None
+
+
 def _score_two_front_test(scan_data):
     """v1.4.0 (Dec 5 2026) -- the TWO-FRONT TEST (Rachel's doctrine).
 
@@ -1744,8 +1823,10 @@ def _score_internal_scenario(scan_data, berri_internal):
         opponent_note = ('Hizballah\'s political opponents are being targeted at home (%d outlets). That moves the '
                          'fight from the state toward rival communities, the step that made May 2008 sectarian.' % opp)
     elif opp >= 1:
-        opponent_note = ('One outlet reports an attack on a Hizballah opponent\'s home or office; held as thin. If '
-                         'confirmed, the street campaign is widening from the state to political rivals.')
+        # v1.6.5: say how many reports there are -- it read "one outlet" over two Telegram posts
+        opponent_note = ('%s an attack on a Hizballah opponent\'s home or office, not yet confirmed by a news '
+                         'outlet; held as thin. If confirmed, the street campaign is widening from the state to '
+                         'political rivals.' % ('One report describes' if opp == 1 else '%d Telegram reports describe' % opp))
     if opponent_note:
         modifier = (modifier + ' ' + opponent_note).strip()
     color, lvl = _INTERNAL_BANDS[band]
@@ -2193,6 +2274,20 @@ def interpret_signals(scan_data):
                                                                     berri_succ['reading']))
             so_what['key_indicators'] = _ki
             so_what['watch_list'] = _wl
+            # v1.6.5 (Dec 6 2026): when the INTERNAL front drives the read, the
+            # Situation and Assessment lead with it. Until now the headline said
+            # "INTERNAL CRISIS" while the two paragraphs under it were the
+            # framework narrative ("However: the Trilateral Framework...") -- a
+            # reader saw the crisis named and then read about something else.
+            _int_ctx = _internal_front_prose(scan_data, internal_scn, civil_war, two_front,
+                                             berri_internal, rhet_shift)
+            if _int_ctx:
+                so_what['framework_situation'] = so_what.get('situation', '')
+                so_what['framework_assessment'] = so_what.get('assessment', '')
+                so_what['situation'] = _int_ctx['situation']
+                so_what['assessment'] = _int_ctx['assessment']
+                so_what['internal_front_driving'] = True
+                so_what['unasked_question'] = _int_ctx['unasked_question']
 
         breached    = [r for r in red_lines if r['status'] == 'BREACHED']
         approaching = [r for r in red_lines if r['status'] == 'APPROACHING']
@@ -2222,7 +2317,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.6.4',
+            'interpreter_version': '1.6.5',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 

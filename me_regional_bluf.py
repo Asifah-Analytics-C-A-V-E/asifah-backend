@@ -85,7 +85,7 @@ import os
 # The marker itself fires at the BOTTOM of this file, because _CANON_AVAILABLE
 # does not exist yet up here -- printing it at import-time would NameError.
 # ════════════════════════════════════════════════════════════════════
-BLUF_VERSION = '2.6.4'   # Dec 5 2026: Hizballah sub-hub resident (spoke_wheel_reader v1.7.0)
+BLUF_VERSION = '2.6.5'   # Dec 6 2026: Lebanon's internal front named in the prose (was 'Hezbollah at L4'). 2.6.4 Dec 5 2026: Hizballah sub-hub resident (spoke_wheel_reader v1.7.0)
 
 UPSTASH_REDIS_URL   = os.environ.get('UPSTASH_REDIS_URL', '')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN', '')
@@ -2339,7 +2339,26 @@ def _write_bluf_prose(trackers, levels, scores, max_level,
     leb_data  = trackers.get('lebanon', {}) or {}
     leb_level = levels.get('lebanon', 0)
     leb_so    = leb_data.get('so_what', {}) or {}
-    if leb_level >= 4:
+    # v2.6.5 (Dec 6 2026): when Lebanon is high because of its INTERNAL front,
+    # say so. The old sentence read "Hezbollah at Incident (L4)" -- which a
+    # reader takes to mean Hizballah vs Israel -- while the Blue Line was quiet
+    # and the L4 came from Hizballah's street campaign against the state.
+    _leb_raw    = leb_data.get('raw', {}) or {}
+    _leb_interp = _leb_raw.get('interpretation', {}) or {}
+    _leb_isc    = (_leb_interp.get('internal_scenario') or {}).get('band', '')
+    _leb_cw     = (_leb_interp.get('civil_war_convergence') or {}).get('band', '')
+    _leb_driver = _leb_raw.get('theatre_driver') or []
+    _leb_internal = (leb_so.get('internal_front_driving')
+                     or 'internal fracture' in _leb_driver
+                     or _leb_isc in ('State paralysis', 'Armed confrontation'))
+    if leb_level >= 3 and _leb_internal and _leb_isc and _leb_isc != 'Contained':
+        parts.append(
+            f'Lebanon at {_ts_level(leb_level)} on its INTERNAL front: Hizballah\'s street campaign against the '
+            f'state reads {_leb_isc}'
+            f'{(" with civil-war pressure " + _leb_cw) if _leb_cw in ("Elevated", "Acute", "Critical") else ""}'
+            f' -- the shape of May 2008, not 1975; the Blue Line is not the driver.'
+        )
+    elif leb_level >= 4:
         iran_directing = leb_so.get('iran_directing', False)
         laf_gap        = leb_so.get('laf_enforcement_gap', False)
         parts.append(
