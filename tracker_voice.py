@@ -62,7 +62,7 @@ import requests
 
 import tracker_meanings as M
 
-__version__ = '1.6.0'   # Nov 21 2026 (b): the market desk leads with THE WEEK (market_week.py: five sessions of cross-asset prices read for which fears they fit). 1.5.1 Nov 21 2026: proxy lines (share prices) never called a commodity PRICE in the headline or So What either. 1.5.0 Nov 15 2026 (c): chokepoint SHIP COUNTS (IMF PortWatch) are facts on the military desk -- measured traffic outranks reporting; standing vs step change. 1.4.0 Nov 15 2026 (b): price moves say what they are USED FOR and what a rise or fall CAN mean; headlines must name the commodity; CHIP SUPPLY CHAIN watch (silicon + chips + rare earths + Taiwan Strait + the Market Watch semiconductor line) as one convergence item. 1.3.0: Nov 15 2026: PRICE MOVES lead the commodities read -- a commodity that moved 15%+ in 30 days is an item with why/who-feels-it facts, and a stock or fund proxy is named as one. 1.2.0: Nov 6 2026: lane status is a hard fact (no 'none disrupted' next to a Disrupted tile); chokepoint evidence picks headlines about the passage. 1.1.0 Nov 3 2026: prose first -- grouped items, sentences not labels, deterministic fallback read
+__version__ = '1.6.1'   # Dec 5 2026: cocoa meaning + names. 1.6.0 Nov 21 2026 (b): the market desk leads with THE WEEK (market_week.py: five sessions of cross-asset prices read for which fears they fit). 1.5.1 Nov 21 2026: proxy lines (share prices) never called a commodity PRICE in the headline or So What either. 1.5.0 Nov 15 2026 (c): chokepoint SHIP COUNTS (IMF PortWatch) are facts on the military desk -- measured traffic outranks reporting; standing vs step change. 1.4.0 Nov 15 2026 (b): price moves say what they are USED FOR and what a rise or fall CAN mean; headlines must name the commodity; CHIP SUPPLY CHAIN watch (silicon + chips + rare earths + Taiwan Strait + the Market Watch semiconductor line) as one convergence item. 1.3.0: Nov 15 2026: PRICE MOVES lead the commodities read -- a commodity that moved 15%+ in 30 days is an item with why/who-feels-it facts, and a stock or fund proxy is named as one. 1.2.0: Nov 6 2026: lane status is a hard fact (no 'none disrupted' next to a Disrupted tile); chokepoint evidence picks headlines about the passage. 1.1.0 Nov 3 2026: prose first -- grouped items, sentences not labels, deterministic fallback read
 PROMPT_VERSION = 'tracker-v7'          # part of the fingerprint: a prompt upgrade rewrites once
 
 DESKS = ('military', 'commodities', 'market')
@@ -433,6 +433,10 @@ MOVE_MEANING = {
     'coffee': {'used_in': 'a cash crop that millions of smallholders depend on',
                'fall': ['big Brazil or Vietnam harvests'], 'rise': ['frost or drought in Brazil', 'tariffs'],
                'watch_with': ['Brazil, Vietnam, Colombia and Honduras in Who is exposed']},
+    'cocoa': {'used_in': "chocolate -- and the farm income and state budgets of Cote d'Ivoire and Ghana",
+              'fall': ['a big West African crop', 'weaker chocolate demand'],
+              'rise': ['disease, drought or smuggling in Cote d\'Ivoire and Ghana', 'EU traceability rules'],
+              'watch_with': ["Cote d'Ivoire and Ghana in Who is exposed"]},
     'soybeans': {'used_in': 'animal feed and cooking oil',
                  'fall': ['a big Brazil crop or Chinese buying slowing'], 'rise': ['US-China trade friction easing or drought'],
                  'watch_with': ['Palm and sunflower oil lines on this page']},
@@ -448,7 +452,8 @@ _MOVE_NAMES = {'silicon': ('silicon', 'ferroglobe', 'polysilicon', 'ferrosilicon
                'semiconductors': ('chip', 'semiconductor', 'tsmc', 'nvidia', 'foundry'),
                'rare_earths': ('rare earth', 'rare-earth', 'mp materials', 'magnet'),
                'oil': ('oil', 'crude', 'brent', 'wti', 'opec'), 'natural_gas': ('gas', 'lng'),
-               'pgm': ('platinum', 'palladium', 'pgm'), 'cobalt': ('cobalt',), 'lithium': ('lithium',)}
+               'pgm': ('platinum', 'palladium', 'pgm'), 'cobalt': ('cobalt',), 'lithium': ('lithium',),
+               'cocoa': ('cocoa', 'cacao', 'cocobod')}
 
 
 def _about(cid, name, title):

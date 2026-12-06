@@ -52,6 +52,10 @@ CHANGELOG:
            Nigeria; Guinea notes refreshed post-election; keyword nets
            extended (gold/diamonds/lithium/natural_gas/coal); 8 African
            commodity-jawboning leaders added to KNOWN_SPEAKERS.
+  v1.9.y - Dec 5 2026 COCOA + COASTAL WEST AFRICA. Cocoa added (ICE NY
+           futures CC=F); Cote d'Ivoire (#1) and Ghana (#2) exposure rows
+           (cocoa, gold, manganese, oil). 'cocoa' is contamination-prone
+           (hot cocoa, cocoa butter, Cocoa Beach) -- phrases carry it.
   v1.8.0 - Oct 29 2026 COMMODITY WEBS + ZINC. build_commodity_economic_bluf
            now runs commodity_web.py (what moves a commodity, what it moves;
            rice first) and stamps registry flags so the GPI renders each web
@@ -713,6 +717,30 @@ COMMODITY_TYPES = {
         ],
         'top_producers':  ['brazil', 'vietnam', 'colombia', 'indonesia', 'ethiopia', 'honduras'],
         'top_consumers':  ['eu', 'usa', 'brazil', 'japan'],
+    },
+    # ============================================================
+    # COCOA (Dec 5 2026) -- Cote d'Ivoire + Ghana grow most of the
+    # world's crop, so this is a West African stability commodity as
+    # much as a chocolate price: farmgate prices are set by the state
+    # (CCC in Abidjan, COCOBOD in Accra), and the gap between them and
+    # the world price drives cross-border smuggling.
+    # ============================================================
+    'cocoa': {
+        'name': 'Cocoa',
+        'icon': '\U0001f36b',
+        'tier': 2,
+        'category': 'agricultural',
+        'has_spot_price': True,
+        'yahoo_ticker': 'CC=F',         # ICE US cocoa futures (New York)
+        'yahoo_proxies': [],
+        'unit': 'USD/t',
+        'description': "ICE US cocoa futures. Cote d'Ivoire and Ghana together grow well over half of the world's cocoa, so the price is a West African fiscal and rural-income variable as well as a chocolate cost. Both states set the farmgate price (Conseil du Cafe-Cacao in Abidjan, COCOBOD in Accra); when the world price runs far above it, beans are smuggled across borders and growers protest. Prices hit a record above $12,000/t in late 2024 on swollen-shoot disease, ageing trees, illegal gold mining on cocoa land and bad weather, then fell back. Watch: mid-crop and main-crop arrivals, farmgate price announcements (October), swollen-shoot spread, EU deforestation-rule (EUDR) traceability, smuggling to Togo, Guinea and Liberia.",
+        'chokepoints': [
+            'abidjan port', 'san pedro port', 'port of san pedro',
+            'tema port', 'takoradi port',
+        ],
+        'top_producers':  ['cote_d_ivoire', 'ghana', 'ecuador', 'cameroon', 'nigeria', 'indonesia'],
+        'top_consumers':  ['eu', 'usa', 'uk', 'japan'],
     },
     # ============================================================
     # SULFUR (commodity #17 -- May 17, 2026)
@@ -1382,6 +1410,21 @@ COMMODITY_KEYWORDS = {
         'india rice export ban', 'rice export ban', 'rice export restriction',
         'india rice export', 'rice tariff', 'usda rice',
         'fao rice price', 'el nino rice',
+    ],
+    'cocoa': [
+        # Core market terms (bare 'cocoa' is contamination-prone -- see
+        # _CONTAMINATION_PRONE_BARE; these phrases carry the signal)
+        'cocoa', 'cocoa prices', 'cocoa futures', 'cocoa beans', 'cocoa crop',
+        'cocoa harvest', 'cocoa exports', 'cocoa shortage', 'cocoa grindings',
+        'cocoa arrivals', 'mid-crop cocoa', 'main crop cocoa', 'cacao',
+        # Producer specific
+        'ivory coast cocoa', "cote d'ivoire cocoa", 'ivorian cocoa',
+        'ghana cocoa', 'cocobod', 'conseil du cafe-cacao', 'cocoa farmgate price',
+        'cocoa smuggling', 'swollen shoot', 'cocoa swollen shoot',
+        'ecuador cocoa', 'cameroon cocoa', 'nigeria cocoa',
+        # Policy / demand
+        'eudr cocoa', 'deforestation regulation cocoa', 'chocolate prices',
+        'cocoa processors', 'cocoa grinders',
     ],
     'coffee': [
         # Core market terms
@@ -2942,6 +2985,40 @@ _set('mozambique', 'oil', {'role': 'consumer', 'weight': 0.5, 'data_as_of': _V,
               "also hit the Beira and Nacala corridors that serve landlocked Malawi, Zambia and Zimbabwe.")})
 
 # ============================================================================
+# Dec 5 2026 -- COASTAL WEST AFRICA (Cote d'Ivoire + Ghana) + COCOA
+# ============================================================================
+# Claude research, data_as_of 2026-12 -- weights and shares to VERIFY.
+_V12 = '2026-12'
+_set('cote_d_ivoire', 'cocoa', {'role': 'producer', 'weight': 1.5, 'rank': 1, 'data_as_of': _V12,
+     'note': ("🥇 World's #1 cocoa producer (roughly 40% of the world crop) and #1 raw cashew producer. The state "
+              "sets the farmgate price through the Conseil du Cafe-Cacao; when the world price runs well above it, "
+              "beans leak to neighbours and grower anger rises. Cocoa is the rural economy of the centre-west and "
+              "south. Watch: October farmgate announcement, "
+              "main-crop arrivals at Abidjan and San Pedro, swollen-shoot spread, EUDR traceability compliance.")})
+_set('cote_d_ivoire', 'oil', {'role': 'producer', 'weight': 0.6, 'data_as_of': _V12,
+     'note': ("Emerging producer: Eni's Baleine field (first oil 2023), the largest find in the country's history, "
+              "is being expanded in phases, alongside offshore gas for power. Small next to cocoa today, but "
+              "it is the state's new revenue line. Watch: Baleine phase milestones, new offshore licences.")})
+_set('ghana', 'cocoa', {'role': 'producer', 'weight': 1.2, 'rank': 2, 'data_as_of': _V12,
+     'note': ("🥈 World's #2 cocoa producer, though output has fallen from its peak: swollen-shoot disease, ageing "
+              "trees, smuggling and illegal gold mining (galamsey) on cocoa land. COCOBOD sets the farmgate price "
+              "and finances the crop with syndicated loans, so a bad season becomes a fiscal problem. Watch: "
+              "COCOBOD financing, farmgate price vs Cote d'Ivoire's (smuggling direction), galamsey crackdowns.")})
+_set('ghana', 'gold', {'role': 'producer', 'weight': 1.3, 'data_as_of': _V12,
+     'note': ("🥇 Africa's #1 gold producer; gold is about two-thirds of export earnings (2026). The Ghana Gold "
+              "Board now buys and exports artisanal gold to build reserves and supply dollars, which ties the "
+              "cedi to the gold price. Galamsey poisons rivers and cocoa land and is a recurring political fight. "
+              "Watch: Gold Board purchases, the cedi, galamsey enforcement, mining-licence reviews.")})
+_set('ghana', 'oil', {'role': 'producer', 'weight': 0.6, 'data_as_of': _V12,
+     'note': ("Offshore producer (Jubilee, TEN, Sankofa) with output below its 2019 peak; a third export earner "
+              "after gold and cocoa and a source of gas for power. Watch: Jubilee drilling campaigns, gas supply "
+              "to thermal plants, power-sector arrears.")})
+_set('ghana', 'manganese', {'role': 'producer', 'weight': 0.5, 'data_as_of': _V12,
+     'note': ("Long-standing manganese exporter (Nsuta), shipped mostly to China for steel. Small in the national "
+              "account but part of the China minerals story on the coast. Watch: Takoradi port volumes, Chinese "
+              "steel demand.")})
+
+# ============================================================================
 # LEADER COMMODITY INTERVENTIONS — v1.0
 # ============================================================================
 # Detects verbal interventions ("jawboning") by senior officials about
@@ -3178,6 +3255,7 @@ COMMODITY_RSS_FEEDS = {
     'USDA Wheat Reports': 'https://news.google.com/rss/search?q=USDA+wheat+OR+WASDE+OR+grain+stocks&hl=en&gl=US&ceid=US:en',
     'AgriCensus': 'https://news.google.com/rss/search?q=wheat+exports+OR+corn+exports+OR+soybean+exports&hl=en&gl=US&ceid=US:en',
     'Rice (USDA/Reuters)': 'https://news.google.com/rss/search?q=rice+export+OR+rice+prices+OR+basmati+OR+india+rice+ban&hl=en&gl=US&ceid=US:en',
+    'Cocoa (ICE/Reuters)': 'https://news.google.com/rss/search?q=cocoa+prices+OR+cocobod+OR+%22ivory+coast+cocoa%22+OR+%22cocoa+futures%22&hl=en&gl=US&ceid=US:en',
     'Coffee (ICE/Reuters)': 'https://news.google.com/rss/search?q=coffee+prices+OR+arabica+OR+robusta+OR+brazil+coffee+OR+vietnam+coffee&hl=en&gl=US&ceid=US:en',
     # Nov 15 2026 -- palm oil (Indonesia / Malaysia / India import duty / B50)
     'Palm Oil (Reuters/Bursa)': 'https://news.google.com/rss/search?q=%22palm+oil%22+price+OR+export+OR+Indonesia+OR+Malaysia+OR+MPOB+OR+biodiesel&hl=en&gl=US&ceid=US:en',
@@ -5870,6 +5948,7 @@ def get_ffpi(force=False):
 # A surge driven ONLY by these (no specific phrase) is likely contamination.
 _CONTAMINATION_PRONE_BARE = {
     'zinc',   # Oct 29 2026: "zinc supplements" health coverage is not a metals story
+    'cocoa',  # Dec 5 2026: hot cocoa, cocoa butter, Cocoa Beach (Florida)
     'sugar', 'gold', 'silver', 'copper', 'diamond', 'diamonds',
     'nickel', 'oil', 'corn', 'tin', 'lead', 'platinum',
     'rice',   # Jul 18 2026: bare 'rice' substring-matches "p(rice)s" -- e.g. a
@@ -5891,7 +5970,7 @@ def _is_hard_commodity_signal(sig):
 _COMMODITY_BLUF_LEVEL = {'surge': 5, 'high': 4, 'elevated': 3, 'normal': 0}
 _COMMODITY_BLUF_COLOR = {5: '#dc2626', 4: '#f97316', 3: '#f59e0b', 0: '#6b7280'}
 
-_COUNTRY_LABEL_OVERRIDES = {'usa': 'USA', 'uae': 'UAE', 'eu': 'EU', 'uk': 'UK', 'drc': 'DRC'}   # also read by _build_country_prose (Nov 4 2026)
+_COUNTRY_LABEL_OVERRIDES = {'usa': 'USA', 'uae': 'UAE', 'eu': 'EU', 'uk': 'UK', 'drc': 'DRC', 'cote_d_ivoire': "C\u00f4te d'Ivoire"}   # also read by _build_country_prose (Nov 4 2026)
 def _commodity_country_label(cid):
     c = str(cid).strip().lower()
     return _COUNTRY_LABEL_OVERRIDES.get(c, c.replace('_', ' ').title())
@@ -5947,6 +6026,7 @@ _PRICE_MOVE_THRESHOLDS = {
     'lithium':     (25.0, 12.0),
     'uranium':     (20.0, 10.0),
     'coffee':      (20.0, 10.0),
+    'cocoa':       (20.0, 10.0),   # Dec 5 2026: as jumpy as coffee
     'silver':      (20.0, 10.0),
     'rare_earths': (20.0, 10.0),
 }
@@ -6244,7 +6324,7 @@ _COMMODITY_HEADLINE_ALIASES = {
     'oil': ('crude', 'brent', 'wti', 'oil'), 'natural_gas': ('lng', 'gas'), 'wheat': ('wheat', 'grain'),
     'corn': ('corn', 'maize', 'grain'), 'rare_earths': ('rare earth', 'rare-earth'),
     'semiconductors': ('chip', 'semiconductor'), 'uranium': ('uranium', 'enrich'),
-    'potash': ('potash', 'potassium'), 'phosphate': ('phosphate',), 'fertilizer': ('fertili', 'urea'),
+    'potash': ('potash', 'potassium'), 'cocoa': ('cocoa', 'cacao'), 'phosphate': ('phosphate',), 'fertilizer': ('fertili', 'urea'),
 }
 
 

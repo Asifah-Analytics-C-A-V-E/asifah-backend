@@ -300,7 +300,8 @@ REGIONAL_THEATRES = {
         'actors': ['nigeria', 'somalia', 'mali', 'niger', 'burkina_faso', 'drc',
                    'sudan', 'south_sudan', 'libya', 'ethiopia', 'kenya', 'djibouti',
                    'central_african_republic', 'chad', 'mozambique', 'rwanda', 'madagascar',
-                   'equatorial_guinea', 'guinea', 'wagner_africa'],
+                   'equatorial_guinea', 'guinea', 'ghana', 'cote_d_ivoire',   # Dec 5 2026
+                   'wagner_africa'],
         'description': 'AFRICOM area — Sahel junta belt, Horn of Africa, Lake Chad Basin, Great Lakes (DRC/Rwanda), Sudan civil war, Wagner/Africa Corps footprint'
     },
     'western_hemisphere': {
@@ -3902,6 +3903,58 @@ MILITARY_ACTORS = {
         ]
     },
 
+    # Dec 5 2026 -- coastal West Africa pair. Both border the JNIM belt
+    # (Burkina / Mali); neither is a Sahel junta. Tier 3, low weight: they
+    # are here so the Africa cards read "tracked", not a default "normal".
+    'ghana': {
+        'name': 'Ghana',
+        'flag': '🇬🇭',
+        'tier': 3,
+        'theatre': 'africa',
+        'weight': 0.4,
+        'feeds_into': ['sahel_instability'],
+        'keywords': [
+            'ghana military', 'ghana armed forces', 'ghanaian soldiers',
+            'ghana army', 'ghanaian army', 'ghana navy', 'ghana air force',
+            # Northern frontier (Burkina border, Bawku)
+            'ghana burkina border', 'northern ghana attack', 'jihadists ghana',
+            'jnim ghana', 'bawku soldiers', 'bawku military', 'bawku curfew',
+            # Galamsey operations (military deployed against illegal mining)
+            'galamsey military', 'operation halt galamsey', 'galamsey soldiers',
+            # Gulf of Guinea maritime
+            'ghana navy piracy', 'ghana gulf of guinea patrol',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=%22Ghana+Armed+Forces%22+OR+%22Ghanaian+soldiers%22+OR+bawku+military&hl=en&gl=GH&ceid=GH:en',
+        ]
+    },
+
+    'cote_d_ivoire': {
+        'name': "C\u00f4te d'Ivoire",
+        'flag': '🇨🇮',
+        'tier': 3,
+        'theatre': 'africa',
+        'weight': 0.4,
+        'feeds_into': ['sahel_instability'],
+        'keywords': [
+            'ivory coast military', 'ivory coast army', 'ivorian army',
+            'ivorian soldiers', 'ivory coast armed forces', 'faci ivory coast',
+            'ivory coast defence minister', 'tene birahima ouattara',
+            't\u00e9n\u00e9 birahima ouattara', "c\u00f4te d'ivoire army",
+            "c\u00f4te d'ivoire military", "cote d'ivoire military",
+            # Northern frontier (Mali / Burkina border)
+            'ivory coast jihadist', 'jihadists ivory coast', 'northern ivory coast attack',
+            'ivory coast burkina border', 'ivory coast mali border',
+            'kafolo', 'tougbo', 'jnim ivory coast',
+            # Foreign posture
+            'french base abidjan', 'port-bouet base', 'ivory coast us drones',
+            'ivory coast surveillance aircraft',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=%22Ivory+Coast%22+(army+OR+military+OR+jihadist)+OR+%22ivorian+soldiers%22&hl=en&gl=US&ceid=US:en',
+        ]
+    },
+
     'wagner_africa': {
         'name': 'Wagner Group / Africa Corps',
         'flag': '🇷🇺',
@@ -5265,7 +5318,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.19.0'   # Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.19.1'   # Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
