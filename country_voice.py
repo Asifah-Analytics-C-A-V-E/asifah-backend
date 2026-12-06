@@ -54,13 +54,13 @@ from datetime import datetime, timezone
 
 import gpi_voice as _gv
 
-__version__ = '1.0.3'   # Dec 6 2026 (d): the eight WHA rhetoric pages enabled (Argentina, Paraguay, Mexico, Canada, Chile, Peru, Cuba, Venezuela); WHA payload shapes packed (red-lines list, summary dict, name, China-US drift band); the unasked question always reaches region, hemisphere/continent and world (prompt country-v2); total cap 24. 1.0.2 Dec 6 2026 (c): Dec 6 2026 (c): Niger, CAR and the DRC enabled. 1.0.1 Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
+__version__ = '1.0.4'   # Dec 6 2026 (e): Panama enabled. 1.0.3 Dec 6 2026 (d): the eight WHA rhetoric pages enabled (Argentina, Paraguay, Mexico, Canada, Chile, Peru, Cuba, Venezuela); WHA payload shapes packed (red-lines list, summary dict, name, China-US drift band); the unasked question always reaches region, hemisphere/continent and world (prompt country-v2); total cap 24. 1.0.2 Dec 6 2026 (c): Dec 6 2026 (c): Niger, CAR and the DRC enabled. 1.0.1 Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
 PROMPT_VERSION = 'country-v2'      # part of the fingerprint: a prompt upgrade rewrites once
 
 # Pages with the voice. Add a country the day its page gets the script line.
 ENABLED = tuple(c.strip() for c in os.environ.get(
     'COUNTRY_VOICE_LIST', 'mali,burkina_faso,ghana,cote_d_ivoire,somalia,sudan,niger,car,drc,'
-                           'argentina,paraguay,mexico,canada,chile,peru,cuba,venezuela').split(',') if c.strip())
+                           'argentina,paraguay,mexico,canada,chile,peru,cuba,venezuela,panama').split(',') if c.strip())
 
 COUNTRY_VOICE_MODEL = os.environ.get('COUNTRY_VOICE_MODEL', 'claude-haiku-5-5')
 COUNTRY_DAILY_CAP   = int(os.environ.get('COUNTRY_VOICE_DAILY_CAP', '2'))

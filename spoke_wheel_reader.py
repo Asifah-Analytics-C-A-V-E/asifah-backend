@@ -122,7 +122,7 @@ import json
 import requests
 from datetime import datetime, timezone
 
-__version__ = '1.7.1'   # Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
+__version__ = '1.7.2'   # Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
 # v1.6.4 Nov 27 2026: UGANDA hub (small wheel); drc on the US and UAE wheels
 # v1.6.3 Nov 22 2026: RWANDA hub (mini wheel); car on the UAE, China and US wheels
 # v1.6.2 Nov 21 2026: lebanon on the Turkey wheel (expansion_vector)
@@ -214,6 +214,7 @@ HUB_REGISTRY = {
             'iran': 'peer', 'russia': 'peer', 'dprk': 'client',
             'venezuela': 'resource_client', 'sudan': 'resource_client',
             'cuba': 'strategic_foothold',      # v1.5.1 -- reported listening posts
+            'panama': 'ruptured',              # v1.7.2 -- out of the BRI, ports annulled; watch for the "heavy price"
             'drc': 'resource_client', 'zimbabwe': 'resource_client',
             'niger': 'resource_client',        # v1.6.1 -- CNPC oil + the Benin pipeline (45-day ultimatum Oct 2026)
             'car': 'resource_client',          # v1.6.3 -- Chinese-run gold sites in the west
