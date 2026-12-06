@@ -958,7 +958,7 @@ def _motion_line(full):
 _LAST_RAW_SIGNALS = []
 
 # Cache
-GPI_VERSION     = '3.24.1'   # v3.24.1 (Dec 6 2026): LEBANON CIVIL PEACE at global altitude -- Hizballah's street campaign against the state named as an internal front (precedent, next rung, two-front test, unasked question), not a generic 'Lebanon L4'. v3.24.0 (Dec 5 2026): NETWORK PATTERN READS -- the Islamic State, al-Qaeda and Hizballah wheels matched against dated precedents (network_patterns.py): what happened then, competing readings, what it does not imply. v3.23.5 (Dec 5 2026): non-state hub names in the wheel prose (Islamic State, al-Qaeda, Hizballah networks). v3.23.4 (Nov 11 2026): market-fragility read carries the week-on-week match change, and -- at a STRONG match only -- who carried the losses last time. v3.23.3 (Nov 6 2026): L5 is shown only for a NEW front -- the kinetic axis and its motion tag follow the novelty gate (was 'Kinetic L5 NEW' under 'No new L5 front in 14 days'). v3.23.2 (Nov 6 2026): sustained-gate line never ends 'continues: .'. v3.23.1 (Nov 6 2026): hybrid 'mode' survives the regional-signal copy (the Cyber pill never showed). v3.23.0 (Nov 5 2026): de-escalation signals (green lines, diplomatic tracks, off-ramps) no longer set an axis level -- a peace BREAKTHROUGH was reading 'L4 talks collapsed'; signals carry direction + hybrid mode. v3.22.0 (Nov 5 2026): scheduled rebuild every 6h (the voice no longer waits for a page visit). v3.21.1 (Nov 4 2026): Argentina / Canada / Paraguay (+ Bolivia, Ecuador, Uruguay, UK) recognised in country tags; Falklands, Northwest Passage, Northern Sea Route, Magellan, Drake, Tri-Border geo features; WHA populations for the mass-casualty bar.
+GPI_VERSION     = '3.24.2'   # v3.24.2 (Dec 6 2026): the +30 cross-regional tier counts PLACES (me/africa/europe/asia/wha), not lenses (global_food, global_humanitarian, global_market) -- food and humanitarian reads were taking the lead tier every cycle by tagging two lenses. v3.24.1 v3.24.1 (Dec 6 2026): LEBANON CIVIL PEACE at global altitude -- Hizballah's street campaign against the state named as an internal front (precedent, next rung, two-front test, unasked question), not a generic 'Lebanon L4'. v3.24.0 (Dec 5 2026): NETWORK PATTERN READS -- the Islamic State, al-Qaeda and Hizballah wheels matched against dated precedents (network_patterns.py): what happened then, competing readings, what it does not imply. v3.23.5 (Dec 5 2026): non-state hub names in the wheel prose (Islamic State, al-Qaeda, Hizballah networks). v3.23.4 (Nov 11 2026): market-fragility read carries the week-on-week match change, and -- at a STRONG match only -- who carried the losses last time. v3.23.3 (Nov 6 2026): L5 is shown only for a NEW front -- the kinetic axis and its motion tag follow the novelty gate (was 'Kinetic L5 NEW' under 'No new L5 front in 14 days'). v3.23.2 (Nov 6 2026): sustained-gate line never ends 'continues: .'. v3.23.1 (Nov 6 2026): hybrid 'mode' survives the regional-signal copy (the Cyber pill never showed). v3.23.0 (Nov 5 2026): de-escalation signals (green lines, diplomatic tracks, off-ramps) no longer set an axis level -- a peace BREAKTHROUGH was reading 'L4 talks collapsed'; signals carry direction + hybrid mode. v3.22.0 (Nov 5 2026): scheduled rebuild every 6h (the voice no longer waits for a page visit). v3.21.1 (Nov 4 2026): Argentina / Canada / Paraguay (+ Bolivia, Ecuador, Uruguay, UK) recognised in country tags; Falklands, Northwest Passage, Northern Sea Route, Magellan, Drake, Tri-Border geo features; WHA populations for the mass-casualty bar.
 # previous: v3.21.0 (Nov 4 2026): axis signals carry meaning / not_implied / standing to the writer. v3.20.1 (Nov 2 2026): Philippines joins the SCS axis. v3.12.0 -- payload 'version' reads this (was a literal '3.0.0')
 GPI_CACHE_KEY   = 'gpi:global:latest'
 GPI_CACHE_TTL   = 12 * 3600   # 12h
@@ -3811,7 +3811,10 @@ def _narrative_food_stress_convergence(blufs):
             others = '+'.join(l for l in e['layers'] if l != 'food')
             layer_bits.append('%s (food+%s)' % (e['country'], others))
         return {
-            'priority': 7 if triple else 8,
+            # v3.24.2: severity order fixed -- the TRIPLE overlap (food + kinetic +
+            # humanitarian) is the worse read and now ranks above the double; it
+            # was 7 vs 8, and food-only (below) was 12, above both.
+            'priority': 9 if triple else 8,
             'category': 'food_stress_convergence',
             'regions':  ['global_food', 'global_humanitarian'],
             'icon':     '\U0001f33e',
@@ -3830,7 +3833,7 @@ def _narrative_food_stress_convergence(blufs):
     # Food-only: gated multi-staple stress with no cross-layer overlap yet.
     names = ', '.join(e['country'] for e in food_only[:5])
     return {
-        'priority': 12,
+        'priority': 6,   # v3.24.2: was 12 -- food-only stress with no overlap outranked the compound reads
         'category': 'food_stress_gated',
         'regions':  ['global_food'],
         'icon':     '\U0001f33e',
@@ -5069,6 +5072,27 @@ def _narrative_lebanon_civil_peace(blufs):
     }
 
 
+# ── v3.24.2 (Dec 6 2026): CROSS-REGIONAL MEANS PLACES ───────────────────────
+# The +30 "cross-regional" tier (it decides the BLUF lead and the top of the
+# signal list) counted ANY two entries in a narrative's regions list. Food,
+# humanitarian, market and commodity reads tag themselves with LENSES --
+# 'global_food', 'global_humanitarian', 'global_market', 'global_commodity' --
+# so a food-stress read listing ['global_food', 'global_humanitarian'] scored as
+# two regions and took the +30 every cycle, while a single-theatre crisis (a
+# civil-peace collapse in Lebanon, an Iran strike window) took +10. That is
+# why the index read as a humanitarian index for weeks (Rachel, 6 Dec).
+# Now only geographic regions count toward "cross-regional". A humanitarian
+# read that genuinely spans continents still earns the tier if it names them;
+# a lens is not a place. Ranking WITHIN a tier is unchanged (priority).
+GEO_REGIONS = ('me', 'africa', 'europe', 'asia', 'wha')
+
+
+def _geo_regions(regions):
+    if not isinstance(regions, (list, tuple, set)):
+        return []
+    return [r for r in regions if r in GEO_REGIONS]
+
+
 # Registry of detectors. Order doesn't matter -- sorting is by priority.
 NARRATIVE_DETECTORS = [
     _narrative_nuclear_signaling_global,
@@ -6077,7 +6101,7 @@ def _build_global_top_signals(blufs, narratives):
 
     def _tier_boost(signal):
         """Return priority boost based on which analyst tier the signal belongs to."""
-        regions = signal.get('regions') or []
+        regions = _geo_regions(signal.get('regions'))   # v3.24.2: places, not lenses
         category = signal.get('category', '')
         level = _safe_level(signal.get('level', 0))
         theatre = signal.get('theatre', '')
@@ -6396,7 +6420,7 @@ def _synthesize_global_bluf(blufs, narratives, global_level):
 
     # ── Re-sort narratives with tier boost so cross-regional leads ──
     def _narrative_tier_boost(n):
-        regions = n.get('regions') or []
+        regions = _geo_regions(n.get('regions'))   # v3.24.2: places, not lenses
         # Cross-regional narrative (>=2 regions): leads
         if isinstance(regions, list) and len(regions) >= 2:
             return 30
