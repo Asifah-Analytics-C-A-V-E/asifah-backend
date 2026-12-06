@@ -958,7 +958,7 @@ def _motion_line(full):
 _LAST_RAW_SIGNALS = []
 
 # Cache
-GPI_VERSION     = '3.24.3'   # v3.24.3 (Dec 6 2026): a region's top-3 cut no longer hides other theatres -- each unseen theatre's strongest signal (priority 10+) is pulled, up to 3 per region (Lebanon's civil-peace signal was cut while its diplomatic ones were rescued). v3.24.2 v3.24.2 (Dec 6 2026): the +30 cross-regional tier counts PLACES (me/africa/europe/asia/wha), not lenses (global_food, global_humanitarian, global_market) -- food and humanitarian reads were taking the lead tier every cycle by tagging two lenses. v3.24.1 v3.24.1 (Dec 6 2026): LEBANON CIVIL PEACE at global altitude -- Hizballah's street campaign against the state named as an internal front (precedent, next rung, two-front test, unasked question), not a generic 'Lebanon L4'. v3.24.0 (Dec 5 2026): NETWORK PATTERN READS -- the Islamic State, al-Qaeda and Hizballah wheels matched against dated precedents (network_patterns.py): what happened then, competing readings, what it does not imply. v3.23.5 (Dec 5 2026): non-state hub names in the wheel prose (Islamic State, al-Qaeda, Hizballah networks). v3.23.4 (Nov 11 2026): market-fragility read carries the week-on-week match change, and -- at a STRONG match only -- who carried the losses last time. v3.23.3 (Nov 6 2026): L5 is shown only for a NEW front -- the kinetic axis and its motion tag follow the novelty gate (was 'Kinetic L5 NEW' under 'No new L5 front in 14 days'). v3.23.2 (Nov 6 2026): sustained-gate line never ends 'continues: .'. v3.23.1 (Nov 6 2026): hybrid 'mode' survives the regional-signal copy (the Cyber pill never showed). v3.23.0 (Nov 5 2026): de-escalation signals (green lines, diplomatic tracks, off-ramps) no longer set an axis level -- a peace BREAKTHROUGH was reading 'L4 talks collapsed'; signals carry direction + hybrid mode. v3.22.0 (Nov 5 2026): scheduled rebuild every 6h (the voice no longer waits for a page visit). v3.21.1 (Nov 4 2026): Argentina / Canada / Paraguay (+ Bolivia, Ecuador, Uruguay, UK) recognised in country tags; Falklands, Northwest Passage, Northern Sea Route, Magellan, Drake, Tri-Border geo features; WHA populations for the mass-casualty bar.
+GPI_VERSION     = '3.24.4'   # v3.24.4 (Dec 6 2026): the extra-theatre pull keys on (theatre, axis) -- Lebanon's humanitarian tally was blocking its civil-peace signal. v3.24.3 v3.24.3 (Dec 6 2026): a region's top-3 cut no longer hides other theatres -- each unseen theatre's strongest signal (priority 10+) is pulled, up to 3 per region (Lebanon's civil-peace signal was cut while its diplomatic ones were rescued). v3.24.2 v3.24.2 (Dec 6 2026): the +30 cross-regional tier counts PLACES (me/africa/europe/asia/wha), not lenses (global_food, global_humanitarian, global_market) -- food and humanitarian reads were taking the lead tier every cycle by tagging two lenses. v3.24.1 v3.24.1 (Dec 6 2026): LEBANON CIVIL PEACE at global altitude -- Hizballah's street campaign against the state named as an internal front (precedent, next rung, two-front test, unasked question), not a generic 'Lebanon L4'. v3.24.0 (Dec 5 2026): NETWORK PATTERN READS -- the Islamic State, al-Qaeda and Hizballah wheels matched against dated precedents (network_patterns.py): what happened then, competing readings, what it does not imply. v3.23.5 (Dec 5 2026): non-state hub names in the wheel prose (Islamic State, al-Qaeda, Hizballah networks). v3.23.4 (Nov 11 2026): market-fragility read carries the week-on-week match change, and -- at a STRONG match only -- who carried the losses last time. v3.23.3 (Nov 6 2026): L5 is shown only for a NEW front -- the kinetic axis and its motion tag follow the novelty gate (was 'Kinetic L5 NEW' under 'No new L5 front in 14 days'). v3.23.2 (Nov 6 2026): sustained-gate line never ends 'continues: .'. v3.23.1 (Nov 6 2026): hybrid 'mode' survives the regional-signal copy (the Cyber pill never showed). v3.23.0 (Nov 5 2026): de-escalation signals (green lines, diplomatic tracks, off-ramps) no longer set an axis level -- a peace BREAKTHROUGH was reading 'L4 talks collapsed'; signals carry direction + hybrid mode. v3.22.0 (Nov 5 2026): scheduled rebuild every 6h (the voice no longer waits for a page visit). v3.21.1 (Nov 4 2026): Argentina / Canada / Paraguay (+ Bolivia, Ecuador, Uruguay, UK) recognised in country tags; Falklands, Northwest Passage, Northern Sea Route, Magellan, Drake, Tri-Border geo features; WHA populations for the mass-casualty bar.
 # previous: v3.21.0 (Nov 4 2026): axis signals carry meaning / not_implied / standing to the writer. v3.20.1 (Nov 2 2026): Philippines joins the SCS axis. v3.12.0 -- payload 'version' reads this (was a literal '3.0.0')
 GPI_CACHE_KEY   = 'gpi:global:latest'
 GPI_CACHE_TTL   = 12 * 3600   # 12h
@@ -6198,14 +6198,18 @@ def _build_global_top_signals(blufs, narratives):
         # middle of five days of clashes with the army. Now any theatre not yet
         # represented gets its strongest signal through if it is priority 10+,
         # up to EXTRA_THEATRES_PER_REGION per region.
-        _seen_th = {str(x.get('theatre') or '') for x in pulled}
+        # v3.24.4: seen = (theatre, axis). Live 6 Dec 18:40Z: Lebanon's
+        # humanitarian tally sat in the ME top 3, so 'lebanon' counted as seen
+        # and its civil-peace (kinetic) signal was still cut. A theatre shown
+        # only on one axis must not hide its strongest signal on another.
+        _seen_th = {(str(x.get('theatre') or ''), _infer_pressure_type(x)) for x in pulled}
         _extra = 0
         for sig in region_pool[3:]:
             if _infer_pressure_type(sig) in (PRESSURE_DIPLOMATIC, PRESSURE_GOVERNANCE):
                 pulled.append(sig)
                 continue
-            _th = str(sig.get('theatre') or '')
-            if (_extra < EXTRA_THEATRES_PER_REGION and _th and _th not in _seen_th
+            _th = (str(sig.get('theatre') or ''), _infer_pressure_type(sig))
+            if (_extra < EXTRA_THEATRES_PER_REGION and _th[0] and _th not in _seen_th
                     and int(sig.get('priority', 0) or 0) >= 10):
                 pulled.append(sig)
                 _seen_th.add(_th)
