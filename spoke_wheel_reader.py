@@ -122,7 +122,7 @@ import json
 import requests
 from datetime import datetime, timezone
 
-__version__ = '1.7.0'   # Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
+__version__ = '1.7.1'   # Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
 # v1.6.4 Nov 27 2026: UGANDA hub (small wheel); drc on the US and UAE wheels
 # v1.6.3 Nov 22 2026: RWANDA hub (mini wheel); car on the UAE, China and US wheels
 # v1.6.2 Nov 21 2026: lebanon on the Turkey wheel (expansion_vector)
@@ -232,6 +232,9 @@ HUB_REGISTRY = {
             'uae': 'normalisation_track', 'bahrain': 'normalisation_track',
             'morocco': 'normalisation_track', 'saudi_arabia': 'normalisation_track',
             'somaliland': 'recognition_wildcard', 'somalia': 'recognition_wildcard',
+            # v1.7.1 -- the Americas: Jerusalem-embassy partners; the spokes read MOVES
+            # (an embassy opening, freeze or reversal, an accord, a defence deal), not mentions
+            'argentina': 'aligned_partner', 'paraguay': 'aligned_partner',
             'turkey': 'friction', 'egypt': 'cold_peace', 'jordan': 'cold_peace',
         },
     },
@@ -420,7 +423,8 @@ HUB_REGISTRY = {
             'venezuela': 'reported_finance',
             'paraguay':  'tri_border_finance', # Ciudad del Este
             'argentina': 'tri_border_finance', # AMIA (1994) and the Tri-Border Area
-            # Brazil (the TBA's third leg), Ghana, Cote d'Ivoire and Nigeria join
+            'brazil':    'tri_border_finance', # v1.7.1 -- Foz do Iguacu (hizballah_latam 1.1.0)
+            # Ghana, Cote d'Ivoire and Nigeria join
             # when their rhetoric trackers exist.
             'iran':      'patron',
         },

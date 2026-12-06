@@ -54,16 +54,17 @@ from datetime import datetime, timezone
 
 import gpi_voice as _gv
 
-__version__ = '1.0.2'   # Dec 6 2026 (c): Niger, CAR and the DRC enabled. 1.0.1 Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
-PROMPT_VERSION = 'country-v1'      # part of the fingerprint: a prompt upgrade rewrites once
+__version__ = '1.0.3'   # Dec 6 2026 (d): the eight WHA rhetoric pages enabled (Argentina, Paraguay, Mexico, Canada, Chile, Peru, Cuba, Venezuela); WHA payload shapes packed (red-lines list, summary dict, name, China-US drift band); the unasked question always reaches region, hemisphere/continent and world (prompt country-v2); total cap 24. 1.0.2 Dec 6 2026 (c): Dec 6 2026 (c): Niger, CAR and the DRC enabled. 1.0.1 Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
+PROMPT_VERSION = 'country-v2'      # part of the fingerprint: a prompt upgrade rewrites once
 
 # Pages with the voice. Add a country the day its page gets the script line.
 ENABLED = tuple(c.strip() for c in os.environ.get(
-    'COUNTRY_VOICE_LIST', 'mali,burkina_faso,ghana,cote_d_ivoire,somalia,sudan,niger,car,drc').split(',') if c.strip())
+    'COUNTRY_VOICE_LIST', 'mali,burkina_faso,ghana,cote_d_ivoire,somalia,sudan,niger,car,drc,'
+                           'argentina,paraguay,mexico,canada,chile,peru,cuba,venezuela').split(',') if c.strip())
 
 COUNTRY_VOICE_MODEL = os.environ.get('COUNTRY_VOICE_MODEL', 'claude-haiku-5-5')
 COUNTRY_DAILY_CAP   = int(os.environ.get('COUNTRY_VOICE_DAILY_CAP', '2'))
-COUNTRY_TOTAL_CAP   = int(os.environ.get('COUNTRY_VOICE_TOTAL_CAP', '16'))
+COUNTRY_TOTAL_CAP   = int(os.environ.get('COUNTRY_VOICE_TOTAL_CAP', '24'))
 COUNTRY_MIN_GAP     = int(os.environ.get('COUNTRY_VOICE_MIN_GAP_SEC', '900'))
 COUNTRY_MAX_TOKENS  = 1400
 LOOP_INTERVAL_SEC   = int(os.environ.get('COUNTRY_VOICE_INTERVAL_SEC', str(3 * 3600)))
@@ -96,7 +97,7 @@ VOICE
 
 THE PYRAMID (MINTO) -- A DISCIPLINE, NOT A TEMPLATE
 - Before writing, decide the governing thought: the one sentence the reader must leave with. The headline carries it; the first sentence of "so_what" restates it plainly.
-- Name the unasked question in "unasked_question": the question a smart reader should be asking after these facts but probably is not. The fact sheet's "page_question" is the standing version for this country; sharpen it to THIS week if the facts allow, keep it if they do not. The "so_what" answers it. Never pose a question the fact sheet cannot help answer.
+- Name the unasked question in "unasked_question": the question a smart reader should be asking after these facts but probably is not. It always reaches beyond the border: what this country's picture means for its region, its continent (or hemisphere) and the world -- why should a reader elsewhere care? The fact sheet's "ripples" give the chain at those scales for the actors that are moving; use them when present. The fact sheet's "page_question" is the standing version for this country; sharpen it to THIS week if the facts allow, keep it if they do not. The "so_what" answers it. Never pose a question the fact sheet cannot help answer.
 - "read" gives at most three supports, each making a different point, ordered by consequence. No two may say the same thing in different words.
 - Use the contrast between what is standing and what changed only when that contrast IS the news. Never write the words "situation", "complication", "question" or "answer" as labels, and do not open every write-up the same way: the structure should be felt, not seen.
 
@@ -134,7 +135,7 @@ TERMS
 OUTPUT
 Return ONLY a JSON object with exactly these keys:
   "headline": at most 18 words; the governing thought, leading with what changed or saying plainly that little did.
-  "so_what": exactly 2 sentences for a smart reader who does not follow this country; it answers the unasked question.
+  "so_what": exactly 2 sentences for a smart reader who does not follow this country; it answers the unasked question, and the second sentence says why it matters beyond the country's borders.
   "unasked_question": one sentence ending in a question mark.
   "read": 90-150 words for a practitioner: at most three supports, what is new vs long-running, and what would change the picture.
   "watch": a list of 2-3 short, concrete things to look for next, drawn from the fact sheet."""
@@ -222,6 +223,12 @@ def _reads(payload):
                                                                _plain(tj.get('confidence'))),
                         'reading': 'Reporting points to %s\'s position here %s (%s).'
                                    % (hub.capitalize(), tj.get('direction'), _plain(tj.get('confidence')))})
+    # v1.0.3 -- WHA engine trackers: the China-vs-US drift band is an instrument
+    dr = payload.get('alignment_drift')
+    if isinstance(dr, dict) and dr.get('band'):
+        out.append({'id': 'china_us_drift', 'state': dr.get('band'),
+                    'state_words': 'China-US balance: %s' % str(dr.get('band')).lower(),
+                    'reading': _txt(dr.get('so_what_factor'), 300)})
     # the shared coast panel reads as one more instrument
     cw = payload.get('coast_watch')
     if isinstance(cw, dict) and cw.get('headline'):
@@ -303,26 +310,31 @@ def pack(country, payload, mem, now):
                     pass
                 break
 
-    scanned = payload.get('last_updated') or payload.get('scan_date')
+    scanned = (payload.get('last_updated') or payload.get('scan_date') or payload.get('scanned_at')
+               or payload.get('timestamp'))
     stale = False
     try:
         stale = (now - datetime.fromisoformat(str(scanned).replace('Z', '+00:00'))).total_seconds() > STALE_HOURS * 3600
     except Exception:
         stale = True
 
-    rl = (payload.get('red_lines') or {}).get('triggered') or []
+    rl = _red_lines(payload)
     vo = (payload.get('voice_of_lane') or {}).get('items') or []
     facts = {
-        'country': payload.get('country_display') or country,
+        'country': payload.get('country_display') or payload.get('name') or country,
         'level': lvl, 'level_words': LEVEL_WORDS.get(lvl, ''), 'level_change': level_change,
         'page_question': _txt(payload.get('unasked_question'), 300) or None,
-        'tracker_summary': _txt(payload.get('executive_summary'), 500),
+        'tracker_summary': _summary(payload),
         'tracker_so_what': _so_what_lines(payload),
         'reads': reads,
         'fronts': _fronts(payload),
         'signals': sigs,
-        'red_lines': [{'what': _plain(r.get('id')), 'status': (r.get('status') or '').lower(),
-                       'note': _txt(r.get('note'), 200)} for r in rl[:5]],
+        'red_lines': [{'what': _txt(r.get('label') or r.get('name') or _plain(r.get('id')), 160),
+                       'status': (r.get('status') or 'triggered').lower(),
+                       'note': _txt(r.get('note') or r.get('why'), 200)} for r in rl[:5]],
+        'ripples': [{'actor': _txt(x.get('name') or x.get('actor'), 60), 'country': _txt(x.get('country'), 200),
+                     'region': _txt(x.get('region'), 200), 'continent': _txt(x.get('continent'), 200),
+                     'world': _txt(x.get('globe'), 200)} for x in (payload.get('ripples_lit') or [])[:3]],
         'voice_of': [{'outlet': v.get('source'), 'said': _txt(v.get('title'), 140)} for v in vo[:3]],
         'l5_rule': _txt((payload.get('l5_gate') or {}).get('reason'), 240) or None,
         'tracker_scanned_at': scanned, 'tracker_stale': stale,
@@ -331,6 +343,25 @@ def pack(country, payload, mem, now):
                            or is_new(v)},
                'states': states, 'levels': hist}
     return facts, new_mem
+
+
+def _red_lines(payload):
+    """Triggered red lines, whatever shape: {'triggered': [...]} (Africa) or a list with statuses (WHA)."""
+    rl = payload.get('red_lines')
+    if isinstance(rl, dict):
+        return rl.get('triggered') or []
+    if isinstance(rl, list):
+        live = ('breached', 'approaching', 'rumour', 'triggered', 'corroborated', 'single_source')
+        return [r for r in rl if isinstance(r, dict) and str(r.get('status') or 'triggered').lower() in live]
+    return []
+
+
+def _summary(payload):
+    """The tracker's own summary: a string, or a {headline, paragraph} dict (Venezuela)."""
+    es = payload.get('executive_summary')
+    if isinstance(es, dict):
+        es = ' '.join(str(es.get(k) or '') for k in ('headline', 'paragraph', 'text', 'summary'))
+    return _txt(es, 500)
 
 
 def _so_what_lines(payload):
