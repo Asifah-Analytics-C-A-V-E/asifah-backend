@@ -1,5 +1,5 @@
 """
-country_voice.py -- Asifah Analytics -- ME backend -- v1.0.0
+country_voice.py -- Asifah Analytics -- ME backend -- v1.0.1
 6 December 2026
 ================================================================================
 THE PLAIN-LANGUAGE VOICE FOR COUNTRY RHETORIC PAGES
@@ -54,12 +54,12 @@ from datetime import datetime, timezone
 
 import gpi_voice as _gv
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'   # Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
 PROMPT_VERSION = 'country-v1'      # part of the fingerprint: a prompt upgrade rewrites once
 
 # Pages with the voice. Add a country the day its page gets the script line.
 ENABLED = tuple(c.strip() for c in os.environ.get(
-    'COUNTRY_VOICE_LIST', 'mali,burkina_faso,ghana,cote_d_ivoire').split(',') if c.strip())
+    'COUNTRY_VOICE_LIST', 'mali,burkina_faso,ghana,cote_d_ivoire,somalia,sudan').split(',') if c.strip())
 
 COUNTRY_VOICE_MODEL = os.environ.get('COUNTRY_VOICE_MODEL', 'claude-haiku-5-5')
 COUNTRY_DAILY_CAP   = int(os.environ.get('COUNTRY_VOICE_DAILY_CAP', '2'))
@@ -202,6 +202,26 @@ def _reads(payload):
             out.append({'id': k, 'state': v.get('state'),
                         'state_words': _plain(v.get('state')),
                         'reading': _txt(v.get('reading') or v.get('headline'), 360)})
+    # v1.0.1 -- older trackers: junction / compound convergence and multi-hub trajectories
+    wc = payload.get('wheel_convergence')
+    if isinstance(wc, dict) and 'converged' in wc:
+        out.append({'id': 'wheel_convergence', 'state': 'converged' if wc.get('converged') else 'not_converged',
+                    'state_words': ('several outside powers active at once: %s' % ', '.join(wc.get('active_wheels') or [])
+                                    if wc.get('converged') else 'outside powers not converging'),
+                    'reading': _txt(wc.get('headline'), 300) or 'No convergence of outside powers this scan.'})
+    cc = payload.get('compound_convergence')
+    if isinstance(cc, dict) and 'compound_risk_active' in cc:
+        out.append({'id': 'compound_risk', 'state': 'active' if cc.get('compound_risk_active') else 'inactive',
+                    'state_words': 'war, hunger and the economy tightening together' if cc.get('compound_risk_active')
+                    else 'no compound tightening',
+                    'reading': _txt('; '.join(cc.get('notes') or []), 300) or 'Compound risk not active this scan.'})
+    for hub, tj in (payload.get('trajectories') or {}).items():
+        if isinstance(tj, dict) and tj.get('direction'):
+            out.append({'id': 'trajectory_%s' % hub, 'state': tj.get('direction'),
+                        'state_words': '%s position %s (%s)' % (hub.capitalize(), tj.get('direction'),
+                                                               _plain(tj.get('confidence'))),
+                        'reading': 'Reporting points to %s\'s position here %s (%s).'
+                                   % (hub.capitalize(), tj.get('direction'), _plain(tj.get('confidence')))})
     # the shared coast panel reads as one more instrument
     cw = payload.get('coast_watch')
     if isinstance(cw, dict) and cw.get('headline'):
@@ -297,7 +317,7 @@ def pack(country, payload, mem, now):
         'level': lvl, 'level_words': LEVEL_WORDS.get(lvl, ''), 'level_change': level_change,
         'page_question': _txt(payload.get('unasked_question'), 300) or None,
         'tracker_summary': _txt(payload.get('executive_summary'), 500),
-        'tracker_so_what': [_txt(b.get('bullet'), 320) for b in (payload.get('so_what') or [])[:4]],
+        'tracker_so_what': _so_what_lines(payload),
         'reads': reads,
         'fronts': _fronts(payload),
         'signals': sigs,
@@ -311,6 +331,19 @@ def pack(country, payload, mem, now):
                            or is_new(v)},
                'states': states, 'levels': hist}
     return facts, new_mem
+
+
+def _so_what_lines(payload):
+    """The tracker's own So What, whatever shape it comes in (list of bullets, or v1 dicts)."""
+    sw = payload.get('so_what')
+    if isinstance(sw, list):
+        return [_txt((b or {}).get('bullet') if isinstance(b, dict) else b, 320) for b in sw[:4]]
+    if not isinstance(sw, dict):
+        sw = (payload.get('interpretation') or {}).get('so_what') or {}
+    if isinstance(sw, dict):
+        return [x for x in (_txt(sw.get('scenario'), 160), _txt(sw.get('assessment'), 420),
+                            _txt(sw.get('watch'), 220)) if x]
+    return []
 
 
 def fingerprint(facts):
@@ -431,7 +464,8 @@ def refresh(country, allow_call=True, reason='organic'):
     payload = _gv._rget(TRACKER_KEY % country)
     if not isinstance(payload, dict) or not payload.get('success', True):
         return {'status': 'no_tracker_payload'}
-    if 'theatre_level' not in payload or not payload.get('top_signals') and not payload.get('so_what'):
+    if 'theatre_level' not in payload or not (payload.get('top_signals') or payload.get('so_what')
+                                              or payload.get('interpretation')):
         return {'status': 'payload_shape_unknown'}     # e.g. a v1 tracker payload still cached: never voice it
     mem = _gv._rget(MEMORY_KEY % country) or {}
     facts, new_mem = pack(country, payload, mem if isinstance(mem, dict) else {}, datetime.now(timezone.utc))
