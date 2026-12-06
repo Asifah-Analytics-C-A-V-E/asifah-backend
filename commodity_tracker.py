@@ -2887,6 +2887,13 @@ _set('honduras', 'palm_oil', {'role': 'producer', 'weight': 0.6, 'data_as_of': _
 _set('honduras', 'oil', {'role': 'consumer', 'weight': 0.9, 'data_as_of': _V,
      'note': "Imports all of its fuel, and a large share of its electricity runs on imported bunker fuel and diesel; fuel subsidies and power-sector debt make crude spikes a fiscal and political problem."})
 
+# ── D. BOLIVIA: fuel (Dec 6 2026, with the WHA landing card) ──
+_set('bolivia', 'oil', {'role': 'consumer', 'weight': 1.0, 'data_as_of': '2026-12',
+     'note': "Imports most of its diesel and gasoline as its own oil and gas output declines -- including Russian diesel by "
+             "vessel-tracking data. Fuel subsidies drained the dollars that pay for the imports; when they were cut in "
+             "Dec 2025 (fuel prices jumped 86-162%), protests forced the decree to be replaced within weeks. Crude spikes "
+             "land as fuel queues, a dollar squeeze and roadblocks."})
+
 # ── A. Afghanistan: 'importer' -> 'consumer' (same meaning, renders in colour) ──
 for _c in ('oil', 'wheat'):
     _e = COUNTRY_COMMODITY_EXPOSURE.get('afghanistan', {}).get(_c)

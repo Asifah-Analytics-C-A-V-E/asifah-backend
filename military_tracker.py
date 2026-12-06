@@ -311,8 +311,9 @@ REGIONAL_THEATRES = {
         # v3.17 (Nov 3 2026): the WHA landing page carries Argentina, Paraguay and
         # Canada cards that read this tracker; with no actor they always read
         # 'normal'. Chile and Peru join with their rhetoric trackers.
+        # v3.19.2 (Dec 6 2026): Honduras and Bolivia join with their WHA landing cards.
         'actors': ['venezuela', 'cuba', 'haiti', 'panama', 'colombia', 'mexico', 'brazil',
-                   'argentina', 'paraguay', 'chile', 'peru', 'canada'],
+                   'argentina', 'paraguay', 'chile', 'peru', 'canada', 'honduras', 'bolivia'],
         'description': 'SOUTHCOM area — Caribbean, Central America, South America, narco-military actors'
     }
 }
@@ -2744,6 +2745,55 @@ MILITARY_ACTORS = {
         ],
         'rss_feeds': [
             'https://news.google.com/rss/search?q=paraguay+military+OR+ciudad+del+este+OR+triple+frontera+OR+tri-border+area&hl=en&gl=US&ceid=US:en',
+        ]
+    },
+
+    # v3.19.2 (Dec 6 2026): Honduras -- Soto Cano (JTF-Bravo, the main US air hub in
+    # Central America), the state of exception against the gangs (since Dec 2022),
+    # military police on the streets, cocaine flights through La Mosquitia.
+    'honduras': {
+        'name': 'Honduras',
+        'flag': '🇭🇳',
+        'tier': 3,
+        'theatre': 'western_hemisphere',
+        'weight': 0.35,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            'honduras military', 'honduran armed forces', 'fuerzas armadas de honduras', 'ffaa honduras',
+            'honduran army', 'ejercito de honduras', 'policia militar del orden publico', 'pmop honduras',
+            'honduras state of exception', 'estado de excepcion honduras', 'honduras military police',
+            'soto cano', 'palmerola', 'jtf-bravo', 'joint task force bravo', 'us troops honduras',
+            'us military honduras', 'mosquitia narco', 'narcoavioneta honduras', 'narco plane honduras',
+            'mara salvatrucha honduras', 'ms-13 honduras', 'barrio 18 honduras', 'honduras prison massacre',
+            'honduras military deployment', 'honduras border military', 'honduras nicaragua border',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=honduras+military+OR+soto+cano+OR+%22state+of+exception%22+honduras&hl=en&gl=US&ceid=US:en',
+            'https://news.google.com/rss/search?q=honduras+fuerzas+armadas+OR+%22estado+de+excepcion%22+OR+soto+cano&hl=es-419&gl=HN&ceid=HN:es-419',
+        ]
+    },
+
+    # v3.19.2 (Dec 6 2026): Bolivia -- the June 2024 failed coup (Gen. Zuniga), the army
+    # in fuel and protest crises, coca and cocaine in the Chapare, lithium sites, and the
+    # Russian/Iranian security ties the Paz government is reviewing.
+    'bolivia': {
+        'name': 'Bolivia',
+        'flag': '🇧🇴',
+        'tier': 3,
+        'theatre': 'western_hemisphere',
+        'weight': 0.35,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            'bolivia military', 'bolivian armed forces', 'fuerzas armadas de bolivia', 'ejercito de bolivia',
+            'bolivian army', 'bolivia coup', 'golpe de estado bolivia', 'zuniga coup', 'bolivia military deployment',
+            'bolivia state of emergency', 'estado de excepcion bolivia', 'bolivia roadblocks military',
+            'bolivia military fuel', 'chapare military', 'chapare coca', 'bolivia cocaine military',
+            'bolivia iran drones', 'iran bolivia defense', 'russia bolivia military', 'bolivia lithium military',
+            'bolivia border military', 'bolivia dea',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=bolivia+military+OR+%22fuerzas+armadas%22+bolivia+OR+chapare&hl=en&gl=US&ceid=US:en',
+            'https://news.google.com/rss/search?q=bolivia+fuerzas+armadas+OR+militares+OR+bloqueos&hl=es-419&gl=BO&ceid=BO:es-419',
         ]
     },
 
@@ -5318,7 +5368,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.19.1'   # Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.19.2'   # Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
