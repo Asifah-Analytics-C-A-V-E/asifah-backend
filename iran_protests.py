@@ -2178,7 +2178,7 @@ def _run_iran_scan(days=7):
         production_status['emoji'] = '🔴'
         production_status['status_text'] = 'EXPORTS HALTED — STRAIT CLOSED'
         production_status['status_detail'] = f"Strait of Hormuz {hormuz_status['status_text'].lower()}. ~{hormuz_status['traffic_level_pct']}% of normal traffic."
-        production_status['news_link'] = hormuz_status.get('source_article', {}).get('url')
+        production_status['news_link'] = (hormuz_status.get('source_article') or {}).get('url')
 
     # Store Hormuz traffic level in cache for stability calculation
     cache['_hormuz_traffic_pct'] = hormuz_status.get('traffic_level_pct', 100)
