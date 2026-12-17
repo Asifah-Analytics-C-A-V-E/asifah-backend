@@ -33,7 +33,7 @@ import requests
 __version__ = '1.1.1'
 
 BACKENDS = {
-    'me':     'https://asifah-backend.onrender.com/health',
+    'me':     'https://asifah-backend.onrender.com/health/full',  # Dec 17 2026: /health is now the fast ping
     'europe': 'https://asifa-europe-backend.onrender.com/health',
     'wha':    'https://asifah-wha-backend.onrender.com/health',
     'asia':   'https://asifah-asia-backend.onrender.com/health',

@@ -8511,7 +8511,8 @@ def home():
             '/flight-cancellations': 'Flight Watch: airline suspensions, end dates, resumptions (16 ME destinations)',
             '/api/flights/health': 'Flight Watch health',
             '/rate-limit': 'Rate limit status',
-            '/health': 'Health check'
+            '/health': 'Fast health check (no network calls)',
+            '/health/full': 'Full health report: feeds, Reddit, instance jobs',
         }
     })
 
@@ -8552,7 +8553,24 @@ def api_config_map():
 
 @app.route('/health', methods=['GET'])
 def health():
-    """Health check"""
+    """Fast liveness check for UptimeRobot (Dec 17 2026).
+
+    Makes NO network calls. The full report (one Upstash lookup per
+    feed, ~40 of them) moved to /health/full, because doing that on
+    every 5-minute ping is what was timing out the monitor whenever a
+    background rebuild had the server busy.
+    """
+    return jsonify({
+        'status': 'healthy',
+        'version': f'{ME_BACKEND_VERSION}-me',
+        'timestamp': datetime.now(timezone.utc).isoformat(),
+        'full_report': '/health/full',
+    })
+
+
+@app.route('/health/full', methods=['GET'])
+def health_full():
+    """Full health report: feeds, Reddit, instance jobs. Slow on purpose."""
     return jsonify({
         'status': 'healthy',
         'version': f'{ME_BACKEND_VERSION}-me',   # was a stale '2.3.0-IRAQ'
