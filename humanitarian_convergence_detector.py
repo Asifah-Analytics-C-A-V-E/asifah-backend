@@ -2022,6 +2022,14 @@ def detect_humanitarian_signals(articles):
                 'is_tracked_country': country in TRACKED_COUNTRIES,
             })
 
+    # ── Containment is a response, not a catastrophe (Dec 17 2026) ──────
+    # A border closure or quarantine at severity 3 read L5 ("mass-casualty
+    # humanitarian disaster"). Cap at L4. The Pakistan market card
+    # (EXO_CONTAINMENT_MIN_LEVEL = 4) still fires.
+    for d in detected:
+        if d.get('category') == 'containment_behaviour' and int(d.get('level') or 0) > 4:
+            d['level'] = 4
+
     # ── Attach reported tolls (v1.10.0) ─────────────────────────────────
     # After the loop, because the largest figure may come from a later article
     # than the one that set the severity. The toll leads the headline so the
