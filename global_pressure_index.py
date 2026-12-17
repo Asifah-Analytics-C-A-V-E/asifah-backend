@@ -6114,8 +6114,12 @@ def _build_global_top_signals(blufs, narratives):
         if (isinstance(regions, list) and len(regions) >= 2) or category in CROSSTHEATER_CATEGORIES:
             return 30
 
-        # Tier 2: Active conflict — single region at L5
-        if level >= 5 and theatre != 'global':
+        # Tier 2: Active conflict — single region at L5.
+        # Dec 17 2026 (Rachel): KINETIC only. A humanitarian or economic L5 is
+        # severity, not a war; it was taking +20 and crowding Sudan and
+        # Ukraine off All Vectors. Those axes keep their 2-slot floor below.
+        if (level >= 5 and theatre != 'global'
+                and _infer_pressure_type(signal) == PRESSURE_KINETIC):
             return 20
 
         # Tier 2 (extended, Jun 18 2026): a BREACHED red line at high+ severity is
@@ -6125,7 +6129,8 @@ def _build_global_top_signals(blufs, narratives):
         # while every ME L5 signal gets +20. Gated to genuine breaches (short_text
         # carries the BREACH marker) so it never broadly amplifies high-volume noise.
         short = (signal.get('short_text') or '').upper()
-        if level >= 4 and 'BREACH' in short and theatre != 'global':
+        if level >= 4 and theatre != 'global' and (
+                'BREACH' in short or signal.get('category') == 'red_line_breached'):
             return 20
 
         # Tier 3: Major regional narratives (came from narrative detector, single region)
