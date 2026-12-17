@@ -1090,12 +1090,14 @@ COMMODITY_KEYWORDS = {
         'sulawesi cobalt', 'morowali', 'weda bay',
         # Market events
         'cobalt export ban', 'drc cobalt quota', 'cobalt sanctions',
+        'cobalt export suspension', 'cobalt export quota', 'arecoms',
         'cobalt artisanal mining', 'cobalt child labor',
         'cobalt refining china', 'lme cobalt',
         'battery metal', 'nmc battery', 'nca battery',
         'foreign entity of concern', 'feoc cobalt', 'ira critical minerals',
         # French (DRC)
         'cobalt rdc', 'cobalt congolais', 'mines de cobalt',
+        'suspension des exportations de cobalt',
         # Chinese
         '钴', '钴价', '钴矿', '钴精矿',
     ],
@@ -1979,7 +1981,7 @@ COUNTRY_COMMODITY_EXPOSURE = {
     'drc': {
         'cobalt':       {'role': 'producer',          'weight': 1.5, 'rank': 1,
                          'regime_flags': ['belt_and_road_anchor', 'export_ban_active'],
-                         'note': 'World #1 cobalt producer (~72% of global supply, ~247kt projected 2026); CMOC + Glencore + Eurasian Resources Group dominate. CCP-linked entities control ~80% of Congolese cobalt mining (15 of 19 best deposits per public reporting). US-DRC Strategic Partnership (signed 2025) + Orion Critical Mineral Consortium MOU with Glencore (Feb 2026) signal Western re-entry; Project Vault channels DRC minerals into US strategic stockpiles. June 2025 US-brokered DRC-Rwanda peace deal explicitly tied to mineral access. DRC imposed cobalt export quota Feb 2025 (lifted Oct 2025, quotas remain). Lobito Corridor (DRC→Zambia→Angola rail) diversifies routes from Chinese-controlled infrastructure. Watch: Glencore-Orion offtake terms, CMOC/Tenke output, Lobito throughput, Kinshasa-Beijing renegotiation signals.'},
+                         'note': 'World #1 cobalt producer (~72% of global supply, ~247kt projected 2026); CMOC + Glencore + Eurasian Resources Group dominate. CCP-linked entities control ~80% of Congolese cobalt mining (15 of 19 best deposits per public reporting). US-DRC Strategic Partnership (signed 2025) + Orion Critical Mineral Consortium MOU with Glencore (Feb 2026) signal Western re-entry; Project Vault channels DRC minerals into US strategic stockpiles. June 2025 US-brokered DRC-Rwanda peace deal explicitly tied to mineral access. EXPORT REGIME: a Feb 2025 export suspension was replaced by per-producer quotas in Oct 2025. Dec 2026: the regulator ARECOMS suspended ALL cobalt exports from Nov 30 2026 (announced Nov 23), no end date, review after four months (about late Mar 2027); it cited oversupply and a roughly 50% price slide Jul-Nov 2026. LME cobalt rose about a third in the following days (about $33k to $44k/t by Dec 2; $49,585/t on Dec 16). data_as_of 2026-12-16 (Claude research, verify). Lobito Corridor (DRC→Zambia→Angola rail) diversifies routes from Chinese-controlled infrastructure. Watch: ARECOMS review and any new quotas (about late Mar 2027), Glencore-Orion offtake terms, CMOC/Tenke output, Lobito throughput, Kinshasa-Beijing renegotiation signals.'},
         'copper':       {'role': 'producer',          'weight': 1.3, 'rank': 4,
                          'regime_flags': ['belt_and_road_anchor'],
                          'note': "Major copper producer (~2.4 Mt/yr, ~10% global, world #4); Katanga copper belt (Kolwezi + Lubumbashi). Cobalt is largely a copper-mining by-product geologically. DRC sold $1.8B copper to US in 2025 (6x increase YoY per Africa Report Feb 2026). Lobito Corridor opens Atlantic export route bypassing East African ports historically controlled by Chinese SOE rail."},
@@ -6089,7 +6091,7 @@ _DISRUPTION_RX = re.compile(
 # Easing anywhere in the headline means the disruption is ending, not starting.
 _DISRUPTION_EASING_RX = re.compile(
     r"\b(lift(?:s|ed|ing)?|eas(?:e|es|ed|ing)|scrap(?:s|ped)?|relax(?:es|ed)?|reopen(?:s|ed|ing)?"
-    r"|resum(?:e|es|ed|ing)|end(?:s|ed)? (?:the |its )?(?:[\w'-]+ ){0,2}(?:ban|embargo|blockade)|after .{0,30} ends)\b", re.I)
+    r"|resum(?:e|es|ed|ing)(?! (?:[\w'-]+ ){0,3}(?:bans?|embargo|blockade|suspension|halt))|end(?:s|ed)? (?:the |its )?(?:[\w'-]+ ){0,2}(?:ban|embargo|blockade)|after .{0,30} ends)\b", re.I)
 # Hedges vetoes only when they sit just BEFORE the disruption phrase.
 _DISRUPTION_HEDGE_RX = re.compile(
     r"\b(could|may|might|considers?|considering|mulls?|weighs?|threatens?|threatened|warns? of"
@@ -6116,6 +6118,15 @@ def _commodity_price_evidence(cid, summ):
         return {'state': 'unread', 'reason': 'no spot price for this commodity'}
     if not isinstance(sp, dict):
         return {'state': 'unread', 'reason': 'price read failed or not yet cached'}
+    if cid in PRICE_PROXY:
+        # Dec 17 2026 -- a NAMED proxy is the primary line for these commodities
+        # (a fund or one company's shares), so fallback_used never catches it.
+        # Cobalt's line is BATT, a broad battery fund: it stayed flat while LME
+        # cobalt rose about a third on Congo's Nov 30 export suspension, and the
+        # GPI wrote "cobalt prices are not confirming it". A proxy cannot confirm
+        # or deny the commodity's own price, so it reads as price unread.
+        return {'state': 'unread',
+                'reason': f"the price line is {PRICE_PROXY[cid]}, not the commodity's own price"}
     if sp.get('fallback_used'):
         # The primary contract failed and a proxy answered -- often an EQUITY
         # (FCX for copper, GLNCY for cobalt). A miner's share price is not the
