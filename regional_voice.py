@@ -103,7 +103,7 @@ import requests
 import gpi_voice as _gv
 
 __version__ = '1.2.0'
-PROMPT_VERSION = 'regional-v3'   # part of the fingerprint: a prompt upgrade rewrites once
+PROMPT_VERSION = 'regional-v4'   # part of the fingerprint: a prompt upgrade rewrites once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 REGION_NAMES = {
@@ -173,6 +173,12 @@ FRESHNESS -- THE MOST IMPORTANT RULE
 - DATED FIGURES: when a signal carries "data_as_of", give that date with the figure ("as of late August, about 1.0 million were displaced") and never state it in the present tense. If "data_warning" says the figures are stale, say they may be out of date.
 - If nothing in the region is new, say so plainly in the headline. That is a finding, not a failure.
 
+THE PYRAMID (MINTO) -- A DISCIPLINE, NOT A TEMPLATE
+- Before writing, decide the governing thought: the one sentence the reader must leave with. The headline carries it; the first sentence of "so_what" restates it plainly.
+- Decide the question a smart reader outside the region should be asking after these facts but probably is not. The "so_what" answers it. Do not print the question.
+- "read" gives at most three supports, each making a different point, ordered by consequence. Long-running conditions count toward the three: name them together in one sentence, or drop them. No two supports may say the same thing in different words.
+- Never open the read or a sentence with a label and a colon ("What is new:", "Long-running:"). Say what is new and what is long-running in whole sentences. The structure should be felt, not seen.
+
 SELECTION
 - The headline states the regional posture in plain words and leads with the single highest-consequence NEW development; if none is new, it says the picture is holding and names the heaviest long-running pressure.
 - The read covers at most 3 developments. Group or drop the rest. A reader remembers three things.
@@ -201,10 +207,25 @@ TERMS
 - Write "confirmed fighting", never "fighting-class signal".
 - Hype words ("unprecedented", "crisis", "collapse") only when the facts support them at L5, and never as the first word of a headline.
 
+THE SO WHAT AT FOUR SCALES
+- Every So What answers "why does this matter, and to whom?" at four scales, in this order: local (the place itself and the people in it), regional (its neighbours), continental (its continent, hemisphere or sea basin, for example the Red Sea, the Sahel or the Eastern Mediterranean) and global (the wider world, great-power politics, trade and prices).
+- Climb only as far as the facts carry it. For each scale, use what the fact sheet supports: an exposure, a dependency, a chokepoint, a "what_it_means", a ripple. If nothing supports a scale, skip it without comment. Never invent an effect to fill a scale, and never write that something "could spread" unless the fact sheet says so.
+- Name the link between scales, not only the scales: "the strait carries a fifth of the world's oil, so a closure is a global price question", not "this matters regionally and globally".
+
+PLAIN ENGLISH (ABOUT 80% OF THE WAY TO ASD-STE100)
+- One idea per sentence. Most sentences 20 words or fewer; none over 25.
+- Active voice, with a named actor: "Houthi leaders declared the strait closed", not "a closure was declared".
+- One word, one meaning. Pick a term and keep it: do not switch between "fighting", "clashes" and "hostilities" for the same thing.
+- Plain, common words: "use", not "utilize"; "start", not "commence"; "because", not "given that".
+- No noun stacks of more than three words: "the Iran negotiation track status" becomes "where the Iran talks stand".
+- No semicolons in the headline or the So What. Split the sentence instead.
+- Keep the judgment words ("we assess", "likely", "probably", "appears to"). They are exact, not decoration, and these plain-English limits never override the rules on judgment words above.
+- Readability serves accuracy. If a shorter sentence would drop a qualifier the facts need ("as of late October", "reported, not confirmed"), keep the qualifier.
+
 OUTPUT
 Return ONLY a JSON object, no other text, with exactly these keys:
   "headline": at most 18 words; the regional posture in plain words, leading with what changed or saying plainly that nothing did.
-  "so_what": exactly 2 sentences for a smart reader who does not follow this region.
+  "so_what": 2-3 sentences for a smart reader who does not follow this region. The first sentence states the governing thought. The rest climbs from the countries involved to the region, the continent or sea basin and the world, as far as the facts carry it.
   "read": 110-170 words for a practitioner: what is new, what is long-running, why it matters beyond the region, and what would change the picture.
   "watch": a list of 2-3 short, concrete things to look for next, drawn from the fact sheet."""
 
