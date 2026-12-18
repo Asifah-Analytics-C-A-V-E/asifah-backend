@@ -1,6 +1,16 @@
 """
 Asifah Analytics -- GDELT Gateway
-v2.4.1 -- October 18 2026  |  portable, drop into any backend (same file everywhere)
+v2.4.2 -- December 18 2026  |  portable, drop into any backend (same file everywhere)
+
+v2.4.2: the shared 429 stand-down ESCALATES. Audit of Dec 12-18 logs: on
+every backend the first request after each flat 15-minute stand-down drew
+another 429 (ME showed the cycle every ~15.4 min for days), so GDELT never
+came back. Back-to-back 429s now stand down 15, 30, 60, then 120 minutes
+(cap: GDELT_THROTTLE_MAX_SEC). The streak lives in Upstash, so all five
+backends climb the same ladder, and any success clears it. A Retry-After
+header from GDELT is honoured when it asks for longer. Each 429 now logs
+Retry-After and the start of GDELT's body, so the next audit can tell a
+rate limit from an IP block.
 
 v2.4.1 (same day): sourcelang codes mapped to the NAMES GDELT documents
 ('ara' -> 'arabic'); gdelt_get_json_probed() routes the GEO API (and any other
@@ -78,7 +88,8 @@ PUBLIC SURFACE (unchanged names; every existing caller works untouched)
 
 ENV (all optional)
     GDELT_MIN_INTERVAL_SEC     default 5.5  (floor 5.0)
-    GDELT_THROTTLE_SEC         default 900  (stand-down after a 429)
+    GDELT_THROTTLE_SEC         default 900  (first stand-down after a 429)
+    GDELT_THROTTLE_MAX_SEC     default 7200 (cap for back-to-back 429s, v2.4.2)
     GDELT_CACHE_TTL_SEC        default 64800 (18h; must exceed one trickle lap)
     GDELT_MAX_CALLS_PER_CYCLE  default 500
     GDELT_BUDGET_WINDOW_SEC    default 21600 (6h)
@@ -100,7 +111,7 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '2.4.1'
+__version__ = '2.4.2'
 
 
 def _env_f(name, default):
@@ -121,6 +132,7 @@ def _env_i(name, default):
 GDELT_FLOOR_SEC       = 5.0     # GDELT's published-in-practice per-IP limit
 MIN_INTERVAL_SEC      = max(GDELT_FLOOR_SEC, _env_f('GDELT_MIN_INTERVAL_SEC', 5.5))
 THROTTLE_SEC          = _env_i('GDELT_THROTTLE_SEC', 900)
+THROTTLE_MAX_SEC      = max(THROTTLE_SEC, _env_i('GDELT_THROTTLE_MAX_SEC', 7200))
 SHARED_CACHE_TTL_SEC  = _env_i('GDELT_CACHE_TTL_SEC', 64800)
 MAX_CALLS_PER_WINDOW  = _env_i('GDELT_MAX_CALLS_PER_CYCLE', 500)
 BUDGET_WINDOW_SEC     = max(60, _env_i('GDELT_BUDGET_WINDOW_SEC', 21600))
@@ -261,12 +273,36 @@ def _throttled_remaining():
     return rem if rem > 0 else 0
 
 
-def _set_throttled():
-    until = _now() + THROTTLE_SEC
+def _set_throttled(retry_after=0):
+    """v2.4.2 -- escalate on back-to-back 429s: 15m, 30m, 60m, 120m (cap).
+    The streak is shared via Upstash (local count if Upstash is down) and is
+    cleared by any success in _succeed(). Returns (until, span_sec, streak)."""
+    streak = _redis(['INCR', KEY_PREFIX + 'throttle_streak'])
+    try:
+        streak = max(1, int(streak))
+    except (TypeError, ValueError):
+        with _lock:
+            _state['local_streak'] = _state.get('local_streak', 0) + 1
+            streak = _state['local_streak']
+    span = int(min(THROTTLE_MAX_SEC, THROTTLE_SEC * (2 ** min(streak - 1, 6))))
+    if retry_after and retry_after > span:
+        span = int(min(retry_after, THROTTLE_MAX_SEC * 2))
+    # Keep the streak a while after the stand-down ends, so the NEXT 429
+    # (the one that used to reset the clock to 15 min) climbs the ladder.
+    _redis(['EXPIRE', KEY_PREFIX + 'throttle_streak', span + 3600])
+    until = _now() + span
     with _lock:
         _state['throttled_until'] = max(_state['throttled_until'], until)
-    _redis(['SET', KEY_PREFIX + 'throttled_until', '%.3f' % until, 'EX', THROTTLE_SEC])
-    return until
+    _redis(['SET', KEY_PREFIX + 'throttled_until', '%.3f' % until, 'EX', span])
+    return until, span, streak
+
+
+def _retry_after_sec(resp):
+    """Seconds from a numeric Retry-After header, else 0."""
+    try:
+        return max(0, int(float((resp.headers or {}).get('Retry-After', '') or 0)))
+    except (TypeError, ValueError, AttributeError):
+        return 0
 
 
 # ── Budget on its own wall clock (§5.1) ─────────────────────────────────
@@ -402,6 +438,10 @@ def _succeed(n):
         _state['half_open'] = False
         _state['circuit_open_until'] = 0.0
         _state['last_success_at'] = datetime.now(timezone.utc).isoformat()
+        _state['local_streak'] = 0
+    # Successes are at most one per MIN_INTERVAL_SEC platform-wide, so one
+    # extra Upstash call each is cheap, and every backend can clear the streak.
+    _redis(['DEL', KEY_PREFIX + 'throttle_streak'])
 
 
 # ── Query shaping ───────────────────────────────────────────────────────
@@ -562,9 +602,15 @@ def _gated_request(url, params, tag, label, parse):
                 # down for THROTTLE_SEC, because GDELT's block outlasts the
                 # violation and every retry inside it extends nothing but the log.
                 _fail('rate_limited')
-                _set_throttled()
-                print('[GDELT Gateway] %s: 429 -- platform stand-down %ds (shared)'
-                      % (tag, THROTTLE_SEC))
+                ra = _retry_after_sec(resp)
+                _until, span, streak = _set_throttled(ra)
+                try:
+                    body = ' '.join((resp.text or '')[:160].split())
+                except Exception:
+                    body = ''
+                print('[GDELT Gateway] %s: 429 -- platform stand-down %ds (shared, '
+                      '429 #%d in a row; Retry-After=%s) body: %s'
+                      % (tag, span, streak, ra or 'none', body or '(empty)'))
                 return None, _probe(False, 'rate_limited', attempts)
 
             if resp.status_code != 200:
@@ -687,6 +733,7 @@ def gateway_stats():
         'throttled':            thr > 0,
         'throttled_for':        int(thr),
         'throttle_sec':         THROTTLE_SEC,
+        'throttle_max_sec':     THROTTLE_MAX_SEC,
         'budget_scope':         BUDGET_SCOPE,
         'budget_window_sec':    BUDGET_WINDOW_SEC,
         'budget_max':           MAX_CALLS_PER_WINDOW,
