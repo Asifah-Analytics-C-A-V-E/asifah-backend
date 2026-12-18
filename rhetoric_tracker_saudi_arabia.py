@@ -1220,6 +1220,23 @@ def fetch_brave(query, days=7):
     """Brave Search News API — tertiary fallback."""
     if not BRAVE_API_KEY:
         return []
+    # Dec 18 audit: through the shared gateway (daily budget, 402 stand-down).
+    try:
+        from brave_gateway import brave_fetch as _gw_brave
+    except ImportError:
+        _gw_brave = None
+    if _gw_brave:
+        return [{
+            'title':       a.get('title', ''),
+            'description': a.get('description', ''),
+            'url':         a.get('url', ''),
+            'published':   a.get('published', ''),
+            'source':      (a.get('source') or {}).get('name') or 'Brave',
+            'feed_id':     'brave',
+            'feed_type':   'brave',
+            'language':    'en',
+            'feed_weight': 0.75,
+        } for a in (_gw_brave(query, count=20, label='saudi/brave') or [])]
     params = {'q': query, 'count': 20, 'spellcheck': '0'}
     try:
         resp = requests.get(

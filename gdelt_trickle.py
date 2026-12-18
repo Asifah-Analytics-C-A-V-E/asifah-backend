@@ -284,6 +284,13 @@ def _gateway_is_refusing():
 
 def _walk_once(fetch):
     """Fetch exactly one query and advance the cursor. Returns interval to wait."""
+    # Dec 18 audit: ask the gateway BEFORE taking a query off the list. Asking
+    # after meant every refused pass skipped a query, so a lap "completed" in
+    # ~20h having tried ~90 of 616 and the cache stayed cold.
+    if _gateway_is_refusing():
+        with _lock:
+            _state['backoffs'] += 1
+        return BACKOFF_SEC
     with _lock:
         n = len(_queries)
         if n == 0:

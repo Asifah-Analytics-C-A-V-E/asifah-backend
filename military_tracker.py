@@ -8081,6 +8081,20 @@ def fetch_brave_military(query, days=7):
         _health_note('brave', configured=False)
         return []
     _t0 = time.time()
+    # Dec 18 audit: through the shared gateway (daily budget, 402 stand-down).
+    # The direct call below kept spending 10 calls a scan after the plan ran out.
+    try:
+        from brave_gateway import brave_fetch as _gw_brave
+    except ImportError:
+        _gw_brave = None
+    if _gw_brave:
+        arts = _gw_brave(query, count=20, label='military/brave',
+                         freshness='pw' if days <= 7 else 'pm') or []
+        _health_note('brave', articles=len(arts),
+                     http_status=200 if arts else None,
+                     duration_ms=(time.time() - _t0) * 1000,
+                     note='via brave_gateway (shared daily budget)')
+        return arts
     headers = {
         'Accept':              'application/json',
         'Accept-Encoding':     'gzip',
