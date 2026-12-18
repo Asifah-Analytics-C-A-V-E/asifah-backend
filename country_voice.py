@@ -55,7 +55,7 @@ from datetime import datetime, timezone
 import gpi_voice as _gv
 
 __version__ = '1.0.4'   # Dec 6 2026 (e): Panama enabled. 1.0.3 Dec 6 2026 (d): the eight WHA rhetoric pages enabled (Argentina, Paraguay, Mexico, Canada, Chile, Peru, Cuba, Venezuela); WHA payload shapes packed (red-lines list, summary dict, name, China-US drift band); the unasked question always reaches region, hemisphere/continent and world (prompt country-v2); total cap 24. 1.0.2 Dec 6 2026 (c): Dec 6 2026 (c): Niger, CAR and the DRC enabled. 1.0.1 Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
-PROMPT_VERSION = 'country-v2'      # part of the fingerprint: a prompt upgrade rewrites once
+PROMPT_VERSION = 'country-v3'      # part of the fingerprint: a prompt upgrade rewrites once
 
 # Pages with the voice. Add a country the day its page gets the script line.
 ENABLED = tuple(c.strip() for c in os.environ.get(
@@ -132,10 +132,25 @@ TERMS
 - Avoid Asifah shorthand ("L5 gate", "red line BREACHED", "voice-of lane"). A "red line" is a threshold the tracker treats as serious: say what it is.
 - Hype words ("unprecedented", "collapse") only when the facts support them, and never as the first word of a headline.
 
+THE SO WHAT AT FOUR SCALES
+- Every So What answers "why does this matter, and to whom?" at four scales, in this order: local (the place itself and the people in it), regional (its neighbours), continental (its continent, hemisphere or sea basin, for example the Red Sea, the Sahel or the Eastern Mediterranean) and global (the wider world, great-power politics, trade and prices).
+- Climb only as far as the facts carry it. For each scale, use what the fact sheet supports: an exposure, a dependency, a chokepoint, a "what_it_means", a ripple. If nothing supports a scale, skip it without comment. Never invent an effect to fill a scale, and never write that something "could spread" unless the fact sheet says so.
+- Name the link between scales, not only the scales: "the strait carries a fifth of the world's oil, so a closure is a global price question", not "this matters regionally and globally".
+
+PLAIN ENGLISH (ABOUT 80% OF THE WAY TO ASD-STE100)
+- One idea per sentence. Most sentences 20 words or fewer; none over 25.
+- Active voice, with a named actor: "Houthi leaders declared the strait closed", not "a closure was declared".
+- One word, one meaning. Pick a term and keep it: do not switch between "fighting", "clashes" and "hostilities" for the same thing.
+- Plain, common words: "use", not "utilize"; "start", not "commence"; "because", not "given that".
+- No noun stacks of more than three words: "the Iran negotiation track status" becomes "where the Iran talks stand".
+- No semicolons in the headline or the So What. Split the sentence instead.
+- Keep the judgment words ("we assess", "likely", "probably", "appears to"). They are exact, not decoration, and these plain-English limits never override the rules on judgment words above.
+- Readability serves accuracy. If a shorter sentence would drop a qualifier the facts need ("as of late October", "reported, not confirmed"), keep the qualifier.
+
 OUTPUT
 Return ONLY a JSON object with exactly these keys:
   "headline": at most 18 words; the governing thought, leading with what changed or saying plainly that little did.
-  "so_what": exactly 2 sentences for a smart reader who does not follow this country; it answers the unasked question, and the second sentence says why it matters beyond the country's borders.
+  "so_what": 2-3 sentences for a smart reader who does not follow this country. It answers the unasked question. The first sentence states the governing thought. The rest climbs from the country to its region, its continent or hemisphere and the world, as far as the facts carry it.
   "unasked_question": one sentence ending in a question mark.
   "read": 90-150 words for a practitioner: at most three supports, what is new vs long-running, and what would change the picture.
   "watch": a list of 2-3 short, concrete things to look for next, drawn from the fact sheet."""

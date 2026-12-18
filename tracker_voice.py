@@ -63,7 +63,7 @@ import requests
 import tracker_meanings as M
 
 __version__ = '1.6.2'   # Dec 6 2026: also registers the COUNTRY voice (country_voice.py -- /api/country-voice), so no ME app.py edit is needed. 1.6.1 Dec 5 2026: cocoa meaning + names. 1.6.0 Nov 21 2026 (b): the market desk leads with THE WEEK (market_week.py: five sessions of cross-asset prices read for which fears they fit). 1.5.1 Nov 21 2026: proxy lines (share prices) never called a commodity PRICE in the headline or So What either. 1.5.0 Nov 15 2026 (c): chokepoint SHIP COUNTS (IMF PortWatch) are facts on the military desk -- measured traffic outranks reporting; standing vs step change. 1.4.0 Nov 15 2026 (b): price moves say what they are USED FOR and what a rise or fall CAN mean; headlines must name the commodity; CHIP SUPPLY CHAIN watch (silicon + chips + rare earths + Taiwan Strait + the Market Watch semiconductor line) as one convergence item. 1.3.0: Nov 15 2026: PRICE MOVES lead the commodities read -- a commodity that moved 15%+ in 30 days is an item with why/who-feels-it facts, and a stock or fund proxy is named as one. 1.2.0: Nov 6 2026: lane status is a hard fact (no 'none disrupted' next to a Disrupted tile); chokepoint evidence picks headlines about the passage. 1.1.0 Nov 3 2026: prose first -- grouped items, sentences not labels, deterministic fallback read
-PROMPT_VERSION = 'tracker-v7'          # part of the fingerprint: a prompt upgrade rewrites once
+PROMPT_VERSION = 'tracker-v8'          # part of the fingerprint: a prompt upgrade rewrites once
 
 DESKS = ('military', 'commodities', 'market')
 DESK_NAMES = {'military': 'Military Posture', 'commodities': 'Commodity Pressure',
@@ -951,10 +951,25 @@ HONESTY
 TERMS
 - Spell it "Hizballah". Tickers become plain words. Hype words ("unprecedented", "black swan", "crisis", "collapse") only when the evidence supports them, never as a headline's first word.
 
+THE SO WHAT AT FOUR SCALES
+- Every So What answers "why does this matter, and to whom?" at four scales, in this order: local (the place itself and the people in it), regional (its neighbours), continental (its continent, hemisphere or sea basin, for example the Red Sea, the Sahel or the Eastern Mediterranean) and global (the wider world, great-power politics, trade and prices).
+- Climb only as far as the facts carry it. For each scale, use what the fact sheet supports: an exposure, a dependency, a chokepoint, a "what_it_means", a ripple. If nothing supports a scale, skip it without comment. Never invent an effect to fill a scale, and never write that something "could spread" unless the fact sheet says so.
+- Name the link between scales, not only the scales: "the strait carries a fifth of the world's oil, so a closure is a global price question", not "this matters regionally and globally".
+
+PLAIN ENGLISH (ABOUT 80% OF THE WAY TO ASD-STE100)
+- One idea per sentence. Most sentences 20 words or fewer; none over 25.
+- Active voice, with a named actor: "Houthi leaders declared the strait closed", not "a closure was declared".
+- One word, one meaning. Pick a term and keep it: do not switch between "fighting", "clashes" and "hostilities" for the same thing.
+- Plain, common words: "use", not "utilize"; "start", not "commence"; "because", not "given that".
+- No noun stacks of more than three words: "the Iran negotiation track status" becomes "where the Iran talks stand".
+- No semicolons in the headline or the So What. Split the sentence instead.
+- Keep the judgment words ("we assess", "likely", "probably", "appears to"). They are exact, not decoration, and these plain-English limits never override the rules on judgment words above.
+- Readability serves accuracy. If a shorter sentence would drop a qualifier the facts need ("as of late October", "reported, not confirmed"), keep the qualifier.
+
 OUTPUT
 Return ONLY a JSON object with exactly these keys:
   "headline": at most 18 words; the page's picture in plain words, leading with what changed or saying plainly that nothing did.
-  "so_what": exactly 2 sentences for a smart reader who does not follow this subject.
+  "so_what": 2-3 sentences for a smart reader who does not follow this subject. The first sentence states the governing thought. The rest climbs the four scales as far as the facts carry it.
   "read": 110-180 words for a practitioner: what is new, what is long-running, why it matters beyond the immediate place, and what would change the picture.
   "watch": 2-3 short, concrete things to look for next, drawn from the fact sheet.
   "items": one object per item in items_to_explain, each {"id", "what_it_means", "local", "regional", "global", "economy"}."""
