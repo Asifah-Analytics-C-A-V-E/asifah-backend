@@ -4952,6 +4952,10 @@ LOCATION_MULTIPLIERS = {
 # ASSET → TARGET MAPPING
 # ========================================
 
+# v3.19.3 (Dec 18 2026): WHA landing actors with no base in ASSET_TARGET_MAPPING.
+# Their own signals count toward their own posture card.
+SELF_TARGET_ACTORS = {'honduras', 'bolivia'}
+
 ASSET_TARGET_MAPPING = {
     'centcom': {
         'Al Udeid Air Base': {
@@ -5368,7 +5372,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.19.2'   # Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.19.3'   # Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -10502,7 +10506,11 @@ def _run_full_scan(days=7):
     for signal in all_signals:
         active_actors.add(signal['actor'])
 
-        for target in signal.get('targets') or []:
+        _sig_targets = list(signal.get('targets') or [])
+        # v3.19.3 (Dec 18 2026): WHA countries with no base in ASSET_TARGET_MAPPING score their own card.
+        if signal['actor'] in SELF_TARGET_ACTORS and signal['actor'] not in _sig_targets:
+            _sig_targets.append(signal['actor'])
+        for target in _sig_targets:
             per_target_scores[target] = per_target_scores.get(target, 0) + signal['weight']
 
         actor = signal['actor']
