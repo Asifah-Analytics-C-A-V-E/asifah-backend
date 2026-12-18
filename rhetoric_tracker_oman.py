@@ -1012,7 +1012,7 @@ def _fetch_all_articles():
         for q in ['عمان مسقط مذاکرات']:
             try:
                 fetched = _brave_call(q, count=10, freshness='pw',
-                                      search_lang='fa', country='ir')
+                                      search_lang=None, country=None)
                 articles.extend(fetched)
                 brave_count += len(fetched)
                 time.sleep(1.1)
@@ -1022,7 +1022,7 @@ def _fetch_all_articles():
         for q in ['עומאן תיווך איראן']:
             try:
                 fetched = _brave_call(q, count=10, freshness='pw',
-                                      search_lang='he', country='il')
+                                      search_lang='he', country=None)
                 articles.extend(fetched)
                 brave_count += len(fetched)
                 time.sleep(1.1)

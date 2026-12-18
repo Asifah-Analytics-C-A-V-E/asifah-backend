@@ -520,6 +520,10 @@ LEADERSHIP_WEIGHTS = {
 # ========================================
 # RSS FETCHING FUNCTIONS
 # ========================================
+_RSS_MEMO = {}            # Dec 18 audit: feed-set -> (fetched_at, articles)
+_RSS_MEMO_TTL_SEC = 900  # one background cycle reuses one fetch (was 14x in 12 min)
+
+
 def fetch_all_rss(feed_dict=None):
     """
     Fetch all RSS feeds (leadership + Israeli + regional Arab + any additional)
@@ -531,6 +535,14 @@ def fetch_all_rss(feed_dict=None):
     """
     if feed_dict is None:
         feed_dict = ALL_RSS_FEEDS
+
+    import copy as _copy
+    _memo_key = tuple(sorted(feed_dict.keys()))
+    _hit = _RSS_MEMO.get(_memo_key)
+    if _hit and (time.time() - _hit[0]) < _RSS_MEMO_TTL_SEC:
+        print(f"[RSS] Reusing fetch from {int(time.time() - _hit[0])}s ago "
+              f"({len(_hit[1])} articles, {len(feed_dict)} feeds)")
+        return _copy.deepcopy(_hit[1])
 
     all_articles = []
 
@@ -651,6 +663,7 @@ def fetch_all_rss(feed_dict=None):
             continue
 
     print(f"[RSS] Total fetched: {len(all_articles)} articles from {len(feed_dict)} feeds")
+    _RSS_MEMO[_memo_key] = (time.time(), _copy.deepcopy(all_articles))
     return all_articles
 
 
