@@ -5,7 +5,7 @@ Qatar Stability Backend — v0.5.0 (May 29 2026)
 
 Lives on the ME backend (asifah-backend.onrender.com) alongside Israel, Lebanon,
 Iran, Iraq. This v0.5 ships:
-  - QSE QSI index fetcher (Yahoo ^QSI)
+  - QE General index fetcher (Yahoo ^GNRI.QA; was ^QSI, which Yahoo does not carry)
   - QNB (Qatar National Bank) fetcher (Yahoo QNBK.QA)
   - Brent crude full Financial Pulse fetcher (Yahoo BZ=F, with sparkline)
   - Per-tile market_status logic (QSE Sun-Thu, QNB same as QSE, Brent ICE 24/5)
@@ -130,15 +130,19 @@ def _redis_lpush_trim(key, value, max_len=168):
 
 def _fetch_qse_index():
     """
-    Fetch QSE QSI index (^QSI) from Yahoo Finance.
+    Fetch the QE General index (Yahoo ^GNRI.QA) from Yahoo Finance.
     The QSI is the main equity benchmark of Qatar, tracking ~200+ stocks.
     Returns Financial Pulse-shaped dict.
     v0.5.1 — Qatar Financial Pulse (May 30 2026) — corrected ticker to ^QSI.
+    v0.5.2 (Dec 19 2026) — ^QSI never resolved on Yahoo, and the last-known
+      fallback shared Saudi's 'tasi_last_known' cache key, so the Qatar tile
+      showed the Saudi TASI value. Now: Yahoo's real QE symbol (^GNRI.QA),
+      Qatar's own cache key, and a log line when Yahoo refuses.
     """
-    print("[Qatar Stability] Fetching QSE QSI (^QSI)...")
-    QSI_LAST_KNOWN_KEY = 'tasi_last_known'
+    print("[Qatar Stability] Fetching QE General (^GNRI.QA)...")
+    QSI_LAST_KNOWN_KEY = 'qsi_last_known'
     try:
-        url = "https://query1.finance.yahoo.com/v8/finance/chart/%5EQSI"
+        url = "https://query1.finance.yahoo.com/v8/finance/chart/%5EGNRI.QA"
         r = requests.get(url, params={'interval': '1d', 'range': '1mo'},
                          timeout=10,
                          headers={'User-Agent': 'Mozilla/5.0 (AsifahAnalytics/1.0)'})
@@ -183,6 +187,9 @@ def _fetch_qse_index():
                 except Exception:
                     pass
                 return payload
+            print("[Qatar Stability] QSI: Yahoo returned no price for ^GNRI.QA")
+        else:
+            print(f"[Qatar Stability] QSI: Yahoo HTTP {r.status_code} for ^GNRI.QA")
     except Exception as e:
         print(f"[Qatar Stability] QSI fetch error: {str(e)[:80]}")
 
@@ -251,7 +258,7 @@ def _fetch_qnb_stock():
                             })
                 except Exception:
                     pass
-                print(f"[Qatar Stability] QNB: SAR {price:.2f} ({change_pct:+.2f}%)")
+                print(f"[Qatar Stability] QNB: QAR {price:.2f} ({change_pct:+.2f}%)")
                 payload = {
                     'index': 'ARAMCO',
                     'value': round(float(price), 2),
@@ -541,7 +548,7 @@ def build_qatar_financial_pulse(qse_data, qnb_data, brent_data, ttf_data):
     # QSE tile
     tasi_chg = qse_data.get('change_pct_24h', 0) or 0
     tasi_tile = {
-        'name':           'QSE QSI',
+        'name':           'QE General Index',
         'ticker':         'QSI',
         'value':          qse_data.get('value'),
         'change_pct_24h': tasi_chg,
