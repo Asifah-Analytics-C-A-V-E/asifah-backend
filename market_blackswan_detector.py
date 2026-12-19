@@ -97,7 +97,7 @@ except Exception as _lens_err:               # pragma: no cover
     LENS_AVAILABLE = False
     print(f'[Market BlackSwan] analog lens unavailable ({_lens_err})')
 
-VERSION = '1.7.0'   # Dec 5 2026: library review -- ai_unwind_2026 confirmed (credit HELD: filed beside 2018/2022, not 2008) and kept out of matching until 2027-03 via match_after; + four GEOPOLITICAL episodes (Gulf War 1990, Lebanon 2019, Ukraine 2022, SVB 2023) | v1.6.1 Nov 22 2026: PROVISIONAL episode 'ai_unwind_2026' (the week of Nov 16-20) -- carried, but excluded from matching and backtests until reviewed (Dec 5) | v1.6.0 Nov 11 2026 (pm): week-on-week match trend + who-carried-it to the GPI | v1.5.2 Nov 11 2026: + Paraguay ueno bank failure episode; library reseeds on a version change | v1.5.1 Nov 4 2026: the UK 10-year gilt reaches the lens (read from the Europe backend's
+VERSION = '1.7.1'   # Dec 19 2026: traders' odds on the 1973 and 1990 war-oil chains (war_oil_watch, added at request time) | Dec 5 2026: library review -- ai_unwind_2026 confirmed (credit HELD: filed beside 2018/2022, not 2008) and kept out of matching until 2027-03 via match_after; + four GEOPOLITICAL episodes (Gulf War 1990, Lebanon 2019, Ukraine 2022, SVB 2023) | v1.6.1 Nov 22 2026: PROVISIONAL episode 'ai_unwind_2026' (the week of Nov 16-20) -- carried, but excluded from matching and backtests until reviewed (Dec 5) | v1.6.0 Nov 11 2026 (pm): week-on-week match trend + who-carried-it to the GPI | v1.5.2 Nov 11 2026: + Paraguay ueno bank failure episode; library reseeds on a version change | v1.5.1 Nov 4 2026: the UK 10-year gilt reaches the lens (read from the Europe backend's
                     # uk_city_pulse via shared Redis) | v1.5.0 Nov 3 2026: market-by-market reads (each market on its own index + currency, matched
                     # against every episode) and the analog lens (chain, interval, effects, live checks)
                     # via market_analog_lens.py | v1.4.0 Oct 5 2026: +4 majors (HSI/KOSPI/BVSP/TA35), +8 episodes
@@ -1925,6 +1925,23 @@ def _is_fresh(payload, ttl_hours):
 def register_market_blackswan_endpoints(app):
     from flask import request, jsonify
 
+    def _with_traders(p):
+        """v1.7.1 (Dec 19 2026): traders' odds on the war-oil chains, added at
+        request time so they are as fresh as pm:latest (2-hourly), not as old as
+        the monthly scan. Display only; never stored in the scan or scored."""
+        if not LENS_AVAILABLE:
+            return p
+        try:
+            from prediction_markets import latest as _pm_latest
+            pm = _pm_latest()
+            p['war_oil_watch'] = _lens.war_oil_watch(pm)
+            for z in (p.get('analog_lens') or []):
+                if isinstance(z, dict) and z.get('id') in _lens.TRADERS_ON_CHAIN:
+                    z['traders_on_chain'] = _lens.traders_on_chain(z['id'], pm)
+        except Exception as e:
+            print(f'[Market BlackSwan] traders-on-chain failed (non-fatal): {str(e)[:120]}')
+        return p
+
     @app.route('/api/market-blackswan', methods=['GET', 'OPTIONS'])
     def api_market_blackswan():
         if request.method == 'OPTIONS':
@@ -1934,17 +1951,17 @@ def register_market_blackswan_endpoints(app):
             cached = _redis_get(CACHE_KEY)
             if cached and _is_fresh(cached, CACHE_TTL_HOURS):
                 cached['cached'] = True
-                return jsonify(cached)
+                return jsonify(_with_traders(cached))
         payload = run_scan()
         if payload:
             payload['cached'] = False
             _redis_set(CACHE_KEY, payload)
-            return jsonify(payload)
+            return jsonify(_with_traders(dict(payload)))
         cached = _redis_get(CACHE_KEY)
         if cached:
             cached['cached'] = True
             cached['stale'] = True
-            return jsonify(cached)
+            return jsonify(_with_traders(cached))
         return jsonify({'success': False,
                         'error': 'Scan failed (Yahoo unreachable, no cache)',
                         'version': VERSION}), 503
