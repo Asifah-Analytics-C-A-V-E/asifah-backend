@@ -1,5 +1,8 @@
 """
-Asifah Analytics -- Prediction Markets WATCHLIST  (v1.2.1, Dec 5 2026)
+Asifah Analytics -- Prediction Markets WATCHLIST  (v1.2.2, Dec 19 2026)
+
+v1.2.2 (Dec 19 2026 check): Israel's government was formed on Dec 10 (Eisenkot), so
+israel_government and netanyahu_out settled early -- both drop now, after their week.
 
 v1.2.1 (Dec 5 2026, from the live /debug and /discover reads): the FAA cause and
 both NVIDIA questions have no open market left -- retired today. Added from
@@ -141,11 +144,12 @@ WATCHLIST = [
      'source': 'polymarket', 'ref': 'will-hezbollah-disarm-by-march-31',
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'diplomatic',
      'pages': ['region:me', 'lebanon'], 'countries': ['lebanon']},
-    {'id': 'israel_government', 'label': 'When is Israel\'s next government formed?',
+    {'id': 'israel_government', 'retire_after': '2026-12-18',   # v1.2.2: settled Dec 10 2026 (Eisenkot government sworn in, Knesset vote 58-50)
+      'label': 'When is Israel\'s next government formed?',
      'source': 'polymarket', 'ref': 'next-israeli-government-formed-by',
      'selector': 'ladder', 'yes_means': 'neutral', 'axis': 'governance',
      'pages': ['region:me', 'israel'], 'countries': ['israel']},
-    {'id': 'netanyahu_out', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+    {'id': 'netanyahu_out', 'fades_after': '2026-12-11', 'retire_after': '2026-12-18',   # v1.2.2: settled early -- Netanyahu left office Dec 10 2026 (Eisenkot sworn in)
       'label': 'Netanyahu out of office?',
      'source': 'polymarket', 'ref': 'netanyahu-out-before-2027',
      'selector': 'ladder', 'yes_means': 'neutral', 'axis': 'governance',
