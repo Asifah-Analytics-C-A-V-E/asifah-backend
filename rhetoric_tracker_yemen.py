@@ -1728,6 +1728,14 @@ def run_houthi_rhetoric_scan(days=3):
 
     actor_results, theatre_summary = classify_articles(articles)
 
+    # Post archive (Dec 19 2026): keep a copy of flagged Telegram / Bluesky / Lemmy posts
+    # shown as evidence on this tracker, before a channel deletes them.
+    try:
+        import post_archive
+        post_archive.flag_from_actors(actor_results, 'yemen', pool=articles)
+    except Exception as _pa_err:
+        print(f"[PostArchive] yemen hook skipped: {str(_pa_err)[:80]}")
+
     # -- v2.2.0: corroboration gate on the two threat vectors + target split
     try:
         corroboration = _corroborate_and_split(articles)

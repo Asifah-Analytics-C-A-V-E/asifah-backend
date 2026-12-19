@@ -132,6 +132,22 @@ except ImportError:
     fetch_public_channels = None
     public_reader_status = None
 
+# Dec 19 2026 -- post archiver: keeps the full text of what was just fetched for
+# a few days, so a post that a tracker later flags can be saved in full.
+try:
+    from post_archive import remember as _archive_remember
+except ImportError:
+    _archive_remember = None
+
+
+def _remember(messages):
+    if _archive_remember and messages:
+        try:
+            _archive_remember(messages)
+        except Exception:
+            pass
+    return messages
+
 
 # ========================================
 # CONFIGURATION
@@ -1050,7 +1066,7 @@ def _fetch_with_backup(channels, hours_back, label):
         except Exception as e:
             print(f"[Telegram/{label}] ❌ Telethon fetch error: {str(e)[:200]}")
     if not PUBLIC_READER_AVAILABLE:
-        return messages
+        return _remember(messages)
     seen, missing = set(), []
     for ch in channels:
         k = ch.lower()
@@ -1066,7 +1082,7 @@ def _fetch_with_backup(channels, hours_back, label):
             messages.extend(backup)
         except Exception as e:
             print(f"[Telegram/{label}] backup reader error: {str(e)[:120]}")
-    return messages
+    return _remember(messages)
 
 
 # ========================================

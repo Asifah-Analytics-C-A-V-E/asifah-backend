@@ -393,6 +393,12 @@ def search_commentary(target, keywords, days=7, max_keywords=None):
     print(f'[Social Search] {target}: {counts["bluesky"]} Bluesky + {counts["lemmy"]} Lemmy '
           f'posts for {kws} | bluesky={SOCIAL_SEARCH_HEALTH["bluesky"]["state"]} '
           f'lemmy={SOCIAL_SEARCH_HEALTH["lemmy"]["state"]}')
+    if out:
+        try:                     # Dec 19 2026: full text for the post archiver
+            import post_archive
+            post_archive.remember(out)
+        except Exception:
+            pass
     return out
 
 

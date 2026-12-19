@@ -3927,6 +3927,14 @@ def run_iran_rhetoric_scan(days=3):
     articles = fetch_rhetoric_articles(days)
     actor_results, theatre_summary = classify_articles(articles, proxy_activation_level)
 
+    # Post archive (Dec 19 2026): keep a copy of flagged Telegram / Bluesky / Lemmy posts
+    # shown as evidence on this tracker, before a channel deletes them.
+    try:
+        import post_archive
+        post_archive.flag_from_actors(actor_results, 'iran', pool=articles)
+    except Exception as _pa_err:
+        print(f"[PostArchive] iran hook skipped: {str(_pa_err)[:80]}")
+
     # -- v1.9.0 (Nov 1 2026): inbound pressure on the two adversary buckets.
     # escalation_level / label / colour only; max_level (score, command-node
     # bonus, baselines) is deliberately left alone.
