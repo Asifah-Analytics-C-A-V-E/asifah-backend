@@ -1,6 +1,8 @@
 """
 Yemen (Houthi) Rhetoric Tracker — Asifah Analytics
-'version': '2.2.0 - November 1 2026' (v2.2.0: corroboration gate + target vectors; was 2.1.1 April 2026)
+'version': '2.3.0 - December 19 2026' (v2.3.0: ground-fronts vector, every matched actor credited,
+ Saudi-campaign wording, Iran label is not coordination, Hezbollah/Iraqi co-mentions, empty-scan guard,
+ canonical cache key; v2.2.0 Nov 1 2026 corroboration gate + target vectors)
 
 Tracks escalation rhetoric from Ansar Allah (Houthis) and responses
 from KSA, UAE, US, Israel across two primary threat vectors:
@@ -59,6 +61,7 @@ except ImportError:
     print("[Yemen Rhetoric] ⚠️ Telegram signals not available — RSS only")
 
 RHETORIC_CACHE_KEY  = 'yemen_rhetoric_cache'
+CANONICAL_CACHE_KEY = 'rhetoric:yemen:latest'   # v2.3.0: platform-standard key, written alongside
 RHETORIC_CACHE_TTL  = 13 * 3600  # 13h -- covers 12h scan cycle + 1h buffer
 
 _rhetoric_running = False
@@ -104,6 +107,13 @@ ACTORS = {
         'flag': '🇮🇷',
         'color': '#b91c1c',
         'role': 'Houthi Patron',
+    },
+    # v2.3.0 Dec 19 2026: the side the Houthis are fighting on the ground
+    'yemen_govt': {
+        'name': 'Yemeni Government (PLC) Forces',
+        'flag': '🇾🇪',
+        'color': '#0f766e',
+        'role': 'Ground Opponent',
     },
 }
 
@@ -223,6 +233,12 @@ DIRECT_STRIKE_TRIGGERS = {
         'missile hits tel aviv', 'strike on eilat', 'attack on riyadh',
         'hit abu dhabi', 'us base struck', 'carrier attacked',
         'ballistic missile hits', 'drone hits israel',
+        # v2.3.0 Dec 19 2026: the Saudi campaign as wires word it (AJ, AP,
+        # Reuters, Dec 3-17). Before this, 1 of 10 such headlines scored.
+        'missile attack on riyadh', 'houthi attack on saudi', 'missile hits riyadh',
+        'tower in riyadh', 'attack on saudi power plant', 'saudi power plant',
+        'aramco headquarters', 'struck aramco', 'kingdom tower', 'faisaliah tower',
+        'اعتداء على الرياض',    # "attack on Riyadh"
         # v1.3.0 Arabic — strike confirmation language
         'صاروخ باليستي',        # ballistic missile
         'استهدفنا تل أبيب',     # "we targeted Tel Aviv"
@@ -236,6 +252,13 @@ DIRECT_STRIKE_TRIGGERS = {
     4: [  # Attack Declared
         'launching missiles at israel', 'firing at saudi', 'targeting uae',
         'attack on us forces', 'strike us base', 'houthi fires ballistic',
+        # v2.3.0 Dec 19 2026: launches at Saudi Arabia, intercepted or claimed
+        'fired by houthi', 'missiles downed over saudi', 'intercepts houthi',
+        'intercepted and destroyed', 'ballistic missiles toward', 'ballistic missiles at saudi',
+        'claim attacks on', 'claims attacks on', 'claim attack on', 'claims attack on',
+        'missiles at saudi', 'drones at saudi', 'eastern province',
+        'اعتراض صاروخ',          # "interception of a missile"
+        'اعتراض وتدمير',         # "intercepted and destroyed" (coalition wording)
         'ansar allah launches', 'houthi operation against',
         # v1.3.0 Arabic — declaration language
         'أطلقنا صاروخ',          # "we launched a missile"
@@ -251,6 +274,12 @@ DIRECT_STRIKE_TRIGGERS = {
         'will strike israel', 'threatens tel aviv', 'target eilat',
         'target riyadh', 'threaten abu dhabi', 'us bases in range',
         'carrier in crosshairs', 'attack is coming',
+        # v2.3.0 Dec 19 2026: named-building threats and evacuation warnings
+        # (Saree, Dec 8: Kingdom Tower a "legitimate target")
+        'legitimate target', 'evacuate the', 'riyadh towers', 'threaten to hit riyadh',
+        'threatens to hit riyadh', 'threaten riyadh', 'threatens riyadh',
+        'هدف مشروع',           # "legitimate target"
+        'إخلاء برج',           # "evacuate the tower"
         # Cross-theater: retaliation on Israel framed as response for Lebanon (operational intent)
         'retaliate for lebanon', 'avenge lebanon', 'strike israel for lebanon',
         'attack israel over lebanon', 'respond to aggression on lebanon',
@@ -493,6 +522,59 @@ DIPLOMATIC_TRIGGERS = {
     ],
 }
 
+# ============================================
+# v2.3.0 (Dec 19 2026): GROUND FRONTS VECTOR
+# ============================================
+# Yemen's own war. Since Aug 2026 the Houthis and government forces have
+# fought on Taiz, Marib, al-Jawf, Lahij and the Red Sea coast; Taiz city has
+# been encircled since Oct 2026. v2.2 had no vector for any of it, so the
+# tracker read the Red Sea and the Saudi strikes and missed the ground war.
+GROUND_TRIGGERS = {
+    5: [  # A city or district changes hands
+        'fall of taiz', 'taiz falls', 'capture taiz', 'captured taiz', 'seize taiz', 'seized taiz',
+        'fall of marib', 'marib falls', 'capture marib', 'captured marib',
+        'capture aden', 'enter aden', 'storm taiz', 'stormed taiz',
+        'سقوط تعز', 'سقوط مأرب', 'اقتحام تعز',
+    ],
+    4: [  # An offensive or assault under way
+        'offensive on taiz', 'taiz offensive', 'attack on taiz', 'assault on taiz',
+        'houthi attack on the city', 'attempt to storm', 'houthi offensive',
+        'marib offensive', 'assault on marib', 'offensive in marib',
+        'toward aden', 'towards aden', 'operations against aden', 'dawn of yemen',
+        'هجوم حوثي', 'هجوم على تعز', 'محاولة اقتحام',
+    ],
+    3: [  # Fighting, siege, front-line clashes
+        'besieged taiz', 'siege of taiz', 'taiz siege', 'clash in taiz', 'clashes in taiz',
+        'fighting in taiz', 'fighting near taiz', 'fighting escalates in yemen',
+        'fighting in marib', 'clashes in marib', 'jabal sabr', 'jabal habashi',
+        'al-jawf front', 'lahj front', 'lahij front', 'houthis clash',
+        'حصار تعز', 'معارك تعز', 'جبهات تعز', 'اشتباكات في تعز', 'اشتباكات في مأرب',
+    ],
+    2: [  # Mobilisation and reinforcement
+        'general mobilization', 'general mobilisation', 'reinforcements',
+        'troops massing', 'tribal fighters', 'homeland shield', 'giants brigades',
+        'التعبئة العامة', 'تعزيزات عسكرية',
+    ],
+    1: [  # Front names in the news
+        'taiz', 'marib', 'al-jawf', 'lahj', 'lahij', 'dhale', 'mokha', 'dhubab',
+        'تعز', 'مأرب', 'الجوف', 'لحج', 'الضالع',
+    ],
+}
+
+# Labels wire copy attaches to the Houthis. Removed before the Iran test so a
+# label is never counted as Iran-Houthi coordination.
+_IRAN_LABELS = ('iran-backed', 'iranian-backed', 'iran backed', 'iran-aligned',
+                'iran-allied', 'axis of resistance')
+
+# Other Iran-aligned groups. A Houthi story that names one is listed as a
+# co-mention for the reader to check, never scored as coordination by itself.
+PROXY_KEYWORDS = {
+    'hezbollah':      ['hezbollah', 'hizballah', 'hizbullah', 'حزب الله'],
+    'iraqi_militias': ['kataib hezbollah', 'kata\'ib hezbollah', 'islamic resistance in iraq',
+                       'popular mobilization', 'nujaba', 'المقاومة الإسلامية في العراق',
+                       'كتائب حزب الله', 'الحشد الشعبي'],
+}
+
 # Actor-keyword mapping
 ACTOR_KEYWORDS = {
     'houthis': [
@@ -543,6 +625,13 @@ ACTOR_KEYWORDS = {
     'iran': [
         'iran', 'irgc', 'tehran', 'iranian', 'iranian support',
         'iran weapons', 'iran-backed', 'axis of resistance',
+    ],
+    # v2.3.0 Dec 19 2026
+    'yemen_govt': [
+        'yemeni government', 'government forces', 'government-backed forces',
+        'yemeni forces', 'national army', 'yemeni army', 'presidential leadership council',
+        'al-alimi', 'homeland shield', 'giants brigades', 'majed al-nuzaili',
+        'الجيش الوطني', 'الحكومة اليمنية', 'قوات الحكومة', 'درع الوطن', 'مجلس القيادة الرئاسي',
     ],
 }
 
@@ -650,6 +739,12 @@ RHETORIC_RSS_FEEDS = [
     ("https://news.google.com/rss/search?q=Houthi+Israel+Lebanon+retaliation&hl=en&gl=US&ceid=US:en", 0.95),
     ("https://news.google.com/rss/search?q=الحوثيون+لبنان+إسرائيل&hl=ar&gl=SA&ceid=SA:ar", 0.95),
     ("https://news.google.com/rss/search?q=وحدة+الساحات+الحوثيون&hl=ar&gl=SA&ceid=SA:ar", 0.9),
+    # v2.3.0 Dec 19 2026: the Saudi campaign and the ground war, EN + AR
+    ("https://news.google.com/rss/search?q=Houthi+Saudi+Arabia+missile+when:7d&hl=en&gl=US&ceid=US:en", 1.0),
+    ("https://news.google.com/rss/search?q=Taiz+OR+Marib+Houthi+when:7d&hl=en&gl=US&ceid=US:en", 0.95),
+    ("https://news.google.com/rss/search?q=الحوثي+السعودية+صواريخ&hl=ar&gl=SA&ceid=SA:ar", 0.95),
+    ("https://news.google.com/rss/search?q=تعز+الحوثي&hl=ar&gl=SA&ceid=SA:ar", 0.9),
+    ("https://news.google.com/rss/search?q=Houthi+Hezbollah+OR+Iran+Saudi+when:7d&hl=en&gl=US&ceid=US:en", 0.85),
 ]
 
 
@@ -862,7 +957,7 @@ def fetch_rhetoric_articles(days=3):
                     'title': msg.get('title', '')[:300],
                     'url': msg.get('url', ''),
                     'published': pub_str if isinstance(pub_str, str) else '',
-                    'description': msg.get('title', '')[:300],  # Telegram msgs have no separate desc
+                    'description': (msg.get('body') or msg.get('title') or '')[:1200],  # v2.3.0: full message body
                     'source': msg.get('source', 'Telegram'),
                     'weight': 1.1,  # Slight boost — Telegram is often faster than RSS
                     'views': msg.get('views', 0),
@@ -924,6 +1019,7 @@ def classify_articles(articles):
             'direct_strike_score': 0,
             'somaliland_score': 0,
             'ceasefire_score': 0,
+            'ground_score': 0,          # v2.3.0: Yemen's own front lines
             'top_articles': [],
             'escalation_history': [],
         }
@@ -945,17 +1041,31 @@ def classify_articles(articles):
         'coordination_signals': [],
         'conditional_threats': [],
         'iran_houthi_signals': [],
+        'ground_max_level': 0,               # v2.3.0
+        'proxy_mentions': [],                # v2.3.0: Houthis named with Hezbollah / Iraqi groups
     }
 
     for article in articles:
-        text = f"{article.get('title','')} {article.get('description','')}".lower()
+        # v2.3.0: drop the " - Outlet" tail Google News adds to titles, so
+        # "... - Times of Israel" no longer counts as Israel speaking.
+        _title = article.get('title', '') or ''
+        if ' - ' in _title and len(_title.rsplit(' - ', 1)[-1]) <= 60:
+            _title = _title.rsplit(' - ', 1)[0]
+        text = f"{_title} {article.get('description','')}".lower()
         pub_date = article.get('published', '')
+
+        # v2.3.0: the Iran actor reads the text with labels like "Iran-backed"
+        # removed -- a label on the Houthis is not Iran acting.
+        iran_text = text
+        for _lab in _IRAN_LABELS:
+            iran_text = iran_text.replace(_lab, ' ')
 
         # Identify ALL matching actors (multi-actor match — v2.0)
         matched_actors = []
         for aid in ACTORS:
+            _t = iran_text if aid == 'iran' else text
             for kw in ACTOR_KEYWORDS.get(aid, []):
-                if kw.lower() in text:
+                if kw.lower() in _t:
                     matched_actors.append(aid)
                     break
 
@@ -963,130 +1073,129 @@ def classify_articles(articles):
             continue
 
         for actor_id in matched_actors:
-            ar = actor_results[actor_id]
-            ar['statement_count'] += 1
+            actor_results[actor_id]['statement_count'] += 1
 
-        # Score each vector
+        # v2.3.0 (Dec 19 2026): read each vector ONCE per article, then credit
+        # EVERY matched actor. v2.2 scored only the last matched actor (a loop
+        # indentation slip), so "Houthi missile hits Riyadh" credited Saudi
+        # Arabia with the strike and left the Houthis at L0.
+        lv = {'maritime': 0, 'direct_strike': 0, 'somaliland': 0, 'ceasefire': 0, 'ground': 0}
+        hit = {}
         for level in range(5, 0, -1):
-            for kw in MARITIME_TRIGGERS.get(level, []):
-                if kw in text:
-                    if level > ar['maritime_score']:
-                        ar['maritime_score'] = level
-                        ar['escalation_history'].append({
-                            'timestamp': pub_date if isinstance(pub_date, str) else '',
-                            'level': level,
-                            'vector': 'maritime',
-                            'phrase': kw,
-                        })
-                    if level > theatre_summary['maritime_max_level']:
-                        theatre_summary['maritime_max_level'] = level
-                    break
-
-            for kw in DIRECT_STRIKE_TRIGGERS.get(level, []):
-                if kw in text:
-                    if level > ar['direct_strike_score']:
-                        ar['direct_strike_score'] = level
-                    if level > theatre_summary['direct_strike_max_level']:
-                        theatre_summary['direct_strike_max_level'] = level
-                    break
-
-            for kw in SOMALILAND_TRIGGERS.get(level, []):
-                if kw in text:
-                    if level > ar['somaliland_score']:
-                        ar['somaliland_score'] = level
-                    if level > theatre_summary['somaliland_max_level']:
-                        theatre_summary['somaliland_max_level'] = level
-                    break
-
-            # ── v2.1: Diplomatic Track (canonical, REDUCES pressure) ──
-            # Replaces old CEASEFIRE_TRIGGERS — same field name kept for backward compat
-            for kw in DIPLOMATIC_TRIGGERS.get(level, []):
-                if kw in text:
-                    if level > ar['ceasefire_score']:
-                        ar['ceasefire_score'] = level
-                    if level > theatre_summary['ceasefire_max_level']:
-                        theatre_summary['ceasefire_max_level'] = level
-                    if level > theatre_summary['diplomatic_max']:
-                        theatre_summary['diplomatic_max'] = level
-                    break
-
-            # ── v2.1: Migration OUT (Yemen → Oman/Saudi, escalatory) ──
-            for kw in MIGRATION_OUT_TRIGGERS.get(level, []):
-                if kw in text:
-                    if level > theatre_summary['migration_out_max']:
-                        theatre_summary['migration_out_max'] = level
-                    if len(theatre_summary['migration_out_signals']) < 5:
-                        theatre_summary['migration_out_signals'].append({
-                            'phrase': kw,
-                            'level': level,
-                            'direction': 'out',
-                            'article': article.get('title', '')[:100],
-                            'published': pub_date if isinstance(pub_date, str) else '',
-                        })
-                    break
-
-            # ── v2.1: Migration RETURN (Oman/Saudi → Yemen, de-escalatory) ──
-            for kw in MIGRATION_RETURN_TRIGGERS.get(level, []):
-                if kw in text:
-                    if level > theatre_summary['migration_return_max']:
-                        theatre_summary['migration_return_max'] = level
-                    if len(theatre_summary['migration_return_signals']) < 5:
-                        theatre_summary['migration_return_signals'].append({
-                            'phrase': kw,
-                            'level': level,
-                            'direction': 'return',
-                            'article': article.get('title', '')[:100],
-                            'published': pub_date if isinstance(pub_date, str) else '',
-                        })
-                    break
-
-        # ── Specificity scoring (runs once per article, not per actor) ──
-        if actor_id == matched_actors[0]:  # Score once per article
-            spec_score, spec_breakdown = _score_specificity(text)
-            article['_specificity_score'] = spec_score
-            article['_specificity_breakdown'] = spec_breakdown
-
-            # Conditional threat detection
-            for level in range(3, 0, -1):
-                for kw in CONDITIONAL_TRIGGERS.get(level, []):
+            for vec, trig in (('maritime', MARITIME_TRIGGERS),
+                              ('direct_strike', DIRECT_STRIKE_TRIGGERS),
+                              ('somaliland', SOMALILAND_TRIGGERS),
+                              ('ceasefire', DIPLOMATIC_TRIGGERS),
+                              ('ground', GROUND_TRIGGERS)):
+                if lv[vec]:
+                    continue
+                for kw in trig.get(level, []):
                     if kw in text:
-                        theatre_summary.setdefault('conditional_threats', []).append({
-                            'phrase': kw,
-                            'level': level,
-                            'article': article.get('title', '')[:100],
-                            'published': pub_date if isinstance(pub_date, str) else '',
-                            'specificity': spec_score,
-                        })
+                        lv[vec] = level
+                        hit[vec] = kw
                         break
 
-        # ── Coordination signal: any Iran keyword co-occurring with Houthis ──
-        if 'houthis' in matched_actors and any(kw in text for kw in ACTOR_KEYWORDS['iran']):
-            theatre_summary['coordination_signals'].append({
-                'message': 'Iran-Houthi coordination signal detected',
-                'article': article.get('title', '')[:100],
-                'published': pub_date if isinstance(pub_date, str) else '',
-            })
+        for vec, key in (('maritime', 'maritime_max_level'),
+                         ('direct_strike', 'direct_strike_max_level'),
+                         ('somaliland', 'somaliland_max_level'),
+                         ('ceasefire', 'ceasefire_max_level'),
+                         ('ceasefire', 'diplomatic_max'),
+                         ('ground', 'ground_max_level')):
+            if lv[vec] > theatre_summary[key]:
+                theatre_summary[key] = lv[vec]
 
-        # Top articles
-        max_level = max(
-            ar['maritime_score'],
-            ar['direct_strike_score'],
-            ar['somaliland_score']
-        )
-        spec_score = article.get('_specificity_score', 0)
+        # ── v2.1: Migration OUT / RETURN (theatre-level only) ──
+        for mig_trig, max_key, sig_key, direction in (
+                (MIGRATION_OUT_TRIGGERS, 'migration_out_max', 'migration_out_signals', 'out'),
+                (MIGRATION_RETURN_TRIGGERS, 'migration_return_max', 'migration_return_signals', 'return')):
+            found = False
+            for level in range(5, 0, -1):
+                for kw in mig_trig.get(level, []):
+                    if kw in text:
+                        if level > theatre_summary[max_key]:
+                            theatre_summary[max_key] = level
+                        if len(theatre_summary[sig_key]) < 5:
+                            theatre_summary[sig_key].append({
+                                'phrase': kw,
+                                'level': level,
+                                'direction': direction,
+                                'article': article.get('title', '')[:100],
+                                'published': pub_date if isinstance(pub_date, str) else '',
+                            })
+                        found = True
+                        break
+                if found:
+                    break
+
+        # ── Specificity scoring + conditional threats (once per article) ──
+        spec_score, spec_breakdown = _score_specificity(text)
+        article['_specificity_score'] = spec_score
+        article['_specificity_breakdown'] = spec_breakdown
         if spec_score > 0:
             theatre_summary['specificity_scores'].append(spec_score)
 
-        if len(ar['top_articles']) < 5 or max_level >= 3:
-            ar['top_articles'].append({
-                'title': article.get('title', '')[:120],
-                'url': article.get('url', ''),
-                'source': article.get('source', 'Unknown'),
-                'published': pub_date if isinstance(pub_date, str) else '',
-                'maritime_level': ar['maritime_score'],
-                'direct_strike_level': ar['direct_strike_score'],
-                'specificity_score': spec_score,
-            })
+        for level in range(3, 0, -1):
+            for kw in CONDITIONAL_TRIGGERS.get(level, []):
+                if kw in text:
+                    theatre_summary.setdefault('conditional_threats', []).append({
+                        'phrase': kw,
+                        'level': level,
+                        'article': article.get('title', '')[:100],
+                        'published': pub_date if isinstance(pub_date, str) else '',
+                        'specificity': spec_score,
+                    })
+                    break
+
+        # ── Iran-Houthi signal (v2.3.0) ──
+        # "Iran-backed" is a LABEL that wire copy puts on nearly every Houthi
+        # story. It is not evidence of coordination, so it is removed before
+        # the Iran test. What remains has to name Iran, the IRGC or Tehran.
+        if 'houthis' in matched_actors:
+            if any(kw in iran_text for kw in ACTOR_KEYWORDS['iran'] if kw not in _IRAN_LABELS):
+                theatre_summary['coordination_signals'].append({
+                    'message': 'Houthis and Iran named together (not by itself proof of coordination)',
+                    'article': article.get('title', '')[:100],
+                    'published': pub_date if isinstance(pub_date, str) else '',
+                })
+            # Houthis named with another Iran-aligned group: a co-mention the
+            # reader can check, never scored as coordination on its own.
+            for proxy_id, proxy_kws in PROXY_KEYWORDS.items():
+                if any(kw in text for kw in proxy_kws):
+                    if len(theatre_summary['proxy_mentions']) < 12:
+                        theatre_summary['proxy_mentions'].append({
+                            'proxy': proxy_id,
+                            'article': article.get('title', '')[:120],
+                            'url': article.get('url', ''),
+                            'published': pub_date if isinstance(pub_date, str) else '',
+                        })
+
+        # ── Credit every matched actor ──
+        for actor_id in matched_actors:
+            ar = actor_results[actor_id]
+            for vec in ('maritime', 'direct_strike', 'somaliland', 'ceasefire', 'ground'):
+                key = vec + '_score'
+                if lv[vec] > ar[key]:
+                    ar[key] = lv[vec]
+                    if vec in ('maritime', 'direct_strike', 'ground'):
+                        ar['escalation_history'].append({
+                            'timestamp': pub_date if isinstance(pub_date, str) else '',
+                            'level': lv[vec],
+                            'vector': vec,
+                            'phrase': hit.get(vec, ''),
+                        })
+
+            art_level = max(lv['maritime'], lv['direct_strike'], lv['somaliland'], lv['ground'])
+            if len(ar['top_articles']) < 5 or art_level >= 3:
+                ar['top_articles'].append({
+                    'title': article.get('title', '')[:120],
+                    'url': article.get('url', ''),
+                    'source': article.get('source', 'Unknown'),
+                    'published': pub_date if isinstance(pub_date, str) else '',
+                    'maritime_level': lv['maritime'],
+                    'direct_strike_level': lv['direct_strike'],
+                    'ground_level': lv['ground'],
+                    'specificity_score': spec_score,
+                })
 
     return actor_results, theatre_summary
 
@@ -1474,7 +1583,8 @@ def _detect_crosstheater_coordination():
 #     strikes on Israel / Saudi / UAE / US) plus INBOUND strikes on the Houthis
 #     (Israel / US / Saudi-led coalition), and every actor gets escalation_level.
 
-_HOUTHI_OUTLETS = ('saba', 'almasirah', 'al-masirah', 'al masirah', 'masirah', 'ansarallah', 'ansar allah')
+_HOUTHI_OUTLETS = ('saba', 'almasirah', 'al-masirah', 'al masirah', 'masirah', 'ansarallah', 'ansar allah',
+                   'army21ye')   # Dec 19 2026: Houthi armed forces Telegram channel -- its L5 claims still need outside confirmation
 _HOUTHI_CLAIM_RX = re.compile(r"saree|houthi spokesman|houthis? say|houthis? claim|ansar allah says|"
                               r"استهدفنا|أطلقنا|بيان عسكري|المتحدث العسكري|سريع", re.I)
 _Y_TARGETS = {
@@ -1505,6 +1615,10 @@ def _y_outlet(article):
         if 2 <= len(tail) <= 60:
             return tail.lower()
     url = article.get('url', '') or ''
+    # Dec 19 2026: each Telegram channel is its own outlet (was all "t.me")
+    tg = re.match(r'https?://t\.me/(?:s/)?([A-Za-z0-9_]+)', url)
+    if tg:
+        return tg.group(1).lower()
     m = re.match(r'https?://([^/]+)/', url)
     if m and 'news.google' not in m.group(1):
         return m.group(1).lower().replace('www.', '')
@@ -1539,7 +1653,7 @@ def _y_gate(hits):
 
 def _corroborate_and_split(articles):
     """Re-reads the scan's articles for the gate and the target split."""
-    vec = {'maritime': {}, 'direct_strike': {}}
+    vec = {'maritime': {}, 'direct_strike': {}, 'ground': {}}
     by_target = {t: {} for t in _Y_TARGETS}
     inbound = {a: {} for a in _Y_INB_ACTORS}
     seen = set()
@@ -1548,10 +1662,12 @@ def _corroborate_and_split(articles):
         if not title or title in seen:
             continue
         seen.add(title)
-        text = f"{title} {a.get('description', '')}".lower()
+        _bare = title.rsplit(' - ', 1)[0] if (' - ' in title and len(title.rsplit(' - ', 1)[-1]) <= 60) else title
+        text = f"{_bare} {a.get('description', '')}".lower()   # v2.3.0: outlet tail out of the target test
         outlet = _y_outlet(a)
         hv = _y_is_houthi_voice(outlet, title)
-        for vname, triggers in (('maritime', MARITIME_TRIGGERS), ('direct_strike', DIRECT_STRIKE_TRIGGERS)):
+        for vname, triggers in (('maritime', MARITIME_TRIGGERS), ('direct_strike', DIRECT_STRIKE_TRIGGERS),
+                                ('ground', GROUND_TRIGGERS)):
             for lv in range(5, 0, -1):
                 if any(kw in text for kw in triggers.get(lv, [])):
                     vec[vname].setdefault(lv, {}).setdefault(outlet, (title[:140], hv))
@@ -1598,12 +1714,25 @@ def run_houthi_rhetoric_scan(days=3):
     print(f"[Yemen Rhetoric] Starting scan ({days}-day window)...")
 
     articles = fetch_rhetoric_articles(days)
+
+    # v2.3.0 Dec 19 2026: an empty fetch is a sensor outage, not a quiet
+    # Yemen. On Dec 19 a 0-article scan (15:29 UTC) overwrote the cache with
+    # "Monitoring" and the ME BLUF read Yemen at T0 until the next scan.
+    if not articles:
+        _prev = _redis_get(RHETORIC_CACHE_KEY)
+        print("[Yemen Rhetoric] ⚠️  0 articles fetched -- keeping the previous scan, not publishing a blank one")
+        if isinstance(_prev, dict):
+            _prev['last_scan_empty_at'] = datetime.now(timezone.utc).isoformat()
+            return _prev
+        return {'success': False, 'error': 'no_articles', 'timestamp': datetime.now(timezone.utc).isoformat()}
+
     actor_results, theatre_summary = classify_articles(articles)
 
     # -- v2.2.0: corroboration gate on the two threat vectors + target split
     try:
         corroboration = _corroborate_and_split(articles)
-        for _v, _key in (('maritime', 'maritime_max_level'), ('direct_strike', 'direct_strike_max_level')):
+        for _v, _key in (('maritime', 'maritime_max_level'), ('direct_strike', 'direct_strike_max_level'),
+                         ('ground', 'ground_max_level')):
             _g = corroboration['vectors'].get(_v)
             if _g is not None and _g < theatre_summary[_key]:
                 print(f"[Yemen Rhetoric] {_v}: L{theatre_summary[_key]} -> L{_g} "
@@ -1617,7 +1746,8 @@ def run_houthi_rhetoric_scan(days=3):
     max_maritime   = theatre_summary['maritime_max_level']
     max_strike     = theatre_summary['direct_strike_max_level']
     max_somaliland = theatre_summary['somaliland_max_level']
-    max_level      = max(max_maritime, max_strike, max_somaliland)
+    max_ground     = theatre_summary['ground_max_level']      # v2.3.0
+    max_level      = max(max_maritime, max_strike, max_somaliland, max_ground)
 
     # ── Compute theatre-level specificity score (avg of scored articles) ──
     spec_scores = theatre_summary.get('specificity_scores', [])
@@ -1640,14 +1770,19 @@ def run_houthi_rhetoric_scan(days=3):
     score += max_maritime   * 8    # max 40 — primary signal
     score += max_strike     * 6    # max 30 — direct strike on UAE/KSA/Israel
     score += max_somaliland * 1    # max 5  — peripheral signal
+    score += max_ground     * 5    # max 25 — v2.3.0: Yemen's own front lines
 
     # Cap threat vectors at 75
     score = min(score, 75)
 
     # Hot actor bonus: actors at level 3+ contribute escalation pressure
+    # v2.3.0: read the actor's own vector scores, capped at the gated theatre
+    # level. v2.2 read 'max_escalation_level', a field nothing set, so this
+    # bonus was always 0.
     hot_actors = sum(
         1 for ar in actor_results.values()
-        if ar.get('max_escalation_level', 0) >= 3
+        if min(max(ar.get('maritime_score', 0) or 0, ar.get('direct_strike_score', 0) or 0,
+                   ar.get('ground_score', 0) or 0), max_level) >= 3
     )
     score += min(hot_actors * 5, 15)
 
@@ -1726,6 +1861,9 @@ def run_houthi_rhetoric_scan(days=3):
         'somaliland_level': theatre_summary['somaliland_max_level'],
         'somaliland_label': ESCALATION_LEVELS.get(
             theatre_summary['somaliland_max_level'], {}).get('label', 'Baseline'),
+        # v2.3.0: ground fronts (Taiz, Marib, al-Jawf, Lahij, coast)
+        'ground_level': max_ground,
+        'ground_label': ESCALATION_LEVELS.get(max_ground, {}).get('label', 'Monitoring'),
         # Backward-compat ceasefire fields
         'ceasefire_level': theatre_summary['ceasefire_max_level'],
         'ceasefire_label': ESCALATION_LEVELS.get(
@@ -1755,23 +1893,26 @@ def run_houthi_rhetoric_scan(days=3):
         # Actors / signals / specificity
         'actors': actor_results,
         'coordination_signals': theatre_summary['coordination_signals'][:5],
+        'proxy_mentions': theatre_summary.get('proxy_mentions', [])[:8],   # v2.3.0
         'conditional_threats': theatre_summary.get('conditional_threats', [])[:8],
         'specificity_score': theatre_specificity,
         # v2.2.0: readable vectors for the BLUF / Actor Matrix, and the gate's reasons
         'vector_levels': {
             'maritime': max_maritime,
             'somaliland': theatre_summary['somaliland_max_level'],
-            **{k: v for k, v in corroboration.get('vectors', {}).items() if k not in ('maritime', 'direct_strike')},
+            'ground': max_ground,
+            **{k: v for k, v in corroboration.get('vectors', {}).items()
+               if k not in ('maritime', 'direct_strike', 'ground')},
         },
         'corroboration': corroboration.get('detail', {}),
-        'version': '2.2.0-yemen-corroborated'
+        'version': '2.3.0-yemen-ground-fronts'
     }
 
     # v2.2.0: every actor carries a level (was absent -> interpreter read 0 / None),
     # never above the gated theatre maximum.
     for _ar in actor_results.values():
         _lv = max(_ar.get('maritime_score', 0) or 0, _ar.get('direct_strike_score', 0) or 0,
-                  _ar.get('somaliland_score', 0) or 0)
+                  _ar.get('somaliland_score', 0) or 0, _ar.get('ground_score', 0) or 0)
         _lv = min(_lv, max_level)
         _ar['escalation_level'] = _lv
         _ar['escalation_label'] = ESCALATION_LEVELS.get(_lv, {}).get('label', 'Monitoring')
@@ -1873,6 +2014,10 @@ def run_houthi_rhetoric_scan(days=3):
 
     # ── Re-save with all enriched fields ──
     _redis_set(RHETORIC_CACHE_KEY, result)
+    # v2.3.0: also under the canonical key. cascade_detector,
+    # humanitarian_convergence_detector and country_voice read
+    # 'rhetoric:yemen:latest', which nothing wrote, so Yemen was missing there.
+    _redis_set(CANONICAL_CACHE_KEY, result)
 
     print(f"[Yemen Rhetoric] ✅ Complete. Theatre level: {result['theatre_level']} | Specificity: {theatre_specificity}/10 | Delta: {result.get('delta', {}).get('direction', 'n/a')}")
     return result

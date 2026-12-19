@@ -1,6 +1,9 @@
 """
 yemen_signal_interpreter.py
 Asifah Analytics -- ME Backend Module
+v1.1.0 (Dec 19 2026: Saudi-city strikes and Yemen ground fronts as red lines;
+        the 2022 truce is history, not a live watch item; Iran-Houthi wording
+        follows the evidence; Hezbollah/Iraqi co-mentions shown, not scored)
 v1.0.1 (Nov 1 2026: actor-id fix in build_top_signals)
 
 Signal interpretation engine for the Yemen / Houthi Rhetoric Tracker.
@@ -77,17 +80,30 @@ RED_LINES = [
         'color':    '#f97316',
         'icon':     '📡',
         'category': 'coordination_trigger',
-        'source':   'Cross-theater fingerprint -- IRGC Quds Force coordinates Houthi ops directly',
+        'source':   'Cross-theater fingerprint -- reporting that the IRGC directs Houthi operations. Iran denies it; treat as a claim until sourced',
+    },
+    # v1.1.0 Dec 19 2026: the Apr 2022 Saudi-Houthi truce collapsed on 13 Jul
+    # 2026, so "ceasefire collapse" is history. The live red lines are the
+    # strikes landing in Saudi cities and a Yemeni city changing hands.
+    {
+        'id':       'saudi_city_struck',
+        'label':    'Houthi Strike Lands in a Saudi City',
+        'detail':   'A Houthi missile or drone hits a Saudi city or energy site (not only intercepted)',
+        'severity': 3,
+        'color':    '#dc2626',
+        'icon':     '🎯',
+        'category': 'houthi_trigger',
+        'source':   'Pattern since Sep 2026 -- each landed strike (Riyadh airport Oct, Aramco Dhahran Oct 13, Kingdom Tower Dec 9) drew Saudi strikes on Sanaa and US warnings',
     },
     {
-        'id':       'ceasefire_collapse',
-        'label':    'KSA-Houthi Ceasefire Collapse',
-        'detail':   'Breakdown of Saudi-Houthi ceasefire -- Houthis free to redirect to Red Sea campaign',
-        'severity': 2,
-        'color':    '#f97316',
-        'icon':     '🕊️',
-        'category': 'houthi_trigger',
-        'source':   'Pattern analysis -- ceasefire collapse historically precedes Houthi Red Sea escalation',
+        'id':       'yemen_city_falls',
+        'label':    'Yemeni City Changes Hands',
+        'detail':   'Taiz, Marib or Aden falls, or a Houthi assault on one is under way',
+        'severity': 3,
+        'color':    '#dc2626',
+        'icon':     '🏙️',
+        'category': 'ground_trigger',
+        'source':   'Ground war since Aug 2026 -- Taiz encircled since Oct 2026; a city falling would redraw the north-south line',
     },
     {
         'id':       'somaliland_military_access',
@@ -303,12 +319,24 @@ def _score_red_lines(scan_data):
             'trigger': f'Iran L{iran_level} + cross-theater coordination active -- IRGC direction signal',
         })
 
-    # ── Ceasefire collapse ──
-    if ceasefire_level >= 2:
+    # ── v1.1.0: strikes landing in Saudi Arabia ──
+    vlev = scan_data.get('vector_levels', {}) or {}
+    saudi_strike = vlev.get('strike_saudi', 0) or 0
+    if saudi_strike >= 4:
         triggered.append({
-            **next(r for r in RED_LINES if r['id'] == 'ceasefire_collapse'),
-            'status':  'APPROACHING',
-            'trigger': f'Ceasefire signal level {ceasefire_level} -- KSA-Houthi negotiations in flux',
+            **next(r for r in RED_LINES if r['id'] == 'saudi_city_struck'),
+            'status':  'BREACHED' if saudi_strike >= 5 else 'APPROACHING',
+            'trigger': f'Strikes on Saudi targets at L{saudi_strike} (checked against two or more outlets)',
+        })
+
+    # ── v1.1.0: ground fronts ──
+    ground_level = scan_data.get('ground_level', 0) or 0
+    if ground_level >= 4:
+        triggered.append({
+            **next(r for r in RED_LINES if r['id'] == 'yemen_city_falls'),
+            'status':  'BREACHED' if ground_level >= 5 else 'APPROACHING',
+            'trigger': f'Ground fronts at L{ground_level} -- '
+                       f'{"a city reported taken" if ground_level >= 5 else "an offensive on a city reported"}',
         })
 
     # ── Somaliland ──
@@ -568,11 +596,22 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
             'maximize economic leverage and split US naval assets.'
         )
 
+    vlev          = scan_data.get('vector_levels', {}) or {}
+    ground_level  = scan_data.get('ground_level', 0) or 0
+    target_names  = [name for key, name in (('strike_saudi', 'Saudi Arabia'), ('strike_israel', 'Israel'),
+                                            ('strike_uae', 'the UAE'), ('strike_us', 'US forces'))
+                     if (vlev.get(key, 0) or 0) >= 3]
     if strike_level >= 3:
         situation_parts.append(
             f'Direct strike posture at L{strike_level} -- Houthi ballistic/drone campaign '
             f'{"actively targeting" if strike_level >= 4 else "threatening"} '
-            f'{"Israel" if israel_level >= 3 else "regional assets"}.'
+            f'{" and ".join(target_names) if target_names else "regional targets"}.'
+        )
+
+    if ground_level >= 3:
+        situation_parts.append(
+            f'Ground fronts at L{ground_level} -- reporting points to '
+            f'{"a city changing hands" if ground_level >= 5 else "an offensive on Taiz, Marib or the south" if ground_level >= 4 else "sustained fighting around Taiz and other fronts"}.'
         )
 
     if us_level >= 3:
@@ -598,14 +637,24 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
 
     if iran_coord and iran_level >= 2:
         indicators.append(
-            f'Iran coordination signals active (L{iran_level}) -- Houthi operations are '
-            f'Iran-directed, not independent. Escalation decisions flow through IRGC Quds Force.'
+            f'Iran named alongside the Houthis at L{iran_level}. Reporting that Tehran directs '
+            f'specific Houthi operations is a claim Iran denies; Asifah shows the co-mentions '
+            f'and does not treat them as proof of command.'
         )
 
-    if ceasefire_level >= 2:
+    proxy_mentions = scan_data.get('proxy_mentions', []) or []
+    if proxy_mentions:
+        _pn = {'hezbollah': 'Hezbollah', 'iraqi_militias': 'Iraqi armed groups'}
+        _named = sorted({_pn.get(p.get('proxy', ''), p.get('proxy', '')) for p in proxy_mentions if p.get('proxy')})
         indicators.append(
-            'KSA-Houthi ceasefire signals in play -- breakdown would free Houthis to '
-            'fully redirect military capacity toward Red Sea campaign.'
+            f'Houthis named together with {", ".join(_named)} in {len(proxy_mentions)} reports this scan. '
+            f'Co-mentions, not confirmed coordination -- see the listed reports.'
+        )
+
+    if ceasefire_level >= 3:
+        indicators.append(
+            'Talks or mediation on a new Saudi-Houthi truce are in the news. The Apr 2022 truce '
+            'collapsed on 13 Jul 2026; a new one would be the main de-escalation signal.'
         )
 
     if breached_count >= 2:
@@ -634,12 +683,14 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
         )
 
     # ── Watch list ──
+    # v1.1.0 Dec 19 2026: ordered for the current war. The 2022 truce is gone.
     watch_items = [
-        'Bab el-Mandeb -- any formal closure declaration or mine-laying reports',
-        'Iran Hormuz signals -- dual chokepoint convergence if both activate simultaneously',
-        'CENTCOM carrier deployment orders (splits assets between Gulf and Red Sea)',
-        'IDF strike on Hodeidah or Houthi military infrastructure (triggers mass retaliation)',
-        'KSA-Houthi ceasefire status -- breakdown = Houthi maritime escalation',
+        'Houthi strikes landing in Saudi cities or on Aramco and power sites (not only intercepted)',
+        'Taiz, Marib and Aden fronts -- any city changing hands',
+        'US action against the Houthis (Trump, Dec 14: "We may have to do something")',
+        'Bab el-Mandeb and Saudi-linked shipping -- closure language or tanker attacks',
+        'Iran Hormuz signals -- dual chokepoint if both chokepoints activate together',
+        'Any new Saudi-Houthi truce or Omani mediation',
     ]
     if somaliland_level >= 1:
         watch_items.append('Somaliland/Berbera -- US or Israeli military access signals')
@@ -651,7 +702,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
         'situation':       ' '.join(situation_parts),
         'key_indicators':  indicators,
         'assessment':      ' '.join(assessment_parts),
-        'watch_list':      watch_items[:5],
+        'watch_list':      watch_items[:6],
         'dual_chokepoint': dual_chokepoint,
         'action_reads':    _build_action_reads(scan_data, red_lines_triggered),
         'generated_at':    datetime.now(timezone.utc).isoformat(),
@@ -839,6 +890,24 @@ def build_top_signals(result):
             'long_text':  (f'YEMEN: Houthi (Ansar Allah) maritime pressure at L{maritime_lvl}. '
                            f'Red Sea / Bab el-Mandeb activity elevated; commercial shipping '
                            f'monitoring elevated.'),
+        })
+
+    # ============================================
+    # CATEGORY 3b (v1.1.0 Dec 19 2026): GROUND FRONTS -- Taiz, Marib, south
+    # ============================================
+    ground_lvl = result.get('ground_level', 0) or 0
+    if ground_lvl >= 3:
+        signals.append({
+            'priority':   11 if ground_lvl >= 4 else 9,
+            'category':   'kinetic_pressure',
+            'theatre':    'yemen',
+            'level':      ground_lvl,
+            'icon':       '⚔️',
+            'color':      '#dc2626' if ground_lvl >= 4 else '#f97316',
+            'short_text': f'{YEMEN_FLAG} YEMEN: Ground fronts L{ground_lvl} -- Taiz, Marib, south',
+            'long_text':  (f'YEMEN: Houthi-government ground fighting at L{ground_lvl}. '
+                           f'{"Reporting points to an offensive on a city. " if ground_lvl >= 4 else ""}'
+                           f'Taiz has been encircled since Oct 2026; a city falling would redraw the war.'),
         })
 
     # ============================================
