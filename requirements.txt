@@ -2,10 +2,12 @@ Flask==3.0.0
 Flask-CORS==4.0.0
 requests==2.31.0
 feedparser==6.0.11
-python-dateutil==2.8.2
+python-dateutil>=2.9.0.post0,<3
 gunicorn==21.2.0
 beautifulsoup4==4.12.3
-lxml==5.4.0
+# Dec 19 2026: trafilatura 2.0.0 pulls htmldate, which needs lxml >=6.1.3
+# and python-dateutil >=2.9.0.post0. The old pins made the build fail.
+lxml>=6.1.3,<7
 trafilatura==2.0.0
 redis==5.0.1
 telethon==1.36.0
