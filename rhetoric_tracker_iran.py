@@ -3006,6 +3006,15 @@ def fetch_rhetoric_articles(days=3):
     red_c = sum(1 for a in unique if str(a.get('source', '')).startswith('r/'))
     rss_c = len(unique) - tg_c - nit_c - red_c
     print(f"[Iran Rhetoric] Total unique: {len(unique)} ({rss_c} RSS/GDELT + {tg_c} TG + {nit_c} Nitter + {red_c} Reddit)")
+
+    # Dec 19 2026 -- Article Reader: title-only items (GDELT, one-line feeds)
+    # get the opening paragraphs of the article itself. Google News links are
+    # skipped (they cannot be opened directly). See article_reader.py.
+    try:
+        from article_reader import enrich_thin_articles
+        enrich_thin_articles(unique, label='iran')
+    except Exception as e:
+        print(f"[Iran Rhetoric] article reader skipped: {str(e)[:80]}")
     return unique
 
 
