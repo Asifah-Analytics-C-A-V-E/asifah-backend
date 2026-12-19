@@ -1,5 +1,7 @@
 """
 Yemen Stability Module — Asifah Analytics
+v1.1.0 — Dec 19 2026 (government cards and Taiz siege brought up to date; ground
+          fronts in the article scan and the rhetoric penalty)
 v1.0.0 — March 2026
 
 Covers:
@@ -97,8 +99,8 @@ def get_yemen_government_status():
             "note": "Controls Sana'a, Sa'dah, Hodeidah, and ~70% of Yemen's population",
             "status": "ACTIVE",
             "status_color": "red",
-            "status_detail": "Declared 'escalation phase' following US-Iran war. Firing ballistic missiles at Israel and threatening Bab el-Mandeb closure.",
-            "territory": "North Yemen incl. Sana'a, Hodeidah, Sa'dah, Hajjah, Dhamar"
+            "status_detail": "Joined the Iran war 28 Mar 2026. Declared the Saudi truce over 13 Jul 2026 and a blockade on Saudi shipping 20 Jul. Missile and drone campaign on Saudi cities since Sep 2026 (Kingdom Tower, Riyadh, hit 9 Dec). Has encircled Taiz city since Oct 2026.",
+            "territory": "North Yemen incl. Sana'a, Hodeidah, Sa'dah, Hajjah, Dhamar; Red Sea coast incl. Mokha and Dhubab (reported Sep 2026)"
         },
         "plc_chair": {
             "name": "Rashad al-Alimi",
@@ -107,33 +109,33 @@ def get_yemen_government_status():
             "note": "Internationally recognized government; based in Aden",
             "status": "ACTIVE",
             "status_color": "yellow",
-            "status_detail": "PLC authority limited to south/east Yemen. Dependent on KSA financial support. Internal divisions with STC remain.",
+            "status_detail": "Launched Operation Dawn of Yemen (5 Oct 2026) to retake Sana'a. Holding Taiz city under siege; fighting on the Taiz, Marib, al-Jawf and Lahij fronts (17 Dec 2026). Dependent on Saudi air support and funding.",
             "territory": "South Yemen incl. Aden, Hadramawt, Marib (contested)"
         },
         "stc_leader": {
             "name": "Aidarous al-Zubaidi",
-            "title": "President, Southern Transitional Council (STC)",
+            "title": "Former President, Southern Transitional Council (STC)",
             "since": "2017",
-            "note": "UAE-backed separatist movement seeking independent South Yemen",
-            "status": "ACTIVE",
-            "status_color": "orange",
-            "status_detail": "STC controls much of Aden and southern coast. Nominal PLC partner but seeks full southern independence.",
-            "territory": "Aden, Lahj, Abyan, Socotra"
+            "note": "UAE-backed separatist movement; announced its dissolution 9 Jan 2026 after al-Zubaidi fled to the UAE (some members dispute it)",
+            "status": "DISSOLVED (DISPUTED)",
+            "status_color": "yellow",
+            "status_detail": "Saudi-backed government forces retook the south in Jan 2026. Southern forces now fight the Houthis alongside the PLC; al-Zubaidi called for general mobilization 4 Oct 2026.",
+            "territory": "Former STC areas (Aden, Lahj, Abyan, Socotra) under PLC and Saudi-backed forces"
         },
         "ksa_envoy": {
             "name": "Saudi Arabia",
             "title": "Coalition Leader / Key Patron",
             "since": "2015",
             "note": "Led military intervention; primary financial backer of PLC",
-            "status": "REDUCED ENGAGEMENT",
-            "status_color": "orange",
-            "status_detail": "KSA-Houthi back-channel talks ongoing since 2023 Saudi-Iran normalization. Airstrike tempo significantly reduced. Focus shifted to Iran war.",
+            "status": "AT WAR",
+            "status_color": "red",
+            "status_detail": "The Apr 2022 truce collapsed 13 Jul 2026. Saudi-led coalition strikes Houthi positions and Sana'a and backs the PLC on the ground. Houthi missiles and drones hit Saudi cities and energy sites; most are intercepted. The US says it is in contact with the Houthis (14 Dec 2026).",
         },
         "regime_summary": {
-            "overall": "FRAGMENTED — HOUTHI ESCALATION",
+            "overall": "OPEN WAR — HOUTHIS vs PLC AND SAUDI ARABIA",
             "color": "red",
-            "summary": "No unified government. Houthis control population centers and are actively escalating. PLC/KSA coalition in reduced operational tempo. US-Iran war has dramatically elevated Houthi threat posture.",
-            "last_updated": "2026-03-14"
+            "summary": "No unified government. Since Jul 2026 the Houthis have fought the PLC on the ground and Saudi Arabia by missile, drone and blockade. Taiz city is besieged. Saudi Arabia strikes Houthi areas; the STC announced its dissolution in Jan 2026.",
+            "last_updated": "2026-12-19"
         }
     }
 
@@ -192,7 +194,21 @@ def get_yemen_humanitarian():
             "note": "UN Humanitarian Response Plan consistently underfunded",
             "source": "OCHA FTS 2026"
         },
-        "last_updated": "2026-03-14"
+        # v1.1.0 Dec 19 2026: the 2026 offensives (figures as reported, dated)
+        "offensive_displacement_2026": {
+            "value": 184000,
+            "display": "~184K",
+            "note": "People displaced by the 2026 offensives, as of 5 Oct 2026",
+            "source": "IOM, as reported",
+            "source_url": "https://dtm.iom.int/yemen"
+        },
+        "taiz_siege": {
+            "status": "BESIEGED",
+            "note": "Houthis have encircled Taiz city since Oct 2026. UN OCHA reports commercial supplies into the city down about 80% and water reserves covering about 10% of needs.",
+            "source": "UN OCHA via Al Jazeera, 17 Dec 2026",
+            "status_color": "red"
+        },
+        "last_updated": "2026-03-14 (Taiz and displacement entries 2026-12-19)"
     }
 
 
@@ -209,7 +225,12 @@ def fetch_yemen_articles(days=7):
         ("Ansar Allah missile", "en"),
         ("Yemen KSA coalition", "en"),
         ("Somaliland Israel", "en"),
+        # v1.1.0 Dec 19 2026: the ground war and the Saudi campaign
+        ("Taiz Houthi siege", "en"),
+        ("Marib Houthi fighting", "en"),
+        ("Houthi Saudi Arabia missile", "en"),
         ("اليمن الحوثيون", "ar"),
+        ("تعز الحوثي", "ar"),
         ("البحر الأحمر هجوم", "ar"),
     ]
 
@@ -538,7 +559,8 @@ def calculate_yemen_stability(articles, red_sea, houthi, humanitarian):
             max_level = max(
                 rhetoric_cache.get('maritime_level', 0),
                 rhetoric_cache.get('direct_strike_level', 0),
-                rhetoric_cache.get('somaliland_level', 0)
+                rhetoric_cache.get('somaliland_level', 0),
+                rhetoric_cache.get('ground_level', 0) or 0,   # v1.1.0
             )
             rhetoric_penalty = RHETORIC_PENALTY.get(max_level, 0)
             print(f"[Yemen Stability] Rhetoric penalty: {rhetoric_penalty} (level {max_level})")
@@ -597,7 +619,7 @@ def run_yemen_scan(days=7):
         'humanitarian': humanitarian,
         'articles_en': [a for a in articles if a.get('language') == 'en'][:20],
         'articles_ar': [a for a in articles if a.get('language') == 'ar'][:10],
-        'version': '1.0.0-yemen'
+        'version': '1.1.0-yemen'
     }
 
     _redis_set(YEMEN_CACHE_KEY, result)
@@ -661,7 +683,7 @@ def register_yemen_routes(app):
                 'stability': {'score': 0, 'risk_level': 'Scanning...', 'risk_color': 'gray'},
                 'houthi_activity': {'escalation_score': 0, 'level': 'Scanning...'},
                 'red_sea': {'status': 'unknown', 'status_text': 'SCANNING...', 'emoji': '⚪'},
-                'version': '1.0.0-yemen'
+                'version': '1.1.0-yemen'
             })
 
         # Force refresh
