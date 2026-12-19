@@ -34,7 +34,7 @@ import os
 import re
 import json
 
-MODULE_VERSION = '2.3.0'   # ONE version string -- every payload/debug field reads this
+MODULE_VERSION = '2.4.0'   # Dec 19 2026: plural-tolerant keywords, Dec strike-cycle wording. ONE version string -- every payload/debug field reads this
 import time
 import threading
 import traceback
@@ -250,7 +250,15 @@ ACTORS = {
                      'king khalid airport', 'abha airport attack', 'jizan attack',
                      'yemen ceasefire', 'yemen truce', 'houthi claim',
                      'ansar allah saudi', 'iran-backed houthis', 'houthi salvo',
-                     'الحوثي', 'أنصار الله', 'مطار الرياض'],
+                     # v2.4.0 Dec 19 2026: the Dec 2026 strike cycle -- towers in
+                     # Riyadh (Kingdom Tower Dec 9, Faisaliah Dec 6), Jazan power
+                     # plant (Dec 16), Eastern Province launches (Dec 17), and
+                     # Saree's evacuation warnings ("legitimate target", Dec 8).
+                     'houthi tower riyadh', 'kingdom tower', 'faisaliah tower',
+                     'houthi jazan', 'houthi power plant', 'houthi eastern province',
+                     'intercept houthi missile', 'intercept ballistic saudi',
+                     'houthi legitimate target', 'houthi evacuate riyadh',
+                     'برج المملكة', 'جازان', 'اعتراض صاروخ باليستي', 'هدف مشروع'],
         'baseline_statements_per_week': 6,
     },
     # ════════════════════════════════════════════════════════════
@@ -526,7 +534,10 @@ TRIPWIRES = {
                      # fire, and the claim test then labels the attribution honestly.
                      'hit ras tanura', 'struck ras tanura', 'ras tanura strike',
                      'ras tanura missile', 'ras tanura drone', 'hit abqaiq',
-                     'struck abqaiq', 'abqaiq strike', 'abqaiq missile', 'abqaiq drone'],
+                     'struck abqaiq', 'abqaiq strike', 'abqaiq missile', 'abqaiq drone',
+                     # v2.4.0 Dec 19 2026: Jazan power plant (Dec 16), Aramco Dhahran (Oct 13)
+                     'jazan power plant', 'jizan power plant', 'saudi power plant attack',
+                     'aramco dhahran strike', 'jizan refinery', 'jazan refinery'],
         'severity': 'surge',
         'note': 'Abqaiq-class energy-infrastructure strike -- the 2019 precedent halved output in a day.',
     },
@@ -543,7 +554,11 @@ TRIPWIRES = {
                      # v2.2.0: irregular past tense -- "King Fahd Air Base
                      # struck by Houthi drones" fired nothing.
                      'houthi drone struck', 'houthi missile struck',
-                     'houthi drone strike'],
+                     'houthi drone strike',
+                     # v2.4.0 Dec 19 2026: Dec wire wording that fired nothing
+                     'houthi missile tower riyadh', 'houthi attack riyadh landmark',
+                     'missiles downed saudi', 'ballistic missiles fired houthi',
+                     'houthi eastern province missile', 'houthi attack power plant'],
         'severity': 'high',
         'note': 'Kinetic-inbound salvo on Saudi territory.',
     },
@@ -1310,7 +1325,7 @@ def _normalize_text(text):
 # Gate first, actors second. Always.
 COUNTRY_GATE = (
     'saudi', 'saudi arabia', 'saudia', 'riyadh', 'jeddah', 'mecca', 'makkah',
-    'medina', 'madinah', 'dhahran', 'dammam', 'abha', 'jizan', 'najran',
+    'medina', 'madinah', 'dhahran', 'dammam', 'abha', 'jizan', 'jazan', 'najran',
     'khamis mushait', 'tabuk', 'yanbu', 'jubail', 'ras tanura', 'abqaiq',
     'buqayq', 'khurais', 'neom', 'tadawul', 'aramco', 'kingdom of saudi',
     'ksa', 'king khalid international', 'king abdulaziz international',
@@ -1393,13 +1408,18 @@ def _kw_match(kw, text, tokens):
     parts = _kw_parts(k)
     if not parts:
         return False
+    # v2.4.0 Dec 19 2026: plural-tolerant, as the tripwires already were.
+    # 'houthi' never matched "Houthis", the word wires use most, so "Houthis
+    # claim attacks on Riyadh landmark" scored nothing on houthi_yemen.
+    def _tok(p):
+        return p in tokens or (p + 's') in tokens or (p + 'es') in tokens
     if len(parts) == 1:
         k = parts[0]
         # Non-ASCII (Arabic) has no useful \b word boundary -- substring it.
         if not k.isascii():
             return k in text
-        return k in tokens
-    return all((p in tokens) if p.isascii() else (p in text) for p in parts)
+        return _tok(k)
+    return all(_tok(p) if p.isascii() else (p in text) for p in parts)
 
 
 def _classify_article_actor(article):
