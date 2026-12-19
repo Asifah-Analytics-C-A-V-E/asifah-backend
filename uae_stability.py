@@ -130,15 +130,19 @@ def _redis_lpush_trim(key, value, max_len=168):
 
 def _fetch_dfm_index():
     """
-    Fetch DFM DFMGI index (^DFMGI) from Yahoo Finance.
+    Fetch the DFM General index (Yahoo DFMGI.AE) from Yahoo Finance.
     The DFMGI is the main equity benchmark of UAE, tracking ~200+ stocks.
     Returns Financial Pulse-shaped dict.
     v0.5.1 — UAE Financial Pulse (May 30 2026) — corrected ticker to ^DFMGI.
+    v0.5.2 (Dec 19 2026) — ^DFMGI never resolved on Yahoo, and the last-known
+      fallback shared Saudi's 'tasi_last_known' cache key, so the UAE tile
+      showed the Saudi TASI value. Now: Yahoo's real DFM symbol (DFMGI.AE),
+      UAE's own cache key, and a log line when Yahoo refuses.
     """
-    print("[UAE Stability] Fetching DFM DFMGI (^DFMGI)...")
-    DFMGI_LAST_KNOWN_KEY = 'tasi_last_known'
+    print("[UAE Stability] Fetching DFM General (DFMGI.AE)...")
+    DFMGI_LAST_KNOWN_KEY = 'dfmgi_last_known'
     try:
-        url = "https://query1.finance.yahoo.com/v8/finance/chart/%5EDFMGI"
+        url = "https://query1.finance.yahoo.com/v8/finance/chart/DFMGI.AE"
         r = requests.get(url, params={'interval': '1d', 'range': '1mo'},
                          timeout=10,
                          headers={'User-Agent': 'Mozilla/5.0 (AsifahAnalytics/1.0)'})
@@ -183,6 +187,9 @@ def _fetch_dfm_index():
                 except Exception:
                     pass
                 return payload
+            print("[UAE Stability] DFMGI: Yahoo returned no price for DFMGI.AE")
+        else:
+            print(f"[UAE Stability] DFMGI: Yahoo HTTP {r.status_code} for DFMGI.AE")
     except Exception as e:
         print(f"[UAE Stability] DFMGI fetch error: {str(e)[:80]}")
 
@@ -216,16 +223,18 @@ def _fetch_dfm_index():
 
 def _fetch_adx_index():
     """
-    Fetch ADX General (Abu Dhabi) stock (^ADI) from Yahoo Finance.
+    Fetch the FTSE ADX General index (Yahoo FADGI.FGI) from Yahoo Finance.
+    v0.5.2 (Dec 19 2026) — ^ADI never resolved on Yahoo (tile showed None);
+      switched to FADGI.FGI.
     ADX is the world's largest oil company by revenue, ~98% state-owned by
     UAE government / PIF, and the single most important UAE-specific equity
     signal. UAE Vision 2030 anchor.
     v0.5.0 — UAE Financial Pulse (May 29 2026).
     """
-    print("[UAE Stability] Fetching ADX General (Abu Dhabi) (^ADI)...")
+    print("[UAE Stability] Fetching FTSE ADX General (FADGI.FGI)...")
     ARAMCO_LAST_KNOWN_KEY = 'adx_last_known'
     try:
-        url = "https://query1.finance.yahoo.com/v8/finance/chart/%5EADI"
+        url = "https://query1.finance.yahoo.com/v8/finance/chart/FADGI.FGI"
         r = requests.get(url, params={'interval': '1d', 'range': '1mo'},
                          timeout=10,
                          headers={'User-Agent': 'Mozilla/5.0 (AsifahAnalytics/1.0)'})
@@ -251,7 +260,7 @@ def _fetch_adx_index():
                             })
                 except Exception:
                     pass
-                print(f"[UAE Stability] ADX: SAR {price:.2f} ({change_pct:+.2f}%)")
+                print(f"[UAE Stability] ADX General: {price:,.2f} ({change_pct:+.2f}%)")
                 payload = {
                     'index': 'ARAMCO',
                     'value': round(float(price), 2),
@@ -269,6 +278,9 @@ def _fetch_adx_index():
                 except Exception:
                     pass
                 return payload
+            print("[UAE Stability] ADX: Yahoo returned no price for FADGI.FGI")
+        else:
+            print(f"[UAE Stability] ADX: Yahoo HTTP {r.status_code} for FADGI.FGI")
     except Exception as e:
         print(f"[UAE Stability] ADX fetch error: {str(e)[:80]}")
 
@@ -503,7 +515,7 @@ def build_uae_financial_pulse(dfm_data, adx_data, brent_data):
     # DFM tile
     tasi_chg = dfm_data.get('change_pct_24h', 0) or 0
     tasi_tile = {
-        'name':           'DFM DFMGI',
+        'name':           'DFM General Index',
         'ticker':         'DFMGI',
         'value':          dfm_data.get('value'),
         'change_pct_24h': tasi_chg,
@@ -519,7 +531,7 @@ def build_uae_financial_pulse(dfm_data, adx_data, brent_data):
     adx_chg = adx_data.get('change_pct_24h', 0) or 0
     adx_tile = {
         'name':           'ADX General (Abu Dhabi)',
-        'ticker':         '^ADI',
+        'ticker':         'FADGI',
         'value':          adx_data.get('value'),
         'change_pct_24h': adx_chg,
         'trend':          adx_data.get('trend', 'flat'),
