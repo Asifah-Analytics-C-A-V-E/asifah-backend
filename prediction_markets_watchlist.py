@@ -6,7 +6,8 @@ v1.2.3 (Dec 19 2026 odds review): two questions settled -- the US-Iran two-week 
 truces) -- both retire. The Israel-Iran ladder moves to its Nov 26 successor. Five more
 Dec 31 2026 ladders join the year-end cliff (nato_russia_clash, us_iran_deal,
 bab_el_mandeb, saudi_houthi_ceasefire, iran_airspace). Added us_invade_iran_2027 and
-Kalshi's us_iran_deal_kalshi as successors.
+Kalshi's us_iran_deal_kalshi as successors. putin_out keeps running (its event now has
+2027 deadlines). New: houthis_taiz, israel_airspace, russia_invades_other.
 
 v1.2.2 (Dec 19 2026 check): Israel's government was formed on Dec 10 (Eisenkot), so
 israel_government and netanyahu_out settled early -- both drop now, after their week.
@@ -175,6 +176,16 @@ WATCHLIST = [
      'source': 'polymarket', 'ref': 'netanyahu-out-before-2027',
      'selector': 'ladder', 'yes_means': 'neutral', 'axis': 'governance',
      'pages': ['region:me', 'israel'], 'countries': ['israel']},
+    # v1.2.3 (Dec 19 2026): two more hot-war questions for the Middle East.
+    {'id': 'houthis_taiz', 'label': 'Houthis capture the city of Taiz?',
+     'source': 'polymarket', 'ref': 'houthis-capture-taiz-byptptpt-castle',
+     'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'kinetic',
+     'pages': ['military', 'region:me', 'yemen', 'saudi_arabia'], 'countries': ['yemen']},
+    {'id': 'israel_airspace', 'label': 'Israel closes its airspace (not for holidays)?',
+     'source': 'polymarket', 'ref': 'israeli-airspace-closed-by',
+     'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'kinetic',
+     'pages': ['military', 'region:me', 'israel', 'iran'], 'countries': ['israel', 'iran'],
+     'note': 'Holiday closures do not count. A full closure has come with large missile exchanges with Iran.'},
     {'id': 'israel_turkey_clash', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
       'label': 'Israel-Turkey military clash before 2027?',
      'source': 'polymarket', 'ref': 'israel-x-turkey-military-clash-before-2027',
@@ -246,7 +257,12 @@ WATCHLIST = [
      'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['gpi', 'military', 'region:europe', 'russia'], 'countries': ['russia'],
      'note': 'Strikes that hit EU territory only; intercepted munitions, drones shot down and cyber do not count.'},
-    {'id': 'putin_out', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
+    # v1.2.3 (Dec 19 2026): Russia beyond Ukraine.
+    {'id': 'russia_invades_other', 'label': 'Russia invades another country?',
+     'source': 'polymarket', 'ref': 'will-russia-invade-another-country-in-2026',
+     'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'kinetic',
+     'pages': ['gpi', 'military', 'region:europe', 'russia'], 'countries': ['russia']},
+    {'id': 'putin_out',   # v1.2.3: the event now has 2027 deadlines (Mar 31, Jun 30), so it no longer fades at year-end
       'label': 'Putin out as president?',
      'source': 'polymarket', 'ref': 'putin-out-before-2027',
      'selector': 'ladder', 'yes_means': 'neutral', 'axis': 'governance',
