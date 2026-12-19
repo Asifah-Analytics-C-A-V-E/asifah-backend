@@ -1,6 +1,16 @@
 """
 Asifah Analytics -- GDELT Gateway
-v2.4.2 -- December 18 2026  |  portable, drop into any backend (same file everywhere)
+v2.5.0 -- December 19 2026  |  portable, drop into any backend (same file everywhere)
+
+v2.5.0: optional RELAY. Dec 18-19 logs: after v2.4.2, GDELT still refused
+the FIRST request after two silent hours (429 #4..#10, "one every 5
+seconds"), so it is counting traffic we never sent -- most likely other
+tenants on Render's shared outbound addresses. Set GDELT_RELAY_URL (a
+Cloudflare Worker, see cloudflare/gdelt-relay/ in the ME repo) and
+GDELT_RELAY_TOKEN on a service, and its GDELT requests leave from
+Cloudflare instead. Unset = exactly v2.4.2 behaviour. Each route (direct,
+relay) keeps its OWN 429 stand-down and streak, because GDELT limits per
+address: a block on Render's address must not silence the relay.
 
 v2.4.2: the shared 429 stand-down ESCALATES. Audit of Dec 12-18 logs: on
 every backend the first request after each flat 15-minute stand-down drew
@@ -90,6 +100,8 @@ ENV (all optional)
     GDELT_MIN_INTERVAL_SEC     default 5.5  (floor 5.0)
     GDELT_THROTTLE_SEC         default 900  (first stand-down after a 429)
     GDELT_THROTTLE_MAX_SEC     default 7200 (cap for back-to-back 429s, v2.4.2)
+    GDELT_RELAY_URL            default unset (v2.5.0; e.g. https://gdelt-relay.<you>.workers.dev)
+    GDELT_RELAY_TOKEN          default unset (shared secret the relay checks)
     GDELT_CACHE_TTL_SEC        default 64800 (18h; must exceed one trickle lap)
     GDELT_MAX_CALLS_PER_CYCLE  default 500
     GDELT_BUDGET_WINDOW_SEC    default 21600 (6h)
@@ -111,7 +123,7 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '2.4.2'
+__version__ = '2.5.0'
 
 
 def _env_f(name, default):
@@ -150,7 +162,30 @@ THROTTLE_CHECK_EVERY  = 5.0     # seconds between shared stand-down reads
 
 GDELT_DOC_API = 'https://api.gdeltproject.org/api/v2/doc/doc'
 GDELT_GEO_API = 'https://api.gdeltproject.org/api/v2/geo/geo'
+GDELT_ORIGIN  = 'https://api.gdeltproject.org'
 KEY_PREFIX    = 'gdelt_gw:'
+
+# v2.5.0 relay: same paths, different host, so GDELT sees another address.
+RELAY_URL   = (os.environ.get('GDELT_RELAY_URL') or '').strip().rstrip('/')
+RELAY_TOKEN = (os.environ.get('GDELT_RELAY_TOKEN') or '').strip()
+ROUTE       = 'relay' if (RELAY_URL.startswith('https://') and RELAY_TOKEN) else 'direct'
+if ROUTE == 'relay':
+    print('[GDELT Gateway] route: relay (%s)' % RELAY_URL.split('//', 1)[-1].split('/', 1)[0])
+elif RELAY_URL or RELAY_TOKEN:
+    print('[GDELT Gateway] route: direct -- relay NOT used: GDELT_RELAY_URL must start '
+          'with https:// and GDELT_RELAY_TOKEN must be set')
+
+
+def _route_key(name):
+    """Stand-down keys are per route: GDELT limits per address."""
+    return KEY_PREFIX + ('relay:' if ROUTE == 'relay' else '') + name
+
+
+def _route_request(url):
+    """(url, extra_headers) for this process's route."""
+    if ROUTE == 'relay' and url.startswith(GDELT_ORIGIN + '/'):
+        return RELAY_URL + url[len(GDELT_ORIGIN):], {'X-Relay-Token': RELAY_TOKEN}
+    return url, {}
 
 UPSTASH_URL = (os.environ.get('UPSTASH_REDIS_URL')
                or os.environ.get('UPSTASH_REDIS_REST_URL'))
@@ -259,7 +294,7 @@ def _throttled_remaining():
         local = _state['throttled_until']
         stale = (now - _state['throttle_checked_at']) >= THROTTLE_CHECK_EVERY
     if stale and _shared_available():
-        raw = _redis(['GET', KEY_PREFIX + 'throttled_until'])
+        raw = _redis(['GET', _route_key('throttled_until')])
         try:
             shared = float(raw) if raw else 0.0
         except (TypeError, ValueError):
@@ -277,7 +312,7 @@ def _set_throttled(retry_after=0):
     """v2.4.2 -- escalate on back-to-back 429s: 15m, 30m, 60m, 120m (cap).
     The streak is shared via Upstash (local count if Upstash is down) and is
     cleared by any success in _succeed(). Returns (until, span_sec, streak)."""
-    streak = _redis(['INCR', KEY_PREFIX + 'throttle_streak'])
+    streak = _redis(['INCR', _route_key('throttle_streak')])
     try:
         streak = max(1, int(streak))
     except (TypeError, ValueError):
@@ -289,11 +324,11 @@ def _set_throttled(retry_after=0):
         span = int(min(retry_after, THROTTLE_MAX_SEC * 2))
     # Keep the streak a while after the stand-down ends, so the NEXT 429
     # (the one that used to reset the clock to 15 min) climbs the ladder.
-    _redis(['EXPIRE', KEY_PREFIX + 'throttle_streak', span + 3600])
+    _redis(['EXPIRE', _route_key('throttle_streak'), span + 3600])
     until = _now() + span
     with _lock:
         _state['throttled_until'] = max(_state['throttled_until'], until)
-    _redis(['SET', KEY_PREFIX + 'throttled_until', '%.3f' % until, 'EX', span])
+    _redis(['SET', _route_key('throttled_until'), '%.3f' % until, 'EX', span])
     return until, span, streak
 
 
@@ -441,7 +476,7 @@ def _succeed(n):
         _state['local_streak'] = 0
     # Successes are at most one per MIN_INTERVAL_SEC platform-wide, so one
     # extra Upstash call each is cheap, and every backend can clear the streak.
-    _redis(['DEL', KEY_PREFIX + 'throttle_streak'])
+    _redis(['DEL', _route_key('throttle_streak')])
 
 
 # ── Query shaping ───────────────────────────────────────────────────────
@@ -578,11 +613,14 @@ def _gated_request(url, params, tag, label, parse):
             attempts += 1
             _record_call(label)
             try:
+                req_url, extra = _route_request(url)
+                hdrs = {'User-Agent': 'AsifahAnalytics/%s (OSINT monitoring tool; '
+                                      '+https://asifahanalytics.com)' % __version__}
+                hdrs.update(extra)
                 resp = requests.get(
-                    url, params=params,
+                    req_url, params=params,
                     timeout=(CONNECT_TIMEOUT, READ_TIMEOUT),
-                    headers={'User-Agent': 'AsifahAnalytics/%s (OSINT monitoring tool; '
-                                           '+https://asifahanalytics.com)' % __version__})
+                    headers=hdrs)
             except requests.exceptions.Timeout:
                 last_reason = 'timeout'
                 tripped = _fail('timeout')
@@ -608,14 +646,17 @@ def _gated_request(url, params, tag, label, parse):
                     body = ' '.join((resp.text or '')[:160].split())
                 except Exception:
                     body = ''
-                print('[GDELT Gateway] %s: 429 -- platform stand-down %ds (shared, '
+                print('[GDELT Gateway] %s: 429 via %s -- stand-down %ds (shared, '
                       '429 #%d in a row; Retry-After=%s) body: %s'
-                      % (tag, span, streak, ra or 'none', body or '(empty)'))
+                      % (tag, ROUTE, span, streak, ra or 'none', body or '(empty)'))
                 return None, _probe(False, 'rate_limited', attempts)
 
             if resp.status_code != 200:
                 _fail('error')
-                print('[GDELT Gateway] %s: HTTP %s' % (tag, resp.status_code))
+                print('[GDELT Gateway] %s: HTTP %s via %s%s'
+                      % (tag, resp.status_code, ROUTE,
+                         ' (relay refused the token or path: check GDELT_RELAY_TOKEN)'
+                         if ROUTE == 'relay' and resp.status_code in (403, 404) else ''))
                 return None, _probe(False, 'http_%s' % resp.status_code, attempts)
 
             try:
@@ -734,6 +775,7 @@ def gateway_stats():
         'throttled_for':        int(thr),
         'throttle_sec':         THROTTLE_SEC,
         'throttle_max_sec':     THROTTLE_MAX_SEC,
+        'route':                ROUTE,
         'budget_scope':         BUDGET_SCOPE,
         'budget_window_sec':    BUDGET_WINDOW_SEC,
         'budget_max':           MAX_CALLS_PER_WINDOW,
@@ -895,7 +937,7 @@ if __name__ == '__main__':
     fresh(); requests.get = rl_get
     a, p = gdelt_fetch_probed('Q429', label='saudi/eng')
     check('4a', len(sent) == 1 and p['reason'] == 'rate_limited' and not p['sensed'], 'one call, honest')
-    check('4b', fr._alive(KEY_PREFIX + 'throttled_until'), 'shared stand-down written')
+    check('4b', fr._alive(_route_key('throttled_until')), 'shared stand-down written')
     _reset_all_for_test()      # the other instance: fresh process memory, same Redis
     requests.get = ok_get; n = len(sent)
     a, p = gdelt_fetch_probed('Q-other', label='qatar/eng')
@@ -989,6 +1031,22 @@ if __name__ == '__main__':
     requests.get = ok_get; n = len(sent)
     a, p = gdelt_fetch_probed('after-geo-429')
     check('14c', p['reason'] == 'throttled' and len(sent) == n, 'a GEO 429 stands the DOC API down too')
+
+    print('TEST 15 -- v2.5.0 relay: new host, token header, own stand-down key')
+    saved = (ROUTE, RELAY_URL, RELAY_TOKEN)
+    fresh()
+    seen = []
+    def relay_get(url, params=None, headers=None, **k):
+        seen.append((url, dict(headers or {}))); sent.append(dict(params or {}, _url=url))
+        return Resp(200, {'articles': [{'url': 'https://e.x/1', 'title': 'r'}]})
+    requests.get = relay_get
+    ROUTE, RELAY_URL, RELAY_TOKEN = 'relay', 'https://relay.example.workers.dev', 'tok'
+    a, p = gdelt_fetch_probed('relay-test', refresh=True)
+    check('15a', p['sensed'] and seen[-1][0] == 'https://relay.example.workers.dev/api/v2/doc/doc'
+          and seen[-1][1].get('X-Relay-Token') == 'tok', 'DOC goes to the relay with the token')
+    check('15b', _route_key('throttled_until') == KEY_PREFIX + 'relay:throttled_until', 'relay has its own stand-down key')
+    ROUTE, RELAY_URL, RELAY_TOKEN = saved
+    check('15c', _route_request(GDELT_DOC_API) == (GDELT_DOC_API, {}), 'unset relay = direct, unchanged')
 
     requests.get = real_get
     if failures:
