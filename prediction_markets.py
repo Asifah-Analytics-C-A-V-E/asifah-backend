@@ -78,7 +78,13 @@ except Exception as _e:  # never take the backend down over a bad edit
     print('[Markets] watchlist failed to load: %s' % _e)
     WATCHLIST = []
 
-__version__ = '1.3.0'   # Dec 19 2026: (1.3.0) 'disagreements' -- the questions where traders and Asifah's own reads disagree most, ranked, for the GPI page; (1.2.0) 'osint_spoke' -- a US-strike question is set beside Asifah's US-Iran line, not Iran's top level (which proxies can drive). Nov 22 2026: (1.1.1) 'fades_after' -- past-deadline questions fade, then drop at retire_after; a 60-85% lean is no longer called 'split'. Nov 21 2026: (1.1.0) "vs Asifah" read on every item (aligned / contradicts / ceiling / unread), our own level history, daily 'today' selector, monthly ref_template roll, retire_after, osint='none'; Nov 5 2026: (1.0.2) divergence reads canonical country ids (us->usa, uk->united_kingdom); (1.0.1) change_source only when there is a change; threshold items with a unit lead with the middle estimate; settled dates for the page
+try:   # v1.4.0: same question on both exchanges + how settled markets turned out
+    import prediction_markets_cross as _cross
+except Exception as _e:  # display only: the reader runs without it
+    print('[Markets] cross-exchange module failed to load: %s' % _e)
+    _cross = None
+
+__version__ = '1.4.0'   # Dec 19 2026: (1.4.0) 'cross_venue' -- the same question on Polymarket and Kalshi side by side, 'venue_splits' when they sit 10+ points apart, and 'calibration' -- how settled markets turned out against what they priced (Brier, per exchange), which weights the disagreement list (matcher borrowed from world-intel-mcp, MIT, see vendor_prediction_matching.py); (1.3.0) 'disagreements' -- the questions where traders and Asifah's own reads disagree most, ranked, for the GPI page; (1.2.0) 'osint_spoke' -- a US-strike question is set beside Asifah's US-Iran line, not Iran's top level (which proxies can drive). Nov 22 2026: (1.1.1) 'fades_after' -- past-deadline questions fade, then drop at retire_after; a 60-85% lean is no longer called 'split'. Nov 21 2026: (1.1.0) "vs Asifah" read on every item (aligned / contradicts / ceiling / unread), our own level history, daily 'today' selector, monthly ref_template roll, retire_after, osint='none'; Nov 5 2026: (1.0.2) divergence reads canonical country ids (us->usa, uk->united_kingdom); (1.0.1) change_source only when there is a change; threshold items with a unit lead with the middle estimate; settled dates for the page
 
 POLY_API = 'https://gamma-api.polymarket.com'
 KALSHI_API = 'https://api.elections.kalshi.com/trade-api/v2'
@@ -88,6 +94,7 @@ LATEST_KEY = 'pm:latest'
 HISTORY_KEY = 'pm:history'
 SETTLED_KEY = 'pm:settled'
 DISCOVER_KEY = 'pm:discover'
+CROSS_KEY = 'pm:cross'           # v1.4.0: every pair + near misses, for /api/markets/cross
 LATEST_TTL = 24 * 3600
 HISTORY_DAYS = 9              # enough for the 7-day change; keeps the Redis value well under 1 MB
 SETTLED_KEEP_DAYS = 7
@@ -233,12 +240,34 @@ def _mid(bid, ask, last):
     return None
 
 
+def _basis(bid, ask, last, prob, resolved):
+    """v1.4.0: what kind of price 'prob' is (for the cross-exchange comparison)."""
+    if resolved:
+        return 'settled'
+    if prob is None:
+        return None
+    if bid is not None and ask is not None and 0 <= ask - bid <= 0.10 and ask > 0:
+        return 'bid_ask_midpoint'
+    if last is not None and prob == last:
+        return 'last_trade'
+    return 'listed_price'
+
+
+def _spread(bid, ask):
+    return round(ask - bid, 4) if (bid is not None and ask is not None) else None
+
+
 def _norm_poly(m, event):
     prices = m.get('outcomePrices')
     try:
         prices = json.loads(prices) if isinstance(prices, str) else prices
     except Exception:
         prices = None
+    outcomes = m.get('outcomes')
+    try:
+        outcomes = json.loads(outcomes) if isinstance(outcomes, str) else outcomes
+    except Exception:
+        outcomes = None
     p_list = _f(prices[0]) if prices else None
     bid, ask, last = _f(m.get('bestBid')), _f(m.get('bestAsk')), _f(m.get('lastTradePrice'))
     closed = bool(m.get('closed'))
@@ -261,6 +290,9 @@ def _norm_poly(m, event):
         'depth_kind': 'liquidity',
         'volume_24h': _f(m.get('volume24hr'), 0.0),
         'placeholder': prices is None,
+        'outcomes': [str(o) for o in outcomes] if isinstance(outcomes, list) else ['Yes', 'No'],
+        'price_basis': _basis(bid, ask, last, prob, resolved),
+        'spread': _spread(bid, ask),
     }
 
 
@@ -291,6 +323,9 @@ def _norm_kalshi(m, event):
         'depth_kind': 'open_interest',
         'volume_24h': _f(m.get('volume_24h_fp'), 0.0),
         'placeholder': False,
+        'outcomes': ['Yes', 'No'],
+        'price_basis': _basis(bid, ask, last, prob, resolved),
+        'spread': _spread(bid, ask),
     }
 
 
@@ -939,7 +974,12 @@ def _sentence(out, item):
 DISAGREE_WEIGHT = {'contradicts': 2, 'tension': 1}
 
 
-def _disagreements(items, n=5):
+def _disagreements(items, n=5, calib=None):
+    """v1.4.0: each row's score is multiplied by its exchange's track record
+    ('venue_weight', 0.5..1.0 from settled-market Brier scores; 1.0 until an
+    exchange has 20+ scored questions), and a row whose question is also
+    priced on the other exchange says what that exchange shows."""
+    venues = (calib or {}).get('venues') or {}
     rows = []
     for it in items:
         v = it.get('vs_osint') or {}
@@ -950,10 +990,21 @@ def _disagreements(items, n=5):
         p = h.get('p_pressure')
         lean = abs(p - 0.5) if p is not None else 0
         score = DISAGREE_WEIGHT[v['verdict']] * 10 + moved * 10 + lean * 4
+        vrec = venues.get(it.get('source')) or {}
+        w = vrec.get('weight', 1.0)
+        other = None
+        for pr in it.get('cross_venue') or []:
+            mine = 'kalshi' if it.get('source') == 'kalshi' else 'polymarket'
+            if pr.get(mine, {}).get('market_id') == h.get('market_id'):
+                other = pr
+                break
         rows.append({'id': it.get('id'), 'label': it.get('label'), 'verdict': v['verdict'],
                      'line': v.get('line'), 'odds_read': it.get('read'), 'url': it.get('url'),
                      'source': it.get('source'), 'our_level': v.get('our_level'),
-                     'our_country': v.get('our_country'), 'score': round(score, 2)})
+                     'our_country': v.get('our_country'), 'score': round(score * w, 2),
+                     'venue_weight': w, 'venue_track_record': vrec.get('line'),
+                     'other_exchange': other.get('line') if other else None,
+                     'exchanges_split': bool(other and other.get('split'))})
     rows.sort(key=lambda r: -r['score'])
     return rows[:n]
 
@@ -969,6 +1020,7 @@ def build(reason='scheduled'):
         settled_mem = _rget(SETTLED_KEY) or {}
         gpi = _rget('gpi:global:latest')
         items, errors = [], {'polymarket': 0, 'kalshi': 0}
+        events = {}                               # v1.4.0: {item id: event} for the cross-exchange pass
         counts = {'polymarket': 0, 'kalshi': 0}
         today = now.strftime('%Y-%m-%d')
         active = [w for w in WATCHLIST if not (w.get('retire_after') and today > w['retire_after'])]
@@ -985,6 +1037,8 @@ def build(reason='scheduled'):
             counts[item['source']] += 1
             if err:
                 errors[item['source']] += 1
+            if ev:
+                events[item['id']] = ev
             try:
                 rec = _read_item(item, ev, err, hist, settled_mem, gpi, now)
             except Exception as e:
@@ -1007,6 +1061,27 @@ def build(reason='scheduled'):
                 hist.setdefault(OSINT_HIST_PREFIX + item['id'] + (ol.get('hist_suffix') or ''),
                                 []).append([round(now_ts), int(ol['level'])])
 
+        # v1.4.0: same question on both exchanges; how settled markets turned out.
+        # Runs before the history prune, so a 7-day-before price is still there.
+        cross = {'pairs': [], 'near_misses': [], 'by_item': {}}
+        calib_sum = None
+        cross_err = None
+        if _cross is not None:
+            try:
+                cross = _cross.cross_venue(active, events, _thin, now)
+                for rec in items:
+                    if rec.get('id') in cross['by_item']:
+                        rec['cross_venue'] = cross['by_item'][rec['id']]
+                px = _cross.track_prices(_rget(_cross.CALIB_PX_KEY), active, events, now_ts)
+                calib, added = _cross.record_settled(_rget(_cross.CALIB_KEY), active, events, hist, px, now)
+                _rset(_cross.CALIB_PX_KEY, px, (_cross.CALIB_PX_DAYS + 2) * 86400)
+                _rset(_cross.CALIB_KEY, calib, _cross.CALIB_TTL)
+                calib_sum = _cross.calibration_summary(calib)
+                calib_sum['added_this_build'] = added
+            except Exception as e:                  # display only: never break the build
+                cross_err = str(e)[:160]
+                print('[Markets] cross-exchange pass failed (non-fatal): %s' % cross_err)
+
         # prune history and settled memory
         cutoff = now_ts - HISTORY_DAYS * 86400
         hist = {k: [p for p in v if p[0] >= cutoff][-110:] for k, v in hist.items()}
@@ -1023,7 +1098,10 @@ def build(reason='scheduled'):
             'label': "Traders' odds on public prediction markets (Polymarket, Kalshi). "
                      "Context only: these never change an Asifah level.",
             'items': items,
-            'disagreements': _disagreements(items),
+            'disagreements': _disagreements(items, calib=calib_sum),
+            'venue_splits': [pr for pr in cross['pairs'] if pr.get('split')],
+            'cross_venue_pairs': len(cross['pairs']),
+            'calibration': calib_sum,
             'flagged': [{'id': i['id'], 'label': i.get('label'), 'flags': i['flags'],
                          'read': i.get('read')} for i in flagged],
             'health': {
@@ -1039,18 +1117,40 @@ def build(reason='scheduled'):
                                      'why': i.get('error') or i.get('read')}
                                     for i in items if i.get('status') in ('unavailable', 'no_open_market')],
                 'gpi_levels_read': bool(gpi),
+                'cross_venue': {'pairs': len(cross['pairs']),
+                                'linked': sum(1 for pr in cross['pairs'] if pr['how'] == 'linked'),
+                                'matched': sum(1 for pr in cross['pairs'] if pr['how'] == 'matched'),
+                                'splits': sum(1 for pr in cross['pairs'] if pr.get('split')),
+                                'error': cross_err},
                 'seconds': round(time.time() - t0, 1),
             },
         }
         _rset(HISTORY_KEY, hist, (HISTORY_DAYS + 2) * 86400)
         _rset(SETTLED_KEY, settled_mem, (SETTLED_KEEP_DAYS + 2) * 86400)
         _rset(LATEST_KEY, payload, LATEST_TTL)
+        _rset(CROSS_KEY, {'generated_at': now.isoformat(), 'pairs': cross['pairs'],
+                          'near_misses': cross['near_misses'],
+                          'poly_shapes': _poly_shapes(active, events, now)}, LATEST_TTL)
         print('[Markets] built %d items in %.0fs (%d flagged, %d need attention)'
               % (len(items), payload['health']['seconds'], len(flagged),
                  len(payload['health']['needs_attention'])))
         return payload
     finally:
         _build_lock.release()
+
+
+def _poly_shapes(active, events, now):
+    """Our open Polymarket markets in the matcher's shape (for /twins/discover)."""
+    if _cross is None:
+        return []
+    out = []
+    for w in active:
+        ev = events.get(w['id'])
+        if w['source'] != 'polymarket' or not ev:
+            continue
+        for mk in _cross._open_markets(ev, now):
+            out.append([_cross.to_match_shape(mk, w, ev), w['id']])
+    return out
 
 
 def latest():
@@ -1256,7 +1356,52 @@ def register_prediction_markets_routes(app, start=True):
     def _pm_discover():
         return jsonify(discover())
 
+    # v1.4.0 ---------------------------------------------------------------
+    @app.route('/api/markets/cross')
+    def _pm_cross():
+        c = _rget(CROSS_KEY)
+        if not c:
+            return jsonify({'available': False, 'pairs': []}), 200
+        pairs = c.get('pairs') or []
+        return jsonify({'available': True, 'generated_at': c.get('generated_at'),
+                        'pairs': pairs, 'splits': [pr for pr in pairs if pr.get('split')],
+                        'near_misses': c.get('near_misses') or [],
+                        'note': ('The same question priced on Polymarket and Kalshi. "linked" pairs are '
+                                 'named in the watchlist; "matched" pairs were found by wording, with '
+                                 'strict checks (matcher from world-intel-mcp, MIT). A split is 10+ points '
+                                 'apart on comparable quotes. Traders\' odds never change an Asifah level.')})
+
+    @app.route('/api/markets/calibration')
+    def _pm_calibration():
+        if _cross is None:
+            return jsonify({'available': False}), 200
+        calib = _rget(_cross.CALIB_KEY) or {}
+        out = _cross.calibration_summary(calib)
+        out['available'] = True
+        if request.args.get('records', 'false').lower() == 'true':
+            out['sample'] = sorted((calib.get('records') or {}).values(),
+                                   key=lambda r: r['closed_at'], reverse=True)[:100]
+        return jsonify(out)
+
+    @app.route('/api/markets/twins/discover')
+    def _pm_twins():
+        if _cross is None:
+            return jsonify({'available': False}), 200
+        cached = _rget(_cross.TWIN_DISCOVER_KEY)
+        if cached and (_age_sec(cached) or 1e9) < 6 * 3600:
+            return jsonify(cached)
+        c = _rget(CROSS_KEY) or {}
+        shapes = [(s, i) for s, i in (c.get('poly_shapes') or [])]
+        if not shapes:
+            return jsonify({'available': False,
+                            'note': 'No Polymarket markets banked yet (first build not done).'}), 200
+        res = _cross.discover_twins(WATCHLIST, shapes, _get_json, KALSHI_API, _norm_kalshi,
+                                    spacing=KALSHI_SPACING_SEC)
+        _rset(_cross.TWIN_DISCOVER_KEY, res, 7 * 3600)
+        return jsonify(res)
+
     if start:
         start_scheduler()
-    print('[Markets] routes registered: /api/markets, /page/<key>, /debug, /discover (v%s, %d watched)'
+    print('[Markets] routes registered: /api/markets, /page/<key>, /debug, /discover, /cross, '
+          '/calibration, /twins/discover (v%s, %d watched)'
           % (__version__, len(WATCHLIST)))
