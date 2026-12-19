@@ -1615,6 +1615,10 @@ def _y_outlet(article):
         if 2 <= len(tail) <= 60:
             return tail.lower()
     url = article.get('url', '') or ''
+    # Dec 19 2026: each Telegram channel is its own outlet (was all "t.me")
+    tg = re.match(r'https?://t\.me/(?:s/)?([A-Za-z0-9_]+)', url)
+    if tg:
+        return tg.group(1).lower()
     m = re.match(r'https?://([^/]+)/', url)
     if m and 'news.google' not in m.group(1):
         return m.group(1).lower().replace('www.', '')
