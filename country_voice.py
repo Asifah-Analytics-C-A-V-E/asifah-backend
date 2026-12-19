@@ -54,7 +54,7 @@ from datetime import datetime, timezone
 
 import gpi_voice as _gv
 
-__version__ = '1.0.6'   # Dec 19 2026: Yemen and Saudi Arabia enabled (four-scale So What on their rhetoric pages); string theatre_level read from theatre_escalation_level; standing page questions for both; total cap 24 -> 28. 1.0.5 Dec 18 2026: Haiku runs with thinking off (between_tools is Sonnet-only, so Haiku fell back to adaptive thinking that used up max_tokens and returned no text); 2000-token room; stop_reason checked before parsing. 1.0.4 Dec 6 2026 (e): Panama enabled. 1.0.3 Dec 6 2026 (d): the eight WHA rhetoric pages enabled (Argentina, Paraguay, Mexico, Canada, Chile, Peru, Cuba, Venezuela); WHA payload shapes packed (red-lines list, summary dict, name, China-US drift band); the unasked question always reaches region, hemisphere/continent and world (prompt country-v2); total cap 24. 1.0.2 Dec 6 2026 (c): Dec 6 2026 (c): Niger, CAR and the DRC enabled. 1.0.1 Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
+__version__ = '1.0.7'   # Dec 19 2026 (b): total cap 28 -> 40 so all 20 pages get both daily refreshes. 1.0.6 Dec 19 2026: Yemen and Saudi Arabia enabled (four-scale So What on their rhetoric pages); string theatre_level read from theatre_escalation_level; standing page questions for both; total cap 24 -> 28. 1.0.5 Dec 18 2026: Haiku runs with thinking off (between_tools is Sonnet-only, so Haiku fell back to adaptive thinking that used up max_tokens and returned no text); 2000-token room; stop_reason checked before parsing. 1.0.4 Dec 6 2026 (e): Panama enabled. 1.0.3 Dec 6 2026 (d): the eight WHA rhetoric pages enabled (Argentina, Paraguay, Mexico, Canada, Chile, Peru, Cuba, Venezuela); WHA payload shapes packed (red-lines list, summary dict, name, China-US drift band); the unasked question always reaches region, hemisphere/continent and world (prompt country-v2); total cap 24. 1.0.2 Dec 6 2026 (c): Dec 6 2026 (c): Niger, CAR and the DRC enabled. 1.0.1 Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
 PROMPT_VERSION = 'country-v3'      # part of the fingerprint: a prompt upgrade rewrites once
 
 # Pages with the voice. Add a country the day its page gets the script line.
@@ -65,7 +65,7 @@ ENABLED = tuple(c.strip() for c in os.environ.get(
 
 COUNTRY_VOICE_MODEL = os.environ.get('COUNTRY_VOICE_MODEL', 'claude-haiku-5-5')
 COUNTRY_DAILY_CAP   = int(os.environ.get('COUNTRY_VOICE_DAILY_CAP', '2'))
-COUNTRY_TOTAL_CAP   = int(os.environ.get('COUNTRY_VOICE_TOTAL_CAP', '28'))   # Dec 19 2026: 24 -> 28 with Yemen + Saudi
+COUNTRY_TOTAL_CAP   = int(os.environ.get('COUNTRY_VOICE_TOTAL_CAP', '40'))   # Dec 19 2026: 28 -> 40 (20 pages x 2 refreshes); 28 ran out before Yemen + Saudi
 COUNTRY_MIN_GAP     = int(os.environ.get('COUNTRY_VOICE_MIN_GAP_SEC', '900'))
 COUNTRY_MAX_TOKENS  = 2000
 # Haiku 5.5 rejects 'between_tools' (Sonnet 5.5 only). Without a valid setting it
