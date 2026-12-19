@@ -1,5 +1,6 @@
 """
 Telegram Signal Source for Asifah Analytics
+v2.3.0 — December 19, 2026  (no-login backup reader + 12 new voices)
 v2.1.0 — September 21, 2026  (entity cache — the FloodWait fix)
 
 Bridges Telethon (async) with Flask (sync) to pull messages
@@ -12,6 +13,23 @@ from monitored Telegram channels across theatres:
 - Iran / IRGC / proxy network
 - Libya / GNU-LNA / Africa Corps (Wagner)
 - Extended OSINT / Regional
+
+v2.3.0 CHANGES — BACKUP READER + NEW VOICES
+-------------------------------------------
+1. NO-LOGIN BACKUP. Any channel the Telethon sweep could not fetch --
+   FloodWait, resolve budget used up, session missing or not authorised,
+   a cached peer rejected, Telethon not installed -- is read from its
+   public web preview (t.me/s/<handle>) by telegram_public.py instead of
+   being silently skipped. Same record shape, plus 'via': 'web_preview'.
+   Dead handles are not retried. Limits: ~20 newest posts per channel,
+   no forward counts. Off switch: TELEGRAM_PUBLIC_ENABLED=0.
+2. 12 NEW CHANNELS from the curated list in World Monitor
+   (github.com/koala73/worldmonitor, data/telegram-channels.json; the
+   handles only -- no code copied). Chosen to widen the voices Asifah
+   reads, including ones openly aligned with a party to the conflict.
+   Tiers are DISCLOSED in CHANNEL_META; five are 'unverified' until a
+   person has read a week of their output.
+3. get_telegram_status() reports 'public_reader'.
 
 v2.1.0 CHANGES — ENTITY CACHE
 -----------------------------
@@ -103,7 +121,16 @@ try:
     TELETHON_AVAILABLE = True
 except ImportError:
     TELETHON_AVAILABLE = False
-    print("[Telegram] ⚠️ telethon not installed — Telegram signals disabled")
+    print("[Telegram] ⚠️ telethon not installed — public web-preview backup only")
+
+# v2.3.0 -- no-login backup reader (t.me/s/<handle>)
+try:
+    from telegram_public import fetch_public_channels, public_reader_status
+    PUBLIC_READER_AVAILABLE = True
+except ImportError:
+    PUBLIC_READER_AVAILABLE = False
+    fetch_public_channels = None
+    public_reader_status = None
 
 
 # ========================================
@@ -115,7 +142,7 @@ TELEGRAM_API_HASH = os.environ.get('TELEGRAM_API_HASH')
 TELEGRAM_PHONE    = os.environ.get('TELEGRAM_PHONE')
 SESSION_NAME      = 'asifah_session'
 
-VERSION = '2.2.0'
+VERSION = '2.3.0'
 
 # ---- v2.2.0 (Dec 5 2026): undo filter-dodging spellings ----
 # Channels such as Al-Manar write "حـ.ـزب الله" / "المقـ.ـاومة" (stretch character
@@ -287,6 +314,20 @@ CHANNEL_META = {
     'Waffairsblog':         {'tier': 'unverified', 'lang': ['en'], 'note': 'NEW v2.0.0 — submitted as conflict/geopolitical. Unestablished'},
     'ourwardstoday':        {'tier': 'unverified', 'lang': ['en'], 'note': 'NEW v2.0.0 — submitted as conflict/geopolitical. Unestablished'},
     'TheLeaflet':           {'tier': 'unverified', 'lang': ['en'], 'note': 'NEW v2.0.0 — submitted as conflict/geopolitical. Unestablished'},
+
+    # ---------- NEW v2.3.0 (Dec 19 2026) — from World Monitor's curated list ----------
+    'SaudiDCD':          {'tier': 'official',   'lang': ['ar'],       'note': 'NEW v2.3.0 — Saudi Civil Defense: alerts, interceptions, sirens'},
+    'wamnews_en':        {'tier': 'wire',       'lang': ['en'],       'note': 'NEW v2.3.0 — WAM, UAE state news agency (English)'},
+    'defapress_ir':      {'tier': 'state',      'lang': ['fa'],       'note': 'NEW v2.3.0 — Defa Press, Iranian armed forces news agency'},
+    'MiddleEastEye_TG':  {'tier': 'mainstream', 'lang': ['en'],       'note': 'NEW v2.3.0 — Middle East Eye, London-based outlet'},
+    'VahidOnline':       {'tier': 'aggregator', 'lang': ['fa'],       'note': 'NEW v2.3.0 — Vahid Online: Iranian citizen video and protest aggregator, opposition-leaning'},
+    'RocketAlert':       {'tier': 'aggregator', 'lang': ['en'],       'note': 'NEW v2.3.0 — Israeli rocket/missile alert relay'},
+    'thecradlemedia':    {'tier': 'aligned',    'lang': ['en'],       'note': 'NEW v2.3.0 — The Cradle: openly sympathetic to the resistance axis. Rhetoric instrument, weak event confirmation'},
+    'SaberinFa':         {'tier': 'unverified', 'lang': ['fa'],       'note': 'NEW v2.3.0 — listed as IRGC-aligned by World Monitor; NOT the Iraqi Sabereen (SabrenNewss). Not yet reviewed'},
+    'FotrosResistancee': {'tier': 'unverified', 'lang': ['en', 'ar'], 'note': 'NEW v2.3.0 — Fotros Resistance: resistance-axis conflict channel. Not yet reviewed'},
+    'RezistanceTrench1': {'tier': 'unverified', 'lang': ['en', 'ar'], 'note': 'NEW v2.3.0 — Resistance Trench: resistance-axis conflict channel. Not yet reviewed'},
+    'Alsaa_plus_EN':     {'tier': 'unverified', 'lang': ['en'],       'note': 'NEW v2.3.0 — Alsaa Plus EN: Iran war updates aggregator. Not yet reviewed'},
+    'bintjbeilnews':     {'tier': 'unverified', 'lang': ['ar'],       'note': 'NEW v2.3.0 — Bint Jbeil local news, south Lebanon. Not yet reviewed'},
 }
 
 DEFAULT_META = {'tier': 'unverified', 'lang': ['en'], 'note': 'No metadata entry'}
@@ -351,6 +392,9 @@ LEBANON_CHANNELS = [
     'LebUpdate',
     'lebanonnews2',
     'UNIFIL_Lebanon',
+    # NEW v2.3.0
+    'bintjbeilnews',        # south Lebanon local — border villages first
+    'thecradlemedia',       # resistance-axis aligned outlet (disclosed)
 ]
 
 
@@ -489,6 +533,7 @@ ISRAEL_CHANNELS = [
     'AbuAliExpress',
     'kann_news',
     'channel14news',
+    'RocketAlert',          # NEW v2.3.0 — alert relay
     # Israeli political
     'IsraelHayomHeb',
     'amitsegal',            # NEW v2.0.0 — coalition/War Cabinet signal, Hebrew
@@ -575,6 +620,12 @@ IRAN_CHANNELS = [
     # OSINT
     'GeoPWatch',
     'rageintel',
+    # NEW v2.3.0 — wider spectrum on Iran
+    'defapress_ir',         # armed forces news agency (state)
+    'SaberinFa',            # IRGC-aligned (unverified)
+    'VahidOnline',          # citizen / protest video, opposition-leaning
+    'Alsaa_plus_EN',        # war-updates aggregator (unverified)
+    'thecradlemedia',       # resistance-axis aligned outlet
 ]
 
 EXTENDED_CHANNELS = [
@@ -610,6 +661,12 @@ EXTENDED_CHANNELS = [
     # CENTCOM
     'CentcomOfficial',
     'rageintel',
+    # NEW v2.3.0 — Gulf official/state, regional outlets, axis channels
+    'SaudiDCD',
+    'wamnews_en',
+    'MiddleEastEye_TG',
+    'FotrosResistancee',
+    'RezistanceTrench1',
 ]
 
 
@@ -791,7 +848,13 @@ def _msg_limit(hours_back):
     return max(MSG_LIMIT_MIN, min(MSG_LIMIT_MAX, int(hours_back) * MSGS_PER_HOUR))
 
 
-async def _async_fetch_messages(channels, hours_back=24):
+async def _async_fetch_messages(channels, hours_back=24, report=None):
+    """report (v2.3.0): optional dict; gets 'fetched' and 'dead' handle sets
+    (lower-case) so the caller can send everything else to the backup reader."""
+    if report is None:
+        report = {}
+    report.setdefault('fetched', set())
+    report.setdefault('dead', set())
     if not _ensure_session_file():
         return []
 
@@ -840,6 +903,7 @@ async def _async_fetch_messages(channels, hours_back=24):
                 # ---- v2.1.0: cache first, resolve only when we must ----
                 rec = _ec_get(channel)
                 if rec and rec.get('dead'):
+                    report['dead'].add(channel.lower())
                     sweep['dead'] += 1
                     _ec_bump('dead_skipped')
                     continue
@@ -867,6 +931,7 @@ async def _async_fetch_messages(channels, hours_back=24):
                     except (UsernameNotOccupiedError, UsernameInvalidError, ValueError) as dead:
                         _ec_put(channel, {'dead': True, 'reason': type(dead).__name__,
                                           'at': int(time.time())}, DEAD_TTL_SEC)
+                        report['dead'].add(channel.lower())
                         sweep['dead'] += 1
                         print(f"[Telegram] @{channel}: handle does not resolve "
                               f"({type(dead).__name__}) — skipped for 7 days")
@@ -913,6 +978,7 @@ async def _async_fetch_messages(channels, hours_back=24):
                         channel_count += 1
 
                 sweep['fetched'] += 1
+                report['fetched'].add(channel.lower())
                 print(f"[Telegram] @{channel}: {channel_count} messages "
                       f"[{meta['tier']}/{'+'.join(meta['lang'])}] (last {hours_back}h)")
 
@@ -950,21 +1016,51 @@ async def _async_fetch_messages(channels, hours_back=24):
     return messages
 
 
-def _run_async(channels, hours_back):
+def _run_async(channels, hours_back, report=None):
     """Bridge async to sync, handling existing event loops."""
     try:
         asyncio.get_running_loop()
         import concurrent.futures
         with concurrent.futures.ThreadPoolExecutor() as pool:
-            future = pool.submit(asyncio.run, _async_fetch_messages(channels, hours_back))
+            future = pool.submit(asyncio.run, _async_fetch_messages(channels, hours_back, report))
             return future.result(timeout=120)
     except RuntimeError:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         try:
-            return loop.run_until_complete(_async_fetch_messages(channels, hours_back))
+            return loop.run_until_complete(_async_fetch_messages(channels, hours_back, report))
         finally:
             loop.close()
+
+
+def _fetch_with_backup(channels, hours_back, label):
+    """v2.3.0 -- Telethon first; every channel it could not fetch goes to the
+    public web-preview reader. Dead handles are not retried."""
+    report = {'fetched': set(), 'dead': set()}
+    messages = []
+    if _telegram_available():
+        try:
+            messages = _run_async(channels, hours_back, report) or []
+        except Exception as e:
+            print(f"[Telegram/{label}] ❌ Telethon fetch error: {str(e)[:200]}")
+    if not PUBLIC_READER_AVAILABLE:
+        return messages
+    seen, missing = set(), []
+    for ch in channels:
+        k = ch.lower()
+        if k in seen or k in report['fetched'] or k in report['dead']:
+            continue
+        seen.add(k)
+        missing.append(ch)
+    if missing:
+        try:
+            backup = fetch_public_channels(missing, hours_back=hours_back,
+                                           meta_fn=get_channel_meta,
+                                           clean_fn=clean_obfuscation, label=label)
+            messages.extend(backup)
+        except Exception as e:
+            print(f"[Telegram/{label}] backup reader error: {str(e)[:120]}")
+    return messages
 
 
 # ========================================
@@ -973,14 +1069,12 @@ def _run_async(channels, hours_back):
 
 def fetch_telegram_signals(hours_back=24, include_extended=True):
     """Lebanon-focused fetch. Also used as general fallback."""
-    if not _telegram_available():
-        return []
     channels = LEBANON_CHANNELS.copy()
     if include_extended:
         channels.extend(EXTENDED_CHANNELS)
         channels.extend(ASIA_PACIFIC_CHANNELS)
     try:
-        return _run_async(channels, hours_back)
+        return _fetch_with_backup(channels, hours_back, 'Lebanon+extended')
     except Exception as e:
         print(f"[Telegram] ❌ fetch_telegram_signals error: {str(e)[:200]}")
         return []
@@ -988,10 +1082,8 @@ def fetch_telegram_signals(hours_back=24, include_extended=True):
 
 def fetch_telegram_signals_yemen(hours_back=24):
     """Yemen / Houthi / Red Sea theatre fetch."""
-    if not _telegram_available():
-        return []
     try:
-        return _run_async(YEMEN_CHANNELS.copy(), hours_back)
+        return _fetch_with_backup(YEMEN_CHANNELS.copy(), hours_back, 'Yemen')
     except Exception as e:
         print(f"[Telegram/Yemen] ❌ fetch error: {str(e)[:200]}")
         return []
@@ -999,10 +1091,8 @@ def fetch_telegram_signals_yemen(hours_back=24):
 
 def fetch_telegram_signals_syria(hours_back=24):
     """Syria / HTS / SDF / Druze / Israeli strikes theatre fetch."""
-    if not _telegram_available():
-        return []
     try:
-        return _run_async(SYRIA_CHANNELS.copy(), hours_back)
+        return _fetch_with_backup(SYRIA_CHANNELS.copy(), hours_back, 'Syria')
     except Exception as e:
         print(f"[Telegram/Syria] ❌ fetch error: {str(e)[:200]}")
         return []
@@ -1010,10 +1100,8 @@ def fetch_telegram_signals_syria(hours_back=24):
 
 def fetch_telegram_signals_iraq(hours_back=24):
     """Iraq theatre fetch — PMF/Hashd, KRG, ISF, Iran-Iraq nexus, CENTCOM."""
-    if not _telegram_available():
-        return []
     try:
-        return _run_async(IRAQ_CHANNELS.copy(), hours_back)
+        return _fetch_with_backup(IRAQ_CHANNELS.copy(), hours_back, 'Iraq')
     except Exception as e:
         print(f"[Telegram/Iraq] ❌ fetch error: {str(e)[:200]}")
         return []
@@ -1025,10 +1113,8 @@ def fetch_telegram_signals_israel(hours_back=24):
     inbound threat actors (Hezbollah/Hamas/Houthi/Iran),
     West Bank/annexation signals, US coordination.
     """
-    if not _telegram_available():
-        return []
     try:
-        return _run_async(ISRAEL_CHANNELS.copy(), hours_back)
+        return _fetch_with_backup(ISRAEL_CHANNELS.copy(), hours_back, 'Israel')
     except Exception as e:
         print(f"[Telegram/Israel] ❌ fetch error: {str(e)[:200]}")
         return []
@@ -1041,10 +1127,8 @@ def fetch_telegram_signals_iran(hours_back=24):
     and Israeli/US response channels.
     Primary purpose: detect when Iran is activating or directing proxies.
     """
-    if not _telegram_available():
-        return []
     try:
-        return _run_async(IRAN_CHANNELS.copy(), hours_back)
+        return _fetch_with_backup(IRAN_CHANNELS.copy(), hours_back, 'Iran')
     except Exception as e:
         print(f"[Telegram/Iran] ❌ fetch error: {str(e)[:200]}")
         return []
@@ -1056,10 +1140,8 @@ def fetch_telegram_signals_libya(hours_back=24):
     Fezzan/south (Tebu-Tuareg-Arab + Sudan spillover), oil/NOC, migration,
     and the Russia-in-Africa node signals.
     """
-    if not _telegram_available():
-        return []
     try:
-        return _run_async(LIBYA_CHANNELS.copy(), hours_back)
+        return _fetch_with_backup(LIBYA_CHANNELS.copy(), hours_back, 'Libya')
     except Exception as e:
         print(f"[Telegram/Libya] ❌ fetch error: {str(e)[:200]}")
         return []
@@ -1089,6 +1171,8 @@ def get_telegram_status():
         'needs_verification': channels_needing_verification(),
         # --- v2.1.0 ---
         'entity_cache': get_entity_cache_stats(),
+        # --- v2.3.0 ---
+        'public_reader': public_reader_status() if PUBLIC_READER_AVAILABLE else 'not installed',
         'ready': _telegram_available() and (
             os.path.exists(f'{SESSION_NAME}.session') or
             bool(os.environ.get('TELEGRAM_SESSION_BASE64'))

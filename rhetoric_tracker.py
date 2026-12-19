@@ -2148,6 +2148,14 @@ def fetch_lebanon_articles(days=3):
     tg_c  = sum(1 for a in unique if 'Telegram' in str(a.get('source', '')))
     rss_c = len(unique) - tg_c
     print(f"[Lebanon Rhetoric] Total unique articles: {len(unique)} ({rss_c} RSS + {tg_c} TG)")
+
+    # Dec 19 2026 -- Article Reader: title-only items get the article's
+    # opening paragraphs. Google News links are skipped. See article_reader.py.
+    try:
+        from article_reader import enrich_thin_articles
+        enrich_thin_articles(unique, label='lebanon')
+    except Exception as e:
+        print(f"[Lebanon Rhetoric] article reader skipped: {str(e)[:80]}")
     return unique
 
 

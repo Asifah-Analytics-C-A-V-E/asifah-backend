@@ -1460,6 +1460,15 @@ try:
     register_flight_endpoints(app, 'me', legacy_routes=['/flight-cancellations'], job_name='flight_scan')
 except Exception as e:
     print(f"[App] ⚠️ Flight Watch failed to register: {e}")
+
+# Article Reader (Dec 19 2026, trafilatura). Registers /api/feeds/replacements
+# (feed addresses that dead/failing outlets publish today -- suggestions only)
+# and /api/feeds/article-reader (how many thin items were filled).
+try:
+    from article_reader import register_feed_finder_routes
+    register_feed_finder_routes(app, 'me')
+except Exception as e:
+    print(f"[App] ⚠️ Article Reader routes failed to register: {e}")
 # Iran Stability Module (consolidated from iran_protests.py)
 from iran_protests import register_iran_routes
 register_iran_routes(app)
