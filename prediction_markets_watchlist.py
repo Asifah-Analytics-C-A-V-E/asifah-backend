@@ -1,5 +1,12 @@
 """
-Asifah Analytics -- Prediction Markets WATCHLIST  (v1.2.2, Dec 19 2026)
+Asifah Analytics -- Prediction Markets WATCHLIST  (v1.2.3, Dec 19 2026)
+
+v1.2.3 (Dec 19 2026 odds review): two questions settled -- the US-Iran two-week pause
+(YES, Nov 30) and the Russia-Ukraine ceasefire agreement (YES, Dec 11, on the holiday
+truces) -- both retire. The Israel-Iran ladder moves to its Nov 26 successor. Five more
+Dec 31 2026 ladders join the year-end cliff (nato_russia_clash, us_iran_deal,
+bab_el_mandeb, saudi_houthi_ceasefire, iran_airspace). Added us_invade_iran_2027 and
+Kalshi's us_iran_deal_kalshi as successors.
 
 v1.2.2 (Dec 19 2026 check): Israel's government was formed on Dec 10 (Eisenkot), so
 israel_government and netanyahu_out settled early -- both drop now, after their week.
@@ -81,7 +88,8 @@ lower an Asifah level. Their one job in the scoring layer is the divergence flag
 
 WATCHLIST = [
     # ── Middle East ────────────────────────────────────────────────────
-    {'id': 'us_iran_ceasefire', 'label': 'Does a two-week pause in US strikes on Iran take hold?',
+    {'id': 'us_iran_ceasefire', 'fades_after': '2026-12-02', 'retire_after': '2026-12-19',   # v1.2.3: settled YES -- a 14-day strike-free pause began before Nov 30; every rung is closed
+      'label': 'Does a two-week pause in US strikes on Iran take hold?',
      'source': 'polymarket', 'ref': 'us-x-iran-effective-ceasefire-begins-by-2-week-pause-20261108',
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'kinetic',
      'pages': ['gpi', 'military', 'region:me', 'iran'], 'countries': ['iran', 'us'],
@@ -95,7 +103,7 @@ WATCHLIST = [
      'status_quo': True,
      'note': 'A status-quo ladder: YES only means nothing happened. An early NO is the news.'},
     {'id': 'israel_iran_ceasefire', 'label': 'Does the Israel-Iran ceasefire hold?',
-     'source': 'polymarket', 'ref': 'israel-x-iran-ceasefire-continues-throughptptpt-20260716224448963',
+     'source': 'polymarket', 'ref': 'israel-x-iran-ceasefire-continues-throughptptpt-20261126',   # v1.2.3: re-pointed; the Jul ladder's last deadline is Dec 31 2026
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'kinetic',
      'pages': ['gpi', 'military', 'region:me', 'iran', 'israel'], 'countries': ['iran', 'israel'],
      'status_quo': True},
@@ -104,6 +112,16 @@ WATCHLIST = [
      'source': 'polymarket', 'ref': 'will-the-us-invade-iran-before-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['military', 'region:me', 'iran'], 'countries': ['iran']},
+    # v1.2.3 (Dec 19 2026): successors for the 2026 Iran questions.
+    {'id': 'us_invade_iran_2027', 'label': 'US ground offensive into Iran (2027 deadlines)?',
+     'source': 'polymarket', 'ref': 'will-the-us-invade-iran-byptptpt',
+     'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'kinetic',
+     'osint_spoke': 'us:iran', 'osint_field': 'pressure_level', 'osint_label': 'US pressure on Iran',
+     'pages': ['military', 'region:me', 'iran'], 'countries': ['iran']},
+    {'id': 'us_iran_deal_kalshi', 'label': 'US-Iran nuclear deal (Kalshi)?',
+     'source': 'kalshi', 'ref': 'KXUSAIRANAGREEMENT',
+     'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'diplomatic',
+     'pages': ['gpi', 'region:me', 'iran'], 'countries': ['iran']},
     {'id': 'iran_regime_fall', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
       'label': 'Iranian regime falls before 2027?',
      'source': 'polymarket', 'ref': 'will-the-iranian-regime-fall-by-the-end-of-2026',
@@ -114,7 +132,8 @@ WATCHLIST = [
      'source': 'polymarket', 'ref': 'will-the-iranian-regime-fall-by-the-end-of-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'governance',
      'pages': ['region:me', 'iran'], 'countries': ['iran']},
-    {'id': 'us_iran_deal', 'label': 'US-Iran final nuclear deal?',
+    {'id': 'us_iran_deal', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.3: last open deadline is Dec 31 2026; Kalshi's us_iran_deal_kalshi carries on
+      'label': 'US-Iran final nuclear deal?',
      'source': 'polymarket', 'ref': 'us-iran-final-nuclear-deal-by-20260621201254412',
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'diplomatic',
      'pages': ['gpi', 'region:me', 'iran'], 'countries': ['iran']},
@@ -128,11 +147,13 @@ WATCHLIST = [
      'selector': 'threshold', 'yes_means': 'less_pressure', 'axis': 'economic', 'unit': 'transit calls',
      'pages': ['commodities', 'military', 'region:me'], 'countries': ['iran', 'oman', 'uae'],
      'note': 'Counts transit calls reported by IMF PortWatch for the week.'},
-    {'id': 'bab_el_mandeb', 'label': 'Bab el-Mandeb effectively closed?',
+    {'id': 'bab_el_mandeb', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.3: last open deadline is Dec 31 2026
+      'label': 'Bab el-Mandeb effectively closed?',
      'source': 'polymarket', 'ref': 'bab-el-mandeb-strait-effectively-closed-by',
      'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'economic',
      'pages': ['gpi', 'commodities', 'military', 'region:me', 'yemen'], 'countries': ['yemen']},
-    {'id': 'saudi_houthi_ceasefire', 'label': 'Saudi-Houthi ceasefire announced?',
+    {'id': 'saudi_houthi_ceasefire', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.3: last open deadline is Dec 31 2026
+      'label': 'Saudi-Houthi ceasefire announced?',
      'source': 'polymarket', 'ref': 'saudi-houthi-ceasefire-agreement-announced-by',
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'diplomatic',
      'pages': ['region:me', 'yemen', 'saudi_arabia'], 'countries': ['yemen', 'saudi_arabia']},
@@ -170,7 +191,8 @@ WATCHLIST = [
      'source': 'polymarket', 'ref': 'kharg-island-no-longer-under-iranian-control-by-march-31',
      'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['military', 'commodities', 'region:me', 'iran'], 'countries': ['iran']},
-    {'id': 'iran_airspace', 'label': 'Iran closes its airspace completely?',
+    {'id': 'iran_airspace', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.3: last open deadline is Dec 31 2026
+      'label': 'Iran closes its airspace completely?',
      'source': 'polymarket', 'ref': 'iran-full-airspace-closure-byptptpt-20260625195253028',
      'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['military', 'region:me', 'iran'], 'countries': ['iran']},
@@ -208,12 +230,14 @@ WATCHLIST = [
      'pages': ['region:europe', 'turkey'], 'countries': ['turkey']},
 
     # ── Europe ─────────────────────────────────────────────────────────
-    {'id': 'russia_ukraine_ceasefire', 'label': 'Russia-Ukraine ceasefire agreement?',
+    {'id': 'russia_ukraine_ceasefire', 'fades_after': '2026-12-12', 'retire_after': '2026-12-19',   # v1.2.3: settled YES Dec 11 on the Trump-brokered holiday truces (Dec 31-Jan 2, Jan 6-8)
+      'label': 'Russia-Ukraine ceasefire agreement?',
      'source': 'polymarket', 'ref': 'russia-x-ukraine-ceasefire-agreement-by',
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'diplomatic',
      'pages': ['gpi', 'military', 'region:europe', 'ukraine', 'russia'],
      'countries': ['ukraine', 'russia']},
-    {'id': 'nato_russia_clash', 'label': 'NATO-Russia military clash?',
+    {'id': 'nato_russia_clash', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.3: last open deadline is Dec 31 2026 (checked on polymarket.com Dec 18)
+      'label': 'NATO-Russia military clash?',
      'source': 'polymarket', 'ref': 'nato-x-russia-military-clash-in-2025',
      'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['gpi', 'military', 'region:europe', 'russia', 'uk'], 'countries': ['russia']},
