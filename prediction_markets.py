@@ -78,7 +78,7 @@ except Exception as _e:  # never take the backend down over a bad edit
     print('[Markets] watchlist failed to load: %s' % _e)
     WATCHLIST = []
 
-__version__ = '1.1.1'   # Nov 22 2026: (1.1.1) 'fades_after' -- past-deadline questions fade, then drop at retire_after; a 60-85% lean is no longer called 'split'. Nov 21 2026: (1.1.0) "vs Asifah" read on every item (aligned / contradicts / ceiling / unread), our own level history, daily 'today' selector, monthly ref_template roll, retire_after, osint='none'; Nov 5 2026: (1.0.2) divergence reads canonical country ids (us->usa, uk->united_kingdom); (1.0.1) change_source only when there is a change; threshold items with a unit lead with the middle estimate; settled dates for the page
+__version__ = '1.2.0'   # Dec 19 2026: (1.2.0) 'osint_spoke' -- a US-strike question is set beside Asifah's US-Iran line, not Iran's top level (which proxies can drive). Nov 22 2026: (1.1.1) 'fades_after' -- past-deadline questions fade, then drop at retire_after; a 60-85% lean is no longer called 'split'. Nov 21 2026: (1.1.0) "vs Asifah" read on every item (aligned / contradicts / ceiling / unread), our own level history, daily 'today' selector, monthly ref_template roll, retire_after, osint='none'; Nov 5 2026: (1.0.2) divergence reads canonical country ids (us->usa, uk->united_kingdom); (1.0.1) change_source only when there is a change; threshold items with a unit lead with the middle estimate; settled dates for the page
 
 POLY_API = 'https://gamma-api.polymarket.com'
 KALSHI_API = 'https://api.elections.kalshi.com/trade-api/v2'
@@ -521,7 +521,28 @@ def _toward(item, delta):
 
 
 def _our_level(item, gpi):
-    """Asifah's own reading for the item's countries (GPI country rollup)."""
+    """Asifah's own reading for the item's countries (GPI country rollup).
+
+    v1.2.0 (Dec 19 2026, Rachel): an item may name the one line of ours that
+    answers its question -- 'osint_spoke': 'us:iran' reads Redis
+    spoke:us:iran, and 'osint_field' picks the number in it (pressure_level =
+    US pressure on Iran). Iran's top level can sit at L5 on proxy fire alone,
+    which says little about a US strike landing on Iran. If the line is
+    unread this cycle, the country rollup is used and the sentence says so.
+    """
+    spoke_unread = False
+    sp = item.get('osint_spoke')
+    if sp:
+        rec = _rget('spoke:%s' % sp) or {}
+        try:
+            lv = int(rec.get(item.get('osint_field') or 'level'))
+        except (TypeError, ValueError):
+            lv = None
+        if lv is not None:
+            return {'level': lv, 'country': sp.split(':')[-1], 'axes': [],
+                    'label': item.get('osint_label') or ('the %s line' % sp.replace(':', '-').upper()),
+                    'hist_suffix': ':spoke'}
+        spoke_unread = True
     if not gpi or not item.get('countries'):
         return None
     try:
@@ -537,6 +558,8 @@ def _our_level(item, gpi):
             lv = int(r['max_level'])
             if best is None or lv > best['level']:
                 best = {'level': lv, 'country': c, 'axes': list(r.get('axes') or [])}
+    if best and spoke_unread:
+        best['spoke_unread'] = item.get('osint_label') or sp
     return best
 
 
@@ -709,7 +732,7 @@ def _vs_osint(out, item, hist, now_ts):
         return {'verdict': 'unread',
                 'line': 'Asifah has no current reading for %s, so there is nothing of ours to set '
                         'beside these odds. Unread, not calm.' % names}
-    c = _cname(ol['country'])
+    c = ol.get('label') or _cname(ol['country'])
     lv = ol['level']
     ok_axes = _AXIS_OK.get(item.get('axis'), {item.get('axis')})
     if ol.get('axes') and not (set(ol['axes']) & ok_axes):
@@ -721,7 +744,7 @@ def _vs_osint(out, item, hist, now_ts):
     yes = _pct(h['prob'])
     d = h.get('change_7d')
     mv = _toward(item, d) if (d is not None and abs(d) >= VS_MOVE_7D) else None
-    ours = _our_change_7d(hist, item['id'], lv, now_ts)
+    ours = _our_change_7d(hist, item['id'] + (ol.get('hist_suffix') or ''), lv, now_ts)
     our_dir = None if ours is None else ('up' if ours >= 1 else 'down' if ours <= -1 else 'flat')
     hot, quiet = lv >= 4, lv <= 2
     if ours:
@@ -804,6 +827,9 @@ def _vs_osint(out, item, hist, now_ts):
                             % (yes, we))
     if h.get('thin'):
         line += ' Thin market: weak evidence either way.'
+    if ol.get('spoke_unread'):
+        line += (' (Our read of %s was unread this cycle, so this uses %s\'s overall level.)'
+                 % (ol['spoke_unread'], _cname(ol['country'])))
     return {'verdict': v, 'line': line, 'our_level': lv, 'our_country': ol['country'],
             'our_change_7d': ours, 'weak': bool(h.get('thin'))}
 
@@ -846,11 +872,11 @@ def _flag(out, item):
         if moved_up and ol['level'] <= 2:
             f.append({'kind': 'divergence', 'which': 'markets_ahead',
                       'text': 'odds moved %s toward pressure this week while Asifah reads %s at L%d'
-                              % (_pts(abs(d)), ol['country'], ol['level'])})
+                              % (_pts(abs(d)), ol.get('label') or ol['country'], ol['level'])})
         elif moved_down and ol['level'] >= 4:
             f.append({'kind': 'divergence', 'which': 'markets_calmer',
                       'text': 'odds moved %s away from pressure this week while Asifah reads %s at L%d'
-                              % (_pts(abs(d)), ol['country'], ol['level'])})
+                              % (_pts(abs(d)), ol.get('label') or ol['country'], ol['level'])})
 
 
 def _sentence(out, item):
@@ -946,7 +972,8 @@ def build(reason='scheduled'):
             # v1.1.0: bank OUR level too, so "up from L3 a week ago" is ours to say
             ol = rec.get('our_level')
             if ol and ol.get('level') is not None:
-                hist.setdefault(OSINT_HIST_PREFIX + item['id'], []).append([round(now_ts), int(ol['level'])])
+                hist.setdefault(OSINT_HIST_PREFIX + item['id'] + (ol.get('hist_suffix') or ''),
+                                []).append([round(now_ts), int(ol['level'])])
 
         # prune history and settled memory
         cutoff = now_ts - HISTORY_DAYS * 86400
