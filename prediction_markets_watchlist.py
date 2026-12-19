@@ -1,5 +1,10 @@
 """
-Asifah Analytics -- Prediction Markets WATCHLIST  (v1.2.3, Dec 19 2026)
+Asifah Analytics -- Prediction Markets WATCHLIST  (v1.2.4, Dec 19 2026)
+
+v1.2.4 (Dec 19 2026): 'twin' links the same question on the two exchanges so the
+page can show both prices and say when they sit 10+ points apart (see
+prediction_markets_cross.py). First link: us_iran_deal (Polymarket) <->
+us_iran_deal_kalshi. More candidates: /api/markets/twins/discover (suggestions only).
 
 v1.2.3 (Dec 19 2026 odds review): two questions settled -- the US-Iran two-week pause
 (YES, Nov 30) and the Russia-Ukraine ceasefire agreement (YES, Dec 11, on the holiday
@@ -86,6 +91,10 @@ OPTIONAL
   osint_field     the number to read in that line ('pressure_level' = US
                   pressure on Iran; default 'level').
   osint_label     how the page names it ('US pressure on Iran').
+  twin            (v1.2.4) the id of the entry that prices the SAME question on
+                  the other exchange. Set it on both entries. Rungs are paired by
+                  deadline; both prices are shown and a 10+ point gap is a split.
+  twin_inverted   True when one exchange's YES is the other's NO (rare).
 
 SELECTORS added in v1.1.0
   'today'    a daily ladder ("strike on Nov 22?"): shows the next open day only.
@@ -129,7 +138,7 @@ WATCHLIST = [
      'osint_spoke': 'us:iran', 'osint_field': 'pressure_level', 'osint_label': 'US pressure on Iran',
      'pages': ['military', 'region:me', 'iran'], 'countries': ['iran']},
     {'id': 'us_iran_deal_kalshi', 'label': 'US-Iran nuclear deal (Kalshi)?',
-     'source': 'kalshi', 'ref': 'KXUSAIRANAGREEMENT',
+     'source': 'kalshi', 'ref': 'KXUSAIRANAGREEMENT', 'twin': 'us_iran_deal',   # v1.2.4
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'diplomatic',
      'pages': ['gpi', 'region:me', 'iran'], 'countries': ['iran']},
     {'id': 'iran_regime_fall', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
@@ -144,7 +153,7 @@ WATCHLIST = [
      'pages': ['region:me', 'iran'], 'countries': ['iran']},
     {'id': 'us_iran_deal', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.3: last open deadline is Dec 31 2026; Kalshi's us_iran_deal_kalshi carries on
       'label': 'US-Iran final nuclear deal?',
-     'source': 'polymarket', 'ref': 'us-iran-final-nuclear-deal-by-20260621201254412',
+     'source': 'polymarket', 'ref': 'us-iran-final-nuclear-deal-by-20260621201254412', 'twin': 'us_iran_deal_kalshi',   # v1.2.4
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'diplomatic',
      'pages': ['gpi', 'region:me', 'iran'], 'countries': ['iran']},
     {'id': 'hormuz_normal', 'label': 'When does Strait of Hormuz traffic return to normal?',

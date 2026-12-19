@@ -262,6 +262,10 @@ Three altitudes: sensors below, analyst in the middle, global index above.
 **© 2025–2026 RCGG. All rights reserved.** Proprietary — see
 [`License`](./License).
 
+**Third-party code.** `vendor_prediction_matching.py` is copied unchanged from
+[world-intel-mcp](https://github.com/marc-shade/world-intel-mcp) (© 2025–2026
+Phoenix AGI) and stays under its own MIT licence, printed at the top of that file.
+
 Copying, modifying, redistributing, sublicensing, hosting unauthorised instances
 of this API, or commercially exploiting this software in whole or in part
 requires prior written permission from the copyright holder.
