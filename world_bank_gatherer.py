@@ -439,7 +439,15 @@ def _rank_bubbling_up(payload, limit=25):
 # ============================================================
 def _scheduler_loop():
     time.sleep(BOOT_DELAY_SECONDS)
+    # Dec 19 2026 -- one instance runs this (instance_lock leader); the other
+    # Render instance serves the cached payload from Redis.
+    try:
+        from instance_lock import my_turn as _my_turn
+    except ImportError:
+        _my_turn = lambda job: True   # no lock module: run (fail-open)
     while True:
+        if not _my_turn('worldbank_refresh'):
+            continue
         try:
             print("[worldbank_gatherer] scheduled scan starting...")
             p = run_worldbank_scan()

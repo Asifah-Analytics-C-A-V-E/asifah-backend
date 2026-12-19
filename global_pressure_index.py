@@ -173,10 +173,17 @@ import requests
 UPSTASH_REDIS_URL   = os.environ.get('UPSTASH_REDIS_URL', '')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN', '')
 
+# Dec 19 2026 -- bandwidth: the ME pseudo-regions live on THIS backend, so read
+# them over loopback (same route, no network). Fetching them through the public
+# address sent every byte out of Render and back in, counted against the hobby
+# plan's bandwidth. The public address stays as a fallback if loopback fails.
+_ME_PUBLIC_BASE = os.environ.get('ME_BACKEND_URL', 'https://asifah-backend.onrender.com')
+_ME_SELF_BASE   = os.environ.get('ME_BACKEND_SELF_URL', f"http://127.0.0.1:{os.environ.get('PORT', '10000')}")
+
 # Regional BLUF endpoints (all must return canonical schema or shim-normalized)
 # These backends each host /api/rhetoric/{region}/bluf
 REGIONAL_BLUF_ENDPOINTS = {
-    'me':     os.environ.get('ME_BACKEND_URL',     'https://asifah-backend.onrender.com')         + '/api/rhetoric/me/bluf',
+    'me':     _ME_SELF_BASE + '/api/rhetoric/me/bluf',
     'asia':   os.environ.get('ASIA_BACKEND_URL',   'https://asifah-asia-backend.onrender.com')   + '/api/rhetoric/asia/bluf',
     'europe': os.environ.get('EUROPE_BACKEND_URL', 'https://asifa-europe-backend.onrender.com') + '/api/rhetoric/europe/bluf',
     'wha':    os.environ.get('WHA_BACKEND_URL',    'https://asifah-wha-backend.onrender.com')    + '/api/rhetoric/wha/bluf',
@@ -190,25 +197,25 @@ REGIONAL_BLUF_ENDPOINTS = {
     # Pseudo-region: distributed weak-signal aggregation across countries
     # WITHOUT dedicated Asifah trackers. Lives on ME backend; consumed by
     # GPI exactly like a 5th regional BLUF.
-    'global_humanitarian': os.environ.get('ME_BACKEND_URL', 'https://asifah-backend.onrender.com') + '/api/humanitarian-convergence/bluf',
+    'global_humanitarian': _ME_SELF_BASE + '/api/humanitarian-convergence/bluf',
     # v2.4 (May 17, 2026) -- Cascade Commodity Detector
     # Pseudo-region: detects chokepoint -> intermediate -> downstream commodity
     # cascades (sulfur cascade is first chain). Signals tagged pressure_type=
     # 'economic' so they flow into the GPI economic axis. Same architectural
     # pattern as humanitarian convergence.
-    'global_cascade': os.environ.get('ME_BACKEND_URL', 'https://asifah-backend.onrender.com') + '/api/cascade-convergence/bluf',
+    'global_cascade': _ME_SELF_BASE + '/api/cascade-convergence/bluf',
     # v3.7 (Jun 2026) -- Commodity Pressure Detector
     # Pseudo-region: surfaces high/surge per-commodity news-signal pressure,
     # gated to a real supply-relevant driver + import-dependent exposure.
     # Signals tagged pressure_type='economic'. Same architectural pattern as
     # the cascade + humanitarian pseudo-regions; GPI needs no logic changes.
-    'global_commodity': os.environ.get('ME_BACKEND_URL', 'https://asifah-backend.onrender.com') + '/api/commodity-pressure/bluf',
+    'global_commodity': _ME_SELF_BASE + '/api/commodity-pressure/bluf',
     # v3.8 (Jun 10 2026) -- Food Price Pulse (Slice 3)
     # Pseudo-region: WFP-measured domestic staple prices, ~98 countries,
     # gated to high-band + multi-staple (broad-basket stress pattern).
     # Signals tagged pressure_type='economic'. Same architectural pattern
     # as humanitarian / cascade / commodity; GPI needs no axes changes.
-    'global_food': os.environ.get('ME_BACKEND_URL', 'https://asifah-backend.onrender.com') + '/api/food-price-pulse/bluf',
+    'global_food': _ME_SELF_BASE + '/api/food-price-pulse/bluf',
 }
 
 # Display config
@@ -1959,7 +1966,15 @@ def _redis_set(key, value, ttl=GPI_CACHE_TTL):
 def _fetch_regional_bluf(region, url):
     """Fetch a regional BLUF endpoint with timeout + graceful failure."""
     try:
-        resp = requests.get(url, timeout=REGIONAL_FETCH_TIMEOUT)
+        try:
+            resp = requests.get(url, timeout=REGIONAL_FETCH_TIMEOUT)
+        except requests.exceptions.ConnectionError:
+            # Dec 19 2026 -- loopback refused (not running under the web
+            # server): fall back to this backend's public address.
+            if not url.startswith(_ME_SELF_BASE) or _ME_SELF_BASE == _ME_PUBLIC_BASE:
+                raise
+            resp = requests.get(_ME_PUBLIC_BASE + url[len(_ME_SELF_BASE):],
+                                timeout=REGIONAL_FETCH_TIMEOUT)
         if resp.status_code != 200:
             print(f'[GPI v2.0] {region} BLUF HTTP {resp.status_code}')
             return None

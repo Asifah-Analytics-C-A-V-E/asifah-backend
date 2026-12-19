@@ -763,7 +763,15 @@ def run_uae_stability_scan():
 def _background_loop():
     print("[UAE Stability] Background thread started (12h cycle)")
     time.sleep(300)   # 5 min stagger after boot (avoid contention with other backends)
+    # Dec 19 2026 -- one instance runs this, like Saudi and Qatar (instance_lock
+    # leader; the other Render instance serves pages from the same Redis cache).
+    try:
+        from instance_lock import my_turn as _my_turn
+    except ImportError:
+        _my_turn = lambda job: True   # no lock module: run (fail-open)
     while True:
+        if not _my_turn('uae_stability_refresh'):
+            continue
         try:
             print("[UAE Stability] Background refresh triggered")
             run_uae_stability_scan()

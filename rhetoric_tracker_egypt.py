@@ -587,13 +587,16 @@ def _redis_lpush_trim(key, value, max_len=336):
 # ============================================================
 # Redis first (same Upstash across backends), then the public endpoint. Each
 # lens reports where it was read from, or that it was not read.
+# Dec 19 2026 -- bandwidth: Libya and Saudi live on this same ME backend, so
+# their fallback read goes over loopback, not out through the public address.
+_SELF_BASE = 'http://127.0.0.1:%s' % os.environ.get('PORT', '10000')
 LENS_SOURCES = {
     'sudan': {'keys': ['rhetoric:sudan:latest', 'sudan_rhetoric_cache'],
               'url': 'https://asifah-africa-backend.onrender.com/api/rhetoric/sudan'},
     'libya': {'keys': ['rhetoric:libya:latest', 'libya_rhetoric_cache'],
-              'url': 'https://asifah-backend.onrender.com/api/rhetoric/libya'},
+              'url': _SELF_BASE + '/api/rhetoric/libya'},
     'saudi': {'keys': ['rhetoric:saudi_arabia:latest'],
-              'url': 'https://asifah-backend.onrender.com/api/rhetoric/saudi_arabia'},
+              'url': _SELF_BASE + '/api/rhetoric/saudi_arabia'},
     'yemen': {'keys': ['yemen_rhetoric_cache', 'rhetoric:yemen:latest'], 'url': None},
     'stability': {'keys': ['egypt:stability:fingerprint'], 'url': None},
 }

@@ -14,3 +14,5 @@ telethon==1.36.0
 yfinance>=0.2.40,<0.3.0
 curl_cffi>=0.7.0
 anthropic>=2.3.0,<3.0.0
+# Dec 19 2026: compress responses to save Render bandwidth (pulls brotli + zstandard).
+flask-compress==1.17
