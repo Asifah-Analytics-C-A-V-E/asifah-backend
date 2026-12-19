@@ -849,7 +849,7 @@ def _refresh_target(target):
         if target == 'iran':
             articles_gdelt_fa = fetch_gdelt_articles(query, days, 'fas')
 
-        articles_reddit = fetch_reddit_posts(
+        articles_reddit = fetch_social_lane(
             target,
             TARGET_KEYWORDS[target]['reddit_keywords'],
             days
@@ -968,7 +968,7 @@ def _refresh_target(target):
         articles_gdelt_ar = fetch_gdelt_articles(query, days, 'ara')
         articles_gdelt_he = fetch_gdelt_articles(query, days, 'heb')
         articles_gdelt_fa = fetch_gdelt_articles(query, days, 'fas')
-        articles_reddit = fetch_reddit_posts('jordan', TARGET_KEYWORDS['jordan']['reddit_keywords'], days)
+        articles_reddit = fetch_social_lane('jordan', TARGET_KEYWORDS['jordan']['reddit_keywords'], days)
 
         try:
             jordan_rss = fetch_jordan_news_rss()
@@ -1059,7 +1059,7 @@ def _refresh_target(target):
         articles_gdelt_ar = fetch_gdelt_articles(query, days, 'ara')
         articles_gdelt_he = fetch_gdelt_articles(query, days, 'heb')
         articles_gdelt_fa = fetch_gdelt_articles(query, days, 'fas')
-        articles_reddit = fetch_reddit_posts('israel', TARGET_KEYWORDS['israel']['reddit_keywords'], days)
+        articles_reddit = fetch_social_lane('israel', TARGET_KEYWORDS['israel']['reddit_keywords'], days)
 
         try:
             israel_rss = fetch_israel_news_rss()
@@ -1211,7 +1211,7 @@ def _refresh_target(target):
         except Exception:
             gdelt_fa = []
         try:
-            reddit_posts = fetch_reddit_posts('iraq', ['Iraq', 'Baghdad', 'Erbil', 'ISIS', 'militia', 'PMF', 'Kurdistan'], days)
+            reddit_posts = fetch_social_lane('iraq', ['Iraq', 'Baghdad', 'Erbil', 'ISIS', 'militia', 'PMF', 'Kurdistan'], days)
         except Exception:
             reddit_posts = []
 
@@ -1953,7 +1953,9 @@ SOURCE_WEIGHTS = {
         'weight': 0.4
     },
     'social': {
-        'sources': ['Reddit', 'r/'],
+        # Dec 19, 2026: Bluesky keyword search and Lemmy carry the weight
+        # Reddit had. Named accounts ('Bluesky @handle') are not matched here.
+        'sources': ['Reddit', 'r/', 'Bluesky search', 'Lemmy'],
         'weight': 0.3
     }
 }
@@ -5368,6 +5370,17 @@ _REDDIT_COOLDOWN_UNTIL = 0  # unix timestamp
 _REDDIT_COOLDOWN_SECONDS = 30 * 60
 REDDIT_HEALTH = {'mechanism': 'search.rss', 'targets': {}, 'last_run': None,
                  'cooldown_until': None}
+# Dec 19, 2026 -- Reddit lane closed by the platform; social_search.py is
+# the open replacement (Bluesky keyword search + Lemmy).
+from reddit_status import reddit_off, health_block as _reddit_health_block, REDDIT_STATE
+REDDIT_HEALTH.update(_reddit_health_block())
+try:
+    import social_search
+    SOCIAL_SEARCH_AVAILABLE = True
+except Exception as _e:   # never let a new source stop the backend booting
+    social_search = None
+    SOCIAL_SEARCH_AVAILABLE = False
+    print(f"[Social Search] module unavailable: {_e}")
 
 
 def fetch_reddit_posts(target, keywords, days=7):
@@ -5384,6 +5397,14 @@ def fetch_reddit_posts(target, keywords, days=7):
     """
     global _REDDIT_COOLDOWN_UNTIL
     from html import unescape as _unescape
+
+    # Dec 19, 2026: Reddit closed its public feeds (see reddit_status.py).
+    # Record the closure per target so /health/full says WHY there are no
+    # posts, instead of counting 403s every cycle.
+    if reddit_off('ME threat scan'):
+        REDDIT_HEALTH['targets'][target] = {
+            'status': REDDIT_STATE, 'at': datetime.now(timezone.utc).isoformat()}
+        return []
 
     subreddits = REDDIT_SUBREDDITS.get(target, [])
     if not subreddits:
@@ -5506,6 +5527,22 @@ def fetch_reddit_posts(target, keywords, days=7):
     print(f"[Reddit] {target}: {len(all_posts)} posts from "
           f"{counts['ok']}/{len(subreddits)} subs | {counts}")
     return all_posts
+
+
+def fetch_social_lane(target, keywords, days=7):
+    """The social-commentary lane for a threat scan. v1.0 -- Dec 19, 2026.
+
+    Reddit (empty while REDDIT_ENABLED is off) plus the open replacement:
+    Bluesky keyword search and Lemmy, searched with the target's existing
+    reddit_keywords. Never raises; a failure here costs only this lane.
+    """
+    posts = fetch_reddit_posts(target, keywords, days)
+    if SOCIAL_SEARCH_AVAILABLE:
+        try:
+            posts = posts + social_search.search_commentary(target, keywords, days)
+        except Exception as e:
+            print(f"[Social Search] {target} error: {str(e)[:120]}")
+    return posts
 
 # ========================================
 # SYRIA-SPECIFIC RSS FEEDS
@@ -6218,7 +6255,7 @@ def api_threat(target):
         if target == 'iran':
             articles_gdelt_fa = fetch_gdelt_articles(query, days, 'fas')
         
-        articles_reddit = fetch_reddit_posts(
+        articles_reddit = fetch_social_lane(
             target,
             TARGET_KEYWORDS[target]['reddit_keywords'],
             days
@@ -6452,7 +6489,7 @@ def api_threat_matrix(target):
         if target == 'iran':
             articles_gdelt_fa = fetch_gdelt_articles(query, days, 'fas')
         
-        articles_reddit = fetch_reddit_posts(
+        articles_reddit = fetch_social_lane(
             target,
             TARGET_KEYWORDS[target]['reddit_keywords'],
             days
@@ -6683,7 +6720,7 @@ def api_iran_strike_probability():
         articles_gdelt_he = fetch_gdelt_articles(query, days, 'heb')
         articles_gdelt_fa = fetch_gdelt_articles(query, days, 'fas')
 
-        articles_reddit = fetch_reddit_posts(
+        articles_reddit = fetch_social_lane(
             'iran', TARGET_KEYWORDS['iran']['reddit_keywords'], days
         )
 
@@ -6840,7 +6877,7 @@ def api_hezbollah_activity():
         articles_gdelt_ar = fetch_gdelt_articles(query, days, 'ara')
         articles_gdelt_he = fetch_gdelt_articles(query, days, 'heb')
         
-        articles_reddit = fetch_reddit_posts(
+        articles_reddit = fetch_social_lane(
             'hezbollah',
             TARGET_KEYWORDS['hezbollah']['reddit_keywords'],
             days
@@ -6978,7 +7015,7 @@ def api_houthis_threat():
         articles_gdelt_en = fetch_gdelt_articles(query, days, 'eng')
         articles_gdelt_ar = fetch_gdelt_articles(query, days, 'ara')
         
-        articles_reddit = fetch_reddit_posts(
+        articles_reddit = fetch_social_lane(
             'houthis',
             TARGET_KEYWORDS['houthis']['reddit_keywords'],
             days
@@ -7121,7 +7158,7 @@ def api_syria_conflict():
         articles_gdelt_en = fetch_gdelt_articles(query, days, 'eng')
         articles_gdelt_ar = fetch_gdelt_articles(query, days, 'ara')
         
-        articles_reddit = fetch_reddit_posts(
+        articles_reddit = fetch_social_lane(
             'syria',
             ['Syria', 'Sharaa', 'Damascus', 'conflict', 'strike'],
             days
@@ -7279,7 +7316,7 @@ def api_israel_threat():
         articles_gdelt_he = fetch_gdelt_articles(query, days, 'heb')
         articles_gdelt_fa = fetch_gdelt_articles(query, days, 'fas')
         
-        articles_reddit = fetch_reddit_posts(
+        articles_reddit = fetch_social_lane(
             'israel',
             TARGET_KEYWORDS['israel']['reddit_keywords'],
             days
@@ -7578,7 +7615,7 @@ def api_jordan_threat():
         articles_gdelt_he = fetch_gdelt_articles(query, days, 'heb')
         articles_gdelt_fa = fetch_gdelt_articles(query, days, 'fas')
         
-        articles_reddit = fetch_reddit_posts(
+        articles_reddit = fetch_social_lane(
             'jordan',
             TARGET_KEYWORDS['jordan']['reddit_keywords'],
             days
@@ -7858,7 +7895,7 @@ def api_syria_conflicts():
         gdelt_he = fetch_gdelt_articles(gdelt_query, days, 'heb')
         gdelt_fa = fetch_gdelt_articles(gdelt_query, days, 'fas')
         
-        reddit_posts = fetch_reddit_posts('syria', ['Syria', 'Damascus', 'conflict'], days)
+        reddit_posts = fetch_social_lane('syria', ['Syria', 'Damascus', 'conflict'], days)
         
         all_articles = (syria_direct_articles + sohr_articles + newsapi_articles + 
                        gdelt_en + gdelt_ar + gdelt_he + gdelt_fa + reddit_posts)
@@ -8142,7 +8179,7 @@ def scan_iraq():
 
         # Reddit
         try:
-            reddit_posts = fetch_reddit_posts(
+            reddit_posts = fetch_social_lane(
                 'iraq',
                 ['Iraq', 'Baghdad', 'Erbil', 'ISIS', 'militia', 'PMF', 'Kurdistan'],
                 days
@@ -8568,6 +8605,16 @@ def health():
     })
 
 
+@app.route('/api/social-search-status', methods=['GET'])
+def social_search_status():
+    """Bluesky keyword search + Lemmy: what was read, per source and target."""
+    return jsonify({
+        'reddit': _reddit_health_block(),
+        'social_search': (social_search.get_status() if SOCIAL_SEARCH_AVAILABLE
+                          else {'state': 'module_unavailable'}),
+    })
+
+
 @app.route('/health/full', methods=['GET'])
 def health_full():
     """Full health report: feeds, Reddit, instance jobs. Slow on purpose."""
@@ -8576,6 +8623,9 @@ def health_full():
         'version': f'{ME_BACKEND_VERSION}-me',   # was a stale '2.3.0-IRAQ'
         'timestamp': datetime.now(timezone.utc).isoformat(),
         'reddit': REDDIT_HEALTH,
+        # Dec 19, 2026 -- the open replacement for the Reddit lane.
+        'social_search': (social_search.get_status() if SOCIAL_SEARCH_AVAILABLE
+                          else {'state': 'module_unavailable'}),
         # v3.4.0 -- one combined report: this file's 7 first-party feeds
         # plus rss_monitor's 35, all recorded under backend 'me'.
         'feeds': get_feed_health_report(),

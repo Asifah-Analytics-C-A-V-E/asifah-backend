@@ -959,7 +959,7 @@ def build_balance(items, health, now=None):
             'video': dict(legs_of(('video',)), counts=counts(video), state='live'),
             'podcasts': dict(legs_of(('podcast',)), counts=counts(pods), state='live'),
             'reddit': {'state': 'unread', 'counts': None,
-                       'note': 'Reddit API access is pending; unread, not zero.'},
+                       'note': 'Reddit closed public access (Nov 13, 2026); unread, not zero.'},
         },
         'by_country': topics[:25],
         'lopsided': [t for t in topics if t['lopsided']][:6],

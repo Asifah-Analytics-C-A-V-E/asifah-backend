@@ -1067,7 +1067,7 @@ def _health_reset():
 
 
 def _health_note(source, configured=True, http_status=None, error=None,
-                 articles=0, duration_ms=None, note=None):
+                 articles=0, duration_ms=None, note=None, closed=False):
     """Record one fetch attempt. Many attempts aggregate into one source."""
     rec = _SOURCE_HEALTH.setdefault(source, {
         'configured':    configured,
@@ -1079,6 +1079,9 @@ def _health_note(source, configured=True, http_status=None, error=None,
         'duration_ms':   0,
     })
     rec['configured'] = configured
+    if closed:
+        # Dec 19, 2026 -- the platform itself closed the source (Reddit).
+        rec['closed_by_platform'] = True
     rec['attempts'] += 1
     rec['articles'] += int(articles or 0)
     if http_status is not None:
@@ -1096,6 +1099,10 @@ def _health_status(rec):
     """One word for what happened to this source. The whole point is that
     'we could not reach it' and 'we reached it and asked the wrong question'
     stop looking the same."""
+    if rec.get('closed_by_platform'):
+        # Dec 19, 2026 -- Reddit read 'reachable_but_empty' while every call
+        # was refused with 403. A closed source is not a quiet one.
+        return 'closed_by_platform'
     if not rec.get('configured'):
         return 'not_configured'
     if rec.get('attempts', 0) == 0:
@@ -1559,10 +1566,15 @@ def _fetch_all_articles():
                          duration_ms=(time.time() - _tg_t0) * 1000)
 
     # ── Reddit ──
-    if not REDDIT_AVAILABLE:
+    # Dec 19, 2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('US Rhetoric'):
+        _health_note('reddit', closed=True,
+                     note='closed by platform since 2026-11-13')
+    elif not REDDIT_AVAILABLE:
         _health_note('reddit', configured=False,
                      note='module import failed at startup')
-    if REDDIT_AVAILABLE:
+    if REDDIT_AVAILABLE and not reddit_off():
         _rd_t0 = time.time()
         try:
             reddit_articles = fetch_reddit_signals_us(days=7, max_per_sub=25)

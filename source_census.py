@@ -214,7 +214,7 @@ def build():
             risks.append('%s depends on Google News for %d%% of its feeds: if Google throttles Render, '
                          'it goes blind.' % (b['backend'].upper(), b['google_news_share_pct']))
         if b.get('reddit_rate_limited_targets'):
-            risks.append('%s: anonymous Reddit is rate-limited on %d targets (expected until API access).'
+            risks.append('%s: anonymous Reddit is rate-limited on %d targets (Reddit closed public access Nov 13, 2026).'
                          % (b['backend'].upper(), b['reddit_rate_limited_targets']))
     payload = {
         'version': __version__, 'generated_at': now,

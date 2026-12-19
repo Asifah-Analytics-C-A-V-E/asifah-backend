@@ -571,6 +571,10 @@ YEMEN_REDDIT_KEYWORDS = [
 
 def fetch_reddit_yemen(days=3):
     """Fetch Reddit posts from Yemen/Houthi-relevant subreddits."""
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('Yemen Rhetoric'):
+        return []
     if days <= 1:
         time_filter = 'day'
     elif days <= 7:

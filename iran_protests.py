@@ -1177,6 +1177,10 @@ def validate_article_language(article, expected_lang):
 
 def fetch_reddit_posts(days=7):
     """Fetch Reddit posts about Iran from relevant subreddits"""
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('Iran Protests'):
+        return []
     subreddits = ["Iran", "NewIran", "Israel", "geopolitics"]
     keywords = ['Iran', 'protest', 'IRGC', 'Tehran', 'sanctions', 'nuclear']
     all_posts = []

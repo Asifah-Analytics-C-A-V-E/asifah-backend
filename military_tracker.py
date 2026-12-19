@@ -7005,7 +7005,7 @@ def _health_reset():
 
 
 def _health_note(source, configured=True, http_status=None, error=None,
-                 articles=0, duration_ms=None, note=None, blocked=False):
+                 articles=0, duration_ms=None, note=None, blocked=False, closed=False):
     """Record one fetch attempt. Many attempts aggregate into one source."""
     rec = _SOURCE_HEALTH.setdefault(source, {
         'configured':    configured,
@@ -7020,6 +7020,9 @@ def _health_note(source, configured=True, http_status=None, error=None,
     rec['configured'] = configured
     if blocked:
         rec['blocked'] = True
+    if closed:
+        # Dec 19, 2026 -- the platform itself closed the source (Reddit).
+        rec['closed_by_platform'] = True
     rec['attempts'] += 1
     rec['articles'] += int(articles or 0)
     if http_status is not None:
@@ -7036,6 +7039,9 @@ def _health_note(source, configured=True, http_status=None, error=None,
 def _health_status(rec):
     """One word for what happened. The point is that 'we could not reach it'
     and 'we reached it and asked the wrong question' stop looking the same."""
+    if rec.get('closed_by_platform'):
+        # Dec 19, 2026 -- not 'reachable_but_empty': nobody was asked.
+        return 'closed_by_platform'
     if not rec.get('configured'):
         return 'not_configured'
     if rec.get('attempts', 0) == 0:
@@ -8178,6 +8184,11 @@ def fetch_reddit_military(days=7):
     as app.py v3.2.0 and the Europe/Asia backends. A 429 stops the loop
     instead of knocking on the remaining subreddits.
     """
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('Military Tracker'):
+        _health_note('reddit', closed=True, note='closed by platform since 2026-11-13')
+        return []
     from html import unescape as _unescape
     _t0 = time.time()
     all_posts = []
