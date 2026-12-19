@@ -56,7 +56,7 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 import statistics
 from datetime import datetime, timezone
 
-__version__ = '1.2.0'   # Nov 11 2026 (pm): WHO CARRIED IT -- exposure, not advice (pilot: dot-com, ERM, gilt, ueno) | v1.1.1 Nov 11 2026: Paraguay guaraní (currency watch) + ueno_paraguay_2026 dossier | v1.1.0 Nov 4 2026: UK 10-year gilt read (gilt_jump) on the FTSE market + uk_gilt_2022 live check
+__version__ = '1.3.0'   # Dec 19 2026: TRADERS ON THE CHAIN -- the 1973 and 1990 war-oil chains, step by step, beside traders' odds (labelled, never scored); + gulf_war_1990 dossier | v1.2.0 Nov 11 2026 (pm): WHO CARRIED IT -- exposure, not advice (pilot: dot-com, ERM, gilt, ueno) | v1.1.1 Nov 11 2026: Paraguay guaraní (currency watch) + ueno_paraguay_2026 dossier | v1.1.0 Nov 4 2026: UK 10-year gilt read (gilt_jump) on the FTSE market + uk_gilt_2022 live check
 DOSSIER_BASIS = 'Claude research, Nov 3 2026 -- dates and figures to verify'
 
 # ════════════════════════════════════════════════════════════════════════
@@ -506,6 +506,31 @@ DOSSIERS = {
         'not': 'Outside Asifah\'s market data, which starts later; it is here as a mechanism.',
         'live_checks': [('Oil up sharply', {'oil_spike'}), ('War in a producing region', None)],
     },
+    # v1.3.0 (Dec 19 2026): the 1990 Gulf oil shock gets a dossier, so the lens can
+    # show it when the detector matches it, and the war-oil watch can always show it.
+    'gulf_war_1990': {
+        'label': 'Iraq invades Kuwait / 1990 oil shock', 'region': 'me',
+        'chain': [
+            ('Late Jul 1990', 'Iraqi troops mass on the Kuwaiti border after a dispute over oil output and debts; markets read it as posturing.'),
+            ('2 Aug 1990', 'Iraq invades Kuwait. A UN embargo on Iraqi and Kuwaiti oil follows within days, taking about 4 million barrels a day off the market.'),
+            ('Aug-Oct 1990', 'Oil more than doubles, from about $17 in July to above $40 in October. The S&P 500 falls about 20% from July to mid-October.'),
+            ('Jul 1990-Mar 1991', 'The US economy, already slowing, is in recession (the official dating starts in July 1990). The Fed cuts rates slowly rather than tightening.'),
+            ('17 Jan 1991', 'The air war begins; oil falls by about a third in a day and stocks rally once the war\'s end is in sight.'),
+        ],
+        'interval_then': ('About a week of public troop build-up before the invasion; about 10 weeks from the '
+                          'invasion to the oil peak and the stock low; about 5.5 months to the turn.'),
+        'effects': {
+            'local': 'Kuwait was occupied for seven months; its oil fields were set on fire as Iraq withdrew.',
+            'regional': 'A US-led coalition based in Saudi Arabia, and a lasting US military presence in the Gulf.',
+            'global': 'The sharpest oil shock since 1979; recessions in the US and the UK.',
+            'economy': 'An economy already slowing tipped into recession; stocks fell a fifth and recovered only once the war\'s end was in sight.',
+        },
+        'not': ('In 1990 one producer vanished from the market overnight. A match today means markets resemble '
+                'mid-1990, not that a supply cut is coming: the warning for that step lives in the kinetic and '
+                'rhetoric layers, not in prices.'),
+        'live_checks': [('Oil up sharply', {'oil_spike'}), ('Stocks falling hard', {'drawdown'}),
+                        ('Troops massing on a producer\'s border', None)],
+    },
     'black_monday_1987': {
         'label': 'Black Monday', 'region': 'us',
         'chain': [('Aug 1987', 'US shares peak after a strong run.'),
@@ -816,6 +841,100 @@ def regional_reads(data, external=None):
                      'peg defence, reserves, bond yields and leverage cannot be seen in these prices and are '
                      'reported as not visible, never as quiet.'),
             'generated_at': datetime.now(timezone.utc).isoformat(), 'version': __version__}
+
+
+# ════════════════════════════════════════════════════════════════════════
+# v1.3.0 (Dec 19 2026, Rachel): TRADERS ON THE CHAIN
+# For the two war-oil chains in the library, each step is set beside the
+# prediction-market questions that speak to it (prediction_markets.py,
+# Redis pm:latest), so the page can say which steps of the old pattern the
+# money expects. Display only: traders' odds are labelled as theirs, never
+# scored, never an Asifah forecast. A step with no market says so.
+# ════════════════════════════════════════════════════════════════════════
+_STRIKE = ['us_iran_ceasefire_holds', 'israel_iran_ceasefire', 'us_invade_iran_2027', 'houthis_taiz']
+_SUPPLY = ['hormuz_normal', 'bab_el_mandeb', 'kharg_island', 'iran_blockade_end']
+_OIL = ['crude_record', 'wti_high']
+TRADERS_ON_CHAIN = {
+    'gulf_war_1990': [
+        ('A war threat in a producing region turns into fighting', _STRIKE),
+        ('Oil supply is cut: a producer or a strait goes off the market', _SUPPLY),
+        ('Oil doubles in weeks', _OIL),
+        ('An economy already slowing tips into recession', ['us_recession']),
+        ('Stocks fall a fifth', ['sp500_low']),
+        ('Relief once the war\'s end is in sight', ['us_iran_hormuz_deal', 'us_iran_deal_kalshi'], 'relief'),
+    ],
+    'oil_shock_1973': [
+        ('War in an oil-producing region', _STRIKE),
+        ('Producers cut supply', _SUPPLY),
+        ('Oil prices multiply', _OIL),
+        ('Central banks tighten', ['fed_next']),
+        ('A slowing economy tips into recession', ['us_recession']),
+        ('Stocks fall hard', ['sp500_low']),
+    ],
+}
+TRADERS_EXPECT = 0.60
+TRADERS_DOUBT = 0.15
+
+
+def _step_verdict(rows):
+    """One line on how traders price a step, from its yes/no questions only
+    (a price ladder's middle strike or a race's leader is not a step's odds)."""
+    ps = [r['p_step'] for r in rows if r.get('p_step') is not None]
+    if not ps:
+        return ('no_market', 'No yes/no market speaks to this step; read the odds beside it as context.')
+    top = max(ps)
+    pct = '%d%%' % round(top * 100)
+    if top >= TRADERS_EXPECT:
+        return ('expected', 'Traders expect this step (up to %s on the questions below).' % pct)
+    if top <= TRADERS_DOUBT:
+        return ('doubted', 'Traders doubt this step (no question below is above %s).' % pct)
+    return ('divided', 'Traders are divided on this step (the highest is %s).' % pct)
+
+
+def traders_on_chain(ep_id, pm):
+    """[{step, verdict, verdict_line, markets: [...]}] for one episode, or []."""
+    plan = TRADERS_ON_CHAIN.get(ep_id)
+    if not plan:
+        return []
+    items = {it.get('id'): it for it in ((pm or {}).get('items') or []) if isinstance(it, dict)}
+    out = []
+    for entry in plan:
+        step, ids = entry[0], entry[1]
+        relief = len(entry) > 2 and entry[2] == 'relief'    # a calming step: its odds are P(yes)
+        rows = []
+        for i in ids:
+            it = items.get(i)
+            if not it:
+                continue
+            h = it.get('headline') or {}
+            usable = (it.get('selector') in ('single', 'ladder', 'today')
+                      and it.get('yes_means') in ('more_pressure', 'less_pressure')
+                      and not it.get('stale') and h.get('p_pressure') is not None)
+            p_step = None
+            if usable:
+                p_step = round(1 - h['p_pressure'], 4) if relief else h['p_pressure']
+            rows.append({'id': i, 'label': it.get('label'), 'read': it.get('read'),
+                         'url': it.get('url'), 'thin': bool(h.get('thin')), 'p_step': p_step})
+        kind, line = _step_verdict(rows)
+        if not rows:
+            kind, line = 'unread', 'The markets for this step were not read this cycle -- unread, not calm.'
+        out.append({'step': step, 'verdict': kind, 'verdict_line': line, 'markets': rows})
+    return out
+
+
+def war_oil_watch(pm):
+    """Both war-oil chains, always shown (matched or not), each step beside traders' odds."""
+    if not pm or not pm.get('items'):
+        return {'available': False,
+                'note': 'Traders\' odds were not read this cycle, so the chains stand alone. Unread, not calm.'}
+    eps = []
+    for ep in ('gulf_war_1990', 'oil_shock_1973'):
+        dz = DOSSIERS.get(ep) or {}
+        eps.append({'id': ep, 'label': dz.get('label', ep), 'steps': traders_on_chain(ep, pm)})
+    return {'available': True, 'odds_as_of': pm.get('generated_at'), 'episodes': eps,
+            'note': ('Which steps of the old war-oil chains traders are pricing now. The odds are traders\' bets, '
+                     'labelled as theirs: context beside the pattern read, never part of a score, and not a '
+                     'forecast by Asifah.')}
 
 
 # ════════════════════════════════════════════════════════════════════════
