@@ -32,8 +32,12 @@ import requests
 
 __version__ = '1.1.1'
 
+# Dec 19 2026 -- bandwidth: this census runs ON the ME backend, so ME's own
+# health is read over loopback (same route, no network). The public address
+# stays as the fallback if loopback is refused.
+_ME_PUBLIC_HEALTH = 'https://asifah-backend.onrender.com/health/full'
 BACKENDS = {
-    'me':     'https://asifah-backend.onrender.com/health/full',  # Dec 17 2026: /health is now the fast ping
+    'me':     'http://127.0.0.1:%s/health/full' % os.environ.get('PORT', '10000'),  # Dec 17 2026: /health is now the fast ping
     'europe': 'https://asifa-europe-backend.onrender.com/health',
     'wha':    'https://asifah-wha-backend.onrender.com/health',
     'asia':   'https://asifah-asia-backend.onrender.com/health',
@@ -84,7 +88,12 @@ def _is_google(feed_id):
 def _read_backend(name, url, out):
     t0 = time.time()
     try:
-        r = requests.get(url, headers=UA, timeout=50)   # a sleeping Render service takes ~30s to wake
+        try:
+            r = requests.get(url, headers=UA, timeout=50)   # a sleeping Render service takes ~30s to wake
+        except requests.exceptions.ConnectionError:
+            if name != 'me':
+                raise
+            r = requests.get(_ME_PUBLIC_HEALTH, headers=UA, timeout=50)
         d = r.json() if r.status_code == 200 else None
         out[name] = {'ok': d is not None, 'http': r.status_code, 'data': d,
                      'seconds': round(time.time() - t0, 1)}

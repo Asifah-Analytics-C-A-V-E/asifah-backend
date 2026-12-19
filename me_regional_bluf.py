@@ -2633,7 +2633,16 @@ def _start_timer():
     _swr_timer['v'] = True
     def loop():
         _swr_time.sleep(90)
+        # Dec 19 2026 -- the 2h timer runs on one instance (instance_lock
+        # leader). Both instances still serve the BLUF from Redis, and a
+        # visitor who finds it stale still triggers a rebuild on either one.
+        try:
+            from instance_lock import my_turn as _my_turn
+        except ImportError:
+            _my_turn = lambda job: True   # no lock module: run (fail-open)
         while True:
+            if not _my_turn('me_bluf_timer'):
+                continue
             _rebuild_in_background()
             _swr_time.sleep(BLUF_TIMER_SEC)
     _swr_threading.Thread(target=loop, daemon=True).start()

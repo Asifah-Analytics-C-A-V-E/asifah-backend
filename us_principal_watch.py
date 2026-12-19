@@ -375,7 +375,15 @@ def get_cached_principal_watch():
 
 def _loop():
     time.sleep(INITIAL_DELAY)
+    # Dec 19 2026 -- one instance runs this (instance_lock leader); the other
+    # Render instance serves the page from the same Redis cache.
+    try:
+        from instance_lock import my_turn as _my_turn
+    except ImportError:
+        _my_turn = lambda job: True   # no lock module: run (fail-open)
     while True:
+        if not _my_turn('us_principal_watch_refresh'):
+            continue
         try:
             build(force=True)
         except Exception as e:

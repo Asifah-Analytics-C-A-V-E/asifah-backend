@@ -1399,6 +1399,20 @@ def _check_cache_or_placeholder(label, cache_key, target=None, extended=False):
 # ========================================
 app = Flask(__name__)
 CORS(app)
+
+# Response compression (Dec 19 2026) -- Render counts every byte this backend
+# sends toward the hobby plan's monthly bandwidth. JSON shrinks 70-85% with
+# gzip/brotli. Browsers and Python requests both unpack it on their own, so no
+# page or other backend needs a change. Only bodies over 500 bytes are packed.
+try:
+    from flask_compress import Compress
+    app.config['COMPRESS_ALGORITHM'] = ['br', 'gzip', 'deflate']
+    app.config['COMPRESS_MIN_SIZE'] = 500
+    Compress(app)
+    print("[Main Backend] ✅ Response compression on (br/gzip)")
+except ImportError:
+    print("[Main Backend] ⚠️ flask-compress not installed -- responses sent uncompressed")
+
 try:
     from telegram_signals import fetch_telegram_signals
     TELEGRAM_AVAILABLE = True
