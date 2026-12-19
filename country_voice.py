@@ -54,17 +54,18 @@ from datetime import datetime, timezone
 
 import gpi_voice as _gv
 
-__version__ = '1.0.5'   # Dec 18 2026: Haiku runs with thinking off (between_tools is Sonnet-only, so Haiku fell back to adaptive thinking that used up max_tokens and returned no text); 2000-token room; stop_reason checked before parsing. 1.0.4 Dec 6 2026 (e): Panama enabled. 1.0.3 Dec 6 2026 (d): the eight WHA rhetoric pages enabled (Argentina, Paraguay, Mexico, Canada, Chile, Peru, Cuba, Venezuela); WHA payload shapes packed (red-lines list, summary dict, name, China-US drift band); the unasked question always reaches region, hemisphere/continent and world (prompt country-v2); total cap 24. 1.0.2 Dec 6 2026 (c): Dec 6 2026 (c): Niger, CAR and the DRC enabled. 1.0.1 Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
+__version__ = '1.0.6'   # Dec 19 2026: Yemen and Saudi Arabia enabled (four-scale So What on their rhetoric pages); string theatre_level read from theatre_escalation_level; standing page questions for both; total cap 24 -> 28. 1.0.5 Dec 18 2026: Haiku runs with thinking off (between_tools is Sonnet-only, so Haiku fell back to adaptive thinking that used up max_tokens and returned no text); 2000-token room; stop_reason checked before parsing. 1.0.4 Dec 6 2026 (e): Panama enabled. 1.0.3 Dec 6 2026 (d): the eight WHA rhetoric pages enabled (Argentina, Paraguay, Mexico, Canada, Chile, Peru, Cuba, Venezuela); WHA payload shapes packed (red-lines list, summary dict, name, China-US drift band); the unasked question always reaches region, hemisphere/continent and world (prompt country-v2); total cap 24. 1.0.2 Dec 6 2026 (c): Dec 6 2026 (c): Niger, CAR and the DRC enabled. 1.0.1 Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
 PROMPT_VERSION = 'country-v3'      # part of the fingerprint: a prompt upgrade rewrites once
 
 # Pages with the voice. Add a country the day its page gets the script line.
 ENABLED = tuple(c.strip() for c in os.environ.get(
     'COUNTRY_VOICE_LIST', 'mali,burkina_faso,ghana,cote_d_ivoire,somalia,sudan,niger,car,drc,'
-                           'argentina,paraguay,mexico,canada,chile,peru,cuba,venezuela,panama').split(',') if c.strip())
+                           'argentina,paraguay,mexico,canada,chile,peru,cuba,venezuela,panama,'
+                           'yemen,saudi_arabia').split(',') if c.strip())
 
 COUNTRY_VOICE_MODEL = os.environ.get('COUNTRY_VOICE_MODEL', 'claude-haiku-5-5')
 COUNTRY_DAILY_CAP   = int(os.environ.get('COUNTRY_VOICE_DAILY_CAP', '2'))
-COUNTRY_TOTAL_CAP   = int(os.environ.get('COUNTRY_VOICE_TOTAL_CAP', '24'))
+COUNTRY_TOTAL_CAP   = int(os.environ.get('COUNTRY_VOICE_TOTAL_CAP', '28'))   # Dec 19 2026: 24 -> 28 with Yemen + Saudi
 COUNTRY_MIN_GAP     = int(os.environ.get('COUNTRY_VOICE_MIN_GAP_SEC', '900'))
 COUNTRY_MAX_TOKENS  = 2000
 # Haiku 5.5 rejects 'between_tools' (Sonnet 5.5 only). Without a valid setting it
@@ -77,6 +78,18 @@ NEW_HOURS           = 72
 STALE_HOURS         = 36
 
 TRACKER_KEY = 'rhetoric:%s:latest'
+
+# Dec 19 2026: standing questions for pages whose tracker carries no
+# 'unasked_question' of its own. Rachel's rhetoric-tracker questions.
+PAGE_QUESTIONS = {
+    'yemen': ('What do the Houthi strikes on Saudi Arabia and the fight for Taiz mean for Yemen, '
+              'the Red Sea and Gulf, the wider region and the world, including the US-Iran war, '
+              'and do sources show the Houthis coordinating with Hezbollah or other Iran-aligned groups?'),
+    'saudi_arabia': ('What does the Houthi missile and drone campaign on Saudi Arabia mean for the kingdom, '
+                     'the Gulf, the wider region and world energy markets, and does it make a renewed '
+                     'US-Iran war more or less likely?'),
+}
+DISPLAY_NAMES = {'yemen': 'Yemen', 'saudi_arabia': 'Saudi Arabia'}
 LATEST_KEY  = 'country_voice:%s:latest'
 FACTS_KEY   = 'country_voice:%s:facts'
 MEMORY_KEY  = 'country_voice:%s:memory'
@@ -312,6 +325,8 @@ def pack(country, payload, mem, now):
             r['changed_from'] = _plain(st['was'])
 
     lvl = payload.get('theatre_level', 0) or 0
+    if not isinstance(lvl, int):          # Dec 19 2026: Yemen's theatre_level is a label string
+        lvl = payload.get('theatre_escalation_level', 0) or 0
     hist = list(mem.get('levels') or [])
     level_change = None
     if hist and hist[-1][1] != lvl:
@@ -340,9 +355,9 @@ def pack(country, payload, mem, now):
     rl = _red_lines(payload)
     vo = (payload.get('voice_of_lane') or {}).get('items') or []
     facts = {
-        'country': payload.get('country_display') or payload.get('name') or country,
+        'country': payload.get('country_display') or payload.get('name') or DISPLAY_NAMES.get(country) or country,
         'level': lvl, 'level_words': LEVEL_WORDS.get(lvl, ''), 'level_change': level_change,
-        'page_question': _txt(payload.get('unasked_question'), 300) or None,
+        'page_question': _txt(payload.get('unasked_question'), 300) or PAGE_QUESTIONS.get(country),
         'tracker_summary': _summary(payload),
         'tracker_so_what': _so_what_lines(payload),
         'reads': reads,
@@ -367,6 +382,8 @@ def pack(country, payload, mem, now):
 def _red_lines(payload):
     """Triggered red lines, whatever shape: {'triggered': [...]} (Africa) or a list with statuses (WHA)."""
     rl = payload.get('red_lines')
+    if rl is None:                        # Dec 19 2026: Yemen keeps them under interpretation
+        rl = (payload.get('interpretation') or {}).get('red_lines')
     if isinstance(rl, dict):
         return rl.get('triggered') or []
     if isinstance(rl, list):
@@ -391,8 +408,13 @@ def _so_what_lines(payload):
     if not isinstance(sw, dict):
         sw = (payload.get('interpretation') or {}).get('so_what') or {}
     if isinstance(sw, dict):
-        return [x for x in (_txt(sw.get('scenario'), 160), _txt(sw.get('assessment'), 420),
-                            _txt(sw.get('watch'), 220)) if x]
+        # Dec 19 2026: Yemen's interpreter writes situation / key_indicators / watch_list
+        ki = sw.get('key_indicators') or []
+        wl = sw.get('watch_list') or []
+        return [x for x in (_txt(sw.get('scenario'), 160), _txt(sw.get('situation'), 420),
+                            _txt(sw.get('assessment'), 420), _txt(sw.get('watch'), 220),
+                            _txt(' '.join(ki[:2]), 420) if ki else None,
+                            _txt('Watch: ' + '; '.join(wl[:3]), 300) if wl else None) if x]
     return []
 
 
