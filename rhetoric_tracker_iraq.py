@@ -148,7 +148,7 @@ ACTORS = {
         'icon': '🎯',
         'color': '#b91c1c',
         'role': 'PMF\'s Most Lethal Anti-US Faction',
-        'description': 'IRGC-Quds Force direct proxy — responsible for Tower 22 and multiple US base attacks',
+        'description': 'Iran-backed Shia militia and IRGC-Quds Force direct proxy — responsible for Tower 22 and multiple US base attacks',
         'spokespersons': [
             'kataib hezbollah', 'kata\'ib hezbollah', 'abu hussein al-hamidawi',
             'kataib hezbollah media', 'kataib spokesman',
