@@ -71,6 +71,13 @@ OPTIONAL
   osint           'none' when no Asifah tracker reads the question (cyber):
                   the page then says so instead of comparing with a level.
   osint_note      the sentence shown in that case.
+  osint_spoke     (v1.2.3) compare with ONE line of ours instead of the country's
+                  top level: 'us:iran' reads Redis spoke:us:iran. Use it when the
+                  country level can be driven by something else (Iran at L5 on
+                  proxy fire says little about a US strike landing on Iran).
+  osint_field     the number to read in that line ('pressure_level' = US
+                  pressure on Iran; default 'level').
+  osint_label     how the page names it ('US pressure on Iran').
 
 SELECTORS added in v1.1.0
   'today'    a daily ladder ("strike on Nov 22?"): shows the next open day only.
@@ -92,6 +99,7 @@ WATCHLIST = [
      'source': 'polymarket', 'ref': 'us-iran-effective-ceasefire-continues-throughptptpt-20261130',
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'kinetic',
      'pages': ['gpi', 'military', 'region:me', 'iran'], 'countries': ['iran', 'us'],
+     'osint_spoke': 'us:iran', 'osint_field': 'pressure_level', 'osint_label': 'US pressure on Iran',
      'status_quo': True,
      'note': 'A status-quo ladder: YES only means nothing happened. An early NO is the news.'},
     {'id': 'israel_iran_ceasefire', 'label': 'Does the Israel-Iran ceasefire hold?',
@@ -103,6 +111,7 @@ WATCHLIST = [
       'label': 'US ground offensive into Iran before 2027?',
      'source': 'polymarket', 'ref': 'will-the-us-invade-iran-before-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
+     'osint_spoke': 'us:iran', 'osint_field': 'pressure_level', 'osint_label': 'US pressure on Iran',
      'pages': ['military', 'region:me', 'iran'], 'countries': ['iran']},
     {'id': 'iran_regime_fall', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
       'label': 'Iranian regime falls before 2027?',
