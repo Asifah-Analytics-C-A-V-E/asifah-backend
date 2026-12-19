@@ -429,6 +429,10 @@ YEMEN_CHANNELS = [
     'almasirahnet',
     'ansarollah_ye',
     'sabayemen',
+    # v2.3.1 Dec 19 2026: Saudi Civil Defense was only in EXTENDED_CHANNELS,
+    # which neither the Yemen nor the Saudi tracker reads. Its interception and
+    # siren alerts are the target side of every Houthi launch at the kingdom.
+    'SaudiDCD',
 ]
 
 SYRIA_CHANNELS = [
