@@ -1583,7 +1583,8 @@ def _detect_crosstheater_coordination():
 #     strikes on Israel / Saudi / UAE / US) plus INBOUND strikes on the Houthis
 #     (Israel / US / Saudi-led coalition), and every actor gets escalation_level.
 
-_HOUTHI_OUTLETS = ('saba', 'almasirah', 'al-masirah', 'al masirah', 'masirah', 'ansarallah', 'ansar allah')
+_HOUTHI_OUTLETS = ('saba', 'almasirah', 'al-masirah', 'al masirah', 'masirah', 'ansarallah', 'ansar allah',
+                   'army21ye')   # Dec 19 2026: Houthi armed forces Telegram channel -- its L5 claims still need outside confirmation
 _HOUTHI_CLAIM_RX = re.compile(r"saree|houthi spokesman|houthis? say|houthis? claim|ansar allah says|"
                               r"استهدفنا|أطلقنا|بيان عسكري|المتحدث العسكري|سريع", re.I)
 _Y_TARGETS = {
