@@ -4040,6 +4040,10 @@ def fetch_all_brave_commodity():
 
 def fetch_reddit_commodity(days=7):
     """Fetch commodity discussions from Reddit subreddits."""
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('Commodity Tracker'):
+        return []
     all_posts = []
     keywords = ['oil', 'gas', 'wheat', 'potash', 'uranium', 'lithium', 'gold', 'copper']
     query = " OR ".join(keywords)

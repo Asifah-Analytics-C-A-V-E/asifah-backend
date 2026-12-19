@@ -912,6 +912,10 @@ def _fetch_reddit(subreddits, max_per_sub=10):
     Returns (articles, probe). The UA is the identifiable shape; a bare one
     gets 403'd on every sub, which v1.1.0 would have reported as silence.
     """
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off, closed_probe
+    if reddit_off('Syria Humanitarian'):
+        return [], closed_probe()
     articles = []
     probe = {
         'attempted': 0,

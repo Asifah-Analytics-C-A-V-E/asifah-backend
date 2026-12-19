@@ -2398,6 +2398,10 @@ ISRAEL_REDDIT_KEYWORDS = [
 
 
 def fetch_reddit_israel(days=3):
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('Israel Rhetoric'):
+        return []
     time_filter = 'day' if days <= 1 else 'week' if days <= 7 else 'month'
     query = ' OR '.join(ISRAEL_REDDIT_KEYWORDS[:4])
     posts = []

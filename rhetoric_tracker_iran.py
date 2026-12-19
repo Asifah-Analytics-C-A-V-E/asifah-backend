@@ -2782,6 +2782,10 @@ ACTOR_KEYWORDS = {
 
 
 def fetch_reddit_iran(days=3):
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('Iran Rhetoric'):
+        return []
     time_filter = 'day' if days <= 1 else 'week' if days <= 7 else 'month'
     query = ' OR '.join(IRAN_REDDIT_KEYWORDS[:4])
     posts = []
