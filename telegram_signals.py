@@ -263,6 +263,7 @@ CHANNEL_META = {
     'almasirahnet':       {'tier': 'aligned',    'lang': ['ar'],       'note': 'Al-Masirah mirror (candidate)'},
     'ansarollah_ye':      {'tier': 'aligned',    'lang': ['ar'],       'note': 'Ansar Allah media — Saree statements (candidate)'},
     'sabayemen':          {'tier': 'aligned',    'lang': ['ar'],       'note': 'SABA — Houthi-controlled (candidate)'},
+    'army21ye':           {'tier': 'aligned',    'lang': ['ar'],       'note': 'NEW Dec 19 2026 — Houthi armed forces channel (Saree statements), found by Rachel. Houthi-aligned: primary rhetoric source, claims only'},
     'resistance_news':    {'tier': 'aligned',    'lang': ['en'],       'note': 'Resistance News Network'},
     'BisimchiMedia':      {'tier': 'aligned',    'lang': ['fa'],       'note': 'Frontline IRGC/axis operational'},
     'qods_com':           {'tier': 'aligned',    'lang': ['fa'],       'note': 'Quds Force affiliated'},
@@ -429,6 +430,7 @@ YEMEN_CHANNELS = [
     'almasirahnet',
     'ansarollah_ye',
     'sabayemen',
+    'army21ye',             # Dec 19 2026: Houthi armed forces / Saree channel (Rachel)
     # v2.3.1 Dec 19 2026: Saudi Civil Defense was only in EXTENDED_CHANNELS,
     # which neither the Yemen nor the Saudi tracker reads. Its interception and
     # siren alerts are the target side of every Houthi launch at the kingdom.
