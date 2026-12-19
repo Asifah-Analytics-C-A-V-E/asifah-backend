@@ -78,7 +78,7 @@ except Exception as _e:  # never take the backend down over a bad edit
     print('[Markets] watchlist failed to load: %s' % _e)
     WATCHLIST = []
 
-__version__ = '1.2.0'   # Dec 19 2026: (1.2.0) 'osint_spoke' -- a US-strike question is set beside Asifah's US-Iran line, not Iran's top level (which proxies can drive). Nov 22 2026: (1.1.1) 'fades_after' -- past-deadline questions fade, then drop at retire_after; a 60-85% lean is no longer called 'split'. Nov 21 2026: (1.1.0) "vs Asifah" read on every item (aligned / contradicts / ceiling / unread), our own level history, daily 'today' selector, monthly ref_template roll, retire_after, osint='none'; Nov 5 2026: (1.0.2) divergence reads canonical country ids (us->usa, uk->united_kingdom); (1.0.1) change_source only when there is a change; threshold items with a unit lead with the middle estimate; settled dates for the page
+__version__ = '1.3.0'   # Dec 19 2026: (1.3.0) 'disagreements' -- the questions where traders and Asifah's own reads disagree most, ranked, for the GPI page; (1.2.0) 'osint_spoke' -- a US-strike question is set beside Asifah's US-Iran line, not Iran's top level (which proxies can drive). Nov 22 2026: (1.1.1) 'fades_after' -- past-deadline questions fade, then drop at retire_after; a 60-85% lean is no longer called 'split'. Nov 21 2026: (1.1.0) "vs Asifah" read on every item (aligned / contradicts / ceiling / unread), our own level history, daily 'today' selector, monthly ref_template roll, retire_after, osint='none'; Nov 5 2026: (1.0.2) divergence reads canonical country ids (us->usa, uk->united_kingdom); (1.0.1) change_source only when there is a change; threshold items with a unit lead with the middle estimate; settled dates for the page
 
 POLY_API = 'https://gamma-api.polymarket.com'
 KALSHI_API = 'https://api.elections.kalshi.com/trade-api/v2'
@@ -926,6 +926,38 @@ def _sentence(out, item):
 # ════════════════════════════════════════════════════════════════════════
 # BUILD
 # ════════════════════════════════════════════════════════════════════════
+# ════════════════════════════════════════════════════════════════════════
+# v1.3.0 (Dec 19 2026, Rachel): WHERE TRADERS AND OUR SOURCES DISAGREE
+# The vs_osint verdicts already say, per question, whether traders and
+# Asifah's own read agree. This ranks the disagreements so the GPI page can
+# lead with the biggest few. Display only: what open sources show beside what
+# bettors price -- never a flag, never a level, never our forecast.
+#   contradicts  traders and our signals point opposite ways
+#   tension      traders expect a calmer turn than our signals show
+# Thin markets and old-news (faded) questions are left out: weak evidence.
+# ════════════════════════════════════════════════════════════════════════
+DISAGREE_WEIGHT = {'contradicts': 2, 'tension': 1}
+
+
+def _disagreements(items, n=5):
+    rows = []
+    for it in items:
+        v = it.get('vs_osint') or {}
+        if v.get('verdict') not in DISAGREE_WEIGHT or v.get('weak') or it.get('stale'):
+            continue
+        h = it.get('headline') or {}
+        moved = abs(h.get('change_7d') or 0)
+        p = h.get('p_pressure')
+        lean = abs(p - 0.5) if p is not None else 0
+        score = DISAGREE_WEIGHT[v['verdict']] * 10 + moved * 10 + lean * 4
+        rows.append({'id': it.get('id'), 'label': it.get('label'), 'verdict': v['verdict'],
+                     'line': v.get('line'), 'odds_read': it.get('read'), 'url': it.get('url'),
+                     'source': it.get('source'), 'our_level': v.get('our_level'),
+                     'our_country': v.get('our_country'), 'score': round(score, 2)})
+    rows.sort(key=lambda r: -r['score'])
+    return rows[:n]
+
+
 def build(reason='scheduled'):
     if not _build_lock.acquire(blocking=False):
         return {'status': 'already_running'}
@@ -991,6 +1023,7 @@ def build(reason='scheduled'):
             'label': "Traders' odds on public prediction markets (Polymarket, Kalshi). "
                      "Context only: these never change an Asifah level.",
             'items': items,
+            'disagreements': _disagreements(items),
             'flagged': [{'id': i['id'], 'label': i.get('label'), 'flags': i['flags'],
                          'read': i.get('read')} for i in flagged],
             'health': {
@@ -1170,6 +1203,23 @@ def register_prediction_markets_routes(app, start=True):
         if note:
             out['refresh'] = note
         return jsonify(out)
+
+    @app.route('/api/markets/disagreements')
+    def _pm_disagree():
+        p = latest()
+        if not p:
+            return jsonify({'available': False, 'rows': []}), 200
+        try:
+            n = max(1, min(10, int(request.args.get('n', 3))))
+        except ValueError:
+            n = 3
+        rows = p.get('disagreements')
+        if rows is None:                         # a payload built before v1.3.0
+            rows = _disagreements(p.get('items') or [])
+        return jsonify({'available': True, 'generated_at': p.get('generated_at'),
+                        'rows': rows[:n],
+                        'note': ('What open sources show beside what bettors price. Traders\' odds never '
+                                 'change an Asifah level, and this is not a forecast.')})
 
     @app.route('/api/markets/page/<key>')
     def _pm_page(key):
