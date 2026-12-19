@@ -877,6 +877,7 @@ def _refresh_target(target):
             print(f"[Background Refresh] Ravid error for {target}: {e}")
 
         scoring_result = calculate_threat_probability(all_articles, days, target)
+        _archive_social_contributors(scoring_result, target, all_articles)
         probability = scoring_result['probability']
         momentum = scoring_result['momentum']
         breakdown = scoring_result['breakdown']
@@ -1405,6 +1406,32 @@ try:
 except ImportError:
     TELEGRAM_AVAILABLE = False
     print("[Main Backend] ⚠️ Telegram signals not available")
+
+# Post archiver (Dec 19 2026) -- copies of flagged Telegram / Bluesky / Lemmy posts
+try:
+    import post_archive
+    post_archive.register_archive_routes(app)
+    POST_ARCHIVE_AVAILABLE = True
+except Exception as e:
+    POST_ARCHIVE_AVAILABLE = False
+    print(f"[Main Backend] ⚠️ Post archiver unavailable ({e})")
+
+
+def _archive_social_contributors(scoring_result, target, all_articles):
+    """Keep a copy of social posts (Telegram / Bluesky / Lemmy) that pushed a
+    threat score up, before a channel deletes them. Never raises; the
+    archiver ignores anything that is not a social post."""
+    if not POST_ARCHIVE_AVAILABLE:
+        return
+    try:
+        post_archive.flag_items(
+            [c for c in (scoring_result or {}).get('top_contributors', [])
+             if c.get('contribution', 0) > 0],
+            theatre=target, actor='threat_scan',
+            reason='top escalatory contributor', pool=all_articles)
+    except Exception as e:
+        print(f"[PostArchive] threat hook skipped: {str(e)[:80]}")
+
 
 try:
     from bluesky_signals_me import fetch_bluesky_for_target
@@ -2909,7 +2936,8 @@ def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
             'is_social_source': _is_social_source(source_name),
             'deescalation': is_deescalation,
             'contribution': round(article_contribution, 2),
-            'title': title[:100]  # Truncate for display
+            'title': title[:100],  # Truncate for display
+            'url': article.get('url', ''),  # Dec 19 2026: lets the post archiver find social posts
         })
     
     # ========================================
@@ -6338,6 +6366,7 @@ def api_threat(target):
         
         # Calculate Israel strike probability (main algorithm)
         scoring_result = calculate_threat_probability(all_articles, days, target)
+        _archive_social_contributors(scoring_result, target, all_articles)
         probability = scoring_result['probability']
         momentum = scoring_result['momentum']
         breakdown = scoring_result['breakdown']

@@ -3269,6 +3269,14 @@ def run_rhetoric_scan(days=3):
         print(f"[Rhetoric]   {ar['name']}: {ar['statement_count']} articles, "
               f"max level: {ar['max_escalation_level']} ({ar['escalation_label']})")
 
+    # Post archive (Dec 19 2026): keep a copy of flagged Telegram / Bluesky / Lemmy posts
+    # shown as evidence on this tracker, before a channel deletes them.
+    try:
+        import post_archive
+        post_archive.flag_from_actors(actor_results, 'lebanon', pool=articles)
+    except Exception as _pa_err:
+        print(f"[PostArchive] lebanon hook skipped: {str(_pa_err)[:80]}")
+
     # Coordination detection
     coordination_alerts = _detect_coordination(coordination_timeline)
 

@@ -2277,6 +2277,14 @@ def scan_saudi_rhetoric(force=False, days=7):
             # interpreter and the page can label a claim-sourced tripwire.
             tripwires_global.append({'actor': actor_id, **tw})
 
+    # Post archive (Dec 19 2026): keep a copy of flagged Telegram / Bluesky / Lemmy posts
+    # shown as evidence on this tracker, before a channel deletes them.
+    try:
+        import post_archive
+        post_archive.flag_from_actors(actor_summaries, 'saudi_arabia', pool=[a for _lst in articles_by_actor.values() for a in _lst])
+    except Exception as _pa_err:
+        print(f"[PostArchive] saudi_arabia hook skipped: {str(_pa_err)[:80]}")
+
     # ── Compute 4-vector composite scores ──
     vector_scores = {}
     vector_levels = {}
