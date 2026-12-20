@@ -53,7 +53,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-MODULE_VERSION = '1.0.0'
+MODULE_VERSION = '1.0.1'
 USER_AGENT = 'AsifahAnalytics/social-search-' + MODULE_VERSION + ' (open-source geopolitical analysis)'
 TIMEOUT = 10
 
@@ -81,6 +81,15 @@ LEMMY_INSTANCES = [s.strip() for s in
 
 _lock = threading.Lock()
 _cache = {}                     # key -> (stored_at, results)
+# v1.0.1 -- Dec 20, 2026. What happened to each keyword on each source the
+# last time it was really asked: (state, error). Cache hits keep the state of
+# the call that filled the cache, so the per-target log line stays true.
+_kw_state = {}
+# v1.0.1: a keyword that failed on every Lemmy server is not asked again for
+# FAIL_TTL_SEC. "Red Sea" timed out on both servers every scan on Dec 19,
+# costing ~20s per cycle and returning nothing.
+FAIL_TTL_SEC = int(os.getenv('SOCIAL_SEARCH_FAIL_SEC', '1800'))
+_fail_until = {}                # (source, keyword) -> unix time
 _bsky_token = {'jwt': None, 'at': 0.0}
 _public_search_refused_until = 0.0   # skip the public try for a while after a 403
 
@@ -269,6 +278,8 @@ def search_bluesky(keyword, days=7, limit=PER_QUERY_LIMIT):
         if a['url']:
             out.append(a)
     _note('bluesky', state='ok' if out else 'empty', http_status=200, posts=len(out), mode=mode)
+    with _lock:
+        _kw_state[('bluesky', keyword.lower())] = ('ok' if out else 'empty', None)
     _store(key, out)
     return out
 
@@ -311,6 +322,10 @@ def search_lemmy(keyword, days=7, limit=PER_QUERY_LIMIT):
     hit = _cached(key)
     if hit is not None:
         return hit
+    kw_key = ('lemmy', keyword.lower())
+    if time.time() < _fail_until.get(kw_key, 0):
+        return []                     # failed on every server recently; state already recorded
+    failures = []
 
     params = {'q': keyword, 'type_': 'Posts', 'sort': 'New',
               'listing_type': 'All', 'limit': min(limit, 50)}
@@ -321,24 +336,34 @@ def search_lemmy(keyword, days=7, limit=PER_QUERY_LIMIT):
         try:
             resp = requests.get(f'https://{instance}/api/v3/search', params=params,
                                 headers=headers, timeout=TIMEOUT)
+        except requests.Timeout:
+            _note('lemmy', state='timeout', error=f'{instance}: no answer in {TIMEOUT}s',
+                  instance=instance)
+            failures.append(('timeout', f'{instance} timed out'))
+            continue
         except requests.RequestException as e:
             _note('lemmy', state='error', error=f'{instance}: {type(e).__name__}', instance=instance)
+            failures.append(('error', f'{instance} {type(e).__name__}'))
             continue
         if resp.status_code == 429:
             _note('lemmy', state='rate_limited', http_status=429, instance=instance)
+            failures.append(('rate_limited', f'{instance} HTTP 429'))
             continue
         if resp.status_code != 200:
             _note('lemmy', state='http_error', http_status=resp.status_code, instance=instance)
+            failures.append(('http_error', f'{instance} HTTP {resp.status_code}'))
             continue
         if _looks_like_bot_check(resp):
             _note('lemmy', state='blocked_by_bot_check', http_status=200,
                   error=f'{instance} answered with a web page, not data', instance=instance)
+            failures.append(('blocked_by_bot_check', f'{instance} bot check'))
             continue
         try:
             items = (resp.json() or {}).get('posts') or []
         except ValueError:
             _note('lemmy', state='error', http_status=200, error=f'{instance}: invalid JSON',
                   instance=instance)
+            failures.append(('error', f'{instance} invalid JSON'))
             continue
 
         out, seen = [], set()
@@ -355,8 +380,18 @@ def search_lemmy(keyword, days=7, limit=PER_QUERY_LIMIT):
             out.append(a)
         _note('lemmy', state='ok' if out else 'empty', http_status=200, posts=len(out),
               instance=instance)
+        with _lock:
+            _kw_state[kw_key] = ('ok' if out else 'empty', None)
         _store(key, out)
         return out
+    # Every server failed. Remember it, say so once, and rest the keyword.
+    state = failures[-1][0] if failures else 'error'
+    detail = '; '.join(f for _, f in failures) or 'no servers configured'
+    with _lock:
+        _kw_state[kw_key] = (state, detail)
+        _fail_until[kw_key] = time.time() + FAIL_TTL_SEC
+    print(f'[Social Search] Lemmy "{keyword}": {detail} -- not asking again for '
+          f'{FAIL_TTL_SEC // 60} min')
     return []
 
 
@@ -387,12 +422,25 @@ def search_commentary(target, keywords, days=7, max_keywords=None):
                 a = dict(a, social_keyword=kw, social_target=target)
                 out.append(a)
                 counts[source] += 1
+    # v1.0.1: the old line printed each source's LAST global state, so a
+    # target could read "lemmy=empty" beside 26 Lemmy posts, or "lemmy=error"
+    # without saying which keyword failed. Now: one state per keyword.
+    def _states(source):
+        parts = []
+        for kw in kws:
+            st, _err = _kw_state.get((source, kw.lower()),
+                                     (SOCIAL_SEARCH_HEALTH[source]['state'], None))
+            parts.append(st if st in ('ok', 'empty') else f'{st}({kw})')
+        return ','.join(parts)
     with _lock:
+        per_kw = {src: {kw: _kw_state.get((src, kw.lower()), (None, None))[0] for kw in kws}
+                  for src in ('bluesky', 'lemmy')}
         SOCIAL_SEARCH_HEALTH['targets'][target] = dict(
-            counts, keywords=kws, at=_now().isoformat())
+            counts, keywords=kws, keyword_states=per_kw, at=_now().isoformat())
+    bsky = SOCIAL_SEARCH_HEALTH['bluesky']['state']
     print(f'[Social Search] {target}: {counts["bluesky"]} Bluesky + {counts["lemmy"]} Lemmy '
-          f'posts for {kws} | bluesky={SOCIAL_SEARCH_HEALTH["bluesky"]["state"]} '
-          f'lemmy={SOCIAL_SEARCH_HEALTH["lemmy"]["state"]}')
+          f'posts for {kws} | bluesky={bsky if bsky == "needs_login" else _states("bluesky")} '
+          f'lemmy={_states("lemmy")}')
     if out:
         try:                     # Dec 19 2026: full text for the post archiver
             import post_archive
@@ -444,6 +492,8 @@ if __name__ == '__main__':
                  'likeCount': 3},
                 {'uri': 'at://did:plc:x/app.bsky.feed.post/old', 'author': {'handle': 'a.bsky.social'},
                  'record': {'text': 'old', 'createdAt': old}}]})
+        if 'lemmy' in url and params and params.get('q') == 'Red Sea':
+            raise requests.Timeout('slow search')
         if 'lemmy.world' in url:
             return _R(200, None, text='<html>Anubis check</html>', ctype='text/html')
         if 'lemmy.ml' in url:
@@ -482,5 +532,19 @@ if __name__ == '__main__':
     n = len(calls)
     search_commentary('x', ['a', 'b', 'c', 'd', 'e'], days=7, max_keywords=2)
     assert SOCIAL_SEARCH_HEALTH['targets']['x']['keywords'] == ['a', 'b']
+    # 4. v1.0.1: a keyword that times out on every Lemmy server is rested,
+    #    and the target line names it instead of a bare 'error'
+    _cache.clear()
+    n = len(calls)
+    search_commentary('houthis', ['Houthi', 'Red Sea'], days=7)
+    assert _kw_state[('lemmy', 'red sea')][0] == 'timeout', _kw_state
+    lemmy_calls = len([c for c in calls[n:] if 'lemmy' in c])
+    assert lemmy_calls == 4, lemmy_calls          # Houthi: 2 servers, Red Sea: 2 servers
+    _cache.clear()
+    n = len(calls)
+    search_commentary('houthis', ['Houthi', 'Red Sea'], days=7)
+    assert len([c for c in calls[n:] if 'lemmy' in c]) == 2, 'Red Sea should be rested'
+    assert SOCIAL_SEARCH_HEALTH['targets']['houthis']['keyword_states']['lemmy'] == {
+        'Houthi': 'ok', 'Red Sea': 'timeout'}
     print('social_search self-test ok:', get_status()['bluesky']['state'],
           get_status()['lemmy']['state'])
