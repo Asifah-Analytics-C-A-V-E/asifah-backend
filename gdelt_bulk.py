@@ -1,6 +1,8 @@
 """
 Asifah Analytics -- GDELT BULK (GKG 15-minute files)
-v1.0.0 -- December 21 2026  |  portable, same file in every backend
+v1.1.0 -- December 21 2026  |  portable, same file in every backend
+    v1.1.0: English word stems (protest = protesters) and a looser second pass
+            for long word lists, since we only index titles and names, not full text.
 
 WHY THIS EXISTS
 ═══════════════════════════════════════════════════════════════════════
@@ -61,7 +63,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 
 def _env_i(name, default):
@@ -124,14 +126,22 @@ def _now_utc():
 # ════════════════════════════════════════════════════════════════════
 # INDEX (collector side)
 # ════════════════════════════════════════════════════════════════════
+_SCHEMA = 2
+
+
 def _connect():
     os.makedirs(os.path.dirname(DB_PATH) or '.', exist_ok=True)
     con = sqlite3.connect(DB_PATH, timeout=30, check_same_thread=False)
     con.execute('PRAGMA journal_mode=WAL')
     con.execute('PRAGMA synchronous=NORMAL')
+    # Schema 2: porter stemming. An index built by an older version is dropped and refilled.
+    if con.execute('PRAGMA user_version').fetchone()[0] != _SCHEMA:
+        con.execute('DROP TABLE IF EXISTS art')
+        con.execute('DROP TABLE IF EXISTS files')
+        con.execute('PRAGMA user_version = %d' % _SCHEMA)
     con.execute("CREATE VIRTUAL TABLE IF NOT EXISTS art USING fts5("
                 "title, names, url UNINDEXED, domain UNINDEXED, lang UNINDEXED, ts UNINDEXED, "
-                "tokenize='unicode61 remove_diacritics 2')")
+                "tokenize='porter unicode61 remove_diacritics 2')")
     con.execute('CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY, rows INTEGER, at TEXT)')
     return con
 
@@ -436,6 +446,41 @@ def _plain(expr):
     return ' '.join(words) if words else None
 
 
+def _loose(expr):
+    """Second pass for a plain list of 3+ words (GDELT matches those anywhere in the
+    article; we only have title and names). Any word may match; rows are ranked by
+    how well they match and must contain at least half the words (2 at least)."""
+    if not expr or ' OR ' in expr or '(' in expr.strip()[1:-1]:
+        return None, 0
+    body, _, negpart = expr.partition(' NOT ')
+    words = re.findall(r'"[^"]*"', body)
+    if len(words) < 3:
+        return None, 0
+    loose = '(%s)' % ' OR '.join(words)
+    if negpart:
+        loose += ' NOT ' + negpart
+    return loose, max(2, (len(words) + 1) // 2)
+
+
+def _hits(text, words):
+    """How many of the quoted words (by English stem) appear in text."""
+    toks = set(_stem(t) for t in re.findall(r'\w+', (text or '').lower(), re.U))
+    n = 0
+    for w in words:
+        parts = [_stem(t) for t in re.findall(r'\w+', w.lower(), re.U)]
+        if parts and all(p in toks for p in parts):
+            n += 1
+    return n
+
+
+def _stem(word):
+    """Crude stem, only to count matches after FTS5's porter stemmer found the row."""
+    for suf in ('ings', 'ing', 'ers', 'ies', 'ed', 'es', 'er', 's'):
+        if len(word) > len(suf) + 2 and word.endswith(suf):
+            return word[:-len(suf)]
+    return word
+
+
 def _row_out(r):
     title, url, domain, lang, ts = r
     return {
@@ -453,7 +498,7 @@ def local_search(query, timespan='3d', maxrecords=75):
         return []
     cutoff = _span_cutoff(timespan)
     n = max(1, min(int(maxrecords or 75), MAX_RECORDS))
-    sql = 'SELECT title, url, domain, lang, ts FROM art WHERE art MATCH ? AND ts >= ?'
+    sql = 'SELECT title, url, domain, lang, ts, names FROM art WHERE art MATCH ? AND ts >= ?'
     extra = [cutoff]
     if lang:
         sql += ' AND lang = ?'
@@ -461,7 +506,6 @@ def local_search(query, timespan='3d', maxrecords=75):
     if domain:
         sql += ' AND domain LIKE ?'
         extra.append('%' + domain + '%')
-    sql += ' ORDER BY ts DESC LIMIT ?'
     with _lock:
         _state['searches'] += 1
     rows = []
@@ -470,7 +514,9 @@ def local_search(query, timespan='3d', maxrecords=75):
             continue
         try:
             with _db_lock:
-                rows = _db().execute(sql, [e] + extra + [n * 2]).fetchall()
+                rows = _db().execute(sql + ' ORDER BY ts DESC LIMIT ?',
+                                     [e] + extra + [n * 2]).fetchall()
+            expr = e
             break
         except sqlite3.OperationalError:
             continue
@@ -479,9 +525,31 @@ def local_search(query, timespan='3d', maxrecords=75):
         if r[1] in seen:
             continue
         seen.add(r[1])
-        out.append(_row_out(r))
+        out.append(_row_out(r[:5]))
         if len(out) >= n:
-            break
+            return out
+    loose, need = _loose(expr)
+    if loose:
+        words = re.findall(r'"([^"]*)"', expr.partition(' NOT ')[0])
+        try:
+            with _db_lock:
+                more = _db().execute(sql + ' ORDER BY rank LIMIT ?',
+                                     [loose] + extra + [n * 8]).fetchall()
+        except sqlite3.OperationalError:
+            more = []
+        kept = [r for r in more if r[1] not in seen
+                and _hits('%s %s' % (r[0], r[5]), words) >= need]
+        kept.sort(key=lambda r: r[4], reverse=True)
+        for r in kept:
+            if r[1] in seen:
+                continue
+            seen.add(r[1])
+            out.append(_row_out(r[:5]))
+            if len(out) >= n:
+                break
+        if kept:
+            with _lock:
+                _state['loose_answers'] = _state.get('loose_answers', 0) + 1
     return out
 
 
