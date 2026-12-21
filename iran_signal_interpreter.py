@@ -882,7 +882,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
 
     if delta_dir == 'rising' and score_change >= 8:
         situation_parts.append(
-            f'Command node score rising sharply (+{round(score_change, 1)} from recent average) '
+            'Command node rhetoric rising sharply against its recent average '
             f'-- accelerating trajectory, not steady-state.'
         )
 
@@ -1620,8 +1620,7 @@ def build_top_signals(scan_data):
             'short_text': (f'{IRAN_FLAG} IRAN L{theatre_level} — '
                            f'{_IRAN_ESC_LABELS.get(theatre_level, "")}'),
             'long_text':  (f'{IRAN_FLAG} IRAN command node at L{theatre_level} '
-                           f'{_IRAN_ESC_LABELS.get(theatre_level, "")} '
-                           f'(score {theatre_score}/100).'),
+                           f'{_IRAN_ESC_LABELS.get(theatre_level, "")}.'),
         })
 
     # ── 8. Regime fracture: domestic stress ──────────────────────────

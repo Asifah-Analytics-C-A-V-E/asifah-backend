@@ -301,7 +301,23 @@ def is_fighting_signal(s):
     return bool(KINETIC_EVENT_RX.search(short + ' ' + str(s.get('long_text') or '')))
 
 
+# Dec 21 2026: numeric scores never reach the writer. Trackers' signal text
+# used to carry "(score 72/100)" and the like; strip any that remain so the
+# prose cannot quote them. L0-L6 level words are untouched.
+_SCORE_TEXT_RX = re.compile(
+    r'\s*\([^()]*?\b\d+(?:\.\d+)?/100\b[^()]*\)'
+    r'|\s*\((?:theatre |composite |tracker |rhetoric )?score[ :=]+\d+(?:\.\d+)?\)'
+    r'|\s*[,;]?\s*\b(?:theatre |composite |tracker |rhetoric )?score[ :=]+\d+(?:\.\d+)?/100\b',
+    re.I)
+
+
+def strip_scores(t):
+    """Remove numeric score mentions ("(score 72/100)", "composite 61/100")."""
+    return _SCORE_TEXT_RX.sub('', t or '')
+
+
 def clean(t):
+    t = strip_scores(t)
     t = re.sub(r'[\U0001F1E6-\U0001F1FF]{2}', '', t or '')
     t = re.sub(r'[\U0001F300-\U0001FAFF☀-➿️]', '', t)
     return ' '.join(t.split())

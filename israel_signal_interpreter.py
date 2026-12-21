@@ -258,7 +258,7 @@ def _score_red_lines(scan_data):
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'houthi_ballistic_strategic'),
             'status':  'BREACHED' if houthi_level >= 4 else 'APPROACHING',
-            'trigger': f'Houthi L{houthi_level} with ballistic indicators (ballistic score: {ballistic_lv})',
+            'trigger': f'Houthi L{houthi_level} with ballistic indicators at L{ballistic_lv}',
         })
 
     # ── Red line: Iran direct ballistic ──
@@ -266,7 +266,7 @@ def _score_red_lines(scan_data):
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'iran_direct_ballistic'),
             'status':  'BREACHED' if iran_level >= 5 else 'APPROACHING',
-            'trigger': f'Iran L{iran_level} with ballistic score {ballistic_lv} — Operation True Promise active',
+            'trigger': f'Iran L{iran_level} with ballistic indicators at L{ballistic_lv} — Operation True Promise active',
         })
 
     # ── Red line: Hezbollah mass rocket barrage ──
@@ -284,7 +284,7 @@ def _score_red_lines(scan_data):
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'us_brake_absent_escalation'),
             'status':  'BREACHED' if inbound_score >= 85 else 'APPROACHING',
-            'trigger': f'US coordination: 0 statements, inbound score: {inbound_score}',
+            'trigger': 'US coordination: 0 statements while inbound threat is elevated',
         })
 
     # ── Red line: Cabinet operational silence ──
@@ -292,7 +292,7 @@ def _score_red_lines(scan_data):
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'cabinet_silence_pre_strike'),
             'status':  'BREACHED' if inbound_score >= 80 else 'APPROACHING',
-            'trigger': f'War cabinet: 0 statements while inbound score at {inbound_score}',
+            'trigger': 'War cabinet: 0 statements while inbound threat is elevated',
         })
 
     # Sort: BREACHED first, then by severity descending
@@ -374,12 +374,12 @@ def _match_historical(scan_data):
 
         if 'inbound_score_min' in sigs:
             check(inbound_score >= sigs['inbound_score_min'],
-                  f'Inbound score {inbound_score} ≥ {sigs["inbound_score_min"]}',
+                  'Inbound threat at or above precedent threshold',
                   weight=1)
 
         if 'delta_direction' in sigs:
             check(delta_dir == sigs['delta_direction'],
-                  f'Score {delta_dir}',
+                  f'Threat trajectory {delta_dir}',
                   weight=1)
 
         if max_score == 0:
@@ -854,11 +854,11 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     # Trend
     if delta_dir == 'rising' and score_change >= 10:
         situation_parts.append(
-            f'Threat trajectory is rising sharply (+{round(score_change, 1)} points from recent average), '
+            'Threat trajectory is rising sharply against its recent average, '
             'indicating accelerating escalation rather than steady-state conflict.'
         )
     elif delta_dir == 'rising':
-        situation_parts.append(f'Threat trajectory is rising (+{round(score_change, 1)} from recent average).')
+        situation_parts.append('Threat trajectory is rising against its recent average.')
 
     # ── Build key indicator summary ──
     indicators = []
@@ -1443,8 +1443,7 @@ def build_top_signals(scan_data):
             'short_text': (f'{ISRAEL_FLAG} ISRAEL L{theatre_level} — '
                            f'{_ISR_ESC_LABELS.get(theatre_level, "")}'),
             'long_text':  (f'{ISRAEL_FLAG} ISRAEL theatre composite — '
-                           f'{_ts_level(theatre_level)} '
-                           f'(score {theatre_score}/100). Inbound '
+                           f'{_ts_level(theatre_level)}. Inbound '
                            f'{_ts_level(inbound_lvl)}, outbound '
                            f'{_ts_level(outbound_lvl)}.'),
         })
@@ -1573,8 +1572,7 @@ def build_top_signals(scan_data):
             'short_text': (f'{ISRAEL_FLAG} ISRAEL: Cross-theater diplomacy '
                            f'({n_theaters} theaters)'),
             'long_text':  (f'{ISRAEL_FLAG} ISRAEL inbound diplomatic shim active — '
-                           f'{theater_list} in negotiation track. Aggregate '
-                           f'modifier: {dipl_modifier} pts.'),
+                           f'{theater_list} in negotiation track.'),
         })
 
     # ── v1.1.0: the Israel ladder caps every signal ─────────────────

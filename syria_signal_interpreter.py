@@ -641,7 +641,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
         )
     elif theatre <= 30:
         situation_parts.append(
-            f'Syria at {theatre}/100 -- transition phase signals. Monitor for ISIS exploitation '
+            f'Syria below active escalation threshold -- transition phase signals. Monitor for ISIS exploitation '
             f'of governance gaps and Turkish posture toward SDF.'
         )
 
@@ -676,8 +676,8 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
 
     if delta_dir == 'falling':
         situation_parts.append(
-            f'Score falling ({round(score_change)} pts from recent average) -- de-escalation trajectory. '
-            f'In Syria context, a falling score is analytically positive.'
+            'Rhetoric falling against its recent average -- de-escalation trajectory. '
+            'In Syria context, falling rhetoric is analytically positive.'
         )
 
     # ── Contested-arena synthesis (Turkey + Gulf + Israel + absent Iran) ──
@@ -1093,9 +1093,9 @@ def build_top_signals(result):
             'level':      theatre_level,
             'icon':       '🔴',
             'color':      '#dc2626',
-            'short_text': f'{SYRIA_FLAG} SYRIA: Theatre composite L{theatre_level} ({theatre_score}/100)',
-            'long_text':  (f'SYRIA composite rhetoric at L{theatre_level} '
-                           f'(score {theatre_score}/100). Multi-vector escalation; transition '
+            'short_text': f'{SYRIA_FLAG} SYRIA: Theatre composite L{theatre_level}',
+            'long_text':  (f'SYRIA composite rhetoric at L{theatre_level}. '
+                           f'Multi-vector escalation; transition '
                            f'stability at risk.'),
         })
 
@@ -1113,8 +1113,8 @@ def build_top_signals(result):
             'icon':       '🕊️',
             'color':      '#10b981',
             'short_text': f'{SYRIA_FLAG} SYRIA: Transition holding (L0 monitoring)',
-            'long_text':  (f'SYRIA post-Assad transition stability holding (score '
-                           f'{theatre_score}/100). HTS governance consolidation continuing; '
+            'long_text':  (f'SYRIA post-Assad transition stability holding. '
+                           f'HTS governance consolidation continuing; '
                            f'no major fragmentation, kinetic, or proxy escalation detected.'),
         })
 

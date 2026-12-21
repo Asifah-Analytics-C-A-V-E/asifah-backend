@@ -622,7 +622,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
 
     if delta_dir == 'rising' and score_change >= 10:
         situation_parts.append(
-            f'Score rising sharply (+{round(score_change)} from recent average) -- accelerating trajectory.'
+            'Rhetoric rising sharply against its recent average -- accelerating trajectory.'
         )
 
     # ── Key indicators ──
@@ -1040,9 +1040,9 @@ def build_top_signals(result):
             'level':      theatre_level,
             'icon':       '🔴',
             'color':      '#dc2626',
-            'short_text': f'{YEMEN_FLAG} YEMEN: Theatre composite L{theatre_level} ({theatre_score}/100)',
-            'long_text':  (f'YEMEN composite rhetoric at L{theatre_level} '
-                           f'(score {theatre_score}/100). Multi-vector pressure across '
+            'short_text': f'{YEMEN_FLAG} YEMEN: Theatre composite L{theatre_level}',
+            'long_text':  (f'YEMEN composite rhetoric at L{theatre_level}. '
+                           f'Multi-vector pressure across '
                            f'maritime, direct strike, and political channels.'),
         })
 

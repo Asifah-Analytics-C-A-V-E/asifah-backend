@@ -952,12 +952,12 @@ def build_so_what(dims, comp, cal, market_notes, structural):
         head = 'Egypt not sensed this cycle -- too few articles to read conditions.'
     elif active:
         names = ', '.join(d['label'].lower() for d in active[:2])
-        head = f"Egypt reads {comp['label'].upper()} ({comp['score']}/100): {names} under strain."
+        head = f"Egypt: {names} under strain."
     elif watch:
-        head = (f"Egypt reads {comp['label'].upper()} ({comp['score']}/100): "
-                f"{', '.join(d['label'].lower() for d in watch[:3])} on watch; nothing acute.")
+        head = (f"Egypt: {', '.join(d['label'].lower() for d in watch[:3])} "
+                f"on watch; nothing acute.")
     else:
-        head = f"Egypt reads {comp['label'].upper()} ({comp['score']}/100): no sensed dimension above watch."
+        head = "Egypt: no sensed dimension above watch."
     for d in (active or watch)[:2]:
         if _DIM_SO_WHAT.get(d['id']):
             lines.append(_DIM_SO_WHAT[d['id']])

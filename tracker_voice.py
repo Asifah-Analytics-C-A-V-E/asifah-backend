@@ -173,8 +173,17 @@ def _l(x):
     return x if isinstance(x, list) else []
 
 
+# Dec 21 2026: strip numeric score mentions ("(score 72/100)") from any
+# tracker text before it reaches the writer. Same pattern as gpi_voice.
+_SCORE_TEXT_RX = re.compile(
+    r'\s*\([^()]*?\b\d+(?:\.\d+)?/100\b[^()]*\)'
+    r'|\s*\((?:theatre |composite |tracker |rhetoric )?score[ :=]+\d+(?:\.\d+)?\)'
+    r'|\s*[,;]?\s*\b(?:theatre |composite |tracker |rhetoric )?score[ :=]+\d+(?:\.\d+)?/100\b',
+    re.I)
+
+
 def _txt(t, n=None):
-    t = ' '.join(str(t or '').split())
+    t = ' '.join(_SCORE_TEXT_RX.sub('', str(t or '')).split())
     return (t[:n].rstrip() + '...') if (n and len(t) > n) else t
 
 

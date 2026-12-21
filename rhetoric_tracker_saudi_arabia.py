@@ -1870,7 +1870,7 @@ def _builtin_fallback_signals(composite_score, composite_level, vector_scores,
 
     vecs_hot = [k.replace('_',' ') for k,v in (vector_levels or {}).items()
                 if v in ('elevated','high','surge')]
-    parts = [f"Saudi Arabia composite {composite_score:.1f} ({composite_level.upper()})."]
+    parts = [f"Saudi Arabia composite reads {composite_level.upper()}."]
     parts.append(f"Active vectors: {', '.join(vecs_hot[:3])}." if vecs_hot
                  else "All vectors at baseline this scan.")
     parts.append("Mecca Pact anchor under Houthi fire; Accords holdout anchored by the "
@@ -2181,7 +2181,7 @@ def _build_saudi_signal_text(theatre_level, theatre_score, vector_levels, actor_
     if len(short) > 120:
         short = short[:117] + '...'
 
-    long_parts = [f"🇸🇦 SAUDI ARABIA at L{theatre_level} {label} (theatre score {theatre_score}/100)."]
+    long_parts = [f"🇸🇦 SAUDI ARABIA at L{theatre_level} {label}."]
     if vectors_active:
         long_parts.append(f"Active vectors: {vectors_brief}.")
     if actors_active:

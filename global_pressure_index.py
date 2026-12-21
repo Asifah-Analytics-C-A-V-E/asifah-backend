@@ -3032,7 +3032,7 @@ def _narrative_iran_strike_window(blufs):
         )
         detail = (
             f'The Iran Strike Window Detector reports CRITICAL convergence: '
-            f'{n_signals} signals active, composite score {composite}. '
+            f'{n_signals} signals active. '
             f'Active signals include {signal_str}. '
         )
         if mult_str:
@@ -3050,7 +3050,7 @@ def _narrative_iran_strike_window(blufs):
         )
         detail = (
             f'The Iran Strike Window Detector reports HIGH convergence: '
-            f'{n_signals} signals, composite {composite}. '
+            f'{n_signals} signals active. '
             f'Pattern includes {signal_str}. '
         )
         if mult_str:

@@ -332,10 +332,8 @@ def compute_capability_rhetoric_gap(actor_results, capability, rhetoric_actor='u
         confidence = 'low'
 
     assessment = (
-        f"{label}. Rhetoric ({rhetoric_actor.replace('us_', '').replace('_', ' ')}) at "
-        f"{rhetoric_score:.0f}/100 [{rhetoric_tier}], {rhet_band}. Measured capability: "
-        f"projection {projection:.1f} against loss {loss:.1f} (net {net:+.1f}, "
-        f"{share:.0%} projection share), reading {cap_band}. {narrative}")
+        f"{label}. Rhetoric ({rhetoric_actor.replace('us_', '').replace('_', ' ')}) "
+        f"reads {rhet_band} ({rhetoric_tier}). Measured capability reads {cap_band}. {narrative}")
 
     if confidence != 'high':
         assessment += (
@@ -517,7 +515,7 @@ def compute_top_signals(actor_results, articles, cross_theater_fps, capability=N
         signals.append({
             'short_text': f"High executive + judicial activity -- institutional friction signal",
             'long_text': (
-                f"Both executive ({exec_score}) and judicial ({judicial_score}) actors are running hot, "
+                f"Both executive and judicial actors are running hot, "
                 f"suggesting active court intervention on executive actions. This is institutional friction "
                 f"working as designed -- a stability signal even if it FEELS volatile from inside DC."
             ),
@@ -619,9 +617,7 @@ def compute_top_signals(actor_results, articles, cross_theater_fps, capability=N
         if _dod_gap.get('available'):
             _cap = _dod_gap['capability']
             _tail = (f"Measured military capability is reading "
-                     f"{_dod_gap['capability_band']} "
-                     f"(projection {_cap['projection_score']} against loss "
-                     f"{_cap['loss_score']}, net {_cap['net_score']:+}). "
+                     f"{_dod_gap['capability_band']}. "
                      f"{_dod_gap['label']}.")
         else:
             _tail = (f"Military capability read unavailable this period "
@@ -669,8 +665,7 @@ def compute_top_signals(actor_results, articles, cross_theater_fps, capability=N
             }.get(_cell, gap['label'])
             signals.append({
                 'short_text': f"{_icon} {_plain}",
-                'long_text': (gap['assessment'] + f" (Rhetoric reads {_r['score']:.0f}/100; the military "
-                              f"tracker's projection-minus-losses balance is {_c['net_score']:+}.)"),
+                'long_text': gap['assessment'],
                 'severity': _sev,
                 'category': 'foreign',
                 'actor_key': 'us_executive',
@@ -822,8 +817,7 @@ def compute_so_what_factor(actor_results, composite, outbound_targets,
     if top_actor_key and top_actor_score > 30:
         actor_name = ACTOR_PLAIN.get(top_actor_key,
                                      top_actor_key.replace('us_', '').replace('_', ' '))
-        bullets.append(f"Loudest voice this period: {actor_name} "
-                       f"({round(top_actor_score)} out of 100).")
+        bullets.append(f"Loudest voice this period: {actor_name}.")
 
     # Bullet 3: outbound targets
     if outbound_targets:
@@ -836,7 +830,7 @@ def compute_so_what_factor(actor_results, composite, outbound_targets,
     jud_score = actor_results.get('us_judicial', {}).get('actor_score', 0)
     if jud_score >= 45:
         bullets.append(
-            f"Judicial activity elevated ({jud_score}/100) -- institutional pushback "
+            f"Judicial activity elevated -- institutional pushback "
             f"working as designed; this is healthy friction even if it feels disruptive."
         )
 
