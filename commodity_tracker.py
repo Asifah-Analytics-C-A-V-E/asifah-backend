@@ -2889,6 +2889,15 @@ _set('honduras', 'palm_oil', {'role': 'producer', 'weight': 0.6, 'data_as_of': _
 _set('honduras', 'oil', {'role': 'consumer', 'weight': 0.9, 'data_as_of': _V,
      'note': "Imports all of its fuel, and a large share of its electricity runs on imported bunker fuel and diesel; fuel subsidies and power-sector debt make crude spikes a fiscal and political problem."})
 
+# ── C2. HONDURAS: gold (Dec 21 2026, with the Honduras rhetoric tracker) ──
+_set('honduras', 'gold', {'role': 'producer', 'weight': 0.5, 'data_as_of': '2026-12',
+     'note': "Gold exports were about $246M in 2025 (INE, preliminary), up from $193M in 2024; the rise is price, not "
+             "volume (BCH: +34% y/y in Jul 2025 with world prices +40%). Buyers are mostly the US, then Switzerland. "
+             "Output comes from Aura Minerals' San Andres open-pit mine plus about 3,000 artisanal miners (planetGOLD), "
+             "with illegal gold overlapping drug-trafficking areas in Olancho and Colon. The 2022 open-pit ban was walked "
+             "back in Oct 2024 (existing contracts stay valid). No Chinese or Russian stake in a Honduran mine was found "
+             "in open sources as of Dec 2026. Watch: open-pit permit decisions, San Andres output, raids on illegal gold."})
+
 # ── D. BOLIVIA: fuel (Dec 6 2026, with the WHA landing card) ──
 _set('bolivia', 'oil', {'role': 'consumer', 'weight': 1.0, 'data_as_of': '2026-12',
      'note': "Imports most of its diesel and gasoline as its own oil and gas output declines -- including Russian diesel by "
