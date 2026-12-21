@@ -564,8 +564,8 @@ def _build_habituation_read(cfg, state, scored, offramp, peace, esc):
 
     if state == 'numb':
         lev = offramp.get('leverage_integrity')
-        lev_txt = (f" The rhetoric layer reads leverage integrity at {lev}/100."
-                   if lev is not None else "")
+        # Dec 21 2026: no numeric rhetoric scores in visitor text.
+        lev_txt = ""
         return (f"Market read ({d}): {prov.capitalize()} registered in the rhetoric "
                 f"layer this cycle, and not one of the four instruments moved beyond "
                 f"threshold. The tape did not flinch. This is consistent with informed "

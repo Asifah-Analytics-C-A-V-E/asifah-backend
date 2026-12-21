@@ -637,7 +637,7 @@ def build_top_signals(result):
             'icon':       '🔴',
             'color':      '#dc2626',
             'short_text': f'{OMAN_FLAG} OMAN: Threat vector L{threat_level}',
-            'long_text':  f'OMAN composite threat vector at L{threat_level} (score {score}/100). '
+            'long_text':  f'OMAN composite threat vector at L{threat_level}. '
                           f'Multi-source destabilization signals warrant analyst attention.',
         })
 

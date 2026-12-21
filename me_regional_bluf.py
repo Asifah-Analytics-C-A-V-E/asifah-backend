@@ -517,7 +517,7 @@ def _extract_diplomatic_signals(theatre, raw_data, threat_int):
                 'pressure_type':  'diplomatic',
                 'short_text':     f'{flag} {theatre.upper()}: Diplomatic track {short_status} ({scenario[:40]})',
                 'long_text':      f'{flag} {theatre.upper()} diplomatic track: {active_count} active + '
-                                  f'{signaled_count} signaled off-ramp triggers (score {score}/100). '
+                                  f'{signaled_count} signaled off-ramp triggers. '
                                   f'Scenario: {scenario}.',
                 # Pass through structured data for GPI / frontend rendering
                 'diplomatic_active_count':   active_count,
@@ -589,7 +589,7 @@ def _synthesize_top_signals_legacy(theatre, raw_data, threat_int, influence_int,
             'short_text': raw_data.get('signal_text_short') or
                           f'{flag} {theatre.upper()} — {_ts_level(effective_level)}',
             'long_text':  raw_data.get('signal_text_long') or
-                          f'{flag} {theatre.upper()} at {_ts_level(effective_level)} — {tracker_label} (score {score}/100)',
+                          f'{flag} {theatre.upper()} at {_ts_level(effective_level)} — {tracker_label}',
         })
 
     # Influence-side high (Oman pattern)
@@ -2974,7 +2974,7 @@ if __name__ == '__main__':
         'signals': [
             {
                 'icon': '🔴', 'color': '#dc2626',
-                'text': '🇮🇱 ISRAEL at L5 Active Conflict (score 97/100)',
+                'text': '🇮🇱 ISRAEL at L5 Active Conflict',
             },
             {
                 'icon': '🔗', 'color': '#7c3aed',

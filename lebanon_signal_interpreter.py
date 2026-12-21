@@ -1260,7 +1260,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches,
     if diplomatic_score >= 30:
         dipl_scenario = diplomatic_track.get('scenario', '')
         situation_parts.append(
-            f'Diplomatic track score {diplomatic_score}/100: {dipl_scenario}. '
+            f'Diplomatic track active: {dipl_scenario}. '
             f'{diplomatic_track.get("active_count", 0)} green line(s) confirmed active.'
         )
 
@@ -1278,7 +1278,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches,
 
     if delta_dir == 'rising' and score_change >= 8:
         situation_parts.append(
-            f'Score rising sharply (+{round(score_change)} from recent average) -- trajectory accelerating.'
+            'Rhetoric rising sharply against its recent average -- trajectory accelerating.'
         )
 
     # ── Key indicators ──
@@ -1345,8 +1345,8 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches,
     # v1.2.0: Add framework/implementation read to assessment when diplomatic track active
     if diplomatic_score >= 30:
         assessment_parts.append(
-            f'However: the Trilateral Framework (signed June 26 2026; diplomatic score '
-            f'{diplomatic_score}/100) is a genuine off-ramp with no historical analog in prior '
+            f'However: the Trilateral Framework (signed June 26 2026) '
+            f'is a genuine off-ramp with no historical analog in prior '
             f'Lebanon escalation cycles -- a SIGNED, US-guaranteed sovereignty roadmap. The '
             f'decisive variable is no longer whether a deal exists but whether the acceptance '
             f'gate opens: Hezbollah and Iran moving from rejection to acceptance is the '
@@ -2648,8 +2648,7 @@ def build_top_signals(scan_data):
             'short_text': (f'{LEBANON_FLAG} LEBANON L{theatre_level} — '
                            f'{_LEB_ESC_LABELS.get(theatre_level, "")}'),
             'long_text':  (f'{LEBANON_FLAG} LEBANON at L{theatre_level} '
-                           f'{_LEB_ESC_LABELS.get(theatre_level, "")} '
-                           f'(score {theatre_score}/100).'),
+                           f'{_LEB_ESC_LABELS.get(theatre_level, "")}.'),
         })
 
     # ── 6. Regime fracture: LAF enforcement gap ──────────────────────
@@ -2703,10 +2702,9 @@ def build_top_signals(scan_data):
             'icon':       '🕊️',
             'color':      '#10b981',
             'short_text': (f'{LEBANON_FLAG} LEBANON: Diplomatic track L'
-                           f'{ceasefire_lvl} ({dipl_score}/100)'),
+                           f'{ceasefire_lvl}'),
             'long_text':  (f'{LEBANON_FLAG} LEBANON diplomatic momentum '
-                           f'L{ceasefire_lvl} -- {dipl_scen or "negotiation channel active"}. '
-                           f'Modifier: {scan_data.get("diplomatic_modifier", 0)} pts.'),
+                           f'L{ceasefire_lvl} -- {dipl_scen or "negotiation channel active"}.'),
         })
 
     # ── Sort and return ──────────────────────────────────────────────

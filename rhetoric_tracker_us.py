@@ -2517,11 +2517,9 @@ def _build_us_signal_text(theatre_level, tier_band, composite, branch_div, fract
         short = short[:117] + '...'
 
     # Long text: full picture
-    long_parts = [f"🇺🇸 US at L{theatre_level} {label} (composite score {composite}/100, band {tier_band})."]
-    if branch_div is not None:
-        long_parts.append(f"Branch divergence: {branch_div}.")
-    if fracture is not None:
-        long_parts.append(f"Domestic fracture: {fracture}.")
+    # Dec 21 2026: no numeric scores in visitor text (composite, band,
+    # branch-divergence and fracture scores stay in the JSON fields only).
+    long_parts = [f"🇺🇸 US at L{theatre_level} {label}."]
     if targets_brief:
         long_parts.append(f"Outbound targeting: {targets_brief}.")
     if suppressed:

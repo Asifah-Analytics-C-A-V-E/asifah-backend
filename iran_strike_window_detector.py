@@ -1484,24 +1484,24 @@ def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=No
 
     if severity == 'critical':
         rationale = (
-            f"CRITICAL CONVERGENCE — {len(active_signals)} active signals, "
-            f"composite {composite_score} (base {round(base_score,2)} x "
-            f"multiplier {round(multiplier_total,2)}). Multiple operational-window "
+            f"CRITICAL CONVERGENCE — {len(active_signals)} active signals"
+            f"{' with calendar amplifiers active' if active_multipliers else ''}. "
+            f"Multiple operational-window "
             f"indicators aligned simultaneously."
         )
     elif severity == 'high':
         rationale = (
-            f"HIGH CONVERGENCE — {len(active_signals)} active signals, "
-            f"composite {composite_score}. Clear convergence pattern forming."
+            f"HIGH CONVERGENCE — {len(active_signals)} active signals. "
+            f"Clear convergence pattern forming."
         )
     elif severity == 'elevated':
         rationale = (
-            f"ELEVATED — {len(active_signals)} active signals, "
-            f"composite {composite_score}. Early convergence pattern detected."
+            f"ELEVATED — {len(active_signals)} active signals. "
+            f"Early convergence pattern detected."
         )
     else:
         rationale = (
-            f"Normal — {len(active_signals)} active signal(s), composite {composite_score}. "
+            f"Normal — {len(active_signals)} active signal(s). "
             f"No convergence pattern detected."
         )
 

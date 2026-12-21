@@ -217,7 +217,7 @@ _SKIP_READS = ('l5_gate', 'red_lines', 'voices', 'voice_of_lane', 'recency', 'so
 
 
 def _txt(t, n=260):
-    t = ' '.join(str(t or '').split())
+    t = ' '.join(_gv.strip_scores(str(t or '')).split())
     return t if len(t) <= n else t[:n - 1].rsplit(' ', 1)[0] + '…'
 
 

@@ -4731,7 +4731,7 @@ def calculate_iran_incoming_threats(articles, days_analyzed=7):
             if boost > 0:
                 threat_scores['israel_strike']['score'] += boost
                 threat_scores['israel_strike']['indicators'].append({
-                    'phrase':      f'Israel rhetoric tracker: L{israel_level} (outbound {outbound_score})',
+                    'phrase':      f'Israel rhetoric tracker: L{israel_level}',
                     'weight':      boost,
                     'article':     'Cross-theater signal',
                     'article_url': ''

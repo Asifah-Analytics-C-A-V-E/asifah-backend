@@ -646,7 +646,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
         )
     elif theatre <= 20:
         situation_parts.append(
-            f"Iraq below active escalation threshold at {theatre}/100. "
+            "Iraq below active escalation threshold. "
             f"Core question remains: will Iran-backed Shia factions activate against US forces? "
             f"Current signals suggest restraint -- consistent with the April 7 Iran ceasefire context."
         )
@@ -682,11 +682,11 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     # Delta
     if delta_dir == 'rising' and score_change >= 10:
         situation_parts.append(
-            f"Score rising sharply (+{round(score_change)} from recent average) -- trajectory accelerating."
+            "Rhetoric rising sharply against its recent average -- trajectory accelerating."
         )
     elif delta_dir == 'falling':
         situation_parts.append(
-            f"Score falling ({round(score_change)} from recent average) -- "
+            "Rhetoric falling against its recent average -- "
             f"consistent with ceasefire effect on PMF posture."
         )
 
@@ -984,9 +984,9 @@ def build_top_signals(result):
             'level':      theatre_level,
             'icon':       '🔴',
             'color':      '#dc2626',
-            'short_text': f'{IRAQ_FLAG} IRAQ: Theatre composite L{theatre_level} ({theatre_score}/100)',
-            'long_text':  (f'IRAQ composite rhetoric vector at L{theatre_level} '
-                           f'(score {theatre_score}/100). Multi-actor escalation across PMF, '
+            'short_text': f'{IRAQ_FLAG} IRAQ: Theatre composite L{theatre_level}',
+            'long_text':  (f'IRAQ composite rhetoric vector at L{theatre_level}. '
+                           f'Multi-actor escalation across PMF, '
                            f'Iran-Iraq, US base posture vectors.'),
         })
 

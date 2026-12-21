@@ -708,7 +708,7 @@ def build_lenses():
         sc = _int(ym.get('theatre_score'))
         lenses['suez_red_sea'].append({'name': 'Yemen / Houthi tracker', 'read': how, 'age_h': _scan_age_hours(ym),
                                        'level': 1 if sc >= 40 else 0,
-                                       'text': f"Yemen tracker theatre score {sc}/100 (Houthi posture; Red Sea threat context)."})
+                                       'text': f"Yemen tracker at L{_int(ym.get('theatre_escalation_level'))} (Houthi posture; Red Sea threat context)."})
     else:
         lenses['suez_red_sea'].append({'name': 'Yemen / Houthi tracker', 'read': None, 'level': 0,
                                        'text': 'Yemen tracker not read this cycle -- unread, not quiet.'})
@@ -723,7 +723,6 @@ def build_lenses():
             'name': 'Egypt stability (conditions)', 'read': how, 'age_h': _scan_age_hours(st),
             'level': 1 if _d('macro_fx') in ('strained', 'acute') or _d('food_bread') in ('strained', 'acute') else 0,
             'text': (f"Conditions: macro {_d('macro_fx')}, food {_d('food_bread')}, energy {_d('energy_grid')}; "
-                     f"stability {st.get('stability_score')}/100 ({st.get('stability_label')}); "
                      f"IMF programme expires in {st.get('days_to_imf_expiry')} days."),
             'days_to_imf_expiry': st.get('days_to_imf_expiry')})
         lenses['suez_red_sea'].append({'name': 'Egypt stability (conditions)', 'read': how, 'level': 0,

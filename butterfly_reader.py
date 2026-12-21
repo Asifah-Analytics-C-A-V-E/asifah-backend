@@ -341,8 +341,7 @@ def _india_predicate_iran_hormuz(upstream, acc):
     if hormuz_pressure:
         acc['upstream_stressors'].append('iran_hormuz_oil')
         acc['context_notes'].append(
-            f"Iran-Hormuz pressure active (theatre_score={iran_score}, "
-            f"IRGC L{iran_irgc}) — Modi-class jawboning + RBI FX defense "
+            f"Iran-Hormuz pressure active (IRGC L{iran_irgc}) — Modi-class jawboning + RBI FX defense "
             f"more likely; PMO + economic_statecraft amplified."
         )
         acc['amplifier_actor_deltas']['pmo'] = (
@@ -536,8 +535,7 @@ def _us_predicate_iran_hormuz(upstream, acc):
     if hormuz_pressure:
         acc['upstream_stressors'].append('iran_hormuz_oil_shock')
         acc['context_notes'].append(
-            f"Iran-Hormuz pressure active (theatre_score={iran_score}, "
-            f"IRGC L{iran_irgc}) — US oil price exposure + political pain at "
+            f"Iran-Hormuz pressure active (IRGC L{iran_irgc}) — US oil price exposure + political pain at "
             "the pump; us_executive + us_defense amplified."
         )
         acc['amplifier_actor_deltas']['us_executive'] = (
@@ -651,7 +649,7 @@ def _us_predicate_mexico_border(upstream, acc):
     if mexico_score >= 50 or mexico.get('cartel_escalation_active'):
         acc['upstream_stressors'].append('mexico_border_pressure')
         acc['context_notes'].append(
-            f"Mexico/cartel pressure rising (score={mexico_score}) — DHS/ICE "
+            f"Mexico/cartel pressure rising — DHS/ICE "
             "posture changes + executive border framing; us_dhs_ice + "
             "us_executive amplified."
         )
@@ -776,8 +774,7 @@ def _cuba_predicate_us_executive_pressure(upstream, acc):
             0
         )
         acc['context_notes'].append(
-            f"Trump rhetoric targeting Cuba (mentions={mention_count}, "
-            f"us_executive_score={us_exec_score:.1f}) — DHS/Treasury sanctions "
+            f"Trump rhetoric targeting Cuba ({mention_count} mentions) — DHS/Treasury sanctions "
             "cycle likely; us_government amplified."
         )
         acc['amplifier_actor_deltas']['us_government'] = (
@@ -794,7 +791,7 @@ def _cuba_predicate_us_dhs_migration(upstream, acc):
     if dhs_score >= 40 or us.get('us_dhs_enforcement_active'):
         acc['upstream_stressors'].append('us_migration_crackdown')
         acc['context_notes'].append(
-            f"US DHS enforcement elevated (score={dhs_score:.1f}) — Cuban "
+            f"US DHS enforcement elevated — Cuban "
             "migration policy stress; outbound migration pressure on Havana "
             "rises; us_government + us_sanctions_regulatory amplified."
         )
@@ -852,8 +849,7 @@ def _cuba_predicate_iran_hormuz_oil(upstream, acc):
     if hormuz_pressure:
         acc['upstream_stressors'].append('oil_shock_cuba_subsidy_stress')
         acc['context_notes'].append(
-            f"Iran-Hormuz oil shock (theatre_score={iran_score}, "
-            f"IRGC L{iran_irgc}) — global oil price spike threatens "
+            f"Iran-Hormuz oil shock (IRGC L{iran_irgc}) — global oil price spike threatens "
             "Venezuelan oil-for-services trade Cuba depends on; "
             "iran_cuba_axis amplified."
         )
@@ -916,7 +912,7 @@ def _cuba_predicate_commodity_pressure(upstream, acc):
     if oil and oil_alert in ('elevated', 'high', 'surge'):
         acc['upstream_stressors'].append('commodity_oil_pressure_cuba_blackout_risk')
         acc['context_notes'].append(
-            f"Cuba oil pressure {oil_alert} (composite={pressure_score:.0f}) — "
+            f"Cuba oil pressure {oil_alert} — "
             "imported HFO/Mazut powers ~70% of Cuban grid; supply shock cascades "
             "directly to rolling blackouts (Jul 2021, Oct 2022, Mar 2024 precedent); "
             "cuban_government + russia_cuba_axis + iran_cuba_axis amplified."
@@ -1069,8 +1065,7 @@ def _vietnam_predicate_iran_hormuz(upstream, acc):
     if hormuz_pressure:
         acc['upstream_stressors'].append('iran_hormuz_oil')
         acc['context_notes'].append(
-            f"Iran-Hormuz pressure active (theatre_score={iran_score}, "
-            f"IRGC L{iran_irgc}) -- Vietnam net crude-import + refining reliance "
+            f"Iran-Hormuz pressure active (IRGC L{iran_irgc}) -- Vietnam net crude-import + refining reliance "
             f"(Dung Quat, Nghi Son) raises input-cost and SCS oil/gas friction; "
             f"cpv_state + maritime_posture decision-making amplified."
         )
