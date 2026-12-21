@@ -36,7 +36,7 @@ import requests
 import threading
 from datetime import datetime, timezone
 
-VERSION = '1.1.0'
+VERSION = '1.1.1'   # Dec 21 2026: Bolivia (BOL) and Honduras (HND) added for their WHA stability pages
 CACHE_TTL_HOURS = 24
 BACKGROUND_REFRESH_HOURS = 24
 REQUEST_TIMEOUT = (5, 20)
@@ -56,6 +56,8 @@ COUNTRY_ISO = {
     'uganda': 'UGA',
     # ME (reusable — already have pages)
     'syria': 'SYR', 'lebanon': 'LBN', 'yemen': 'YEM', 'iraq': 'IRQ',
+    # WHA (Dec 21 2026): read by bolivia-stability.html and honduras-stability.html
+    'bolivia': 'BOL', 'honduras': 'HND',
 }
 
 # Display-name fallback for common origins/destinations (used only if the API
@@ -73,6 +75,10 @@ ISO_NAME = {
     'JOR': 'Jordan', 'IRN': 'Iran', 'PAK': 'Pakistan', 'RWA': 'Rwanda',
     'BDI': 'Burundi', 'AGO': 'Angola', 'ZMB': 'Zambia', 'TZA': 'Tanzania',
     'MWI': 'Malawi', 'MOZ': 'Mozambique', 'ZAF': 'South Africa',
+    'BOL': 'Bolivia', 'HND': 'Honduras', 'VEN': 'Venezuela', 'USA': 'United States',
+    'MEX': 'Mexico', 'ESP': 'Spain', 'ARG': 'Argentina', 'CHL': 'Chile',
+    'BRA': 'Brazil', 'PER': 'Peru', 'GTM': 'Guatemala', 'SLV': 'El Salvador',
+    'NIC': 'Nicaragua', 'CRI': 'Costa Rica', 'CAN': 'Canada',
 }
 
 
