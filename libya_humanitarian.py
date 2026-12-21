@@ -15,7 +15,7 @@ Provides /api/libya/humanitarian endpoint for the Libya stability page.
 
 Env vars required (already set on ME backend):
   - DTM_API_KEY: IOM DTM API v3 subscription key
-  - RELIEFWEB_APPNAME: ReliefWeb registered app name (e.g. asifah-analytics)
+  - RELIEFWEB_APPNAME: ReliefWeb-approved app name (API v2). Unset = ReliefWeb skipped quietly.
   - UPSTASH_REDIS_URL / UPSTASH_REDIS_TOKEN: Redis cache
 
 Pattern: Redis-first caching with 6-hour TTL + background refresh.
@@ -36,8 +36,9 @@ from datetime import datetime, timezone
 DTM_API_KEY = os.environ.get('DTM_API_KEY')
 DTM_BASE_URL = 'https://dtmapi.iom.int/v3'
 
-RELIEFWEB_API_URL = 'https://api.reliefweb.int/v1'
-RELIEFWEB_APPNAME = os.environ.get('RELIEFWEB_APPNAME', 'asifah-analytics')
+# Dec 2026: ReliefWeb v1 is off. Calls go through reliefweb_v2 (API v2,
+# appname from the RELIEFWEB_APPNAME env var, quiet skip while it's unset).
+import reliefweb_v2
 
 UPSTASH_URL = os.environ.get('UPSTASH_REDIS_URL')
 UPSTASH_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN')
@@ -263,10 +264,13 @@ def fetch_reliefweb_updates():
         'error': None
     }
 
+    if not reliefweb_v2.enabled():
+        result['error'] = reliefweb_v2.note()
+        return result
+
     try:
         print("[Libya ReliefWeb] Fetching reports...")
         params = {
-            'appname': RELIEFWEB_APPNAME,
             'query[value]': 'Libya displacement IDP migration humanitarian returns',
             'query[operator]': 'AND',
             'sort[]': 'date:desc',
@@ -274,11 +278,10 @@ def fetch_reliefweb_updates():
             'fields[include][]': ['title', 'date.created', 'url_alias', 'source.name'],
         }
 
-        response = requests.get(
-            f'{RELIEFWEB_API_URL}/reports',
-            params=params,
-            timeout=15
-        )
+        response = reliefweb_v2.post(params=params, timeout=15, tag='Libya')
+        if response is None:
+            result['error'] = reliefweb_v2.note()
+            return result
 
         if response.status_code == 200:
             data = response.json()
@@ -288,7 +291,7 @@ def fetch_reliefweb_updates():
                 result['reports'].append({
                     'title': fields.get('title', ''),
                     'date': fields.get('date', {}).get('created', ''),
-                    'url': f"https://reliefweb.int{fields.get('url_alias', '')}",
+                    'url': reliefweb_v2.report_url(fields),
                     'source': fields.get('source', [{}])[0].get('name', 'OCHA') if fields.get('source') else 'OCHA',
                 })
             print(f"[Libya ReliefWeb] Found {len(result['reports'])} reports")
@@ -406,7 +409,7 @@ def _fetch_all_humanitarian():
 
         'dtm_raw': dtm_data,
         'reliefweb_reports': reliefweb_data.get('reports', []) if reliefweb_data else [],
-        'reliefweb_appname': RELIEFWEB_APPNAME,
+        'reliefweb_status': reliefweb_v2.status(),  # never the appname itself (public payload)
 
         'source_links': STATIC_HUMANITARIAN['source_links'],
     }
@@ -513,7 +516,7 @@ def register_libya_humanitarian_endpoints(app):
         return jsonify({
             'dtm_api_key_set': bool(DTM_API_KEY),
             'dtm_base_url': DTM_BASE_URL,
-            'reliefweb_appname': RELIEFWEB_APPNAME,
+            'reliefweb_status': reliefweb_v2.status(),  # never the appname itself (public payload)
             'result': dtm_data
         })
 
