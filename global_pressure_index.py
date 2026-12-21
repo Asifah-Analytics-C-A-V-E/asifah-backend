@@ -1006,20 +1006,30 @@ def _build_global_convergence_panel():
         panel['converged_count'] = len(converged)
         panel['wheels_tracked'] = len(wheels)
         panel['total_lit'] = sum(int(w.get('lit_count', 0) or 0) for w in wheels)
-        if len(converged) >= 2:
-            names = ', '.join(str(w.get('hub', '')).title() for w in converged)
-            panel['global_headline'] = (
-                '%d hubs are converging simultaneously (%s). Multiple networks '
-                'activating in the same cycle is a different read from any one '
-                'of them doing so alone -- it is the pattern that regional '
-                'altitude cannot see.' % (len(converged), names))
-        elif len(converged) == 1:
-            panel['global_headline'] = (
-                'One hub converging (%s). A single wheel activating is a '
-                'regional finding; it rides up on its own merits.'
-                % str(converged[0].get('hub', '')).title())
-        else:
-            panel['global_headline'] = ''
+        # Dec 21 2026 (reader v1.8.0) -- the lead names who is pressing where.
+        # It used to list every converged hub through a plain .title() ("Us,
+        # Uae, Aq") and close on a sentence that never changed. With most hubs
+        # converged most cycles, the count says little; the widest wheels and
+        # the most crowded country say more.
+        ranked = sorted([w for w in wheels if w.get('readable', True)],
+                        key=lambda w: -int(w.get('rim_lit_count', w.get('lit_count', 0)) or 0))
+        ranked = [w for w in ranked if int(w.get('rim_lit_count', w.get('lit_count', 0)) or 0) > 0]
+        contested = panel.get('contested_spokes') or []
+        parts = []
+        if ranked:
+            lead = ranked[:2]
+            parts.append('%s %s pressing on the most countries this cycle (%s).' % (
+                _wheel_and([_wheel_name(w.get('hub')) for w in lead]),
+                'are' if len(lead) > 1 else 'is',
+                ' and '.join(str(int(w.get('rim_lit_count', w.get('lit_count', 0)) or 0)) for w in lead)))
+        if contested:
+            c = contested[0]
+            hubs_on = _wheel_and([_wheel_name(h) for h in (c.get('hub_names') or [])])
+            parts.append('%s is the most crowded: %s lit on it at once, up to L%d.' % (
+                c.get('display') or _wheel_name(c.get('country')), hubs_on, int(c.get('max_level') or 0)))
+        if converged:
+            parts.append('%d of %d hubs have two or more countries lit.' % (len(converged), len(wheels)))
+        panel['global_headline'] = ' '.join(parts)
         panel['subtitle'] = ('%d wheels tracked \u00b7 %d spokes lit'
                              % (len(wheels), panel['total_lit']))
         return panel
@@ -1748,6 +1758,11 @@ def _decay_int(v, default=0):
 try:
     from spoke_wheel_reader import (build_convergence_panel as _build_wheel_panel,
                                     discover_hubs as _discover_hubs)
+    try:   # v1.8.0 reader: display names and plain lists for the lead
+        from spoke_wheel_reader import _display as _wheel_name, _and_list as _wheel_and
+    except ImportError:
+        _wheel_name = lambda h: str(h).replace('_', ' ').title()
+        _wheel_and = lambda xs: ', '.join(xs)
     _WHEEL_READER = True
 except ImportError:
     _WHEEL_READER = False

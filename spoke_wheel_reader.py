@@ -118,11 +118,13 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 """
 
 import os
+import re
+import time
 import json
 import requests
 from datetime import datetime, timezone
 
-__version__ = '1.7.3'   # Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
+__version__ = '1.8.0'   # Dec 21 2026 (b): panel text -- blank and design-note signals filled from each country's latest scan (top headline + outlet for the matching actor); relationship_note; plain headlines; converged = 2+ rim spokes (peers excluded); Ghana, Cote d'Ivoire, Benin, Togo mapped to Africa; display names. 1.7.3 Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
 # v1.6.4 Nov 27 2026: UGANDA hub (small wheel); drc on the US and UAE wheels
 # v1.6.3 Nov 22 2026: RWANDA hub (mini wheel); car on the UAE, China and US wheels
 # v1.6.2 Nov 21 2026: lebanon on the Turkey wheel (expansion_vector)
@@ -496,6 +498,10 @@ COUNTRY_TO_REGION = {
     'zimbabwe': 'africa', 'chad': 'africa', 'mozambique': 'africa',
     'madagascar': 'africa', 'rwanda': 'africa', 'uganda': 'africa', 'guinea': 'africa', 'djibouti': 'africa',
     'equatorial_guinea': 'africa', 'south_africa': 'africa',
+    # v1.8.0 Dec 21 2026: the Gulf of Guinea trackers. Both sat in 'unmapped', so the
+    # Africa graph dropped Ghana's lit China spoke and hub headlines read 'Unmapped'.
+    'ghana': 'africa', 'cote_d_ivoire': 'africa', 'ivory_coast': 'africa',
+    'benin': 'africa', 'togo': 'africa',
     # North Africa sits in AFRICA for breadth even though these trackers are
     # primary on the ME backend (backend-single-source is a HOSTING decision;
     # region here is a GEOGRAPHIC one and the two must not be conflated).
@@ -822,7 +828,20 @@ def _coerce_level(fp):
 
 _ACRONYMS = {'car': 'CAR', 'drc': 'DRC', 'uae': 'UAE', 'dprk': 'DPRK',
              'us': 'US', 'usa': 'USA', 'ksa': 'KSA', 'eu': 'EU', 'uk': 'UK',
-             'isis': 'Islamic State', 'aq': 'al-Qaeda'}   # v1.7.0 non-state hub names
+             'isis': 'Islamic State', 'aq': 'al-Qaeda',   # v1.7.0 non-state hub names
+             'hizballah': 'Hizballah', 'turkey': 'T\u00fcrkiye',
+             # v1.8.0: was rendering 'Cote D Ivoire'
+             'cote_d_ivoire': "C\u00f4te d'Ivoire", 'ivory_coast': "C\u00f4te d'Ivoire"}
+
+# v1.8.0 -- region keys as a reader sees them. 'Wha' and 'Unmapped' were
+# reaching hub headlines through a plain .title().
+_REGION_NAMES = {'africa': 'Africa', 'europe': 'Europe', 'middle_east': 'Middle East',
+                 'asia_pacific': 'Asia & Pacific', 'wha': 'Western Hemisphere',
+                 'transnational': 'transnational', 'unmapped': 'other regions'}
+
+
+def _region_display(r):
+    return _REGION_NAMES.get(str(r), str(r).replace('_', ' ').title())
 
 
 def _display(name):
@@ -918,9 +937,17 @@ def _extract_hub_detail(fp, hub):
             merged = dict(fp)
             merged['level'] = sub.get('level', 0)
             merged['hub_block'] = name
-            note = sub.get('note') or sub.get('top_signal') or ''
-            if note:
-                merged['top_signal'] = note
+            # v1.8.0 -- a block's `note` is a DESIGN note written once into the
+            # tracker ("feeds Russia wheel (watch-tier, thin)"); its `top_signal`
+            # is this cycle's read. They used to share one slot, so design notes
+            # reached the page as if they were signals. Keep them apart: the
+            # note becomes the link's standing description, never its signal.
+            if sub.get('top_signal'):
+                merged['top_signal'] = sub.get('top_signal')
+            elif sub.get('note'):
+                merged.pop('top_signal', None)
+            if sub.get('note'):
+                merged['hub_note'] = sub.get('note')
             if 'active' in sub:
                 merged['hub_active'] = bool(sub.get('active'))
             return merged
@@ -943,15 +970,20 @@ def _extract_hub_detail(fp, hub):
                 merged = dict(fp)
                 merged['level'] = max(0, min(5, int(v)))
                 merged['hub_block'] = '%s.%s' % (container, k)
-                merged['top_signal'] = '%s read from %s' % (
-                    str(k).replace('_', ' '), container)
+                # v1.8.0: was '<field name> read from <container>' -- a
+                # field name is not a signal. The live lookup fills it.
+                merged.pop('top_signal', None)
                 return merged
             if isinstance(v, dict) and v:
                 merged = dict(fp)
                 merged['level'] = _coerce_level(v)
                 merged['hub_block'] = '%s.%s' % (container, k)
-                if v.get('note') or v.get('top_signal'):
-                    merged['top_signal'] = v.get('note') or v.get('top_signal')
+                if v.get('top_signal'):
+                    merged['top_signal'] = v.get('top_signal')
+                elif v.get('note'):
+                    merged.pop('top_signal', None)
+                if v.get('note'):
+                    merged['hub_note'] = v.get('note')
                 return merged
     return None
 
@@ -1210,6 +1242,179 @@ def discover_hubs():
 # ============================================================
 # PUBLIC API
 # ============================================================
+# ============================================================
+# v1.8.0 Dec 21 2026 -- WHAT THE PANEL SAYS ABOUT EACH LINK
+# ============================================================
+# Rachel, Dec 21: "We always want to back up lit spokes with real data/sourcing."
+# 19 of 60 lit links on the live GPI carried no text at all: links resolved
+# from the shared collective slice or a bare canonical fingerprint hold a level
+# and nothing a reader can check. The country's own latest scan does hold the
+# evidence -- each actor's top articles, with outlet -- so a blank (or a design
+# note posing as a signal) is filled from there: the top headline from the
+# actor that matches THIS hub, quoted with its outlet. If no actor matches the
+# hub, the line says so plainly rather than borrowing another actor's headline.
+
+_LATEST_KEY = 'rhetoric:%s:latest'
+
+# Words that mark an actor as this hub's, beyond the hub's own token.
+_HUB_ACTOR_WORDS = {
+    'china': ('china', 'chinese', 'beijing', 'pla', 'prc', 'ccp', 'cpc'),
+    'us': ('us', 'usa', 'american', 'washington', 'centcom', 'indopacom', 'pentagon'),
+    'iran': ('iran', 'iranian', 'irgc', 'tehran', 'quds'),
+    'israel': ('israel', 'israeli', 'idf'),
+    'russia': ('russia', 'russian', 'moscow', 'kremlin', 'wagner'),
+    'uae': ('uae', 'emirati', 'emirates'),
+    'turkey': ('turkey', 'turkish', 'turkiye', 'ankara'),
+    'rwanda': ('rwanda', 'rwandan', 'rdf', 'kigali'),
+    'uganda': ('uganda', 'ugandan', 'updf'),
+    'dprk': ('dprk', 'pyongyang'),
+}
+
+# A design note is written for the code, not the reader. Sentences carrying
+# these markers are dropped before a note is shown as the link's description.
+_INTERNAL_MARKERS = re.compile(
+    r"\bwheels?\b|\bdo not\b|watch-tier|\bthin\b|spoke #|\bangle\b|\binverse\b|->|"
+    r"\bfeeds\b|surface only|proxy-activation|\breader\b|\bladder\b", re.I)
+
+_latest_cache = {}
+
+
+def _latest_scan(country):
+    """The country's own latest rhetoric scan, read once per process cycle."""
+    key = str(country).lower()
+    hit = _latest_cache.get(key)
+    if hit is not None and (time.time() - hit[0]) < 1800:
+        return hit[1]
+    data = _redis_get_json(_LATEST_KEY % key) or {}
+    _latest_cache[key] = (time.time(), data if isinstance(data, dict) else {})
+    return _latest_cache[key][1]
+
+
+def _actor_articles(actor):
+    if not isinstance(actor, dict):
+        return []
+    arts = actor.get('top_articles') or actor.get('articles') or []
+    return [a for a in arts if isinstance(a, dict) and (a.get('title') or '').strip()]
+
+
+def _live_signal(hub, country):
+    """The top sourced headline for THIS hub in the country's own scan, or ''."""
+    data = _latest_scan(country)
+    words = _HUB_ACTOR_WORDS.get(hub, (hub,))
+    best = None
+    for container in ('actors', 'actor_summaries'):
+        actors = data.get(container)
+        if not isinstance(actors, dict):
+            continue
+        for aid, actor in actors.items():
+            name = str((actor or {}).get('name', '')) if isinstance(actor, dict) else ''
+            toks = set(str(aid).lower().replace('-', '_').split('_'))
+            toks |= set(name.lower().replace('-', ' ').replace('/', ' ').replace('(', ' ')
+                        .replace(')', ' ').split())
+            if not toks & set(words):
+                continue
+            arts = _actor_articles(actor)
+            if not arts:
+                continue
+            n = len(arts)
+            if best is None or n > best[0]:
+                best = (n, arts[0])
+    if not best:
+        return ''
+    a = best[1]
+    title = ' '.join(str(a.get('title', '')).split())[:140]
+    outlet = a.get('source') or a.get('outlet') or ''
+    if isinstance(outlet, dict):
+        outlet = outlet.get('name') or outlet.get('title') or ''
+    return ('%s: "%s"%s' % (_display(country), title,
+                            (' (%s)' % outlet) if outlet else ''))[:200]
+
+
+def _reader_note(text):
+    """Keep only the parts of a design note that are meant for a reader."""
+    if not text:
+        return ''
+    keep = []
+    for sent in re.split(r'(?<=[.!?])\s+', str(text).strip()):
+        clauses = [c.strip() for c in sent.rstrip('.!?').split(';')]
+        clauses = [c for c in clauses if c and not _INTERNAL_MARKERS.search(c)]
+        if clauses:
+            keep.append('; '.join(clauses) + '.')
+    return ' '.join(keep)[:240]
+
+
+def _relationship_note(fp):
+    """One sentence on what this link IS, for the panel. '' when none exists.
+
+    Priority: a tracker's `why` (written for readers), a `relationship` that is
+    already a sentence (registry keys like 'resource_client' are not), a
+    `dependency_note`, then a design note with its internal sentences removed.
+    """
+    why = fp.get('why')
+    if why:
+        return str(why)[:240]
+    rel = str(fp.get('relationship') or '')
+    if ' ' in rel.strip():
+        return rel[:240]
+    if fp.get('dependency_note'):
+        return str(fp.get('dependency_note'))[:240]
+    return _reader_note(fp.get('hub_note') or '')
+
+
+# Plain words for registry node classes, for headlines and the panel.
+_PLAIN_CLASS = {
+    'resource_client': 'resource and lending ties', 'bri_corridor': 'Belt and Road corridor',
+    'adversary': 'adversary', 'client': 'client state', 'friction': 'friction',
+    'proxy': 'proxy', 'proxy_backing': 'backs a local force', 'security_partner': 'security partner',
+    'security_assistance': 'security assistance', 'guarantor_ally': 'treaty ally',
+    'hemispheric_partner': 'partner in the Americas', 'hemispheric_adversary': 'adversary in the Americas',
+    'hemispheric_foothold': 'foothold in the Americas', 'strategic_foothold': 'strategic foothold',
+    'recognition_watch': 'weighing China or Taiwan', 'recognition_wildcard': 'recognition question',
+    'reported_interest': 'reported interest', 'inbound_target': 'target of pressure',
+    'expeditionary_client': 'forces on the ground', 'arms_client': 'arms buyer',
+    'friction_detente': 'rival, now in talks', 'mediation': 'mediator', 'broker': 'broker',
+    'corridor_anchor': 'corridor partner', 'sanctions_target': 'under sanctions',
+    'affiliate': 'affiliate', 'ruptured': 'ties broken', 'investment_partner': 'investment partner',
+    'information_contest': 'information contest', 'security_courtship': 'security courtship',
+    're_engaging': 're-engaging', 'minerals_partner': 'minerals partner',
+    'energy_partner': 'energy partner', 'normalisation_track': 'normalisation track',
+    'axis_reversal_watch': 'turning away', 'opposition_channel': 'political channel',
+    'fragile_state': 'fragile state', 'aligned_multiplier': 'aligned', 'junction': 'junction',
+    'pacific_client': 'Pacific client', 'resource_interest': 'resource interest',
+    'cold_peace': 'cold peace', 'war_economy_client': 'war-economy client',
+    'aligned_partner': 'aligned partner', 'expansion_vector': 'expansion',
+    'peer': 'another hub', 'unclassified': '',
+}
+
+
+def _plain_class(c):
+    c = str(c or 'unclassified')
+    return _PLAIN_CLASS.get(c, c.replace('_', ' '))
+
+
+def _and_list(items):
+    items = [str(i) for i in items if i]
+    if len(items) <= 1:
+        return ''.join(items)
+    return ', '.join(items[:-1]) + ' and ' + items[-1]
+
+
+def _spoke_signal(hub, country, fp, state):
+    """This cycle's one line for a link. Blank only when the link is not reporting."""
+    sig = str(fp.get('top_signal') or '').strip()
+    if sig:
+        return sig[:240]
+    if state == 'not_reporting':
+        return ''
+    live = _live_signal(hub, country)
+    if live:
+        return live
+    if state == 'lit':
+        return ('%s tracker reads this link at L%d; no %s-specific headline came '
+                'with it this cycle.' % (_display(country), _coerce_level(fp), _display(hub)))
+    return ''
+
+
 def read_wheel(hub, extra_spokes=None, freshness_hours=DEFAULT_FRESHNESS_HOURS,
                lit_threshold=DEFAULT_LIT_THRESHOLD, converge_at=2):
     """INBOUND read: one hub's whole rim.
@@ -1306,7 +1511,8 @@ def read_wheel(hub, extra_spokes=None, freshness_hours=DEFAULT_FRESHNESS_HOURS,
                 # absent rather than as 'holding'.
                 'trajectory': _spoke_trajectory(fp, hub),
                 'hub_declared': bool(fp.get('hub_declared')),
-                'top_signal': str(fp.get('top_signal', ''))[:180],
+                'top_signal': _spoke_signal(hub, country, fp, st['state']),
+                'relationship_note': _relationship_note(fp),   # v1.8.0
                 # v1.6.0 -- 'diplomatic' = the lit thing is a back channel in
                 # use, not pressure. Only meaningful while lit.
                 'track': ('diplomatic' if st['state'] == 'lit'
@@ -1321,42 +1527,58 @@ def read_wheel(hub, extra_spokes=None, freshness_hours=DEFAULT_FRESHNESS_HOURS,
         out['channel_names'] = _chan
         out['dark_count'] = sum(1 for s in out['spokes'] if s['state'] == 'dark')
         out['unreported_count'] = sum(1 for s in out['spokes'] if s['state'] == 'not_reporting')
-        out['converged'] = out['lit_count'] >= converge_at
+        # v1.8.0 Dec 21 2026 -- Rachel's definition: "converged" means at least
+        # two SPOKES lit on one hub. A peer hub on the rim (Iran on the China
+        # wheel) is hub-to-hub contact, already left out of breadth; it no
+        # longer counts toward convergence either. No hub's state changed on
+        # the day this landed (every converged hub had 2+ rim spokes lit).
+        out['rim_lit_count'] = sum(1 for s in out['spokes']
+                                   if s['state'] == 'lit' and s.get('track') != 'diplomatic'
+                                   and s.get('node_class') not in HUB_LINK_CLASSES)
+        out['converged'] = out['rim_lit_count'] >= converge_at
         out['spokes'].sort(key=lambda s: (-s['level'], s['country']))
 
         out['breadth'] = _breadth(out['spokes'])
 
-        lit_names = [s['display'] for s in out['spokes']
-                     if s['state'] == 'lit' and s.get('track') != 'diplomatic']
+        # v1.8.0 Dec 21 2026 -- the headline names what is lit and what kind of
+        # tie it is. The old second sentence ("A rim lit in more than one region
+        # is a different read...") was identical on every wheel, region keys
+        # read 'Wha' and 'Unmapped', and peer hubs were listed as spokes while
+        # the peer note beneath said they were left out.
+        rim = [s for s in out['spokes']
+               if s['state'] == 'lit' and s.get('track') != 'diplomatic'
+               and s.get('node_class') not in HUB_LINK_CLASSES]
+        peers = [s['display'] for s in out['spokes']
+                 if s['state'] == 'lit' and s.get('node_class') in HUB_LINK_CLASSES
+                 and s.get('node_class') != 'sub_hub']
+        rim.sort(key=lambda s: (-s['level'], s['display']))
+        top = ', '.join('%s (L%d)' % (s['display'], s['level']) for s in rim[:4])
+        _kinds = {}
+        for s_ in rim:
+            _kinds.setdefault(_plain_class(s_.get('node_class')), []).append(s_['display'])
+        _kind_bits = ['%s: %s' % (k, _and_list(v)) for k, v in
+                      sorted(_kinds.items(), key=lambda kv: -len(kv[1]))[:3] if k]
+        _peer_line = (' Hub-to-hub contact with %s is shown but not counted.' % _and_list(peers)
+                      if peers else '')
         if out['converged']:
             _b = out['breadth']
-            # SPAN outranks DEPTH in the prose: several regions at once is the
-            # read no regional BLUF can reach on its own, so it is the finding
-            # that belongs at the top of the sentence.
             if _b['span'] >= 2:
-                _reg = ', '.join(r.replace('_', ' ').title()
-                                 for r in sorted(_b['regions_lit']))
-                out['headline'] = (
-                    '%d spokes lit simultaneously on the %s wheel across %d regions '
-                    '(%s) -- spokes in %s. A rim lit in more than one region is a '
-                    'different read from several spokes inside one theatre: it is '
-                    'consistent with a hub working its whole network rather than '
-                    'pressing a single neighbourhood.'
-                    % (out['lit_count'], _display(hub), _b['span'],
-                       _reg, ', '.join(lit_names)))
+                _reg = _and_list([_region_display(r) for r in sorted(_b['regions_lit'])
+                                  if r != 'unmapped'] + (['other regions'] if 'unmapped' in _b['regions_lit'] else []))
+                out['headline'] = ('%s network converged: %d countries lit across %d regions (%s). '
+                                   'Strongest: %s.' % (_display(hub), len(rim), _b['span'], _reg, top))
             else:
-                out['headline'] = (
-                    '%d spokes lit simultaneously on the %s wheel (%s), all within '
-                    '%s -- consistent with network activation rather than '
-                    'single-country noise, and concentrated in one theatre.'
-                    % (out['lit_count'], _display(hub), ', '.join(lit_names),
-                       (_b['depth_region'] or 'one region').replace('_', ' ').title()))
-        elif out['lit_count'] == 1:
-            out['headline'] = ('One %s spoke lit (%s). A lone spoke rides up independently; '
-                               'convergence fires only when two or more light at once.'
-                               % (_display(hub), lit_names[0]))
+                out['headline'] = ('%s network converged: %d countries lit, all in %s. Strongest: %s.'
+                                   % (_display(hub), len(rim),
+                                      _region_display(_b['depth_region'] or 'unmapped'), top))
+            if _kind_bits:
+                out['headline'] += ' By kind of tie -- ' + '; '.join(_kind_bits) + '.'
+            out['headline'] += _peer_line
+        elif len(rim) == 1:
+            out['headline'] = ('One %s link lit: %s (L%d). Converged means two or more lit at once.'
+                               % (_display(hub), rim[0]['display'], rim[0]['level'])) + _peer_line
         else:
-            out['headline'] = ''
+            out['headline'] = _peer_line.strip()
         if _chan:
             _cs = ('Back channel active on the %s wheel (%s): a diplomatic track in use, '
                    'not pressure, so it is not counted toward convergence.'
@@ -1371,23 +1593,20 @@ def read_wheel(hub, extra_spokes=None, freshness_hours=DEFAULT_FRESHNESS_HOURS,
 
 
 def _dormant_note(wheel, hub):
-    """Say which kind of nothing this is."""
+    """Say which kind of nothing this is. (v1.8.0: plain wording.)"""
     lit, dark, unrep = wheel['lit_count'], wheel['dark_count'], wheel['unreported_count']
     total = lit + dark + unrep + int(wheel.get('channel_count', 0) or 0)
-    if lit >= 2:
+    if wheel.get('rim_lit_count', lit) >= 2:
         return ''
     if unrep and unrep == total:
-        return ('No %s spoke is reporting this cycle. The rim is SILENT, not quiet -- '
-                'these spokes are not emitting, so absence here is a gap in coverage '
-                'rather than a finding about the theatre.' % _display(hub))
+        return ('None of the %d countries on the %s network is reporting this cycle. '
+                'That is a gap in coverage, not a sign of calm.' % (total, _display(hub)))
     if unrep:
-        return ('%d of %d %s spokes are quiet; %d are not reporting at all. Convergence '
-                'fires only when two or more light at once -- and a spoke that is silent '
-                'cannot contribute to that read either way.'
-                % (dark, total, _display(hub), unrep))
-    return ('No %s convergence this cycle. Every spoke is reporting and quiet; each rides '
-            'to the regional BLUF independently, and convergence fires only when two or '
-            'more light at once.' % _display(hub))
+        return ('%s network: %d of %d countries quiet this cycle, and %d with no tracker '
+                'reporting. Quiet where %s is usually active can be worth asking why.'
+                % (_display(hub), dark, total, unrep, _display(hub)))
+    return ('%s network: all %d countries reporting and quiet this cycle. Quiet where %s '
+            'is usually active can be worth asking why.' % (_display(hub), total, _display(hub)))
 
 
 def read_emanating(countries, exclude_hubs=(), freshness_hours=DEFAULT_FRESHNESS_HOURS,
@@ -1430,7 +1649,8 @@ def read_emanating(countries, exclude_hubs=(), freshness_hours=DEFAULT_FRESHNESS
                                    if _node_class(hub, country) != 'unclassified'
                                    else (fp.get('node_class') or 'unclassified')),
                     'trajectory': _spoke_trajectory(fp, hub),   # v1.4.0
-                    'top_signal': str(fp.get('top_signal', ''))[:180],
+                    'top_signal': _spoke_signal(hub, country, fp, st['state']),
+                    'relationship_note': _relationship_note(fp),   # v1.8.0
                 })
         out.sort(key=lambda x: (-x['level'], x['hub'], x['country']))
     except Exception as e:
