@@ -1,6 +1,14 @@
 """
 Asifah Analytics -- GDELT Gateway
-v2.5.0 -- December 19 2026  |  portable, drop into any backend (same file everywhere)
+v2.6.0 -- December 21 2026  |  portable, drop into any backend (same file everywhere)
+
+v2.6.0: BULK FALLBACK. The relay (v2.5.0) was refused too (Dec 21: one
+answer, five 429s in its first hour). When GDELT refuses, stands down or
+is otherwise unavailable, gdelt_fetch_probed() now answers from
+gdelt_bulk.py: GDELT's own 15-minute GKG files, collected once on the
+Europe backend and searched by title and names. Same article shape; the
+probe says cache_layer='bulk'. GDELT_BULK=off turns it off. GEO API calls
+(gdelt_get_json_probed) have no bulk answer.
 
 v2.5.0: optional RELAY. Dec 18-19 logs: after v2.4.2, GDELT still refused
 the FIRST request after two silent hours (429 #4..#10, "one every 5
@@ -102,6 +110,7 @@ ENV (all optional)
     GDELT_THROTTLE_MAX_SEC     default 7200 (cap for back-to-back 429s, v2.4.2)
     GDELT_RELAY_URL            default unset (v2.5.0; e.g. https://gdelt-relay.<you>.workers.dev)
     GDELT_RELAY_TOKEN          default unset (shared secret the relay checks)
+    GDELT_BULK                 'fallback' (default) or 'off' (v2.6.0; see gdelt_bulk.py)
     GDELT_CACHE_TTL_SEC        default 64800 (18h; must exceed one trickle lap)
     GDELT_MAX_CALLS_PER_CYCLE  default 500
     GDELT_BUDGET_WINDOW_SEC    default 21600 (6h)
@@ -123,7 +132,7 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '2.5.0'
+__version__ = '2.6.0'
 
 
 def _env_f(name, default):
@@ -684,6 +693,35 @@ def _warn_extra(extra, label):
             print('[GDELT Gateway] ignoring unknown kwargs %s (from %s)' % (list(bad), label or '?'))
 
 
+# ── Bulk fallback (v2.6.0) ──────────────────────────────────────────────
+try:
+    import gdelt_bulk as _bulk
+except Exception as _e:          # module missing: behave exactly like v2.5.0
+    _bulk = None
+    print('[GDELT Gateway] gdelt_bulk not available (%s) -- no bulk fallback' % str(_e)[:80])
+
+
+def _bulk_answer(full_query, timespan, maxrecords, tag):
+    """Articles from GDELT's 15-minute files, or None if that can't answer."""
+    if _bulk is None:
+        return None
+    try:
+        raw = _bulk.bulk_search(full_query, timespan, maxrecords)
+    except Exception as e:
+        print('[GDELT Gateway] %s: bulk search error %s' % (tag, str(e)[:80]))
+        return None
+    if raw is None:
+        return None
+    arts = _parse({'articles': raw})
+    for a in arts:
+        a['via'] = 'bulk'
+    with _lock:
+        _state['bulk_answers'] = _state.get('bulk_answers', 0) + 1
+        _state['bulk_articles'] = _state.get('bulk_articles', 0) + len(arts)
+    print('[GDELT Gateway] %s: %d articles via bulk files' % (tag, len(arts)))
+    return arts
+
+
 # ── Public API ──────────────────────────────────────────────────────────
 def gdelt_fetch_probed(query, language='eng', timespan='3d', maxrecords=75,
                        label='', refresh=False, sourcelang=None, **extra):
@@ -710,6 +748,10 @@ def gdelt_fetch_probed(query, language='eng', timespan='3d', maxrecords=75,
               'maxrecords': maxrecords, 'timespan': timespan}
     articles, probe = _gated_request(GDELT_DOC_API, params, tag, label, _parse)
     if articles is None:
+        # v2.6.0: GDELT refused or is standing down -> its own 15-minute files.
+        bulk = _bulk_answer(full_query, timespan, maxrecords, tag)
+        if bulk is not None:
+            return bulk, _probe(True, None, probe.get('attempts', 0), layer='bulk')
         return [], probe
     _l1_put(k, articles)
     _l2_put(k, articles)
@@ -776,6 +818,7 @@ def gateway_stats():
         'throttle_sec':         THROTTLE_SEC,
         'throttle_max_sec':     THROTTLE_MAX_SEC,
         'route':                ROUTE,
+        'bulk_fallback':        bool(_bulk) and getattr(_bulk, 'MODE', 'off') != 'off',
         'budget_scope':         BUDGET_SCOPE,
         'budget_window_sec':    BUDGET_WINDOW_SEC,
         'budget_max':           MAX_CALLS_PER_WINDOW,
@@ -824,6 +867,7 @@ if __name__ == '__main__':
     import sys
     print('GDELT Gateway v%s -- self-test\n' % __version__)
     failures = []
+    _bulk = None        # tests 1-15 predate the bulk fallback; test 16 stubs it
 
     def check(name, cond, detail=''):
         print('   %-4s %s %s' % ('PASS' if cond else 'FAIL', name, detail))
@@ -1047,6 +1091,24 @@ if __name__ == '__main__':
     check('15b', _route_key('throttled_until') == KEY_PREFIX + 'relay:throttled_until', 'relay has its own stand-down key')
     ROUTE, RELAY_URL, RELAY_TOKEN = saved
     check('15c', _route_request(GDELT_DOC_API) == (GDELT_DOC_API, {}), 'unset relay = direct, unchanged')
+
+    print('TEST 16 -- v2.6.0 bulk fallback answers when GDELT refuses')
+    saved_bulk = _bulk
+    class _StubBulk:
+        MODE = 'fallback'
+        @staticmethod
+        def bulk_search(q, ts, n):
+            return [{'title': 'Bulk headline about ' + q, 'url': 'https://x.example/b',
+                     'domain': 'x.example', 'seendate': '20261221T120000Z', 'language': 'English'}]
+    fresh(); requests.get = rl_get
+    _bulk = _StubBulk
+    a, p = gdelt_fetch_probed('bulk-test', refresh=True)
+    check('16a', p['sensed'] and p['cache_layer'] == 'bulk' and a and a[0]['via'] == 'bulk',
+          'refused -> answered from the bulk files, marked as such')
+    _bulk = None
+    a, p = gdelt_fetch_probed('bulk-test-2', refresh=True)
+    check('16b', not p['sensed'] and a == [], 'no bulk module -> v2.5.0 behaviour')
+    _bulk = saved_bulk
 
     requests.get = real_get
     if failures:
