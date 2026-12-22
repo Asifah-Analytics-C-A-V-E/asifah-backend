@@ -101,7 +101,7 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '1.6.0'   # Dec 5 2026: (1.6.0) the So What follows the pyramid (Minto) as a discipline, not a template -- a governing thought and a named unasked question; armed-network pattern reads (precedent, competing readings, not_implied). Nov 21 2026: (1.5.1) markets rows carry asifah_vs_traders; Nov 5 2026: (1.5.0) attention layer as labelled context; (1.4.0) traders' odds as labelled context; (1.3.1) the writer sees its previous read (no same-headline days); (1.3.0) freshness block + status of every check + one retry; (1.2.0) what_it_means
+__version__ = '1.7.0'   # Dec 22 2026: (1.7.0) the writer gets the WHY, not just the headline -- signal context, story context, local/regional/global scales and links between new items; a so-what that only restates the headline is flagged. Dec 5 2026: (1.6.0) the So What follows the pyramid (Minto) as a discipline, not a template -- a governing thought and a named unasked question; armed-network pattern reads (precedent, competing readings, not_implied). Nov 21 2026: (1.5.1) markets rows carry asifah_vs_traders; Nov 5 2026: (1.5.0) attention layer as labelled context; (1.4.0) traders' odds as labelled context; (1.3.1) the writer sees its previous read (no same-headline days); (1.3.0) freshness block + status of every check + one retry; (1.2.0) what_it_means
 
 VOICE_MODEL       = os.environ.get('VOICE_MODEL', 'claude-sonnet-5-5')
 VOICE_DAILY_CAP   = int(os.environ.get('VOICE_DAILY_CAP', '6'))
@@ -213,6 +213,12 @@ THE SO WHAT AT FOUR SCALES
 - Every So What answers "why does this matter, and to whom?" at four scales, in this order: local (the place itself and the people in it), regional (its neighbours), continental (its continent, hemisphere or sea basin, for example the Red Sea, the Sahel or the Eastern Mediterranean) and global (the wider world, great-power politics, trade and prices).
 - Climb only as far as the facts carry it. For each scale, use what the fact sheet supports: an exposure, a dependency, a chokepoint, a "what_it_means", a ripple. If nothing supports a scale, skip it without comment. Never invent an effect to fill a scale, and never write that something "could spread" unless the fact sheet says so.
 - Name the link between scales, not only the scales: "the strait carries a fifth of the world's oil, so a closure is a global price question", not "this matters regionally and globally".
+
+WHY IT MATTERS -- THE TEST EVERY SO WHAT MUST PASS (Rachel, Dec 22 2026)
+- Anyone can read the news and learn THAT the Houthis struck a Saudi city. Asifah's value is the next sentence: what it does to shipping, oil, food or a ceasefire, who is exposed, and what the record says usually follows. The so_what must tell the reader at least one thing the headline does not. A so_what that restates the headline in other words has failed: rewrite it.
+- Build the why from what the trackers wrote: "what_it_means", "scales" (local, regional, global), "context" on evidence rows and stories (a precedent, a dependency, what sits downstream), and "links". "context" is background, never news: a figure in it is not new unless its row is new, and its precedents describe what happened then, not what will happen now.
+- "links" lists new developments that share a country with other readings. When two new items share a country, chokepoint or patron, say how they connect, or say plainly that the readings only coincide. Never say actors are coordinating unless the facts say so.
+- The last sentence of the so_what answers the unasked_question directly. If the facts cannot answer it, ask a different question.
 
 PLAIN ENGLISH (ABOUT 80% OF THE WAY TO ASD-STE100)
 - One idea per sentence. Most sentences 20 words or fewer; none over 25.
@@ -385,6 +391,16 @@ def pack(d):
             # headline ("Las Bambas hits a severe rhetoric level").
             if s.get('meaning'):
                 row['what_it_means'] = clean(s['meaning'])[:400]
+            # v1.7.0 (Dec 22 2026, Rachel: "why does it matter?"). Most Middle
+            # East signals carry no "meaning", but their long_text holds the
+            # tracker's own why (the 2019 Abqaiq precedent, "would shock energy
+            # and shipping markets within hours"). It used to stop here, so the
+            # writer only saw the headline.
+            _ctx = _context_text(s.get('long_text'), txt)
+            if _ctx and not row.get('what_it_means'):
+                row['context'] = _ctx
+            if isinstance(s.get('scales'), dict) and s['scales']:
+                row['scales'] = {k: clean(v)[:220] for k, v in s['scales'].items() if v}
             _ni = s.get('not_implied') or (s.get('what_it_means') or {}).get('not_implied')
             if _ni:
                 row['not_implied'] = clean(_ni)[:200]
@@ -424,18 +440,75 @@ def pack(d):
             rec['age_days'] = n.get('age_days')
         if n.get('evidence_gate'):
             rec['evidence'] = n['evidence_gate']
+        # v1.7.0: the story's own explanation, cut short (headlines alone left
+        # the writer restating them). Network patterns keep their own fields.
+        if n.get('category') != 'network_pattern':
+            _ctx = _context_text(n.get('detail'), rec['headline'], cap=420)
+            if _ctx:
+                rec['context'] = _ctx
         _wim = n.get('what_it_means') or {}
         if n.get('category') == 'network_pattern' and _wim:
             rec['precedent'] = clean(_wim.get('precedent') or '')[:600]
             rec['readings'] = clean(_wim.get('meaning') or '')[:600]
             rec['not_implied'] = clean(_wim.get('not_implied') or '')[:240]
         (out['standing_watches'] if n.get('tier') == 'standing' else out['stories']).append(rec)
+    _links = _links_for_new(d)
+    if _links:
+        out['links'] = _links
     cap = d.get('commodity_cap') or {}
     if cap.get('capped'):
         out['calibration_notes'].append(
             '%d country-level commodity "SURGE" readings were held at the level the commodity '
             'itself has earned; commodity news volume is not treated as an economic rupture.'
             % cap['capped'])
+    return out
+
+
+# v1.7.0 -- plumbing that must not reach the writer from long_text / detail
+_CTX_DROP_RX = re.compile(
+    r'This (?:composite )?is a CONVERGENCE[^.]*\.(?:[^.]*inference\.)?'
+    r'|Convergence indicator only[^.]*\.|Framing is convergence[^.]*\.'
+    r'|COLLECTION PROMPT.*$', re.I)
+
+
+def _context_text(long_text, headline, cap=360):
+    """The tracker's own explanation, minus boilerplate. None when it only
+    repeats the headline."""
+    t = clean(_CTX_DROP_RX.sub('', long_text or ''))
+    if len(t) < 40:
+        return None
+    h = re.sub(r'\W+', ' ', (headline or '').lower()).strip()
+    if h and re.sub(r'\W+', ' ', t.lower()).strip().startswith(h[:50]) and len(t) < len(headline or '') + 60:
+        return None
+    return t[:cap]
+
+
+def _links_for_new(d, max_links=3, max_each=4):
+    """v1.7.0: for each NEW top signal, the other readings that name the same
+    country (from country_rollup), so the writer can say whether two new
+    things are one story or two. Narrative categories become their headlines."""
+    roll = {r.get('country'): r for r in (d.get('country_rollup') or []) if r.get('country')}
+    heads = {n.get('category'): clean(n.get('headline')) for n in (d.get('narratives') or [])
+             if n.get('category') and n.get('headline')}
+    out = []
+    for s in (d.get('top_signals') or []):
+        if not s.get('is_new'):
+            continue
+        me = clean(s.get('short_text'))
+        for c in (s.get('countries') or [])[:3]:
+            r = roll.get(c)
+            if not r:
+                continue
+            also = []
+            for sig in r.get('signals') or []:
+                t = clean(sig.get('text')) or heads.get(sig.get('category'), '')
+                if t and t[:60] != me[:60] and t not in also:
+                    also.append(t[:150])
+            if also:
+                out.append({'new': me[:150], 'country': c.replace('_', ' ').title(),
+                            'also_reading_here': also[:max_each]})
+            if len(out) >= max_links:
+                return out
     return out
 
 
@@ -461,7 +534,7 @@ def facts_fingerprint(facts):
     def strip(o):
         if isinstance(o, dict):
             return {k: strip(v) for k, v in o.items()
-                    if k not in ('as_of_utc', 'age_days', 'unchanged_days')}
+                    if k not in ('as_of_utc', 'age_days', 'unchanged_days', 'context')}
         if isinstance(o, list):
             return [strip(v) for v in o]
         return o
@@ -544,10 +617,26 @@ _PLUMBING_RX = re.compile(
     r'|\btripwire\b|\bTCI\b|\bcomposite score\b|fighting-class', re.I)
 
 
+_STOP = set('a an the of in on at to and or for is are was by with as its it this that from now'.split())
+
+
+def _restates_headline(rec):
+    """v1.7.0: True when the so_what's first sentence is mostly the headline's
+    own words (the 'anyone can read the Post' failure)."""
+    def words(t):
+        return {w for w in re.findall(r'[a-z0-9]+', (t or '').lower()) if w not in _STOP and len(w) > 2}
+    h = words(rec.get('headline'))
+    first = re.split(r'(?<=[.!?])\s', rec.get('so_what') or '', maxsplit=1)[0]
+    f = words(first)
+    return bool(h and f) and len(h & f) / len(f) >= 0.6
+
+
 def style_flags(views):
     """[(view, phrase), ...] for plumbing phrases found anywhere in the write-up."""
     out = []
     for name, rec in (views or {}).items():
+        if isinstance(rec, dict) and _restates_headline(rec):
+            out.append([name, 'so_what restates headline'])
         blob = ' '.join([rec.get('headline', ''), rec.get('so_what', ''), rec.get('read', '')]
                         + list(rec.get('watch') or []))
         for m in _PLUMBING_RX.finditer(blob):
