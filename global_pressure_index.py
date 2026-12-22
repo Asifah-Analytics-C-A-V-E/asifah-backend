@@ -1784,6 +1784,9 @@ DECAY_STEPS = (                       # (unchanged_cycles_at_or_above, penalty)
 )
 DECAY_PRIORITY_FLOOR = 5              # never decay below this -- still visible
 DECAY_RESOLUTION_BONUS = 1            # extra penalty once a level has FALLEN
+STALE_TIER_PENALTY = 4                # Dec 22 2026: decay at or past this (~2+ weeks static) loses the +30 cross-regional tier
+STALE_NARRATIVE_DAYS = 14             # Dec 22 2026: an analyst-BLUF narrative unchanged this long and not moving cannot lead
+SPOKE_FRESH_HOURS = 48                # Dec 22 2026: Turkey convergence ignores spoke / footprint reads older than this
 DECAY_MIN_CYCLE_HOURS = 11            # v3.12.0 -- forced rebuilds do not count as cycles
 
 
@@ -4875,6 +4878,22 @@ def _narrative_iran_axis_convergence(blufs):
     }
 
 
+def _fresh_enough(ts, hours):
+    """Dec 22 2026: True when a written read is younger than `hours`, or carries
+    no timestamp (older writers; their keys expire on their own TTL). Spoke keys
+    live up to 180 days, so without this a tracker that stopped scanning kept
+    its last level in the Turkey convergence for six months."""
+    if not ts:
+        return True
+    try:
+        t = datetime.fromisoformat(str(ts).replace('Z', '+00:00'))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - t).total_seconds() <= hours * 3600
+    except Exception:
+        return True
+
+
 def _narrative_turkey_regional_convergence(blufs):
     """
     CONVERGENCE: Turkey's fingerprints elevated simultaneously across SEPARATED
@@ -4914,7 +4933,7 @@ def _narrative_turkey_regional_convergence(blufs):
     # 1) Reactive periphery -- individual spoke:turkey:<c> keys
     for c in PERIPHERY_SPOKES:
         fp = _redis_get('spoke:turkey:' + c)
-        if not isinstance(fp, dict):
+        if not isinstance(fp, dict) or not _fresh_enough(fp.get('ts'), SPOKE_FRESH_HOURS):
             continue
         nodes.append({
             'theater':    c,
@@ -4928,7 +4947,7 @@ def _narrative_turkey_regional_convergence(blufs):
     footprints = _redis_get('turkey:theater_footprints')
     if isinstance(footprints, dict):
         for theater, fp in footprints.items():
-            if not isinstance(fp, dict):
+            if not isinstance(fp, dict) or not _fresh_enough(fp.get('ts'), SPOKE_FRESH_HOURS):
                 continue
             nodes.append({
                 'theater':    str(theater),
@@ -6146,7 +6165,14 @@ def _build_global_top_signals(blufs, narratives):
         theatre = signal.get('theatre', '')
 
         # Tier 1: Cross-regional coordination (≥2 regions OR known crosstheater category)
+        # Dec 22 2026 (Rachel: "make sure everything gets a proper refresh"):
+        # a cross-regional reading that has sat unchanged for ~2+ weeks (decay
+        # penalty 4+) drops to the Tier 3 boost. Decay took at most 6 off its
+        # priority while the tier added 30, so a month-old Turkey convergence
+        # still outranked the new Houthi strike on Saudi Arabia.
         if (isinstance(regions, list) and len(regions) >= 2) or category in CROSSTHEATER_CATEGORIES:
+            if int(signal.get('_decay_penalty') or 0) >= STALE_TIER_PENALTY:
+                return 10
             return 30
 
         # Tier 2: Active conflict — single region at L5.
@@ -6492,6 +6518,17 @@ def _synthesize_global_bluf(blufs, narratives, global_level):
 
     # ── Re-sort narratives with tier boost so cross-regional leads ──
     def _narrative_tier_boost(n):
+        # Dec 22 2026: a narrative that has not changed in two weeks and did
+        # not move this cycle is background. It keeps its place in the list
+        # but no longer takes the lead (Turkey convergence led on Dec 22 at
+        # 30 days unchanged while Yemen opened a new front).
+        try:
+            _static = (float(n.get('unchanged_days') or 0) >= STALE_NARRATIVE_DAYS
+                       and not n.get('moved_this_cycle'))
+        except (TypeError, ValueError):
+            _static = False
+        if _static:
+            return 0
         regions = _geo_regions(n.get('regions'))   # v3.24.2: places, not lenses
         # Cross-regional narrative (>=2 regions): leads
         if isinstance(regions, list) and len(regions) >= 2:
@@ -6511,6 +6548,15 @@ def _synthesize_global_bluf(blufs, narratives, global_level):
         key=lambda n: _narrative_tier_boost(n) + int(n.get('priority', 0) or 0),
         reverse=True,
     )
+
+    # Dec 22 2026: a NEW L5 front (the novelty gate's own list) opens the
+    # BLUF, ahead of any narrative -- it is what changed the index.
+    for _f in ((_LAST_LEVEL_GATE or {}).get('fresh') or [])[:2]:
+        _drv = str(_f.get('driver') or '')
+        _drv = _drv.split(':', 1)[1] if ':' in _drv.split(' ', 1)[0] else _drv
+        _drv = re.sub(r'[\U0001F1E6-\U0001F1FF]', '', _drv).strip()
+        parts.append('New active front: %s, since %s -- %s.'
+                     % (_f.get('display') or _f.get('theatre'), _f.get('since'), _drv.rstrip('.')))
 
     # Lead: highest tier-adjusted narrative
     leading = real_narratives[0] if real_narratives else None
