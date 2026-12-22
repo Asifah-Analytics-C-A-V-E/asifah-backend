@@ -47,13 +47,14 @@ OUTPUT
 """
 
 import os
+import re
 import time
 import threading
 from datetime import datetime, timedelta, timezone
 
 import requests
 
-MODULE_VERSION = '1.0.1'
+MODULE_VERSION = '1.1.0'
 USER_AGENT = 'AsifahAnalytics/social-search-' + MODULE_VERSION + ' (open-source geopolitical analysis)'
 TIMEOUT = 10
 
@@ -85,6 +86,27 @@ _cache = {}                     # key -> (stored_at, results)
 # last time it was really asked: (state, error). Cache hits keep the state of
 # the call that filled the cache, so the per-target log line stays true.
 _kw_state = {}
+# v1.1.0 -- Dec 22, 2026. A refused Bluesky sign-in is not retried for
+# LOGIN_BACKOFF_SEC. Bluesky caps sign-ins per account, and five backends
+# share one account: without this, a wrong password would retry on every
+# keyword of every target and could lock the account out.
+LOGIN_BACKOFF_SEC = int(os.getenv('BLUESKY_LOGIN_BACKOFF_SEC', '1800'))
+_login_refused_until = {'t': 0.0}
+
+
+def _mentions(keyword, text):
+    """True when `keyword` appears in `text` as whole words.
+
+    v1.1.0: Lemmy's search matches any part of a word, so 'Mali' found
+    'Somalia', 'Niger' found 'Nigeria' and 'Lima' found 'climate'. A post is
+    kept only when the keyword stands on its own (case ignored; a multi-word
+    keyword must appear as that phrase).
+    """
+    words = [re.escape(w) for w in keyword.split()]
+    if not words:
+        return False
+    pattern = r'(?<![\w])' + r'\s+'.join(words) + r'(?![\w])'
+    return re.search(pattern, text or '', flags=re.IGNORECASE) is not None
 # v1.0.1: a keyword that failed on every Lemmy server is not asked again for
 # FAIL_TTL_SEC. "Red Sea" timed out on both servers every scan on Dec 19,
 # costing ~20s per cycle and returning nothing.
@@ -175,6 +197,8 @@ def _bsky_login():
     with _lock:
         if _bsky_token['jwt'] and time.time() - _bsky_token['at'] < BSKY_TOKEN_TTL_SEC:
             return _bsky_token['jwt']
+        if time.time() < _login_refused_until['t']:
+            return None                   # state already says auth_failed
     try:
         r = requests.post(BSKY_SESSION_URL, timeout=TIMEOUT,
                           json={'identifier': BSKY_HANDLE, 'password': BSKY_APP_PASSWORD},
@@ -185,6 +209,11 @@ def _bsky_login():
     if r.status_code != 200:
         _note('bluesky', state='auth_failed', http_status=r.status_code,
               error=f'login refused (HTTP {r.status_code})')
+        with _lock:
+            _login_refused_until['t'] = time.time() + LOGIN_BACKOFF_SEC
+        print(f'[Social Search] Bluesky sign-in refused (HTTP {r.status_code}) -- '
+              f'check BLUESKY_HANDLE / BLUESKY_APP_PASSWORD; not retrying for '
+              f'{LOGIN_BACKOFF_SEC // 60} min')
         return None
     jwt = (r.json() or {}).get('accessJwt')
     with _lock:
@@ -275,7 +304,7 @@ def search_bluesky(keyword, days=7, limit=PER_QUERY_LIMIT):
         t = _parse_time(a['publishedAt'])
         if t is not None and t < cutoff:
             continue
-        if a['url']:
+        if a['url'] and _mentions(keyword, a['content']):
             out.append(a)
     _note('bluesky', state='ok' if out else 'empty', http_status=200, posts=len(out), mode=mode)
     with _lock:
@@ -374,7 +403,7 @@ def search_lemmy(keyword, days=7, limit=PER_QUERY_LIMIT):
             t = _parse_time(a['publishedAt'])
             if t is not None and t < cutoff:
                 continue
-            if a['url'] in seen:
+            if a['url'] in seen or not _mentions(keyword, a['content']):
                 continue
             seen.add(a['url'])
             out.append(a)
@@ -488,7 +517,7 @@ if __name__ == '__main__':
             assert headers['Authorization'] == 'Bearer JWT'
             return _R(200, {'posts': [
                 {'uri': 'at://did:plc:x/app.bsky.feed.post/abc', 'author': {'handle': 'a.bsky.social'},
-                 'record': {'text': 'Strike talk in Beirut', 'createdAt': recent, 'langs': ['en']},
+                 'record': {'text': f"Strike talk: {params['q']} today", 'createdAt': recent, 'langs': ['en']},
                  'likeCount': 3},
                 {'uri': 'at://did:plc:x/app.bsky.feed.post/old', 'author': {'handle': 'a.bsky.social'},
                  'record': {'text': 'old', 'createdAt': old}}]})
@@ -498,7 +527,7 @@ if __name__ == '__main__':
             return _R(200, None, text='<html>Anubis check</html>', ctype='text/html')
         if 'lemmy.ml' in url:
             return _R(200, {'posts': [
-                {'post': {'id': 1, 'name': 'Hezbollah statement', 'body': 'text',
+                {'post': {'id': 1, 'name': f"{params['q']} statement", 'body': 'text',
                           'ap_id': 'https://lemmy.ml/post/1', 'published': recent},
                  'community': {'name': 'worldnews', 'actor_id': 'https://lemmy.ml/c/worldnews'},
                  'counts': {'score': 10, 'comments': 4}}]})
@@ -546,5 +575,22 @@ if __name__ == '__main__':
     assert len([c for c in calls[n:] if 'lemmy' in c]) == 2, 'Red Sea should be rested'
     assert SOCIAL_SEARCH_HEALTH['targets']['houthis']['keyword_states']['lemmy'] == {
         'Houthi': 'ok', 'Red Sea': 'timeout'}
+    # 5. v1.1.0: whole-word match keeps 'Mali' out of 'Somalia'
+    assert _mentions('Mali', 'Junta in Mali extends rule')
+    assert not _mentions('Mali', 'Somalia talks resume')
+    assert not _mentions('Lima', 'climate summit')
+    assert _mentions('Red Sea', 'shipping in the red  sea again')
+    assert not _mentions('Niger', 'Nigeria votes')
+
+    # 6. v1.1.0: a refused sign-in is not retried on every keyword
+    _cache.clear(); _bsky_token['jwt'] = None
+    logins = []
+    def refuse_post(url, json=None, headers=None, timeout=None):
+        logins.append(url)
+        return _R(401, {'error': 'AuthenticationRequired'})
+    requests.post = refuse_post
+    search_commentary('t1', ['k1', 'k2', 'k3'], days=7)
+    assert len(logins) == 1, logins
+    assert SOCIAL_SEARCH_HEALTH['bluesky']['state'] == 'auth_failed'
     print('social_search self-test ok:', get_status()['bluesky']['state'],
           get_status()['lemmy']['state'])
