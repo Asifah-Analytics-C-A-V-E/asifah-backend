@@ -315,34 +315,37 @@ def fetch_reliefweb_updates():
 # ========================================
 # NOTE (for Rachel): the live DTM API supersedes 'total_idps' whenever it
 # returns data. The static IDP figure below is a last-known baseline —
-# verify/update before citing. Migrant figures are well-sourced (DTM R61).
+# verify/update before citing. Migrant figures are well-sourced (DTM R62, Mar-Apr 2026).
 
 STATIC_HUMANITARIAN = {
-    'last_manual_update': '2026-06-21',
+    'last_manual_update': '2026-12-22',
     'data_period': 'Post-2011 fragmentation; east-west split since 2014; primary central-Med migrant transit hub',
     'note': 'Static figures from IOM DTM assessments and OCHA reports, updated manually. Live DTM API supersedes IDP figures when available.',
 
     'displacement': {
         'total_idps': 125000,
         'idp_returnees': 670000,
-        'migrants_present': 936134,
+        'migrants_present': 943748,      # IOM DTM Round 62 (Mar-Apr 2026); was 936,134 (R61)
         'resident_population': 7000000,
-        'source': 'IOM DTM Libya (Mobility Tracking baseline + Migrant Report Round 61)',
-        'source_url': 'https://dtm.iom.int/libya',
-        'as_of': '2026-02-28',
-        'note': 'IDP figure is an approximate last-known DTM baseline (VERIFY) — live API supersedes. Returnees per DTM mobility tracking. Migrants-present (936,134) from DTM Migrant Report Round 61 (Jan-Feb 2026).'
+        'source': 'IOM DTM Libya (Mobility Tracking baseline + Migrant Report Round 62, via Libya Herald 23 Jul 2026 and UN SG report S/2026/661)',
+        'source_url': 'https://libyaherald.com/2026/07/nearly-one-million-illegal-migrants-in-libya-iom',
+        'as_of': '2026-04-30',
+        'note': ('IDP figure is an approximate last-known DTM baseline (VERIFY) — live API supersedes; no newer IDP or '
+                 'returnee figure found as of 22 Dec 2026. Migrants-present (943,748) from DTM Round 62 (Mar-Apr 2026), '
+                 'also cited in the UN Secretary-General\'s UNSMIL report of 10 Aug 2026. DTM Round 64 (Jul-Sep 2026) '
+                 'has been published but its figures could not be read for this update.')
     },
 
     'migration_hub': {
         'role': 'Primary central-Mediterranean departure point toward Europe',
-        'migrants_present': 936134,
-        'top_nationalities': ['Sudan (36%)', 'Niger (20%)', 'Egypt (19%)', 'Chad (9%)', 'Nigeria (3%)'],
+        'migrants_present': 943748,      # IOM DTM Round 62 (Mar-Apr 2026)
+        'top_nationalities': ['Sudan (34%)', 'Niger (20%)', 'Egypt (20%)', 'Chad (10%)'],
         'main_hubs': ['Tripoli', 'Benghazi', 'Misrata'],
         'border_flows_q1_2026': 'Cross-border inflows down 8%, outflows down 17% (DTM, Q1 2026)',
-        'sudan_spillover': 'Sudanese now the largest group (36%) — arrivals via Alkufra driven by the Sudan war since April 2023',
-        'source': 'IOM DTM Libya Migrant Report Round 61 (Jan-Feb 2026)',
-        'source_url': 'https://dtm.iom.int/libya',
-        'as_of': '2026-02-28'
+        'sudan_spillover': 'Sudanese now the largest group (34%) — arrivals via Alkufra driven by the Sudan war since April 2023',
+        'source': 'IOM DTM Libya Migrant Report Round 62 (Mar-Apr 2026) via Libya Herald, 23 Jul 2026; border flows still from DTM Q1 2026',
+        'source_url': 'https://libyaherald.com/2026/07/nearly-one-million-illegal-migrants-in-libya-iom',
+        'as_of': '2026-04-30'
     },
 
     'source_links': {

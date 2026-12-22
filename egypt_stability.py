@@ -124,51 +124,61 @@ HTTP_HEADERS = {
 # ============================================================
 # The page shows these as background, never as live readings. Review every
 # 45 days; the payload flags them as due once STATIC_REVIEWED ages past that.
-STATIC_REVIEWED = '2026-11-01'
+STATIC_REVIEWED = '2026-12-22'
 STATIC_REVIEW_DAYS = 45
 
 STATIC_ANCHORS = [
     {'id': 'imf_eff', 'dimension': 'macro_fx',
      'label': 'IMF Extended Fund Facility',
-     'value': '$8bn, 48 months; expires 15 Dec 2026. 7th review completed 30 Jul 2026 '
-              '(~$1.8bn incl. RSF). Final EFF review + 3rd RSF review planned Q4 2026 (~$2.3bn).',
-     'as_of': '2026-10-01', 'source': 'IMF via Ahram Online / Rio Times',
-     'url': 'https://www.riotimesonline.com/egypt-economy-2026-imf-pound-inflation/'},
+     'value': '$8bn, 48 months -- COMPLETED. IMF Board completed the 8th and final EFF review and '
+              'the 3rd and final RSF review (Dec 2026), making ~$2.3bn available (~$1.5bn EFF + '
+              '~$0.8bn RSF); cumulative EFF+RSF disbursements ~$9.5bn. What follows the programme '
+              'is not announced in our sources.',
+     'as_of': '2026-12-13', 'source': 'IMF via Arab News',
+     'url': 'https://www.arabnews.pk/business/egypt-gets-access-to-23bn-as-imf-completes-final-program-reviews-3009848'},
     {'id': 'cbe_rates', 'dimension': 'macro_fx',
      'label': 'Central Bank of Egypt policy rates',
-     'value': 'Overnight deposit 19% / lending 20%, held 24 Sep 2026 (fifth straight hold; '
-              'last move a 100bp cut, Feb 2026).',
-     'as_of': '2026-09-24', 'source': 'CBE via Rio Times',
-     'url': 'https://www.riotimesonline.com/egypt-economy-2026-imf-pound-inflation/'},
+     'value': 'Overnight deposit 20% / lending 21% / main operation 20.5%, held 17 Dec 2026 '
+              '(final MPC of 2026). Last move a pre-emptive 100bp HIKE in Oct 2026 (before that, '
+              'a 100bp cut in Feb 2026).',
+     'as_of': '2026-12-17', 'source': 'CBE via Ahram Online',
+     'url': 'https://english.ahram.org.eg/UI/Front/Inner.aspx?NewsContentID=586140'},
     {'id': 'inflation', 'dimension': 'macro_fx',
      'label': 'Urban headline inflation',
-     'value': '14.5% y/y in Aug 2026 (core 14.9%; food 6.3%). CBE target 7% +/-2 by H2 2027.',
-     'as_of': '2026-09-10', 'source': 'CAPMAS / CBE',
-     'url': 'https://www.riotimesonline.com/egypt-economy-2026-imf-pound-inflation/'},
+     'value': '14.3% y/y in Nov 2026, up from 12.7% in Oct (monthly +1.7%; food and beverages '
+              '+12.8% y/y; core 14.3%, up from 13.1%). CBE target 7% +/-2 by Q4 2027.',
+     'as_of': '2026-12-10', 'source': 'CAPMAS via Egypt Today; core: CBE via Amwal Al Ghad',
+     'url': 'https://www.egypttoday.com/Article/3/151063/Egypt%E2%80%99s-annual-urban-inflation-accelerates-to-14-3-in-November'},
     {'id': 'reserves', 'dimension': 'macro_fx',
      'label': 'Net international reserves',
-     'value': 'Record $57.2bn end-Aug 2026 (gold $19.1bn rising; FX component $37.6bn falling).',
-     'as_of': '2026-08-31', 'source': 'CBE',
-     'url': 'https://www.riotimesonline.com/egypt-economy-2026-imf-pound-inflation/'},
+     'value': 'Record $57.57bn end-Nov 2026 (+~$70m m/m). End-Oct split: gold $16.84bn (falling), '
+              'FX component $40.06bn (rising).',
+     'as_of': '2026-11-30', 'source': 'CBE via Ahram Online',
+     'url': 'https://english.ahram.org.eg/UI/Front/Inner.aspx?NewsContentID=585360'},
     {'id': 'gulf_deposits', 'dimension': 'macro_fx',
      'label': 'Gulf deposits at the CBE',
-     'value': 'About $5.3bn falling due Oct 2026; renewal under negotiation (outcome not '
-              'confirmed in our sources as of this date).',
-     'as_of': '2026-10-19', 'source': 'Bloomberg via New Lines',
-     'url': 'https://newlinesmag.com/running-notes/egypts-parliament-votes-on-sending-military-support-to-saudi-arabia/'},
+     'value': 'Saudi Arabia reportedly agreed to roll over the ~$5.3bn deposit that matured end-Oct '
+              '2026 for one year (Al-Masry Al-Youm via bne IntelliNews, 4 Nov; CBE had not confirmed). '
+              "CBE's external position report shows a $5bn Saudi deposit repayable Apr 2027 - Sep 2028 "
+              '(Manassa, 3 Dec). Total Saudi deposits at the CBE about $10.3bn.',
+     'as_of': '2026-12-03', 'source': 'CBE external position report via Manassa; bne IntelliNews',
+     'url': 'https://manassa.news/en/news/35306'},
     {'id': 'suez_revenue', 'dimension': 'external_rev',
      'label': 'Suez Canal revenue',
-     'value': '$4.67bn in FY2025/26 (+23%); Aug 2026 $567m (+57% y/y). Still under half of '
-              '2023 ($10.25bn). The rebound rides Saudi crude rerouted via Yanbu while Hormuz is shut.',
-     'as_of': '2026-09-20', 'source': 'SCA via Rio Times',
-     'url': 'https://www.riotimesonline.com/egypt-economy-2026-imf-pound-inflation/'},
+     'value': 'Nov 2026 $780m (+105% y/y from $380m); 1,550 transits (+33.6%), net tonnage +95%. '
+              'FY2025/26 $4.67bn (+23%). Still well below 2023 ($10.25bn). In Sep 2026 Rio Times tied '
+              'the rebound to Saudi crude rerouted via Yanbu while Hormuz is shut.',
+     'as_of': '2026-12-02', 'source': 'SCA chairman Osama Rabie via Ahram Online',
+     'url': 'https://english.ahram.org.eg/NewsContent/1/1235/585015/Egypt/Urban--Transport/Suez-Canal-revenues-rise--yoy-to--million-in-Novem.aspx'},
     {'id': 'israeli_gas', 'dimension': 'energy_grid',
      'label': 'Israeli pipeline gas',
      'value': '2019 deal up to ~1 bcf/d; expanded $35bn Leviathan deal approved by Israel '
-              'Dec 2025. Flows halted when the Iran war began (28 Feb 2026), resumed early '
-              'April 2026. Egypt runs a ~2 bcf/d gas gap, closed with LNG via FSRUs.',
-     'as_of': '2026-04-07', 'source': 'Ahram Online (17 Mar 2026) / The National (7 Apr 2026)',
-     'url': 'https://www.thenationalnews.com/business/energy/2026/04/07/israeli-gas-exports-resume-but-egypt-is-counting-cost-of-energy-crunch-fuelled-by-war'},
+              'Dec 2025. Flows halted when the Iran war began (28 Feb 2026): 736 mcm in Feb, '
+              '161 mcm in Mar, then recovered (resumed early April). Jan-Aug 2026 Israeli pipeline '
+              'gas 6.4 bcm (~26 mcm/d); with LNG, imports covered 43% of Egypt\'s gas supply Jan-Aug. Egypt runs a ~2 bcf/d gas '
+              'gap, closed with LNG via FSRUs (Ahram Online, Mar 2026).',
+     'as_of': '2026-11-18', 'source': 'JODI-Gas via bne IntelliNews (18 Nov 2026); The National (7 Apr 2026)',
+     'url': 'https://www.intellinews.com/egypt-s-gas-imports-reach-43-of-supply-as-output-sinks-45-below-2021-peak-486206'},
     {'id': 'wheat_dependence', 'dimension': 'food_bread',
      'label': 'Wheat import dependence',
      'value': "World's #1 wheat importer; ~83% Black Sea (Russia ~66%, Ukraine ~17%), EU/France "

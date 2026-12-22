@@ -207,8 +207,8 @@ def get_iraq_oil_production():
 # ============================================
 # IQD / USD EXCHANGE RATE
 # Static  -  updated manually
-# Official rate: ~1,300 IQD/USD (CBl pegged)
-# Parallel market: ~1,480-1,520 IQD/USD
+# Official rate: 1,520 IQD/USD (CBI selling rate to the public since 7 Oct 2026; was 1,320 from Feb 2023)
+# Parallel market: ~1,680-1,690 IQD/USD (Baghdad, Dec 2026)
 # ============================================
 
 def get_iqd_exchange_rate():
@@ -217,8 +217,8 @@ def get_iqd_exchange_rate():
     CBI official rate is pegged. Parallel market gap is the real stress signal.
     Gap > 15% = capital flight / sanctions pressure signal.
     """
-    official_rate  = 1300.0   # CBI official peg
-    parallel_rate  = 1470.0   # Parallel market (bazaar rate)
+    official_rate  = 1520.0   # CBI official selling rate to the public, effective 7 Oct 2026 (L'Orient Today); was 1,300
+    parallel_rate  = 1685.0   # Baghdad exchange counters, selling 168,500 IQD per $100, 22 Dec 2026 (Iraqi News citing Network 964); was 1,470
     gap_pct        = round(((parallel_rate - official_rate) / official_rate) * 100, 1)
 
     if gap_pct > 25:
@@ -245,12 +245,14 @@ def get_iqd_exchange_rate():
         "gap_status":      gap_status,
         "gap_emoji":       gap_emoji,
         "gap_label":       gap_label,
-        "as_of":           "2026-03-16",
-        "source":          "CBI / Iraq bazaar reports",
-        "source_url":      "https://cbi.iq/",
-        "note": "CBI hard peg at 1,300. US sanctions on Iraq's dollar access "
-                "(for Iran payments) drove parallel rate up in 2023-24. "
-                "Current gap reflects residual pressure + war uncertainty."
+        "as_of":           "2026-12-22",
+        "source":          "CBI rate change via L'Orient Today (7 Oct 2026); Baghdad market rate via Iraqi News / Network 964 (22 Dec 2026)",
+        "source_url":      "https://www.iraqinews.com/iraq/us-dollar-trades-mixed-baghdad-erbil-basra-tuesday-december-22-2026/",
+        "note": "The CBI devalued the dinar on 7 Oct 2026, moving the selling rate to the public "
+                "from 1,320 (fixed since Feb 2023) to 1,520, as oil exports suffered from the "
+                "Hormuz disruption and FX reserves fell by about $20bn. The Baghdad market rate "
+                "is about 1,685 (22 Dec 2026), so the gap stays in the moderate band. "
+                "US curbs on Iraq's dollar access (for Iran payments) drove the parallel rate up in 2023-24."
     }
 
 
@@ -262,26 +264,29 @@ def get_iqd_exchange_rate():
 def get_iraq_governance():
     """
     Iraq governance status.
-    PM al-Sudani is functional but dependent on PMF political bloc support.
+    PM Ali al-Zaidi (government approved 14 May 2026) was nominated by the
+    Coordination Framework, the Shiite bloc that includes PMF-aligned parties.
     Parliament quorum issues are chronic but not destabilizing.
     KRG relationship is the permanent tension point.
     """
     return {
         "prime_minister": {
-            "name":        "Mohammed Shia' al-Sudani",
-            "party":       "State of Law / Coordination Framework",
-            "since":       "2022-10-27",
+            "name":        "Ali al-Zaidi",
+            "party":       "Independent businessman, nominated by the Coordination Framework",
+            "since":       "2026-05-14",   # parliament approved his government (Al-Monitor; EUAA COI report, Nov 2026)
             "status":      "active",
             "status_emoji": "🟢",
-            "days_in_office": (datetime.now(timezone.utc) - datetime(2022, 10, 27, tzinfo=timezone.utc)).days,
-            "next_election": "2025-10-01",  # Scheduled, may slip
-            "note": "Dependent on Iran-aligned PMF political blocs for parliamentary majority. "
-                    "Walking tightrope between US and Iran pressure during active war."
+            "days_in_office": (datetime.now(timezone.utc) - datetime(2026, 5, 14, tzinfo=timezone.utc)).days,
+            "next_election": "Not scheduled (last parliamentary election 11 Nov 2025)",
+            "note": "Businessman with no prior government experience, nominated by the Coordination "
+                    "Framework after months of deadlock following the Nov 2025 election. Parliament "
+                    "approved his government on 14 May 2026 but did not agree on several cabinet posts, "
+                    "including the interior minister. Succeeded Mohammed Shia' al-Sudani."
         },
         "president": {
-            "name":   "Abdul Latif Rashid",
+            "name":   "Nizar Mohammed Amedi",
             "party":  "Kurdish (PUK)",
-            "since":  "2022-10-13",
+            "since":  "2026-04-11",   # elected by parliament (EUAA COI report, Nov 2026); succeeded Abdul Latif Rashid
             "status": "active",
             "status_emoji": "🟢"
         },
@@ -289,13 +294,14 @@ def get_iraq_governance():
             "status":       "functional",
             "status_emoji": "🟡",
             "note": "Quorum issues chronic. PMF-aligned blocs hold blocking minority. "
-                    "War pressure has temporarily unified factions against US strikes."
+                    "Elected Nov 2025; approved the al-Zaidi government on 14 May 2026 "
+                    "with several cabinet posts left unagreed."
         },
         "krg_dispute": {
             "active":       True,
             "status_emoji": "🟠",
             "issues": [
-                "Kirkuk-Ceyhan pipeline suspended since 2023 ICC ruling",
+                "Oil exports: Kirkuk-Ceyhan pipeline flowing again; Kirkuk + KRG crude reached ~250K bpd in Sep 2026, KRG oil marketed by SOMO (Kurdistan24)",
                 "KRG budget share withheld by Baghdad",
                 "Peshmerga integration into Iraqi security forces stalled",
                 "Disputed territories (Sinjar, Kirkuk) authority unresolved"
@@ -309,10 +315,11 @@ def get_iraq_governance():
             "note": "PMF/Hashd al-Shaabi has parallel state authority. "
                     "Kata'ib Hezbollah and Asa'ib Ahl al-Haq operate outside "
                     "government control while nominally under MoD. "
-                    "Active attacks on US forces undermining al-Sudani's authority."
+                    "Attacks on US forces during the March 2026 war undermined then-PM al-Sudani's authority."
         },
-        "as_of": "2026-03-16",
-        "source": "Open source / think tank analysis"
+        "as_of": "2026-12-22",
+        "source": "Al-Monitor (14 May 2026); EUAA Iraq Security Situation COI report (Nov 2026); Kurdistan24 (28 Sep 2026); earlier open source / think tank analysis",
+        "source_url": "https://www.al-monitor.com/originals/2026/05/iraq-parliament-approves-government-prime-minister-zaidi"
     }
 
 

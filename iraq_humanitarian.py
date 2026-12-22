@@ -295,22 +295,28 @@ def fetch_reliefweb_updates():
 # Reflects legacy ISIS-era displacement + March 2026 Iran-US war spillover
 
 STATIC_HUMANITARIAN = {
-    'last_manual_update': '2026-03-16',
+    'last_manual_update': '2026-12-22',
     'data_period': 'Legacy displacement 2014-2026; active conflict tracking Mar 2026',
     'note': 'Static baseline from IOM DTM Iraq assessments + OCHA situation reports. Dynamic figures from DTM API.',
 
     'displacement': {
-        'total_idps': 1200000,
-        'conflict_idps': 950000,
-        'isis_era_unresolved': 250000,
-        'new_conflict_2026': 85000,
-        'returnees_since_2017': 4800000,
-        'still_displaced': 1200000,
+        'total_idps': 997334,            # IOM, "latest available data", reported 15 Oct 2026 (The New Region); was 1.2M
+        'conflict_idps': 950000,         # NOT refreshed -- older breakdown, no newer split found
+        'isis_era_unresolved': 250000,   # NOT refreshed -- older breakdown, no newer split found
+        'new_conflict_2026': 85000,      # NOT refreshed -- see march_2026_emergency
+        'returnees_since_2017': 4800000, # NOT refreshed -- IOM says "nearly 5 million" by end-2025 (via Rudaw, 6 Dec 2026); no exact figure found
+        'still_displaced': 997334,       # IOM, reported 15 Oct 2026; was 1.2M
         'resident_population': 42300000,
-        'source': 'IOM DTM Iraq (baseline) + OCHA Iraq 2026',
-        'source_url': 'https://dtm.iom.int/iraq',
-        'as_of': '2026-03',
-        'note': 'ISIS defeat (2017) enabled ~4.8M returns. ~1.2M remain displaced, concentrated in Sinjar (Yazidi), Diyala, Anbar, Nineveh. March 2026 Iran-US war generating new displacement in western Iraq.'
+        'source': 'IOM Iraq via The New Region, 15 Oct 2026 (997,334 IDPs; 18 camps, 97,271 people, all in the Kurdistan Region)',
+        'source_url': 'https://thenewregion.com/posts/6813',
+        'as_of': '2026-10-15',
+        'note': ('IOM: 997,334 IDPs remain displaced in Iraq on the latest available data (reported 15 Oct 2026); '
+                 'IOM also put the total at nearly 1 million as of December 2025, with the Kurdistan Region hosting '
+                 'more than 520,000 (52.2%), and nearly 5 million returns by end-2025 (via Rudaw, 6 Dec 2026). '
+                 'The conflict / ISIS-era / 2026 sub-figures above are from the older baseline, were not refreshed '
+                 'and do not sum to the new total. Displacement is concentrated in Sinjar (Yazidi), Diyala, Anbar, '
+                 'Nineveh. The Ministry of Migration and Displacement is seeking KRG cooperation to close the '
+                 'remaining camps (Rudaw, 6 Dec 2026).')
     },
 
     'sinjar_yazidi': {
@@ -321,7 +327,9 @@ STATIC_HUMANITARIAN = {
         'source': 'UNHCR / IOM DTM Sinjar Assessment',
         'source_url': 'https://dtm.iom.int/iraq',
         'as_of': '2025-12',
-        'note': 'Yazidi genocide (2014) survivors — mass displacement to KRI camps. Political agreement blocking full returns. High trauma, missing persons still being identified.'
+        'note': ('Yazidi genocide (2014) survivors — mass displacement to KRI camps. Political agreement blocking full returns. High trauma, missing persons still being identified. '
+                 'Figures above (individuals) not refreshed. Newer, in FAMILIES (not comparable): 15,000-16,000 Shingal families still in camps and '
+                 'about 30,000 families returned to the district (Ministry of Migration and Displacement spokesperson via Rudaw, 6 Dec 2026).')
     },
 
     'march_2026_emergency': {
@@ -337,16 +345,19 @@ STATIC_HUMANITARIAN = {
     },
 
     'camp_overview': {
-        'camps_active': 26,
-        'camp_population': 210000,
+        'camps_active': 18,              # IOM, reported 15 Oct 2026 -- all in the Kurdistan Region; was 26
+        'camp_population': 97271,        # IOM, reported 15 Oct 2026; was 210,000
         'main_camps': [
             'Debaga Camp (Erbil) — former ISIS frontline displacement',
             'Laylan Camp (Sulaymaniyah) — Kirkuk displacement',
             'Anbar IDP sites — ongoing conflict displacement',
         ],
-        'source': 'IOM DTM Iraq Round 128',
-        'source_url': 'https://dtm.iom.int/iraq',
-        'as_of': '2025-12',
+        'source': 'IOM via The New Region, 15 Oct 2026 (18 camps, 97,271 people); joint IOM-UNHCR assessment, June 2026, cited by Shafaq News (around 97,000 in 18 camps)',
+        'source_url': 'https://thenewregion.com/posts/6813',
+        'as_of': '2026-10-15',
+        'note': ('All 18 remaining camps are in the Kurdistan Region. The Ministry of Migration and Displacement says about '
+                 '20,000 displaced families remain in camps in Erbil and Duhok, about 17,000 of them in Duhok (Rudaw, 6 Dec 2026). '
+                 'The main_camps list is from the earlier read and was not re-checked.'),
     },
 
     'source_links': [
