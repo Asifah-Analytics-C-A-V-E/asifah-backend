@@ -556,21 +556,26 @@ def fetch_reliefweb_updates():
 # freshness label is derived, never typed.
 
 STATIC_HUMANITARIAN = {
-    'last_manual_update': '2026-06-19',
+    'last_manual_update': '2026-12-22',
     'data_period': 'Ongoing since 2011; post-Assad transition Dec 2024; Aleppo/NES emergency Jan-Mar 2026',
     'note': 'Static figures from IOM DTM baseline assessments and OCHA reports. Updated manually; each block carries its own computed age.',
 
     'displacement': {
-        'total_idps': 6994646,
-        'idps_in_camps': 2110000,
-        'idps_in_residential': 4880000,
-        'idp_returnees': 1200000,
-        'arrivals_from_abroad': 700000,
-        'resident_population': 17700000,
-        'source': 'IOM DTM Baseline Assessment (Round 12, Jan 2025)',
-        'source_url': 'https://dtm.iom.int/syrian-arab-republic',
-        'as_of': '2025-01-31',
-        'note': 'Return trend intensified after Dec 2024 power shift. 70% of post-Jan 2026 Aleppo IDPs have returned.'
+        'total_idps': 5540000,           # UNHCR, 8 Dec 2026 ("5.54 million people remain internally displaced"); was 6,994,646 (IOM DTM R12)
+        'idps_in_camps': 2110000,        # NOT refreshed -- older IOM DTM baseline; no newer camp split found
+        'idps_in_residential': 4880000,  # NOT refreshed -- older IOM DTM baseline; no newer split found
+        'idp_returnees': 2110000,        # UNHCR, 8 Dec 2026 (2.11M returned internally since Dec 2024); was 1.2M
+        'arrivals_from_abroad': 1860000, # UNHCR, 8 Dec 2026 (1.86M refugees returned from abroad since Dec 2024); was 700K
+        'resident_population': 17700000, # NOT refreshed -- older IOM DTM baseline
+        'source': 'UNHCR press release, 8 Dec 2026 ("according to UN data"); camp/residential split and resident population still from the older IOM DTM baseline (Round 12)',
+        'source_url': 'https://www.unhcr.org/us/news/press-releases/unhcr-calls-sustained-support-nearly-4-million-syrians-return-home-two-years',
+        'as_of': '2026-12-08',
+        'note': ('Nearly 4 million Syrians have returned home in the two years since the Dec 2024 transition: '
+                 '1.86M refugees from abroad and 2.11M IDPs. 5.54M remain internally displaced and about '
+                 '3.8M refugees remain in neighbouring countries (UNHCR, 8 Dec 2026). IOM DTM Round 19 '
+                 '(31 Aug 2026, via PRISM monitor) counted 5,692,804 IDPs. The camp/residential split '
+                 '(2.11M / 4.88M) is from the older DTM baseline, was not refreshed, and does not sum to '
+                 'the new total. 70% of post-Jan 2026 Aleppo IDPs had returned by March 2026.')
     },
 
     'al_hol_camp': {
@@ -610,17 +615,23 @@ STATIC_HUMANITARIAN = {
     },
 
     'cross_border_returns': {
-        'total_arrivals_from_abroad': 700000,
+        'total_arrivals_from_abroad': 1860000,   # UNHCR, 8 Dec 2026; was 700K (Mar 2025)
+        'refugees_still_in_neighbouring_countries': 3800000,   # UNHCR, 8 Dec 2026
         'main_countries_of_origin': ['Turkey', 'Lebanon', 'Jordan', 'Iraq', 'Egypt'],
         'driven_by': 'December 2024 power shift in Damascus; promises of inclusive government and recovery',
         'lattakia_aleppo_main_return_areas': True,
-        'source': 'IOM DTM / UNHCR',
+        'source': 'UNHCR press release, 8 Dec 2026',
         'source_urls': [
+            'https://www.unhcr.org/us/news/press-releases/unhcr-calls-sustained-support-nearly-4-million-syrians-return-home-two-years',
             'https://dtm.iom.int/syrian-arab-republic',
             'https://www.unhcr.org/sy/',
         ],
-        'as_of': '2025-03-31',
-        'note': 'Return movement intensified January 2025 onward. Many returnees face destroyed homes and lack of services.'
+        'as_of': '2026-12-08',
+        'note': ('An estimated 1.86M refugees have returned from abroad since Dec 2024; about 3.8M remain in '
+                 'neighbouring countries. UNHCR funding for its Syria Situation Response fell from $789M in 2024 '
+                 'to $420M in 2026, while 15.6M people inside Syria need humanitarian assistance in 2026 '
+                 '(UNHCR, 8 Dec 2026). Many returnees face destroyed homes and lack of services. Country-of-origin '
+                 'list is from the earlier IOM/UNHCR read and was not re-checked.')
     },
 
     'governance_transition': {

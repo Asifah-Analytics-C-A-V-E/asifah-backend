@@ -1,6 +1,15 @@
 """
 Lebanon Humanitarian Data Module v1.2.0
-March 2026 (v1.2.0: October 31 2026)
+March 2026 (v1.2.0: October 31 2026; data refresh December 22 2026)
+
+Dec 22 2026 -- DATA REFRESH ONLY (no logic change)
+  * Casualties: MoPH 4,390 killed / 12,429 wounded since 2 March (5 Nov 2026).
+  * Displacement headline: UNHCR "nearly 300,000" still displaced (20 Nov 2026).
+  * Health care: WHO 216 attacks, 135 deaths, 416 injuries in 2026 (7 Dec 2026);
+    UN peacekeeper deaths since 2 March now 7 (Serbian peacekeeper, 4 Jun 2026).
+  * Food security: new IPC analysis (11 Nov 2026) -- 1.05M in Phase 3+ for
+    Sep 2026 - Feb 2027, projected 1.15M by mid-2027. status is 'current' again.
+  * Appeal successor: Lebanon Response Plan 2027 ($1.78bn, endorsed 10 Dec 2026).
 
 v1.2.0 -- Oct 31 2026 (REFRESH + "CURRENT" vs "PEAK")
   * Figures refreshed from OCHA / UN (30 Oct 2026), IOM via Al Jazeera
@@ -247,14 +256,14 @@ def fetch_reliefweb_updates():
 #   IOM global displacement update, March 2026
 
 STATIC_HUMANITARIAN = {
-    'last_manual_update': '2026-10-31',
-    'data_period': 'March 2 – October 2026 (ceasefire nominally in effect since Apr 17; Israeli forces hold 50+ villages in the south, with strikes and house demolitions continuing)',
-    'note': 'Static figures compiled from OCHA Flash Update #22 (30 April 2026), Lebanese MoPH, WHO, IOM DTM, UN Women, UNIFIL, French MoD reporting. Ceasefire effective April 17 has held but UNIFIL peacekeeper attacks continue (April 18 Hezbollah-attributed ambush killed 2 French peacekeepers; April 24 Indonesian death from March wounds). Updated manually.',
+    'last_manual_update': '2026-12-22',
+    'data_period': 'March 2 – December 2026 (ceasefire nominally in effect since Apr 17; Israeli forces hold 50+ villages in the south, with strikes and house demolitions continuing)',
+    'note': 'Static figures compiled from OCHA Flash Update #22 (30 April 2026), Lebanese MoPH, WHO, IOM DTM, UN Women, UNIFIL, French MoD reporting. Ceasefire effective April 17 has held but UNIFIL peacekeeper attacks continue (April 18 Hezbollah-attributed ambush killed 2 French peacekeepers; April 24 Indonesian death from March wounds; a Serbian peacekeeper died 4 June). Dec 22 2026 refresh: MoPH casualty total (5 Nov), UNHCR displacement (20 Nov), WHO health-care attacks (7 Dec), IPC analysis (11 Nov), LRP 2027 (10 Dec). Blocks without a newer source keep their own older as_of. Updated manually.',
 
     'casualties': {
-        'killed': 4328,                      # MoPH PHEOC, 19 July 2026 (latest dated MoPH total found Oct 31)
-        'injured': 12229,
-        'killed_latest_reported': 'more than 4,380 (Al Jazeera, 13 Sep 2026)',
+        'killed': 4390,                      # MoPH Emergency Operations Center, cumulative 2 Mar - 5 Nov 2026 (latest dated MoPH total found Dec 22); was 4,328 (19 Jul)
+        'injured': 12429,
+        'killed_latest_reported': '4,390 (MoPH Emergency Operations Center via MTV Lebanon, 5 Nov 2026)',
         'children_killed': 253,
         'children_injured': 1036,
         'women_killed': 392,
@@ -265,24 +274,24 @@ STATIC_HUMANITARIAN = {
         'april8_single_day_wounded': 1150,
         'idf_soldiers_killed_in_lebanon': 16,
         'civilians_killed_in_israel': 2,
-        'source': 'Lebanese Ministry of Public Health (PHEOC), 19 July 2026; Al Jazeera, 13 Sep 2026 (>4,380). Sub-totals (children, women, rescue workers) from OCHA Flash Update #41, 6 July 2026',
-        'source_url': 'https://live.libnanews.com/event/ev-1784476891511-6b8a',
-        'as_of': '2026-07-19',
+        'source': 'Lebanese Ministry of Public Health Emergency Operations Center via MTV Lebanon, 5 Nov 2026 (4,390 killed / 12,429 wounded since 2 March; QNA reported 4,389 / 12,428 on 30 Oct). Sub-totals (children, women, rescue workers) are OLDER: OCHA Flash Update #41, 6 July 2026 -- no newer breakdown found',
+        'source_url': 'https://www.mtv.com.lb/en/news/1755475',
+        'as_of': '2026-11-05',
         'note': 'Cumulative since March 2, 2026. April 8 was the deadliest single day of the war — 203 killed, 1,150+ wounded in strikes on central Beirut without warning. April 29: 3 civil defence rescue workers killed in Tyre District (consecutive strikes on same building during rescue operation). 28 March: 9 rescue workers killed in single ambulance strike in Bint Jbeil; 3 journalists killed in Jezzine same day. Two civilians killed in Israel by Hezbollah attacks; 16 IDF soldiers died in Lebanon per Israel.'
     },
 
     'displacement': {
         # v1.2.0 -- THE NUMBER TO QUOTE NOW. Consumers: use this, not the peak.
         'headline': {
-            'currently_displaced': 300000,            # "more than 300,000" -- OCHA, 30 Oct 2026
-            'label': 'more than 300,000 still displaced',
-            'as_of': '2026-10-30',
-            'source': 'OCHA via UN News, 30 Oct 2026',
-            'source_url': 'https://news.un.org/en/story/2026/10/1168713',
+            'currently_displaced': 300000,            # "nearly 300,000" -- UNHCR, 20 Nov 2026 (was "more than 300,000", OCHA 30 Oct)
+            'label': 'nearly 300,000 still displaced',
+            'as_of': '2026-11-20',
+            'source': 'UNHCR (spokesperson Babar Baloch) via Prensa Latina, 20 Nov 2026',
+            'source_url': 'https://www.plenglish.com/news/2026/11/20/about-300000-people-remain-displaced-in-lebanon-despite-ceasefire/',
         },
         'total_displaced_registered': 1000000,        # PEAK figure (registered) — the crisis high-water mark, NOT current
         'peak_displaced_iom_estimate': 1200000,       # IOM estimate, April 2026 (via Al Jazeera, 13 Sep 2026)
-        'currently_displaced': 300000,                # OCHA, 30 Oct 2026 ("more than 300,000"); was 360K mid-Aug
+        'currently_displaced': 300000,                # UNHCR, 20 Nov 2026 ("nearly 300,000"); OCHA 30 Oct "more than 300,000"; was 360K mid-Aug
         'returned_to_areas_of_origin': 970000,        # UN Spokesperson, 30 Oct 2026 ("close to 970,000"); was 860K mid-Aug
         'returned_as_of': '2026-10-30',
         'villages_held_by_israel': '50+ (Al Jazeera, 13 Sep 2026)',
@@ -302,16 +311,23 @@ STATIC_HUMANITARIAN = {
             'infrastructure and is cited by OCHA as a major impediment to safe, voluntary and '
             'sustainable return. A returnee counted as no-longer-displaced may be living on their '
             'land rather than in their house. The return figure measures location, not shelter.'),
-        'source': 'OCHA / UN News (30 Oct 2026); IOM via Al Jazeera (13 Sep 2026); UNHCR (mid-Aug 2026)',
+        'source': 'UNHCR via Prensa Latina (20 Nov 2026); UN News (7 Dec 2026); OCHA / UN News (30 Oct 2026); IOM via Al Jazeera (13 Sep 2026); UNHCR (mid-Aug 2026)',
         'source_urls': [
+            'https://www.plenglish.com/news/2026/11/20/about-300000-people-remain-displaced-in-lebanon-despite-ceasefire/',
+            'https://news.un.org/en/story/2026/12/1168946',
             'https://news.un.org/en/story/2026/10/1168713',
             'https://www.aljazeera.com/features/2026/9/13/how-israels-destruction-of-south-lebanon-is-making-displacement-permanent',
             'https://www.unocha.org/publications/report/lebanon/lebanon-flash-update-22-escalation-hostilities-lebanon-30-april-2026',
             'https://dtm.iom.int/lebanon',
             'https://www.unocha.org/publications/report/lebanon/lebanon-flash-update-19-escalation-hostilities-lebanon-20-april-2026',
         ],
-        'as_of': '2026-10-30',
+        'as_of': '2026-11-20',
         'note': (
+            'NOV 20 2026: UNHCR says nearly 300,000 people remain displaced despite the ceasefire and '
+            'many families cannot return to destroyed homes. DEC 7 2026 (UN News, figures not attributed '
+            'to a named agency): about 1.2 million displaced since March, around 900,000 returned to their '
+            'homes, and an estimated 200,000 unable to return to villages near areas now controlled by the '
+            'Israeli military. '
             'OCT 30 2026: OCHA says more than 300,000 people displaced since early March remain '
             'displaced and the crisis is "far from over"; close to 970,000 have returned. '
             'RETURN IS NOT RECOVERY: Israeli forces hold more than 50 villages in the south and '
@@ -366,34 +382,40 @@ STATIC_HUMANITARIAN = {
     },
 
     'healthcare': {
-        'health_workers_killed_since_mar2': 103,
-        'health_workers_injured_since_mar2': 234,
-        'healthcare_attacks_since_mar2': 131,
-        'hospitals_closed': 6,
-        'hospitals_damaged': 15,
+        'health_workers_killed_since_mar2': 135,        # WHO SSA via UN News, 7 Dec 2026 ("since the beginning of 2026"); was 103 (30 Apr)
+        'health_workers_injured_since_mar2': 416,       # same source; was 234
+        'healthcare_attacks_since_mar2': 216,           # same source; was 131
+        'hospitals_closed': 3,                          # "fully non-operational" -- WHO Lebanon Situation Update #26, 4 Jun 2026; was 6 closed (30 Apr)
+        'hospitals_damaged': 17,                        # WHO Situation Update #26, 4 Jun 2026; was 15
         'phccs_closed': 51,
         'phccs_damaged': 7,
         'phccs_emergency_only': None,
         'iom_patients_reached': 5922,
         'iom_tb_screening': 3173,
-        'unifil_peacekeepers_killed': 6,                # 4 Indonesian + 2 French (as of late April 2026)
+        'unifil_peacekeepers_killed': 7,                # UN News, 4 Jun 2026: "seven UN peacekeepers killed in Lebanon since hostilities began on 2 March" (4 Indonesian + 2 French + 1 Serbian)
         'unifil_peacekeepers_killed_indonesian': 4,
         'unifil_peacekeepers_killed_french': 2,
+        'unifil_peacekeepers_killed_serbian': 1,        # died 4 Jun 2026 (UN News); no later deaths found as of Dec 22
         'unifil_peacekeepers_wounded_recent': 5,        # 3 Ghanaian (early March) + 2 French still wounded post-April 18
         'unifil_breakdown': (
             '4 Indonesian peacekeepers killed in late March (Ett-Taibe + Bani Hayyan IED + Israeli tank fire); '
             'one Indonesian (Cpl. Rico Pramudia) died April 24 from March 29 wounds. '
             '2 French peacekeepers killed in April 18 Ghandouriyeh ambush attributed to Hezbollah '
             '(SSgt Florian Montorio at scene; Cpl Anicet Girardin died April 22 in Paris). '
-            'Multiple Ghanaian peacekeepers wounded by Israeli missile strikes in early March.'
+            'Multiple Ghanaian peacekeepers wounded by Israeli missile strikes in early March. '
+            'A Serbian peacekeeper died on 4 June 2026, bringing UN peacekeeper deaths since 2 March to seven (UN News).'
         ),
-        'source': 'WHO / Lebanese MoPH / OCHA Flash Update #22 / UNIFIL / French MoD',
-        'source_url': 'https://www.unocha.org/publications/report/lebanon/lebanon-flash-update-22-escalation-hostilities-lebanon-30-april-2026',
-        'as_of': '2026-04-30',
+        'source': ('WHO surveillance of attacks on health care via UN News, 7 Dec 2026 (attacks, deaths, injuries); '
+                   'WHO Lebanon Situation Update #26, 4 Jun 2026 (hospitals); UN News, 4 Jun 2026 (peacekeepers); '
+                   'PHCC and IOM figures still OCHA Flash Update #22, 30 Apr 2026'),
+        'source_url': 'https://news.un.org/en/story/2026/12/1168946',
+        'as_of': '2026-12-07',
         'note': (
-            'WHO has documented 131+ attacks on healthcare since March 2: 103 health workers killed, 234 injured. '
-            'Six hospitals closed and 15 damaged; 51 PHCCs closed and 7 damaged. '
-            'SIX UNIFIL peacekeepers killed in 2026 (4 Indonesian + 2 French) — '
+            'WHO has recorded 216 incidents of attacks on health care, with 135 deaths and 416 injuries, since the '
+            'beginning of 2026 (UN News, 7 Dec 2026). Hospitals: 17 damaged, 3 fully non-operational '
+            '(Bint Jbeil Public, Mays al-Jabal Public, Salah Ghandour) per WHO on 4 June 2026. '
+            'PHCC figures (51 closed, 7 damaged) are still from 30 April -- no newer count found. '
+            'SEVEN UN peacekeepers killed since 2 March 2026 (4 Indonesian + 2 French + 1 Serbian) — '
             'highest-level diplomatic incident given France contributes ~600 of UNIFIL\'s 7,505 troops '
             'and Macron declared April 22 that France will maintain Lebanon ground commitment after UNIFIL departs end of 2026. '
             'Hezbollah blamed by France/UNIFIL/Israel for April 18 ambush; Hezbollah denies. '
@@ -404,9 +426,10 @@ STATIC_HUMANITARIAN = {
     },
 
     'food_security': {
-        # v1.2.0 -- the April-August projection below has LAPSED. 'current_outlook'
-        # is the successor; consumers must not quote 1.24M in the present tense.
-        'status': 'lapsed',
+        # Dec 22 2026 -- a successor IPC analysis (Sep 2026, published 11 Nov 2026)
+        # replaces the lapsed April-August projection. The figures below are the
+        # CURRENT period (Sep 2026 - Feb 2027); the mid-2027 projection is in the note.
+        'status': 'current',
         'current_outlook': {
             'summary': ('Crisis (IPC Phase 3) expected in South, El-Nabatieh, Bekaa, '
                         'Baalbek-El Hermel, Akkar and Beirut; Stressed (Phase 2) in most of '
@@ -416,27 +439,35 @@ STATIC_HUMANITARIAN = {
             'source_url': 'https://fews.net/middle-east-and-europe/lebanon',
             'as_of': '2026-09-30',
         },
-        'people_in_ipc_phase3_or_above': 1240000,
-        'people_ipc_phase3': 1140000,
-        'people_ipc_phase4': 101000,
-        'people_ipc_phase5': 0,
-        'pct_population_food_insecure': 24,
-        'period': 'April – August 2026 projection',
-        'projection_expires': '2026-08-31',           # ⚠️ see projection_expiry_warning
-        'worst_districts': ['Bent Jbeil', 'Marjaayoun', 'El Nabatieh', 'Sour'],
-        'worst_district_pct': '55–65%',
+        'people_in_ipc_phase3_or_above': 1050000,     # current period Sep 2026 - Feb 2027; was 1.24M (Apr-Aug 2026 projection)
+        'people_ipc_phase3': None,                     # not reported separately in the Nov 2026 release
+        'people_ipc_phase4': 52000,
+        'people_ipc_phase5': None,                     # not reported in the Nov 2026 release
+        'pct_population_food_insecure': 21,
+        'period': 'September 2026 – February 2027 (current); projected 1.15M (24%) by mid-2027',
+        'projection_expires': '2027-02-28',
+        'projection_mid_2027_phase3_or_above': 1150000,
+        'projection_mid_2027_phase4': 97000,
+        'worst_districts': ['Conflict-affected districts of southern Lebanon', 'Akkar', 'Baalbek-Hermel'],
+        'worst_district_pct': None,                    # not reported in the Nov 2026 release (was 55-65%, Apr 2026)
         'fuel_price_change': 'diesel +83%, gasoline +41%, cooking gas +27% (mid-Feb to mid-Apr 2026)',
         'driver': 'Escalation since March, displacement, livelihood disruption, affordability collapse, aid reduction',
-        'source': 'IPC Acute Food Insecurity Updated Projection Analysis (MoA/FAO/WFP), 29 April 2026',
-        'source_url': 'https://www.ipcinfo.org/ipc-country-analysis/details-map/en/c/1163301/',
-        'as_of': '2026-04-29',
+        'source': 'IPC acute food insecurity analysis (Ministry of Agriculture with FAO, WFP and partners), conducted Sep 2026, released 11 Nov 2026',
+        'source_url': 'https://lebanon.un.org/en/326124-food-insecurity-persists-lebanon-fragile-conditions-stall-recovery-efforts-new-analysis',
+        'as_of': '2026-11-11',
         'projection_expiry_warning': (
-            'THIS PROJECTION WINDOW CLOSES 31 AUGUST 2026. After that date the 1.24M figure is a '
-            'LAPSED PROJECTION, not a current measurement, and must not be reported as present-tense '
-            'until a successor IPC analysis is published. Absence of a successor is itself a gap to '
-            'surface, not a reason to keep quoting the old number.'),
+            'THE CURRENT-PERIOD WINDOW CLOSES 28 FEBRUARY 2027. After that date the 1.05M figure is '
+            'out of period; the mid-2027 projection (1.15M) applies until a successor IPC analysis is '
+            'published. Absence of a successor is itself a gap to surface.'),
         'note': (
-            '1.24M people (~24% of the analysed population) projected at IPC Phase 3 (Crisis) or above '
+            'NOV 11 2026 IPC: 1.05M people (21% of the analysed population) in IPC Phase 3 or above for '
+            'September 2026 - February 2027, including 52,000 in Phase 4 (Emergency). Projected to rise to '
+            '1.15M (24%) by mid-2027, with Phase 4 almost doubling to 97,000. Lebanese residents: 686,000 '
+            '(18%) now, 805,000 (21%) by mid-2027; Phase 3+ shares are 28% of long-staying Syrian refugees, '
+            '35% of Palestine refugees and 45% of people who arrived from Syria after December 2024. Worst in '
+            'conflict-affected southern districts, Akkar and Baalbek-Hermel. The analysis warns that stable '
+            'food consumption does not mean households have recovered. '
+            'EARLIER (Apr 29 2026 IPC update, projection window closed 31 Aug 2026): 1.24M people (~24% of the analysed population) projected at IPC Phase 3 (Crisis) or above '
             'for April–August 2026: 1.14M in Phase 3 and 101,000 in Phase 4 (Emergency); none in Phase 5. '
             'Up from 874,000 (~17%) in Nov 2025–Mar 2026. Worst in the southern governorates — Bent Jbeil, '
             'Marjaayoun, El Nabatieh and Sour — where 55–65% of the population is affected. '
@@ -454,11 +485,17 @@ STATIC_HUMANITARIAN = {
         'status':                  'closed',
         'successor': {
             'lebanon_humanitarian_fund_allocated_usd': 91000000,
+            'lrp_2027_requirement_usd': 1780000000,
+            'lrp_2027_people_targeted': 1300000,
+            'lrp_2027_people_in_need': 2870000,
             'note': ('OCHA Lebanon Humanitarian Fund has allocated $91M for displaced people, '
-                     'returnees, refugees and other affected communities.'),
-            'source': 'UN News, 30 Oct 2026',
-            'source_url': 'https://news.un.org/en/story/2026/10/1168713',
-            'as_of': '2026-10-30',
+                     'returnees, refugees and other affected communities (UN News, 30 Oct 2026). '
+                     'The Lebanon Response Plan 2027, endorsed 10 Dec 2026 by the LRP Steering Committee '
+                     '(Government of Lebanon and the UN), seeks $1.78bn to support 1.3M of an estimated '
+                     '2.87M people in need.'),
+            'source': 'UNDP Lebanon press release, 10 Dec 2026 (LRP 2027); UN News, 30 Oct 2026 (LHF)',
+            'source_url': 'https://www.undp.org/lebanon/press-releases/lebanon-response-plan-2027-endorsed-seeking-178-billion-support-13-million-people',
+            'as_of': '2026-12-10',
         },
         'amount_usd':              639900000,           # REVISED appeal, launched 5 June 2026
         'period':                  'March – August 2026 (revised)',
