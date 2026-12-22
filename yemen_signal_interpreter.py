@@ -860,6 +860,9 @@ def build_top_signals(result):
                 'short_text': f'{YEMEN_FLAG} YEMEN: {rl.get("label", "Red line breached")[:60]}',
                 'long_text':  (f'YEMEN red line breached -- {rl.get("label", "")}: '
                                f'{rl.get("trigger", "")[:140]}'),
+                # Dec 22 2026: the red line's own record (the pattern since Sep,
+                # who answered last time) so the GPI can say why it matters.
+                'meaning':    (f'{rl.get("detail", "")}. Record: {rl.get("source", "")}')[:400],
             })
 
     # ============================================
