@@ -1,6 +1,6 @@
 """
 level_gate.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 backends)
-v1.0.1 -- 23 December 2026
+v1.1.0 -- 23 December 2026 (floors and plain-English explainer added)
 
 ONE LEVEL RULE FOR EVERY RHETORIC TRACKER.
 
@@ -41,8 +41,24 @@ list, written at most every 6 hours). With no history yet, a tracker's own
 "rising" trend flag stands in. Every function fails OPEN: if anything goes
 wrong the tracker's own result is returned unchanged.
 
+FLOORS (v1.1.0)
+  A tracker may pass floor=4 for a standing condition that is itself the
+  evidence (Ukraine: a hot interstate war). The gate never holds the level
+  below the floor unless the tracker reports, with floor_lifted=True, the
+  news that negates it (a signed peace agreement, a declared ceasefire),
+  corroborated by its own sources. result['level_gate'] records which.
+
+PLAIN-ENGLISH EXPLAINER (v1.1.0)
+  Every gated result carries result['level_explainer']:
+    "Iran is at L3, which means a confrontation posture: direct and mutual,
+     both sides engaged. It's at L3 because <headline> (<outlet>)."
+  The words come from the platform ladder the site's levels guide uses, so
+  the sentence and the guide always agree.
+
 PUBLIC API
-  apply(result, tracker, ladder=None, level_keys=None, cap=None) -> result
+  apply(result, tracker, ladder=None, level_keys=None, cap=None,
+        floor=None, floor_reason='', floor_lifted=False, floor_lift_reason='',
+        name=None)                                                -> result
   decide(raw_level, threads, changed, corroborated, cap=None)    -> (level, basis)
   rule_level(count, live, kinetic_outlets, black_swan=False, cap=4,
              volume_for_l2=5)                                     -> (level, basis)
@@ -52,7 +68,7 @@ import json
 import os
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.0.1'
+__version__ = '1.1.0'
 
 LEVEL_KEYS = ('theatre_level', 'theatre_escalation_level', 'overall_level',
               'escalation_level', 'theater_level')
@@ -63,7 +79,7 @@ _NOT_THREADS = set(LEVEL_KEYS) | {
     'raw_level', 'previous_level', 'baseline_level', 'display_level', 'target_level',
 }
 _THREAD_CONTAINERS = ('vectors', 'actors', 'actor_results', 'vector_levels', 'actor_levels',
-                      'fronts', 'spokes', 'axes', 'lanes')
+                      'actor_summaries', 'fronts', 'spokes', 'axes', 'lanes')
 _THREAD_LEVEL_FIELDS = ('level', 'max_level', 'escalation_level', 'current_level', 'alert_level')
 # Word levels some trackers use for vectors and actors.
 _WORD_LEVELS = {'quiet': 0, 'none': 0, 'baseline': 0, 'normal': 0, 'low': 1, 'watch': 1,
@@ -312,7 +328,109 @@ def _relabel(result, level, ladder):
             result[ck] = rung['color']
 
 
-def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None):
+# The platform ladder, word for word as the site's levels guide shows it.
+PLATFORM_LADDER = {
+    0: ('Monitoring', 'nothing above normal; the scan is running'),
+    1: ('Rhetoric', 'talk, with no named target'),
+    2: ('Warning', 'talk directed at a named target'),
+    3: ('Confrontation', 'direct and mutual, with both sides engaged'),
+    4: ('Coercion', 'pressure applied to extract a concession'),
+    5: ('Active Conflict', 'open hostilities underway'),
+    6: ('Red Line Breached', 'a stated red line has been crossed'),
+}
+_DISPLAY_NAMES = {
+    'us': 'The United States', 'uk': 'The United Kingdom', 'uae': 'The UAE',
+    'dprk': 'North Korea', 'drc': 'The DR Congo', 'car': 'The Central African Republic',
+    'cote_d_ivoire': "Côte d'Ivoire", 'lebanon': 'Lebanon', 'saudi_arabia': 'Saudi Arabia',
+    'burkina_faso': 'Burkina Faso', 'south_sudan': 'South Sudan', 'south_africa': 'South Africa',
+}
+_HEADLINE_LISTS = ('top_articles', 'articles', 'evidence', 'top_signals', 'signals', 'items')
+
+
+def _display_name(tracker, name=None):
+    if name:
+        return str(name)
+    t = str(tracker or '')
+    return _DISPLAY_NAMES.get(t, t.replace('_', ' ').title())
+
+
+def _headline_of(item):
+    if not isinstance(item, dict):
+        return None
+    title = item.get('title') or item.get('headline') or item.get('article_title')
+    if not title:
+        return None
+    outlet = item.get('outlet') or item.get('source') or ''
+    if isinstance(outlet, dict):
+        outlet = outlet.get('name') or ''
+    title = ' '.join(str(title).split())
+    if len(title) > 140:
+        title = title[:140].rsplit(' ', 1)[0] + '...'
+    return title, str(outlet or '').strip()
+
+
+def _best_headline(result):
+    """The strongest headline the result carries: its top signals first, then
+    the hottest thread's own articles."""
+    for key in ('top_signals', 'top_headlines', 'evidence'):
+        for item in (result.get(key) or [])[:5] if isinstance(result.get(key), list) else []:
+            h = _headline_of(item)
+            if h:
+                return h
+    best, best_lv = None, -1
+    for ck in _THREAD_CONTAINERS:
+        box = result.get(ck)
+        if not isinstance(box, dict):
+            continue
+        for name, item in box.items():
+            if not isinstance(item, dict) or _skip_name(name, ()):
+                continue
+            lv = None
+            for f in _THREAD_LEVEL_FIELDS:
+                lv = _level_of(item.get(f))
+                if lv is not None:
+                    break
+            for lk in _HEADLINE_LISTS:
+                lst = item.get(lk)
+                if isinstance(lst, list) and lst:
+                    h = _headline_of(lst[0])
+                    if h and (lv or 0) > best_lv:
+                        best, best_lv = h, lv or 0
+                    break
+    return best
+
+
+def explain(tracker, level, basis='', headline=None, name=None, held_from=None, floor_note=''):
+    """'X is at L3, which means a confrontation posture: ... It's at L3 because ...'"""
+    lv = max(0, min(6, int(level or 0)))
+    label, gloss = PLATFORM_LADDER[lv]
+    who = _display_name(tracker, name)
+    article = 'an' if label[0].lower() in 'aeiou' else 'a'
+    first = '%s is at L%d, which means %s %s posture: %s.' % (who, lv, article, label.lower(), gloss)
+    if floor_note:
+        why = None
+    elif headline:
+        title, outlet = headline
+        why = 'the strongest reporting is "%s"%s' % (title, (' (%s)' % outlet) if outlet else '')
+    elif lv == 0:
+        why = 'nothing in the current reporting rises above normal'
+    else:
+        why = 'of the reporting in this scan'
+    if floor_note:
+        second = " It stays at L%d or above because %s." % (lv, floor_note.rstrip('.'))
+    else:
+        second = " It's at L%d because %s." % (lv, why.rstrip('.'))
+    third = ''
+    if held_from is not None and held_from > lv:
+        third = (' The tracker read L%d, but a reading only goes above L2 when the rhetoric is rising '
+                 'or two threads converge, and this one had neither.' % held_from) if lv == 2 else \
+                (' The tracker read L%d; L4 and above need two kinds of support.' % held_from)
+    return {'level': lv, 'label': label, 'meaning': gloss, 'sentence': first + second + third,
+            'headline': headline[0] if headline else '', 'outlet': headline[1] if headline else ''}
+
+
+def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
+          floor=None, floor_reason='', floor_lifted=False, floor_lift_reason='', name=None):
     """Gate a tracker's final result in place and return it. Fails open."""
     if not isinstance(result, dict):
         return result
@@ -328,10 +446,21 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None):
         changed_any = bool(changed) or (changed is None and trend_rising)
         corroborated = _corroborated(result)
         level, basis = decide(raw, threads, changed_any, corroborated, cap=cap)
-        if level < raw:
+        floor_note = ''
+        floor_applied = False
+        if floor is not None:
+            if floor_lifted:
+                floor_note = ''
+                basis += ' Wartime floor of L%d lifted: %s' % (int(floor), floor_lift_reason or 'negating news')
+            elif level < int(floor):
+                level = min(int(floor), max(raw, int(floor)))
+                floor_applied = True
+                floor_note = floor_reason or ('a standing condition holds it at L%d' % int(floor))
+                basis = 'Held at its floor of L%d: %s.' % (int(floor), floor_note)
+        if level < raw or floor_applied:
             for k in present:
                 v = _int(result.get(k))
-                if v is not None and v > level:
+                if v is not None and ((floor_applied and v != level) or (not floor_applied and v > level)):
                     result[k] = level
             _relabel(result, level, ladder)
             print('[Level Gate] %s: L%d -> L%d. %s' % (tracker, raw, level, basis))
@@ -346,8 +475,15 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None):
             'week_ago_level': week_ago,
             'trend_rising': trend_rising,
             'corroborated': corroborated,
+            'floor': floor,
+            'floor_applied': floor_applied,
+            'floor_lifted': bool(floor is not None and floor_lifted),
             'checked_at': now.isoformat(),
         }
+        result['level_explainer'] = dict(
+            explain(tracker, level, basis, _best_headline(result), name=name,
+                    held_from=raw if level < raw else None, floor_note=floor_note),
+            tracker=str(tracker))
     except Exception as e:
         try:
             print('[Level Gate] %s: skipped (%s)' % (tracker, str(e)[:80]))
