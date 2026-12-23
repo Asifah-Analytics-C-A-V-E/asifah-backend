@@ -2770,6 +2770,26 @@ def run_us_rhetoric_scan(force=False):
             'layer_order':             LAYER_ORDER,
         }
 
+        # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+        # the theatre level, before anything is cached or written for other
+        # trackers: volume reaches L2; L3 needs changing rhetoric or converging
+        # threads; L4+ needs two kinds of support. The raw level stays in
+        # result['level_gate'].
+        try:
+            import level_gate
+            result = level_gate.apply(result, 'us', ladder=None)
+            if result.get('theatre_level', theatre_level) != theatre_level:
+                theatre_level = result['theatre_level']
+                result['theatre_label'] = us_label_map.get(theatre_level, 'Stable')
+                signal_text = _build_us_signal_text(
+                    theatre_level, tier_band, composite, branch_div, fracture,
+                    outbound_targets, l5_gate, l5_capped,
+                )
+                result['signal_text_short'] = signal_text['short']
+                result['signal_text_long'] = signal_text['long']
+        except Exception as _lg_err:
+            print(f"[US Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
         # Phase 8: cache write
         _redis_set('rhetoric:us:latest', result)
         compact = {k: result[k] for k in ('composite_score', 'tier', 'tier_name', 'tier_band',

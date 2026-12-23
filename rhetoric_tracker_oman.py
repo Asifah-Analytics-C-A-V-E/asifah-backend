@@ -508,6 +508,15 @@ def _read_cross_theater_signals():
         print(f"[Oman Rhetoric] cross-theater read error: {e}")
         return signals
 
+    # Dec 23 2026 banner rule: a read borrowed from another tracker counts
+    # only while it is fresh (72 hours). Older fingerprints are ignored.
+    try:
+        from banner_gate import fingerprint_fresh as _fp_fresh
+    except Exception:
+        _fp_fresh = lambda fp, hours=72: False
+    fingerprints = {k: v for k, v in (fingerprints or {}).items()
+                    if isinstance(v, dict) and _fp_fresh(v)}
+
     iran_fp = fingerprints.get('iran', {}) or {}
     if iran_fp:
         signals['iran_salalah_targeted']       = bool(iran_fp.get('salalah_targeted', False))
@@ -533,12 +542,13 @@ def _apply_cross_theater_boosts(actor_levels, cross_signals):
     Returns updated actor_levels dict and a list of applied boost descriptions.
     """
     boosts = []
+    # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
 
     # External threats inbound — boosted by Iran targeting + Yemen + Pakistan
     ext_boost = 0
     if cross_signals['iran_salalah_targeted']:
-        ext_boost = max(ext_boost, 3)
-        boosts.append("Iran rhetoric targeting Salalah → external_threats +3")
+        ext_boost = max(ext_boost, 2)
+        boosts.append("Iran rhetoric targeting Salalah → external_threats +2")
     if cross_signals['iran_duqm_logistics_active']:
         ext_boost = max(ext_boost, 2)
         boosts.append("Iran rhetoric on Duqm UK base → external_threats +2")
@@ -556,10 +566,10 @@ def _apply_cross_theater_boosts(actor_levels, cross_signals):
         ))
 
     # v1.5.0 -- Hormuz floor for Omani waters (a floor, never a ceiling-raiser
-    # past L3: the chokepoint band is reporting density, and L4+ still needs
+    # past L2 (Dec 23 2026): the chokepoint band is reporting density, and L3+ needs
     # a corroborated incident in Omani waters themselves).
     _band = cross_signals.get('hormuz_chokepoint', '')
-    _floor = {'disrupted': 3, 'contested': 2}.get(_band, 0)
+    _floor = {'disrupted': 2, 'contested': 2}.get(_band, 0)
     if _floor and actor_levels.get('hormuz_omani_waters', 0) < _floor:
         actor_levels['hormuz_omani_waters'] = _floor
         boosts.append("The military tracker reads the Strait of Hormuz %s, and its shipping lanes run through Omani waters off Musandam (hormuz_omani_waters held at L%d)."
@@ -569,9 +579,9 @@ def _apply_cross_theater_boosts(actor_levels, cross_signals):
     if cross_signals['iran_oman_diplomatic_active']:
         actor_levels['mediation_activity'] = min(5, max(
             actor_levels.get('mediation_activity', 0),
-            3
+            2
         ))
-        boosts.append("Iran tracker confirms Muscat channel active → mediation +3")
+        boosts.append("Iran tracker confirms Muscat channel active → mediation +2")
 
     return actor_levels, boosts
 
@@ -1135,6 +1145,11 @@ def _compute_vectors(actor_results, cross_signals):
     Apply cross-theater fingerprint boosts to actor levels first.
     """
     actor_levels = {aid: actor_results[aid]['max_level'] for aid in ACTORS.keys()}
+    # Dec 23 2026 banner rule: THREAT/INFLUENCE MODE needs Oman's own
+    # corroborated reporting (two outlets at L3+). A boost borrowed from
+    # another tracker can raise a level on the page, but it cannot switch
+    # the banner into a mode by itself.
+    own_levels = dict(actor_levels)
     actor_levels, boosts = _apply_cross_theater_boosts(actor_levels, cross_signals)
 
     # Re-write boosted levels back into actor_results for display
@@ -1146,13 +1161,15 @@ def _compute_vectors(actor_results, cross_signals):
 
     threat_level    = max((actor_levels.get(aid, 0) for aid in threat_actors),    default=0)
     influence_level = max((actor_levels.get(aid, 0) for aid in influence_actors), default=0)
+    own_threat_level    = max((own_levels.get(aid, 0) for aid in threat_actors),    default=0)
+    own_influence_level = max((own_levels.get(aid, 0) for aid in influence_actors), default=0)
 
-    # Display banner determination (Rachel's spec)
-    if threat_level >= 3:
+    # Display banner determination (Rachel's spec; Dec 23 2026: own reads only)
+    if own_threat_level >= 3:
         banner_mode  = 'THREAT'
         banner_color = '#dc2626' if threat_level >= 4 else '#ea580c'
         banner_label = 'THREAT MODE'
-    elif influence_level >= 3:
+    elif own_influence_level >= 3:
         banner_mode  = 'INFLUENCE'
         banner_color = '#7c3aed'
         banner_label = 'INFLUENCE MODE'
@@ -1419,6 +1436,18 @@ def run_oman_rhetoric_scan(force=False):
             result['red_lines']   = []
             result['so_what']     = None
             result['top_signals'] = []
+
+        # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+        # the threat and influence levels, before anything is cached or written
+        # for other trackers: volume reaches L2; L3 needs changing rhetoric or
+        # converging threads; L4+ needs two kinds of support. The raw level stays
+        # in result['level_gate'].
+        try:
+            import level_gate
+            result = level_gate.apply(result, 'oman', ladder=None,
+                                      level_keys=('threat_level', 'influence_level'))
+        except Exception as _lg_err:
+            print(f"[Oman Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 
         # Cross-theater fingerprint write
         _write_crosstheater_signal(result)

@@ -910,7 +910,7 @@ def _refresh_target(target):
             military_posture = get_military_posture(target)
             military_bonus = military_posture.get('military_bonus', 0)
             if military_bonus > 0:
-                probability = min(99, probability + military_bonus)
+                probability = _pressure_with_bonus(scoring_result, military_bonus, probability)
         except Exception:
             military_posture = {'alert_level': 'normal', 'military_bonus': 0, 'show_banner': False, 'banner_text': '', 'top_signals': []}
 
@@ -1009,7 +1009,7 @@ def _refresh_target(target):
             military_posture = get_military_posture('jordan')
             military_bonus = military_posture.get('military_bonus', 0)
             if military_bonus > 0:
-                probability = min(99, probability + military_bonus)
+                probability = _pressure_with_bonus(scoring_result, military_bonus, probability)
         except Exception:
             military_posture = {'alert_level': 'normal', 'military_bonus': 0, 'show_banner': False, 'banner_text': '', 'top_signals': []}
 
@@ -1142,7 +1142,7 @@ def _refresh_target(target):
             military_posture = get_military_posture('israel')
             military_bonus = military_posture.get('military_bonus', 0)
             if military_bonus > 0:
-                probability = min(99, probability + military_bonus)
+                probability = _pressure_with_bonus(scoring_result, military_bonus, probability)
         except Exception:
             military_posture = {'alert_level': 'normal', 'military_bonus': 0, 'show_banner': False, 'banner_text': '', 'top_signals': []}
 
@@ -1248,7 +1248,7 @@ def _refresh_target(target):
             military_posture = get_military_posture('iraq')
             military_bonus = military_posture.get('military_bonus', 0)
             if military_bonus > 0:
-                probability = min(99, probability + military_bonus)
+                probability = _pressure_with_bonus(scoring_result, military_bonus, probability)
         except Exception:
             military_posture = {'alert_level': 'normal', 'military_bonus': 0, 'show_banner': False, 'banner_text': '', 'top_signals': []}
 
@@ -2895,34 +2895,40 @@ def _relevant_articles(articles, target):
     """Keep the articles that are about this target, each once.
 
     Returns (kept, dropped_off_topic, dropped_repeats)."""
-    rx = _target_relevance_rx(target)
-    kept, seen, off_topic, repeats = [], set(), 0, 0
-    for a in articles or []:
-        if not isinstance(a, dict):
-            continue
-        title = ' '.join(str(a.get('title') or '').split())
-        key = str(a.get('url') or '').strip() or title.lower()[:120]
-        if key and key in seen:
-            repeats += 1
-            continue
-        lang = str(a.get('language') or '').lower()[:2]
-        if lang not in _NON_ENGLISH_LANGS:
-            if not rx.search('%s %s' % (title, a.get('description') or '')):
-                off_topic += 1
-                continue
-        if key:
-            seen.add(key)
-        kept.append(a)
-    return kept, off_topic, repeats
+    # Dec 23 2026: the counting rules live in the shared pressure_index.py.
+    return pressure_index.relevant_articles(articles, _target_relevance_rx(target),
+                                            non_english=_NON_ENGLISH_LANGS)
+
+
+import pressure_index  # Dec 23 2026: shared Pressure Index rules
 
 
 def _soft_ceiling(points, knee=60.0, top=95.0, scale=40.0):
     """Below the knee a point is a point. Above it each extra point adds
     less, so the index approaches 95 without pinning there.
-    70 -> 68, 80 -> 74, 100 -> 82, 140 -> 90, 200 -> 93."""
-    if points <= knee:
-        return points
-    return knee + (top - knee) * (1 - math.exp(-(points - knee) / scale))
+    70 -> 68, 80 -> 74, 100 -> 82, 140 -> 90, 200 -> 93.
+    Dec 23 2026: the shared pressure_index.py holds the one copy."""
+    return pressure_index.soft_ceiling(points, knee=knee, top=top, scale=scale)
+
+
+def _pressure_with_bonus(scoring_result, bonus, probability):
+    """Dec 23 2026 (shared Pressure Index): the military bonus goes INSIDE the
+    curve with every other boost, so it can no longer push a card to 99."""
+    try:
+        bd = (scoring_result or {}).get('breakdown') or {}
+        if 'raw_points' in bd:
+            return pressure_index.finalize(bd['raw_points'], [bonus],
+                                           floor=bd.get('advisory_floor', 0) or 0)
+    except Exception as e:
+        print(f"[Pressure Index] bonus fold failed, capped add: {e}")
+    return int(min(pressure_index.TOP, (probability or 0) + (bonus or 0)))
+
+
+# Dec 23 2026: the rhetoric boost reads the gated country level (level_gate.py)
+# when a tracker's cache carries one; the raw vector maximum is the fallback.
+def _gated_level(cache, fallback):
+    lg = (cache or {}).get('level_gate') or {}
+    return lg.get('level', fallback) if isinstance(lg, dict) else fallback
 
 
 def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
@@ -3113,42 +3119,42 @@ def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
             from rhetoric_tracker_yemen import RHETORIC_CACHE_KEY as YEMEN_RHETORIC_KEY, _redis_get as _yemen_redis_get
             rhetoric_cache = _yemen_redis_get(YEMEN_RHETORIC_KEY)
             if rhetoric_cache:
-                max_level = max(
+                max_level = _gated_level(rhetoric_cache, max(
                     rhetoric_cache.get('maritime_level', 0),
                     rhetoric_cache.get('direct_strike_level', 0),
                     rhetoric_cache.get('somaliland_level', 0)
-                )
+                ))
                 rhetoric_boost = RHETORIC_BOOST.get(max_level, 0)
                 print(f"[{target}] Rhetoric boost: +{rhetoric_boost}% (level {max_level})")
         elif target == 'hezbollah':
             from rhetoric_tracker import RHETORIC_CACHE_KEY as LB_RHETORIC_KEY, cache_get
             rhetoric_cache = cache_get(LB_RHETORIC_KEY)
             if rhetoric_cache:
-                level = rhetoric_cache.get('theatre_escalation_level', 0)
+                level = _gated_level(rhetoric_cache, rhetoric_cache.get('theatre_escalation_level', 0))
                 rhetoric_boost = RHETORIC_BOOST.get(level, 0)
                 print(f"[{target}] Rhetoric boost: +{rhetoric_boost}% (level {level})")
         elif target == 'syria':
             from rhetoric_tracker_syria import RHETORIC_CACHE_KEY as SYRIA_RHETORIC_KEY, _redis_get as _syria_redis_get
             rhetoric_cache = _syria_redis_get(SYRIA_RHETORIC_KEY)
             if rhetoric_cache:
-                level = max(
+                level = _gated_level(rhetoric_cache, max(
                     rhetoric_cache.get('factional_level', 0),
                     rhetoric_cache.get('israeli_strike_level', 0),
                     rhetoric_cache.get('isis_level', 0),
-                )
+                ))
                 rhetoric_boost = RHETORIC_BOOST.get(level, 0)
                 print(f"[{target}] Rhetoric boost: +{rhetoric_boost}% (level {level})")
         elif target == 'iraq':
             from rhetoric_tracker_iraq import RHETORIC_CACHE_KEY as IRAQ_RHETORIC_KEY, _redis_get as _iraq_redis_get
             rhetoric_cache = _iraq_redis_get(IRAQ_RHETORIC_KEY)
             if rhetoric_cache:
-                level = max(
+                level = _gated_level(rhetoric_cache, max(
                     rhetoric_cache.get('pmf_level', 0),
                     rhetoric_cache.get('iran_strike_level', 0),
                     rhetoric_cache.get('us_base_level', 0),
                     rhetoric_cache.get('kurdish_level', 0),
                     rhetoric_cache.get('isis_level', 0),
-                )
+                ))
                 rhetoric_boost = RHETORIC_BOOST.get(level, 0)
                 print(f"[{target}] Rhetoric boost: +{rhetoric_boost}% (level {level})")
         elif target == 'israel':
@@ -3181,7 +3187,7 @@ def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
                 proxy_level = rhetoric_cache.get('proxy_activation_level', 0)
                 theatre_level = rhetoric_cache.get('theatre_escalation_level', 0)
                 # Use max of irgc_direct and theatre for primary boost
-                primary_level = max(irgc_level, theatre_level)
+                primary_level = _gated_level(rhetoric_cache, max(irgc_level, theatre_level))
                 rhetoric_boost = (
                     IRAN_RHETORIC_BOOST.get(primary_level, 0) +
                     IRAN_PROXY_BOOST.get(proxy_level, 0)
@@ -3192,12 +3198,8 @@ def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
 
     # Dec 23 2026: OSINT points and the rhetoric boost bend together toward
     # 95; the travel-advisory floor still wins when it is higher.
-    probability = int(_soft_ceiling(raw_points + rhetoric_boost))
-    if advisory_floor > probability:
-        probability = advisory_floor
-
-    # Final cap (advisory floor can push to 95% max, never 100%)
-    probability = min(probability, 95)
+    probability = pressure_index.finalize(raw_points, {'rhetoric': rhetoric_boost},
+                                          floor=advisory_floor)
 
     # ========================================
     # BUILD RESPONSE
@@ -6888,7 +6890,7 @@ def api_iran_strike_probability():
             military_posture = get_military_posture('iran')
             military_bonus = military_posture.get('military_bonus', 0)
             if military_bonus > 0:
-                probability = min(99, probability + military_bonus)
+                probability = _pressure_with_bonus(scoring_result, military_bonus, probability)
                 print(f"[Iran] Military posture: {military_posture.get('alert_level', 'normal')} → +{military_bonus}% (new total: {probability}%)")
         except Exception as mil_err:
             print(f"[Iran] Military posture lookup failed: {mil_err}")
@@ -7051,7 +7053,7 @@ def api_hezbollah_activity():
             military_posture = get_military_posture('hezbollah')
             military_bonus = military_posture.get('military_bonus', 0)
             if military_bonus > 0:
-                probability = min(99, probability + military_bonus)
+                probability = _pressure_with_bonus(scoring_result, military_bonus, probability)
                 print(f"[Hezbollah] Military posture: {military_posture.get('alert_level', 'normal')} → +{military_bonus}% (new total: {probability}%)")
         except Exception as mil_err:
             print(f"[Hezbollah] Military posture lookup failed: {mil_err}")
@@ -7193,7 +7195,7 @@ def api_houthis_threat():
             military_posture = get_military_posture('houthis')
             military_bonus = military_posture.get('military_bonus', 0)
             if military_bonus > 0:
-                probability = min(99, probability + military_bonus)
+                probability = _pressure_with_bonus(scoring_result, military_bonus, probability)
                 print(f"[Houthis] Military posture: {military_posture.get('alert_level', 'normal')} → +{military_bonus}% (new total: {probability}%)")
         except Exception as mil_err:
             print(f"[Houthis] Military posture lookup failed: {mil_err}")
@@ -7351,7 +7353,7 @@ def api_syria_conflict():
             military_posture = get_military_posture('syria')
             military_bonus = military_posture.get('military_bonus', 0)
             if military_bonus > 0:
-                probability = min(99, probability + military_bonus)
+                probability = _pressure_with_bonus(scoring_result, military_bonus, probability)
                 print(f"[Syria] Military posture: {military_posture.get('alert_level', 'normal')} → +{military_bonus}% (new total: {probability}%)")
         except Exception as mil_err:
             print(f"[Syria] Military posture lookup failed: {mil_err}")
@@ -7543,7 +7545,7 @@ def api_israel_threat():
             military_posture = get_military_posture('israel')
             military_bonus = military_posture.get('military_bonus', 0)
             if military_bonus > 0:
-                probability = min(99, probability + military_bonus)
+                probability = _pressure_with_bonus(scoring_result, military_bonus, probability)
                 print(f"[Israel] Military posture: {military_posture.get('alert_level', 'normal')} → +{military_bonus}% (new total: {probability}%)")
         except Exception as mil_err:
             print(f"[Israel] Military posture lookup failed: {mil_err}")
@@ -7796,7 +7798,7 @@ def api_jordan_threat():
             military_posture = get_military_posture('jordan')
             military_bonus = military_posture.get('military_bonus', 0)
             if military_bonus > 0:
-                probability = min(99, probability + military_bonus)
+                probability = _pressure_with_bonus(scoring_result, military_bonus, probability)
                 print(f"[Jordan] Military posture: {military_posture.get('alert_level', 'normal')} → +{military_bonus}% (new total: {probability}%)")
         except Exception as mil_err:
             print(f"[Jordan] Military posture lookup failed: {mil_err}")
@@ -8355,7 +8357,7 @@ def scan_iraq():
             military_posture = get_military_posture('iraq')
             military_bonus = military_posture.get('military_bonus', 0)
             if military_bonus > 0:
-                probability = min(99, probability + military_bonus)
+                probability = _pressure_with_bonus(scoring_result, military_bonus, probability)
                 print(f"[Iraq] Military posture: {military_posture.get('alert_level', 'normal')} → +{military_bonus}% (new total: {probability}%)")
         except Exception as mil_err:
             print(f"[Iraq] Military posture lookup failed: {mil_err}")

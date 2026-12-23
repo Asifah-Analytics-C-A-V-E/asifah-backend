@@ -1916,6 +1916,19 @@ def run_houthi_rhetoric_scan(days=3):
         'version': '2.3.0-yemen-ground-fronts'
     }
 
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # the theatre level, before anything is cached or written for other
+    # trackers: volume reaches L2; L3 needs changing rhetoric or converging
+    # threads; L4+ needs two kinds of support. The raw level stays in
+    # result['level_gate'].
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'yemen', ladder=ESCALATION_LEVELS)
+        max_level = result.get('theatre_escalation_level', max_level)
+        result['theatre_level'] = ESCALATION_LEVELS.get(max_level, {}).get('label', 'Unknown')
+    except Exception as _lg_err:
+        print(f"[Yemen Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
     # v2.2.0: every actor carries a level (was absent -> interpreter read 0 / None),
     # never above the gated theatre maximum.
     for _ar in actor_results.values():

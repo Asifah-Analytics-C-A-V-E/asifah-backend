@@ -996,6 +996,20 @@ def scan_egypt_rhetoric(days=WINDOW_DAYS):
         'silence_anomalies': [], 'crosstheater_coordination': [],
         'disclaimer': 'This composite is a CONVERGENCE indicator, NOT a probability of action.',
     }
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # the theatre level, before anything is cached or written for other
+    # trackers: volume reaches L2; L3 needs changing rhetoric or converging
+    # threads; L4+ needs two kinds of support. The raw level stays in
+    # payload['level_gate'].
+    try:
+        import level_gate
+        payload = level_gate.apply(payload, 'egypt', ladder=None)
+        theatre_level = payload.get('theatre_escalation_level', theatre_level)
+        if sensed:
+            payload['theatre_label'] = LEVEL_LABELS.get(theatre_level, payload['theatre_label'])
+        payload['theatre_color'] = LEVEL_COLORS.get(theatre_level, payload['theatre_color'])
+    except Exception as _lg_err:
+        print(f"[Egypt Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
     _persist(payload)
     print(f"[Egypt Rhetoric] scan done: {len(egypt)}/{len(articles)} Egypt articles, theatre L{theatre_level}, "
           f"fronts {payload['vector_levels']}, {payload['scan_seconds']}s")
