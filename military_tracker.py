@@ -277,7 +277,7 @@ REGIONAL_THEATRES = {
         'label': 'European Theatre',
         'icon': '🌍',
         'order': 2,
-        'actors': ['nato', 'russia', 'denmark', 'turkey', 'greece', 'ukraine', 'greenland', 'poland', 'cyprus', 'azerbaijan', 'armenia', 'hungary', 'kazakhstan', 'belarus', 'moldova', 'uk', 'romania', 'lithuania', 'latvia', 'estonia'],
+        'actors': ['nato', 'russia', 'denmark', 'turkey', 'greece', 'ukraine', 'greenland', 'poland', 'cyprus', 'azerbaijan', 'armenia', 'hungary', 'kazakhstan', 'belarus', 'moldova', 'uk', 'romania', 'lithuania', 'latvia', 'estonia', 'bulgaria'],
         'description': 'EUCOM area — NATO, Russia, Arctic, Black Sea, Ukraine, Poland eastern flank, Greece/Aegean, Cyprus, Caucasus'
     },
     'middle_east': {
@@ -2115,6 +2115,33 @@ MILITARY_ACTORS = {
         ],
         'rss_feeds': [
             'https://news.google.com/rss/search?q=Estonia+(drone+OR+military+OR+airspace+OR+Narva+OR+NATO)&hl=en-US&gl=US&ceid=US:en',
+        ]
+    },
+    # Dec 23 2026: Bulgaria (Russia-front build #3). The Europe backend's
+    # bulgaria card reads this actor (MILITARY_BOOST_TARGETS). Drones hit four
+    # ships near the Bulgarian coast in one week in Oct 2026; Bulgaria hosts an
+    # Italian-led NATO battlegroup, Novo Selo, Bezmer and Graf Ignatievo. Same
+    # tier and weight as Romania and the Baltics. No bare 'sofia' (first name).
+    'bulgaria': {
+        'name': 'Bulgaria',
+        'flag': '🇧🇬',
+        'tier': 3,
+        'theatre': 'europe',
+        'weight': 0.5,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            'bulgaria military', 'bulgarian army', 'bulgarian armed forces', 'bulgarian air force',
+            'bulgarian navy', 'bulgarian defence ministry', 'bulgarian defense ministry',
+            'bulgaria defence spending', 'bulgaria defense spending', 'nato battlegroup bulgaria',
+            'novo selo', 'bezmer air base', 'graf ignatievo', 'us troops bulgaria', 'us troops in bulgaria',
+            'bulgaria f-16', 'bulgarian airspace', 'drone in bulgaria', 'drone over bulgaria',
+            'drone crashed in bulgaria', 'off the bulgarian coast', 'bulgarian waters', 'ship hit off bulgaria',
+            'varna naval base', 'bulgaria sabotage', 'bulgaria arms depot', 'bulgaria ukraine defence agreement',
+            # Bulgarian
+            'българската армия', 'министерството на отбраната', 'въздушното пространство на българия',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=Bulgaria+(drone+OR+military+OR+NATO+OR+%22Black+Sea%22+OR+navy)&hl=en-US&gl=US&ceid=US:en',
         ]
     },
     'moldova': {

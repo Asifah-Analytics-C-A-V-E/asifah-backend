@@ -2948,6 +2948,18 @@ _set('estonia', 'oil', {'role': 'transit', 'weight': 0.9, 'data_as_of': '2026-12
      'note': "Russia's Baltic oil exports from Primorsk and Ust-Luga sail through the Gulf of Finland past Estonia, much of it on "
              "shadow-fleet tankers. Estonia and Finland have boarded or detained tankers over cable damage; a seizure or a Russian "
              "naval escort there is an oil-flow signal. Watch: Gulf of Finland incidents, tanker detentions, war-risk insurance."})
+# Dec 23 2026: Bulgaria, with the Bulgaria stability page. Gas and oil only:
+# both reach past Bulgaria (TurkStream to Serbia and Hungary; Burgas fuels the
+# Balkans and sits in the sale of Lukoil's foreign assets).
+_set('bulgaria', 'natural_gas', {'role': 'transit', 'weight': 1.0, 'data_as_of': '2026-12',
+     'note': "TurkStream, Russia's last gas pipeline into the EU, lands in Turkey and crosses Bulgaria (the 'Balkan Stream' leg) "
+             "to Serbia and Hungary. The EU has agreed to end Russian gas imports by late 2027, so Bulgaria's transit is the test "
+             "case; Sofia's government has argued for softer sanctions. Bulgaria also links the Greek LNG terminals north through the "
+             "IGB interconnector and the planned Vertical Gas Corridor. Watch: TurkStream flows, pipeline incidents, EU phase-out votes."})
+_set('bulgaria', 'oil', {'role': 'sanctions_target', 'weight': 0.8, 'data_as_of': '2026-12',
+     'note': "Lukoil's Burgas refinery, the largest in the Balkans, has run under a Bulgarian state administrator since US sanctions "
+             "on Lukoil; US licences let it operate to 24 Apr 2027 while a US-led consortium negotiates to buy Lukoil's foreign assets "
+             "(sale talks licensed to 23 Jan 2027). Watch: OFAC decisions, refinery stoppages, any move to resume Russian crude."})
 _set('romania', 'sunflower_oil', {'role': 'transit', 'weight': 0.8, 'data_as_of': _V,
      'note': "Ukrainian sunflower oil also exits through Romanian Danube and Black Sea ports."})
 _set('yemen', 'wheat', {'role': 'consumer', 'weight': 1.5, 'data_as_of': _V,
