@@ -1199,6 +1199,13 @@ def _refresh_target(target):
             'cached': False,
             'version': '3.1.0-israel'
         }
+        # Dec 23 2026: keep the incoming/outgoing panels in the shared 7-day read
+        # (the Actor Matrix reads them); same articles, no extra fetch.
+        try:
+            _inc, _out, _panels = _israel_directional_panels(all_articles, days)
+            result.update(_panels)
+        except Exception as _pe:
+            print(f"[Background Refresh] israel panels skipped: {_pe}")
 
         _save_scan('israel', result, 7)
         print(f"[Background Refresh] ✓ israel cached (probability: {probability}%)")
@@ -7525,6 +7532,133 @@ def api_syria_conflict():
 # ISRAEL THREAT ENDPOINT
 # ========================================
 
+def _israel_directional_panels(all_articles, days):
+    """The Israel card's incoming / outgoing panels (keyword %, plus the Iran /
+    Hezbollah card cross-reference boost). Returns (incoming, outgoing, panels):
+    the raw dicts for build_israel_headlines and the shaped panel keys stored in
+    threat:israel.
+
+    Dec 23 2026: shared by /api/israel-threat AND the twice-daily background
+    refresh. The background refresh used to store threat:israel without these
+    keys, overwriting the route's read, so the Actor Matrix's card paths
+    (incoming_threats.* / outgoing_operations.*) all read null. Same articles,
+    no extra fetch.
+    """
+    # Calculate Israel-specific incoming threats
+    incoming = calculate_israel_incoming_threats(all_articles, days)
+    
+    # Calculate Israel outgoing operations
+    outgoing = calculate_israel_outgoing_operations(all_articles, days)
+    
+    # Cross-reference: boost Iran incoming if Iran card shows high probability
+    iran_cache = get_cached_result('iran')
+    iran_tension = 0.0
+    if iran_cache:
+        iran_tension = iran_cache.get('probability', 0) / 100.0
+    
+    # Cross-reference: boost Hezbollah incoming if Lebanon card shows high probability
+    hez_cache = get_cached_result('hezbollah')
+    hez_tension = 0.0
+    if hez_cache:
+        hez_tension = hez_cache.get('probability', 0) / 100.0
+    
+    # Apply cross-reference boosts to incoming
+    if iran_tension > 0.50:
+        iran_boost = min(incoming['iran_direct']['probability'] + 0.15, 0.75)
+        incoming['iran_direct']['probability'] = iran_boost
+        incoming['iran_direct']['cross_reference_boost'] = 0.15
+    
+    if hez_tension > 0.50:
+        hez_boost = min(incoming['hezbollah']['probability'] + 0.15, 0.75)
+        incoming['hezbollah']['probability'] = hez_boost
+        incoming['hezbollah']['cross_reference_boost'] = 0.15
+
+    panels = {
+        'incoming_threats': {
+            'iran_direct': {
+                'probability': round(incoming['iran_direct']['probability'] * 100, 1),
+                'risk_level': incoming['iran_direct']['risk_level'],
+                'indicators': incoming['iran_direct']['indicators'][:3],
+                'cross_reference_boost': round(incoming['iran_direct'].get('cross_reference_boost', 0) * 100, 1)
+            },
+            'hezbollah': {
+                'probability': round(incoming['hezbollah']['probability'] * 100, 1),
+                'risk_level': incoming['hezbollah']['risk_level'],
+                'indicators': incoming['hezbollah']['indicators'][:3],
+                'cross_reference_boost': round(incoming['hezbollah'].get('cross_reference_boost', 0) * 100, 1)
+            },
+            'hamas': {
+                'probability': round(incoming['hamas']['probability'] * 100, 1),
+                'risk_level': incoming['hamas']['risk_level'],
+                'indicators': incoming['hamas']['indicators'][:3]
+            },
+            'west_bank_gaza': {
+                'probability': round(incoming['west_bank_gaza']['probability'] * 100, 1),
+                'risk_level': incoming['west_bank_gaza']['risk_level'],
+                'indicators': incoming['west_bank_gaza']['indicators'][:3]
+            },
+            'houthis': {
+                'probability': round(incoming['houthis']['probability'] * 100, 1),
+                'risk_level': incoming['houthis']['risk_level'],
+                'indicators': incoming['houthis']['indicators'][:3]
+            },
+            'syria_based': {
+                'probability': round(incoming['syria_based']['probability'] * 100, 1),
+                'risk_level': incoming['syria_based']['risk_level'],
+                'indicators': incoming['syria_based']['indicators'][:3]
+            },
+            'combined': {
+                'probability': round(incoming['combined']['probability'] * 100, 1),
+                'risk_level': incoming['combined']['risk_level']
+            }
+        },
+        'outgoing_operations': {
+            'vs_lebanon': {
+                'probability': round(outgoing['vs_lebanon']['probability'] * 100, 1),
+                'risk_level': outgoing['vs_lebanon']['risk_level'],
+                'tooltip': outgoing['vs_lebanon']['tooltip'],
+                'indicators': outgoing['vs_lebanon']['indicators'][:3]
+            },
+            'vs_gaza': {
+                'probability': round(outgoing['vs_gaza']['probability'] * 100, 1),
+                'risk_level': outgoing['vs_gaza']['risk_level'],
+                'tooltip': outgoing['vs_gaza']['tooltip'],
+                'indicators': outgoing['vs_gaza']['indicators'][:3]
+            },
+            'vs_iran': {
+                'probability': round(outgoing['vs_iran']['probability'] * 100, 1),
+                'risk_level': outgoing['vs_iran']['risk_level'],
+                'tooltip': outgoing['vs_iran']['tooltip'],
+                'indicators': outgoing['vs_iran']['indicators'][:3]
+            },
+            'vs_syria': {
+                'probability': round(outgoing['vs_syria']['probability'] * 100, 1),
+                'risk_level': outgoing['vs_syria']['risk_level'],
+                'tooltip': outgoing['vs_syria']['tooltip'],
+                'indicators': outgoing['vs_syria']['indicators'][:3]
+            },
+            'vs_west_bank': {
+                'probability': round(outgoing['vs_west_bank']['probability'] * 100, 1),
+                'risk_level': outgoing['vs_west_bank']['risk_level'],
+                'tooltip': outgoing['vs_west_bank']['tooltip'],
+                'indicators': outgoing['vs_west_bank']['indicators'][:3]
+            },
+            'vs_houthis': {
+                'probability': round(outgoing['vs_houthis']['probability'] * 100, 1),
+                'risk_level': outgoing['vs_houthis']['risk_level'],
+                'tooltip': outgoing['vs_houthis']['tooltip'],
+                'indicators': outgoing['vs_houthis']['indicators'][:3]
+            }
+        },
+        'cross_references': {
+            'iran_card_probability': round(iran_tension * 100, 1),
+            'hezbollah_card_probability': round(hez_tension * 100, 1),
+            'note': 'When Iran or Hezbollah cards exceed 50%, incoming threat probabilities are boosted'
+        },
+    }
+    return incoming, outgoing, panels
+
+
 @app.route('/api/israel-threat', methods=['GET'])
 def api_israel_threat():
     """Israel Threat Exposure Index Endpoint — with Redis caching"""
@@ -7608,34 +7742,8 @@ def api_israel_threat():
         momentum = scoring_result['momentum']
         breakdown = scoring_result['breakdown']
         
-        # Calculate Israel-specific incoming threats
-        incoming = calculate_israel_incoming_threats(all_articles, days)
-        
-        # Calculate Israel outgoing operations
-        outgoing = calculate_israel_outgoing_operations(all_articles, days)
-        
-        # Cross-reference: boost Iran incoming if Iran card shows high probability
-        iran_cache = get_cached_result('iran')
-        iran_tension = 0.0
-        if iran_cache:
-            iran_tension = iran_cache.get('probability', 0) / 100.0
-        
-        # Cross-reference: boost Hezbollah incoming if Lebanon card shows high probability
-        hez_cache = get_cached_result('hezbollah')
-        hez_tension = 0.0
-        if hez_cache:
-            hez_tension = hez_cache.get('probability', 0) / 100.0
-        
-        # Apply cross-reference boosts to incoming
-        if iran_tension > 0.50:
-            iran_boost = min(incoming['iran_direct']['probability'] + 0.15, 0.75)
-            incoming['iran_direct']['probability'] = iran_boost
-            incoming['iran_direct']['cross_reference_boost'] = 0.15
-        
-        if hez_tension > 0.50:
-            hez_boost = min(incoming['hezbollah']['probability'] + 0.15, 0.75)
-            incoming['hezbollah']['probability'] = hez_boost
-            incoming['hezbollah']['cross_reference_boost'] = 0.15
+        # Israel-specific incoming threats + outgoing operations (shared helper)
+        incoming, outgoing, israel_panels = _israel_directional_panels(all_articles, days)
         
         # Military posture
         try:
@@ -7703,87 +7811,7 @@ def api_israel_threat():
             'unique_sources': unique_sources,
             'recent_articles_48h': breakdown['recent_articles_48h'],
             'scoring_breakdown': breakdown,
-            'incoming_threats': {
-                'iran_direct': {
-                    'probability': round(incoming['iran_direct']['probability'] * 100, 1),
-                    'risk_level': incoming['iran_direct']['risk_level'],
-                    'indicators': incoming['iran_direct']['indicators'][:3],
-                    'cross_reference_boost': round(incoming['iran_direct'].get('cross_reference_boost', 0) * 100, 1)
-                },
-                'hezbollah': {
-                    'probability': round(incoming['hezbollah']['probability'] * 100, 1),
-                    'risk_level': incoming['hezbollah']['risk_level'],
-                    'indicators': incoming['hezbollah']['indicators'][:3],
-                    'cross_reference_boost': round(incoming['hezbollah'].get('cross_reference_boost', 0) * 100, 1)
-                },
-                'hamas': {
-                    'probability': round(incoming['hamas']['probability'] * 100, 1),
-                    'risk_level': incoming['hamas']['risk_level'],
-                    'indicators': incoming['hamas']['indicators'][:3]
-                },
-                'west_bank_gaza': {
-                    'probability': round(incoming['west_bank_gaza']['probability'] * 100, 1),
-                    'risk_level': incoming['west_bank_gaza']['risk_level'],
-                    'indicators': incoming['west_bank_gaza']['indicators'][:3]
-                },
-                'houthis': {
-                    'probability': round(incoming['houthis']['probability'] * 100, 1),
-                    'risk_level': incoming['houthis']['risk_level'],
-                    'indicators': incoming['houthis']['indicators'][:3]
-                },
-                'syria_based': {
-                    'probability': round(incoming['syria_based']['probability'] * 100, 1),
-                    'risk_level': incoming['syria_based']['risk_level'],
-                    'indicators': incoming['syria_based']['indicators'][:3]
-                },
-                'combined': {
-                    'probability': round(incoming['combined']['probability'] * 100, 1),
-                    'risk_level': incoming['combined']['risk_level']
-                }
-            },
-            'outgoing_operations': {
-                'vs_lebanon': {
-                    'probability': round(outgoing['vs_lebanon']['probability'] * 100, 1),
-                    'risk_level': outgoing['vs_lebanon']['risk_level'],
-                    'tooltip': outgoing['vs_lebanon']['tooltip'],
-                    'indicators': outgoing['vs_lebanon']['indicators'][:3]
-                },
-                'vs_gaza': {
-                    'probability': round(outgoing['vs_gaza']['probability'] * 100, 1),
-                    'risk_level': outgoing['vs_gaza']['risk_level'],
-                    'tooltip': outgoing['vs_gaza']['tooltip'],
-                    'indicators': outgoing['vs_gaza']['indicators'][:3]
-                },
-                'vs_iran': {
-                    'probability': round(outgoing['vs_iran']['probability'] * 100, 1),
-                    'risk_level': outgoing['vs_iran']['risk_level'],
-                    'tooltip': outgoing['vs_iran']['tooltip'],
-                    'indicators': outgoing['vs_iran']['indicators'][:3]
-                },
-                'vs_syria': {
-                    'probability': round(outgoing['vs_syria']['probability'] * 100, 1),
-                    'risk_level': outgoing['vs_syria']['risk_level'],
-                    'tooltip': outgoing['vs_syria']['tooltip'],
-                    'indicators': outgoing['vs_syria']['indicators'][:3]
-                },
-                'vs_west_bank': {
-                    'probability': round(outgoing['vs_west_bank']['probability'] * 100, 1),
-                    'risk_level': outgoing['vs_west_bank']['risk_level'],
-                    'tooltip': outgoing['vs_west_bank']['tooltip'],
-                    'indicators': outgoing['vs_west_bank']['indicators'][:3]
-                },
-                'vs_houthis': {
-                    'probability': round(outgoing['vs_houthis']['probability'] * 100, 1),
-                    'risk_level': outgoing['vs_houthis']['risk_level'],
-                    'tooltip': outgoing['vs_houthis']['tooltip'],
-                    'indicators': outgoing['vs_houthis']['indicators'][:3]
-                }
-            },
-            'cross_references': {
-                'iran_card_probability': round(iran_tension * 100, 1),
-                'hezbollah_card_probability': round(hez_tension * 100, 1),
-                'note': 'When Iran or Hezbollah cards exceed 50%, incoming threat probabilities are boosted'
-            },
+            **israel_panels,
             'military_posture': {
                 'alert_level': military_posture.get('alert_level', 'normal'),
                 'alert_label': military_posture.get('alert_label', 'Normal'),

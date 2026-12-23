@@ -1,5 +1,5 @@
 """
-Asifah Analytics -- ME Actor Matrix v3.0.0
+Asifah Analytics -- ME Actor Matrix v3.3.0 (first written as v3.0.0)
 November 1, 2026
 
 Replaces the v2 "multi-actor threat matrix" (/api/threat-matrix/<target>), which
@@ -45,6 +45,43 @@ v3.2.0 (Nov 1 2026): Yemen tracker v2.2.0 emits corroborated, target-split vecto
   Arabia to the Houthis (strike_saudi L5, 8 outlets). New pairs: Houthis -> US
   forces, Houthis -> UAE, US -> Houthis, Saudi-led coalition -> Houthis.
 
+v3.3.0 (Dec 23 2026): 11 of 23 pairs read "not sensed" after the shared level
+  gate shipped. level_gate.py adds result['level_gate'] and ['level_explainer']
+  to every tracker; both carry a 'level', so the shared vector extractor took
+  them for the only two "vectors" of Iran, Iraq, Lebanon, Syria, Libya, Oman and
+  Israel -- and stopped there, never reaching the actors. Fixes:
+  - META_KEYS (level_gate, level_explainer, scan_cadence, framework_gates,
+    gaza_framework_gates, government_formation, two_outlet_rule, internal_layers,
+    banner_gate, feed_health) are removed before any vector read.
+  - Explicit source kinds, like the Africa matrix:
+      ('actor',   tracker, id)  payload['actors'][id]['escalation_level']
+      ('vector',  tracker, id)  payload['vector_levels'][id], else the flat
+                                '<id>_level' integer (ground_ops_level ...)
+      ('summary', tracker, id)  payload['actor_summaries'][id]['level'] (low..surge
+                                -> 0-4); validation.status 'unvalidated' skipped
+      ('front',   tracker, id)  payload['fronts'][id]['level']
+    Same cap: never above the tracker's own gated theatre level. Israel's cap is
+    its overall gated level (the BLUF's Israel 'threat' is the inbound dashboard).
+  - The 11 pairs now read named actors and vectors the trackers really publish:
+      israel>lebanon    lebanon actor israel_lebanon, lebanon vector ground_ops, card
+      hizballah>israel  lebanon actor hezbollah_military, israel actor hezbollah_threat, card
+      israel>iran       iran actor israel_iran (carries inbound_pressure), card
+      iran>israel       israel actor iran_threat, card
+      us>iran           iran actor us_iran (carries inbound_pressure)
+      iran>iraq         iraq actor iran_iraq
+      militias>us       iraq actor kataib, iraq vector us_base
+      israel>syria      syria actor israel, syria vector israeli_strike, card
+      turkey>syria      syria actor turkey
+      israel>gaza       Israel card only (no tracker reads Israel-on-Gaza)
+      hamas>israel      israel actor hamas_gaza, card
+    iran>us_forces swaps its loose Iraq token match ('us' also hit the US
+    CENTCOM actor, the wrong direction) for iraq vectors iran_strike and us_base.
+    Yemen, Gulf and Egypt pairs are unchanged.
+  - Israel card: the twice-daily background refresh (app.py) stored threat:israel
+    WITHOUT incoming_threats / outgoing_operations, overwriting the route's read,
+    so every card path read null. app.py now builds the panels in one helper used
+    by both. A card stored without its panel now counts as 'unread', not 'not sensed'.
+
 The vector names differ tracker to tracker. /api/threat-matrix-v3/debug lists
 every tracker's vectors and which pair each one fed, so the token lists can be
 tuned from what the trackers actually emit instead of from guesses.
@@ -62,7 +99,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-MATRIX_VERSION = '3.2.0'
+MATRIX_VERSION = '3.3.0'
 CACHE_KEY = 'threat_matrix_v3:latest'
 PREV_KEY = 'threat_matrix_v3:previous_levels'
 CACHE_SEC = 15 * 60
@@ -85,26 +122,25 @@ ISR, LEB, IRN, USA, YEM, SYR, IRQ, SAU, EGY, TUR, GULF, SEA = (
 
 PAIRS = [
     _P('israel>lebanon', 'Israel', ISR, 'Lebanon / Hizballah', LEB, ['israel', 'lebanon', 'hezbollah'],
-       [('lebanon', ['israel', 'israeli', 'idf'], []),
-        ('israel', ['lebanon', 'hezbollah', 'hizballah', 'northern'], ['inbound']),
-        ('card:israel', 'outgoing_operations.vs_lebanon', None)]),
+       [('actor', 'lebanon', 'israel_lebanon'), ('vector', 'lebanon', 'ground_ops'),
+        ('card:israel', 'outgoing_operations.vs_lebanon', None)],
+       note='Lebanon tracker: Israel\'s statements and strikes on Lebanon, plus its IDF ground-operations ladder.'),
     _P('hizballah>israel', 'Hizballah', LEB, 'Israel', ISR, ['israel', 'lebanon', 'hezbollah'],
-       [('israel', ['lebanon', 'hezbollah', 'hizballah', 'northern'], ['outbound']),
-        ('lebanon', ['hezbollah', 'hizballah', 'resistance'], []),
-        ('card:israel', 'incoming_threats.hezbollah', None)]),
+       [('actor', 'lebanon', 'hezbollah_military'), ('actor', 'israel', 'hezbollah_threat'),
+        ('card:israel', 'incoming_threats.hezbollah', None)],
+       note='Hizballah\'s military wing (Lebanon tracker) and the northern threat as Israel\'s tracker reads it. '
+            'The political wing is left out: it also carries Lebanese domestic politics and street protests.'),
     _P('israel>iran', 'Israel', ISR, 'Iran', IRN, ['israel', 'iran'],
-       [('iran', ['israel', 'israeli', 'zionist'], []),
-        ('israel', ['iran', 'iranian'], ['inbound']),
+       [('actor', 'iran', 'israel_iran'),
         ('card:israel', 'outgoing_operations.vs_iran', None)]),
     _P('iran>israel', 'Iran', IRN, 'Israel', ISR, ['israel', 'iran'],
-       [('israel', ['iran', 'iranian'], ['outbound']),
-        ('iran', ['retaliation', 'retaliate', 'response'], []),
+       [('actor', 'israel', 'iran_threat'),
         ('card:israel', 'incoming_threats.iran_direct', None)]),
     _P('us>iran', 'United States', USA, 'Iran', IRN, ['iran'],
-       [('iran', ['us', 'usa', 'american', 'america', 'washington', 'trump', 'centcom'], [])]),
+       [('actor', 'iran', 'us_iran')]),
     _P('iran>us_forces', 'Iran & partners', IRN, 'US forces / Gulf bases', USA, ['iran', 'iraq'],
        [('iran', ['hormuz', 'bases', 'proxy', 'proxies'], []),
-        ('iraq', ['us', 'american', 'coalition', 'bases'], []),
+        ('vector', 'iraq', 'iran_strike'), ('vector', 'iraq', 'us_base'),
         ('qatar', ['base'], [])]),
     _P('iran>gulf', 'Iran', IRN, 'Gulf states', GULF, ['iran', 'saudi_arabia', 'uae', 'qatar', 'oman', 'bahrain', 'kuwait'],
        [('saudi_arabia', ['iran', 'iranian'], []), ('uae', ['iran', 'iranian', 'kinetic'], []),
@@ -133,20 +169,20 @@ PAIRS = [
        [('saudi_arabia', ['houthi', 'houthis', 'yemen'], []),
         ('yemen', ['strike+saudi'], [])]),
     _P('israel>syria', 'Israel', ISR, 'Syria', SYR, ['israel', 'syria'],
-       [('syria', ['israel', 'israeli', 'idf', 'golan'], []),
-        ('israel', ['syria', 'syrian'], ['inbound']),
+       [('actor', 'syria', 'israel'), ('vector', 'syria', 'israeli_strike'),
         ('card:israel', 'outgoing_operations.vs_syria', None)]),
     _P('israel>gaza', 'Israel', ISR, 'Gaza', '🇵🇸', ['israel'],
-       [('card:israel', 'outgoing_operations.vs_gaza', None)]),
+       [('card:israel', 'outgoing_operations.vs_gaza', None)],
+       note='Read from the Israel card only: no tracker carries an Israel-on-Gaza read of its own.'),
     _P('hamas>israel', 'Hamas', '🇵🇸', 'Israel', ISR, ['israel'],
-       [('card:israel', 'incoming_threats.hamas', None)]),
+       [('actor', 'israel', 'hamas_gaza'), ('card:israel', 'incoming_threats.hamas', None)]),
     _P('iran>iraq', 'Iran', IRN, 'Iraq (influence & proxies)', IRQ, ['iran', 'iraq'],
-       [('iraq', ['iran'], [])]),
+       [('actor', 'iraq', 'iran_iraq')]),
     _P('turkey>syria', 'Türkiye', TUR, 'Syria (north / SDF)', SYR, ['syria'],
-       [('syria', ['turkey', 'turkish', 'turkiye'], [])],
+       [('actor', 'syria', 'turkey')],
        note='Türkiye\'s own tracker lives on the Europe backend; this cell reads the Syria tracker only.'),
     _P('militias>us', 'Iraqi armed factions', IRQ, 'US forces in Iraq / Syria', USA, ['iraq'],
-       [('iraq', ['pmf', 'militia', 'militias', 'hashd', 'kataib', 'factions'], [])]),
+       [('actor', 'iraq', 'kataib'), ('vector', 'iraq', 'us_base')]),
     _P('sudan>egypt', 'Sudan war', '🇸🇩', 'Egypt (southern flank)', EGY, ['egypt'],
        [('egypt', ['southern'], [])]),
     _P('gaza>egypt', 'Gaza / Israel border', ISR, 'Egypt (eastern flank)', EGY, ['egypt', 'israel'],
@@ -185,35 +221,150 @@ def _bluf():
     return b
 
 
+# v3.3.0: blocks a tracker publishes ABOUT its reading (the level gate, its plain-
+# English explainer, scan cadence, framework / formation trackers, the two-outlet
+# audit). They carry a 'level' or 'state' field, so the shared vector extractor
+# took them for vectors -- and because it stops at the first shape that yields
+# anything, it then never reached the actors. Never vectors, never pair sources.
+META_KEYS = {
+    'level_explainer', 'level_gate', 'scan_cadence', 'framework_gates', 'gaza_framework_gates',
+    'government_formation', 'two_outlet_rule', 'internal_layers', 'banner_gate', 'feed_health',
+}
+
+# Tracker volume words -> platform bands (the actor_summaries convention; same map
+# as the Africa matrix).
+WORD_LEVEL = {'low': 0, 'normal': 1, 'elevated': 2, 'high': 3, 'surge': 4}
+
+# Explicit source kinds (v3.3.0). Anything else in a pair's sources is the older
+# (tracker, match_tokens, exclude_tokens) token match, or a ('card:<name>', path).
+SOURCE_KINDS = {'actor': 'actors', 'vector': 'vector_ids', 'summary': 'summaries', 'front': 'fronts'}
+
+# Trackers whose BLUF 'threat' is one dashboard, not the theatre. The Israel BLUF
+# reads inbound_max_level; outbound pairs must be capped by the gated overall level.
+THEATRE_LEVEL_OVERRIDE = {'israel': ('theatre_escalation_level', 'theatre_level')}
+
+# Whole-country numbers that are never a vector (for the flat '<name>_level' read).
+_NOT_VECTOR_LEVELS = {
+    'theatre', 'theatre_escalation', 'theatre_level', 'inbound_max', 'outbound_max', 'alert',
+    'max', 'composite', 'platform', 'overall', 'threat', 'influence', 'regime_signals_max',
+    'theatre_level_raw', 'inbound_max_level_raw',
+}
+
+
+def _int(v):
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return max(0, min(6, int(v)))
+    return None
+
+
+def _unvalidated(rec):
+    val = rec.get('validation') if isinstance(rec, dict) else None
+    return isinstance(val, dict) and val.get('status') == 'unvalidated'
+
+
+def normalise(raw, bluf_threat=0, theatre=None):
+    """One tracker payload -> the blocks a pair can read. Never raises on odd shapes."""
+    raw = raw if isinstance(raw, dict) else {}
+    # Actors: payload['actors'][id]['escalation_level'] (ME trackers' per-actor read).
+    actors = {}
+    for aid, rec in (raw.get('actors') or {}).items() if isinstance(raw.get('actors'), dict) else ():
+        if not isinstance(rec, dict) or _unvalidated(rec):
+            continue
+        lv = None
+        for f in ('escalation_level', 'max_escalation_level', 'max_level', 'level'):
+            lv = _int(rec.get(f))
+            if lv is not None:
+                break
+        if lv is None:
+            lv = WORD_LEVEL.get(str(rec.get('level') or '').strip().lower())
+        if lv is not None:
+            actors[aid] = lv
+    # Named vectors: vector_levels[name], else the flat '<name>_level' integers most
+    # ME trackers publish (ground_ops_level, israeli_strike_level, us_base_level ...).
+    vector_ids = {}
+    vl = raw.get('vector_levels')
+    if isinstance(vl, dict):
+        for k, v in vl.items():
+            lv = _int(v)
+            if lv is not None and k not in META_KEYS:
+                vector_ids[k] = lv
+    for k, v in raw.items():
+        if not k.endswith('_level') or k in META_KEYS:
+            continue
+        name = k[:-len('_level')]
+        if name in _NOT_VECTOR_LEVELS or k in _NOT_VECTOR_LEVELS or name in vector_ids:
+            continue
+        lv = _int(v)
+        if lv is not None:
+            vector_ids[name] = lv
+    summaries = {}
+    sm = raw.get('actor_summaries')
+    if isinstance(sm, dict):
+        for aid, rec in sm.items():
+            if not isinstance(rec, dict) or _unvalidated(rec):
+                continue
+            lv = WORD_LEVEL.get(str(rec.get('level') or '').strip().lower())
+            if lv is None:
+                lv = _int(rec.get('level'))
+            if lv is not None:
+                summaries[aid] = lv
+    fronts = {}
+    fr = raw.get('fronts')
+    if isinstance(fr, dict):
+        for fid, rec in fr.items():
+            lv = _int(rec.get('level')) if isinstance(rec, dict) else None
+            if lv is not None:
+                fronts[fid] = lv
+    threat = _int(bluf_threat) or 0
+    for f in THEATRE_LEVEL_OVERRIDE.get(theatre, ()):
+        lv = _int(raw.get(f))
+        if lv is not None:
+            threat = lv
+            break
+    return {'threat': threat, 'actors': actors, 'vector_ids': vector_ids,
+            'summaries': summaries, 'fronts': fronts}
+
+
+def _legacy_vectors(b, raw):
+    """The token-matched vectors (v3.0-v3.2 sources), with metadata blocks removed
+    BEFORE extraction so the extractor falls through to the real vectors/actors."""
+    clean = {k: v for k, v in raw.items() if k not in META_KEYS} if isinstance(raw, dict) else {}
+    vecs = {}
+    for k, v in (b._extract_vector_levels(clean) or {}).items():
+        if k in META_KEYS or b._is_multiplier_vector(k):
+            continue
+        lvl = v
+        if isinstance(v, str):
+            try:
+                import severity_canon as _canon
+                lvl = _canon.to_platform('rhetoric_band', v.strip().lower())
+            except Exception:
+                lvl = None
+        if isinstance(lvl, (int, float)) and not isinstance(lvl, bool):
+            vecs[k] = max(0, min(6, int(lvl)))
+    return vecs
+
+
 def read_trackers():
-    """-> {theatre: {'threat': int, 'freshness': str, 'vectors': {name: level}, 'so_what': str,
-                     'scanned_at': str}}, missing list"""
+    """-> {theatre: {'threat': int, 'freshness': str, 'vectors': {name: level},
+                     'actors', 'vector_ids', 'summaries', 'fronts': {id: level},
+                     'so_what': str, 'scanned_at': str}}, missing list"""
     b = _bluf()
     results, missing, _stale = b._read_all_trackers()
     out = {}
     for th, n in results.items():
         raw = n.get('raw') or {}
-        vecs = {}
-        for k, v in (b._extract_vector_levels(raw) or {}).items():
-            if b._is_multiplier_vector(k):
-                continue
-            lvl = v
-            if isinstance(v, str):
-                try:
-                    import severity_canon as _canon
-                    lvl = _canon.to_platform('rhetoric_band', v.strip().lower())
-                except Exception:
-                    lvl = None
-            if isinstance(lvl, (int, float)) and not isinstance(lvl, bool):
-                vecs[k] = max(0, min(6, int(lvl)))
         sw = n.get('so_what') or {}
-        out[th] = {
-            'threat': int((n.get('levels') or {}).get('threat') or 0),
+        t = normalise(raw, (n.get('levels') or {}).get('threat') or 0, th)
+        t.update({
             'freshness': n.get('freshness', 'live'),
-            'vectors': vecs,
+            'vectors': _legacy_vectors(b, raw),
             'so_what': (sw.get('factor') if isinstance(sw, dict) else str(sw)) or '',
             'scanned_at': n.get('scanned_at', ''),
-        }
+        })
+        out[th] = t
     return out, list(missing)
 
 
@@ -264,21 +415,47 @@ def _dig(d, path):
 # ----------------------------------------------------------------------------
 # CELL + MATRIX
 # ----------------------------------------------------------------------------
+def _explicit(src):
+    return isinstance(src, (tuple, list)) and len(src) == 3 and src[0] in SOURCE_KINDS \
+        and isinstance(src[2], str)
+
+
 def read_pair(pair, trackers, cards=None):
     best = None
     tried, unread = [], []
-    for th, match, exclude in pair['sources']:
+    for src in pair['sources']:
+        if _explicit(src):
+            # v3.3.0: ('actor' | 'vector' | 'summary' | 'front', tracker, id)
+            kind, th, sid = src
+            t = trackers.get(th)
+            if not t:
+                unread.append(th)
+                continue
+            tried.append(th)
+            lv = (t.get(SOURCE_KINDS[kind]) or {}).get(sid)
+            if lv is None:
+                continue
+            capped = min(lv, t['threat'])
+            cand = {'level': capped, 'raw_level': lv, 'tracker': th, 'vector': f'{kind} {sid}',
+                    'source_kind': kind, 'source_id': sid,
+                    'capped': capped < lv, 'freshness': t['freshness'],
+                    'tracker_so_what': t['so_what'], 'kind': 'tracker'}
+            if best is None or cand['level'] > best['level']:
+                best = cand
+            continue
+        th, match, exclude = src
         if th.startswith('card:'):
             name = th.split(':', 1)[1]
             card = (cards or {}).get(name)
-            if not card:
+            root = match.split('.', 1)[0]
+            # A card stored without its directional panel is unread, not quiet.
+            if not card or not isinstance((card.get('data') or {}).get(root), dict):
                 unread.append(f'{name} card')
                 continue
             node = _dig(card['data'], match)
-            if not isinstance(node, dict) or node.get('probability') is None:
-                tried.append(f'{name} card')
-                continue
             tried.append(f'{name} card')
+            if not isinstance(node, dict) or node.get('probability') is None:
+                continue
             pct = float(node.get('probability') or 0)
             lvl = pct_to_level(pct)
             cand = {'level': lvl, 'raw_level': lvl, 'tracker': f'{name} card', 'vector': f"{match.split('.')[-1]} ({pct:.0f}%)",
@@ -305,10 +482,11 @@ def read_pair(pair, trackers, cards=None):
         cell.update(state='read', level=best['level'], word=LADDER[best['level']], source=best)
     elif tried:
         cell.update(state='not_sensed', level=None, word='Not sensed',
-                    source={'trackers_read': tried, 'reason': 'no matching vector in the tracker output'})
+                    source={'trackers_read': sorted(set(tried)),
+                            'reason': 'tracker read; this actor / vector absent from its output'})
     else:
         cell.update(state='unread', level=None, word='Unread',
-                    source={'trackers_missing': unread})
+                    source={'trackers_missing': sorted(set(unread))})
     return cell
 
 
@@ -375,7 +553,7 @@ def build_matrix(redis_get, redis_set):
         'stale_trackers': sorted(t for t, v in trackers.items() if v['freshness'] != 'live'),
         'cards_read': sorted(cards),
         'method': ('Each pair reads the rhetoric tracker(s) that watch it, plus the Israel card\'s incoming/outgoing '
-                   'panel; the cell takes the highest reading. Tracker vectors are capped at their tracker\'s '
+                   'panel; the cell takes the highest reading. Tracker actors and vectors are capped at their tracker\'s '
                    'corroborated level; card percentages convert to levels and are capped at L4. Nothing here is '
                    'scanned separately. Unread and not-sensed pairs are shown as gaps, never as L0.'),
     }
@@ -453,18 +631,30 @@ def register_threat_matrix_v3(app, redis_client=None):
         for th, t in trackers.items():
             feeds = {}
             for vname in t['vectors']:
-                feeds[vname] = [p['id'] for p in PAIRS for (src, m, x) in p['sources']
-                                if src == th and _match(vname, m, x)]
+                feeds[vname] = [p['id'] for p in PAIRS for src in p['sources']
+                                if not _explicit(src) and src[0] == th and _match(vname, src[1], src[2])]
+            explicit = {}
+            for p in PAIRS:
+                for src in p['sources']:
+                    if _explicit(src) and src[1] == th:
+                        explicit.setdefault(f'{src[0]} {src[2]}', {'level': (t.get(SOURCE_KINDS[src[0]]) or {}).get(src[2]),
+                                                                    'pairs': []})['pairs'].append(p['id'])
             rows[th] = {'theatre_level': t['threat'], 'freshness': t['freshness'],
                         'vectors': t['vectors'], 'vector_feeds_pairs': feeds,
-                        'unused_vectors': sorted(k for k, v in feeds.items() if not v)}
+                        'unused_vectors': sorted(k for k, v in feeds.items() if not v),
+                        'actors': t['actors'], 'named_vectors': t['vector_ids'],
+                        'actor_summaries': t['summaries'], 'fronts': t['fronts'],
+                        'explicit_sources': explicit}
         cards = read_cards(rget)
         card_rows = {n: {'freshness': c['freshness'],
+                         'cached_at': c['data'].get('cached_at'), 'card_version': c['data'].get('version'),
+                         'has_panels': {k: isinstance(c['data'].get(k), dict)
+                                        for k in ('incoming_threats', 'outgoing_operations')},
                          'paths': {s[1]: (_dig(c['data'], s[1]) or {}).get('probability')
                                    for p in PAIRS for s in p['sources'] if s[0] == f'card:{n}'}}
                      for n, c in cards.items()}
         return jsonify({'version': MATRIX_VERSION, 'trackers': rows, 'cards': card_rows, 'missing': missing,
-                        'pairs_by_source': {p['id']: [s[0] for s in p['sources']] for p in PAIRS}})
+                        'pairs_by_source': {p['id']: [(s[1] if _explicit(s) else s[0]) for s in p['sources']] for p in PAIRS}})
 
     app.add_url_rule('/api/threat-matrix-v3', 'threat_matrix_v3', api_matrix, methods=['GET'])
     app.add_url_rule('/api/threat-matrix-v3/debug', 'threat_matrix_v3_debug', api_debug, methods=['GET'])
