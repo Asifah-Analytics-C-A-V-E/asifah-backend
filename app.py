@@ -2,6 +2,13 @@
 Asifah Analytics Backend (Middle East) -- version lives in ME_BACKEND_VERSION
 February 8, 2026 (v3.0.0)  |  September 21, 2026 (v3.2.0)  |  November 1, 2026 (v3.6.0)
 
+Dec 23 2026 -- scan windows kept apart. The 15-min rescan gate is per card AND
+  per window (threat:<card>:<N>d). Only 7-day scans write the shared read
+  (threat:<card>) that /api/dashboard, the Actor Matrix and the GPI read;
+  24h / 48h / 30-day scans are kept under threat:<card>:<N>d. Every scan
+  payload carries days / days_analyzed; a refused rescan says force_refused.
+  /scan-iraq now caches its scan. /api/travel-advisories?force=true is gated.
+
 v3.9.0 (Nov 6 2026) -- every ME card is scanned in the background again.
   The refresh thread only covered 7 of the 18 cards (iran, hezbollah, houthis,
   syria, jordan, israel, iraq). The other 11 (the Gulf six, Egypt, and the
@@ -958,7 +965,7 @@ def _refresh_target(target):
             'version': '3.1.0'
         }
 
-        update_cache(target, result)
+        _save_scan(target, result, 7)
         print(f"[Background Refresh] ✓ {target} cached (probability: {probability}%)")
 
     elif target == 'jordan':
@@ -1049,7 +1056,7 @@ def _refresh_target(target):
             'version': '3.1.0-jordan'
         }
 
-        update_cache('jordan', result)
+        _save_scan('jordan', result, 7)
         print(f"[Background Refresh] ✓ jordan cached (probability: {probability}%)")
 
     elif target == 'israel':
@@ -1182,7 +1189,7 @@ def _refresh_target(target):
             'version': '3.1.0-israel'
         }
 
-        update_cache('israel', result)
+        _save_scan('israel', result, 7)
         print(f"[Background Refresh] ✓ israel cached (probability: {probability}%)")
 
     elif target == 'iraq':
@@ -1289,7 +1296,7 @@ def _refresh_target(target):
             'version': '3.1.0-iraq'
         }
 
-        update_cache('iraq', result)
+        _save_scan('iraq', result, 7)
         print(f"[Background Refresh] ✓ iraq cached (probability: {probability}%)")
 
 
@@ -1307,6 +1314,7 @@ def _empty_placeholder(target=None, extended=False):
     """Build the 'no cached data' placeholder response."""
     base = {
         'success': True,
+        'pending_scan': True,   # no stored read yet -- pages show no number, not 0%
         'probability': 0,
         'timeline': 'Awaiting scan',
         'confidence': 'None',
@@ -1367,19 +1375,89 @@ def _public_refresh_allowed(key):
         return True
 
 
+# Dec 23 2026 -- scan windows. The landing page offers 24h / 48h / 7 days /
+# 30 days. Only the 7-day read is the shared stored read (threat:<card>) that
+# /api/dashboard, the Actor Matrix and the GPI read. A 24h / 48h / 30-day scan
+# goes back to the visitor and is kept under its own key (threat:<card>:<N>d),
+# so it can never overwrite the 7-day read.
+SCAN_WINDOWS = (1, 2, 7, 30)
+
+
+def _req_days():
+    """The ?days= window, snapped to one the page offers (default 7). Snapping
+    keeps the per-window gate from being dodged with days=3, 4, 5..."""
+    try:
+        d = int(request.args.get('days', 7))
+    except (TypeError, ValueError):
+        return 7
+    return min(SCAN_WINDOWS, key=lambda w: (abs(w - d), w))
+
+
+def _window_cache_key(target, days):
+    return target if int(days) == 7 else f'{target}:{int(days)}d'
+
+
+def _stored_read_for_window(target, days):
+    """The stored read for this window. A 24h / 48h / 30-day window with no
+    read of its own falls back to the shared 7-day read (marked as 7-day)."""
+    cached = get_cached_result(_window_cache_key(target, days))
+    if cached:
+        cached.setdefault('days_analyzed', int(days))
+        return cached
+    if int(days) != 7:
+        cached = get_cached_result(target)
+        if cached:
+            cached.setdefault('days_analyzed', 7)
+            return cached
+    return None
+
+
+def _mark_refused(payload, days):
+    """A rescan of this window was refused (one per 15 min). The payload is a
+    stored read, not a fresh scan of the window that was asked for."""
+    payload['force_refused'] = True
+    payload['days'] = int(days)
+    return payload
+
+
+def _rate_limited_read(target, days):
+    """Stored read served when the API budget is spent -- flagged so the page
+    keeps its last number instead of showing it as a fresh scan."""
+    cached = _stored_read_for_window(target, days)
+    if cached:
+        cached['rate_limited'] = True
+        cached['days'] = int(days)
+    return cached
+
+
+def _save_scan(target, result, days):
+    """Cache a finished scan. 7-day scans update the shared read
+    (threat:<card>); other windows only their own key, same 24h TTL."""
+    result['days'] = int(days)
+    result['days_analyzed'] = int(days)
+    update_cache(_window_cache_key(target, days), result)
+
+
 def _check_cache_or_placeholder(label, cache_key, target=None, extended=False):
     """
     Standard cache-check logic. Call at the top of each endpoint.
     Returns a Response if cache hit or placeholder, or None if a fresh scan should proceed.
     """
     refresh = request.args.get('refresh', 'false').lower() == 'true'
-    if refresh and not _public_refresh_allowed(cache_key):
+    days = _req_days()
+    refused = False
+    # Dec 23 2026: the gate is per card AND per window (was per card only, so a
+    # 7-day scan blocked the 24h / 48h / 30-day buttons for 15 minutes).
+    if refresh and not _public_refresh_allowed(f'threat:{cache_key}:{days}d'):
         print(f"[{label}] refresh=true inside the 15-min window -- serving cache")
         refresh = False
+        refused = True
 
     if not refresh:
-        cached = get_cached_result(cache_key)
+        cached = _stored_read_for_window(cache_key, days)
         if cached:
+            if refused:
+                _mark_refused(cached, days)
             if is_cache_fresh(cached, max_age_hours=6):
                 print(f"[{label}] Returning fresh cached data")
                 return jsonify(cached)
@@ -1389,7 +1467,10 @@ def _check_cache_or_placeholder(label, cache_key, target=None, extended=False):
                 return jsonify(cached)
 
         print(f"[{label}] No cache available, returning empty placeholder")
-        return jsonify(_empty_placeholder(target=target, extended=extended))
+        placeholder = _empty_placeholder(target=target, extended=extended)
+        if refused:
+            _mark_refused(placeholder, days)
+        return jsonify(placeholder)
 
     print(f"[{label}] Performing fresh scan...")
     return None
@@ -6348,10 +6429,13 @@ def enhance_syria_conflict_data_with_displacement(conflict_data, unhcr_data, alh
 def api_threat(target):
     """API endpoint compatible with frontend — with Redis caching for new countries"""
     try:
-        days = int(request.args.get('days', 7))
+        days = _req_days()
         refresh = request.args.get('refresh', 'false').lower() == 'true'
-        if refresh and not _public_refresh_allowed(f'threat:{target}'):
+        refused = False
+        # Dec 23 2026: the gate is per card AND per window (was per card only).
+        if refresh and not _public_refresh_allowed(f'threat:{target}:{days}d'):
             refresh = False   # v3.6.0: inside the 15-min window -> cache
+            refused = True
         
         if target not in TARGET_KEYWORDS:
             return jsonify({
@@ -6361,15 +6445,17 @@ def api_threat(target):
         
         # Check cache first (skip if user clicked Scan OSINT with refresh=true)
         if not refresh:
-            cached = get_cached_result(target)
+            cached = _stored_read_for_window(target, days)
             if cached:
                 print(f"[{target}] Returning cached data")
                 cached['cached'] = True
+                if refused:
+                    _mark_refused(cached, days)
                 return jsonify(cached)
         
         if not check_rate_limit():
             # Try to return stale cache on rate limit
-            cached = get_cached_result(target)
+            cached = _rate_limited_read(target, days)
             if cached:
                 cached['stale_cache'] = True
                 return jsonify(cached)
@@ -6569,7 +6655,7 @@ def api_threat(target):
         }
         
         # Save to cache
-        update_cache(target, result)
+        _save_scan(target, result, days)
         print(f"[{target}] Fresh scan complete: {probability}% — cached")
         
         return jsonify(result)
@@ -6837,7 +6923,7 @@ def api_threat_matrix(target):
 def api_iran_strike_probability():
     """Iran Strike Probability Endpoint — with Redis caching"""
     try:
-        days = int(request.args.get('days', 7))
+        days = _req_days()
 
         result = _check_cache_or_placeholder('Iran', 'iran')
         if result:
@@ -6846,7 +6932,7 @@ def api_iran_strike_probability():
         print("[Iran] Performing fresh scan...")
 
         if not check_rate_limit():
-            cached = get_cached_result('iran')
+            cached = _rate_limited_read('iran', days)
             if cached:
                 cached['stale_cache'] = True
                 return jsonify(cached)
@@ -6960,7 +7046,7 @@ def api_iran_strike_probability():
         }
         
         # Update cache
-        update_cache('iran', result)
+        _save_scan('iran', result, days)
         
         print(f"[Iran] Fresh scan complete: {probability}%")
         return jsonify(result)
@@ -6990,7 +7076,7 @@ def api_iran_strike_probability():
 def api_hezbollah_activity():
     """Hezbollah Strike Probability Endpoint — with Redis caching"""
     try:
-        days = int(request.args.get('days', 7))
+        days = _req_days()
 
         result = _check_cache_or_placeholder('Hezbollah', 'hezbollah')
         if result:
@@ -6999,7 +7085,7 @@ def api_hezbollah_activity():
         print("[Hezbollah] Performing fresh scan...")
         
         if not check_rate_limit():
-            cached = get_cached_result('hezbollah')
+            cached = _rate_limited_read('hezbollah', days)
             if cached:
                 print("[Hezbollah] Rate limited, returning stale cache")
                 cached['stale_cache'] = True
@@ -7101,7 +7187,7 @@ def api_hezbollah_activity():
             'version': '3.0.0'
         }
         
-        update_cache('hezbollah', result)
+        _save_scan('hezbollah', result, days)
         
         print(f"[Hezbollah] Fresh scan complete: {probability}%")
         return jsonify(result)
@@ -7129,7 +7215,7 @@ def api_hezbollah_activity():
 def api_houthis_threat():
     """Houthis Strike Probability Endpoint — with Redis caching"""
     try:
-        days = int(request.args.get('days', 7))
+        days = _req_days()
 
         result = _check_cache_or_placeholder('Houthis', 'houthis')
         if result:
@@ -7138,7 +7224,7 @@ def api_houthis_threat():
         print("[Houthis] Performing fresh scan...")
         
         if not check_rate_limit():
-            cached = get_cached_result('houthis')
+            cached = _rate_limited_read('houthis', days)
             if cached:
                 print("[Houthis] Rate limited, returning stale cache")
                 cached['stale_cache'] = True
@@ -7243,7 +7329,7 @@ def api_houthis_threat():
             'version': '3.0.0'
         }
         
-        update_cache('houthis', result)
+        _save_scan('houthis', result, days)
         
         print(f"[Houthis] Fresh scan complete: {probability}%")
         return jsonify(result)
@@ -7271,7 +7357,7 @@ def api_houthis_threat():
 def api_syria_conflict():
     """Syria Strike Probability Endpoint — with Redis caching"""
     try:
-        days = int(request.args.get('days', 7))
+        days = _req_days()
 
         result = _check_cache_or_placeholder('Syria', 'syria')
         if result:
@@ -7280,7 +7366,7 @@ def api_syria_conflict():
         print("[Syria] Performing fresh scan...")
         
         if not check_rate_limit():
-            cached = get_cached_result('syria')
+            cached = _rate_limited_read('syria', days)
             if cached:
                 print("[Syria] Rate limited, returning stale cache")
                 cached['stale_cache'] = True
@@ -7401,7 +7487,7 @@ def api_syria_conflict():
             'version': '3.0.0'
         }
         
-        update_cache('syria', result)
+        _save_scan('syria', result, days)
         
         print(f"[Syria] Fresh scan complete: {probability}%")
         return jsonify(result)
@@ -7432,7 +7518,7 @@ def api_syria_conflict():
 def api_israel_threat():
     """Israel Threat Exposure Index Endpoint — with Redis caching"""
     try:
-        days = int(request.args.get('days', 7))
+        days = _req_days()
 
         result = _check_cache_or_placeholder('Israel', 'israel')
         if result:
@@ -7441,7 +7527,7 @@ def api_israel_threat():
         print("[Israel] Performing fresh scan...")
         
         if not check_rate_limit():
-            cached = get_cached_result('israel')
+            cached = _rate_limited_read('israel', days)
             if cached:
                 cached['stale_cache'] = True
                 return jsonify(cached)
@@ -7703,7 +7789,7 @@ def api_israel_threat():
             'version': '3.0.0-israel'
         }
         
-        update_cache('israel', result)
+        _save_scan('israel', result, days)
         
         print(f"[Israel] Fresh scan complete: {probability}%")
         return jsonify(result)
@@ -7731,7 +7817,7 @@ def api_israel_threat():
 def api_jordan_threat():
     """Jordan Kinetic Activity Probability Endpoint — with Redis caching"""
     try:
-        days = int(request.args.get('days', 7))
+        days = _req_days()
 
         result = _check_cache_or_placeholder('Jordan', 'jordan')
         if result:
@@ -7740,7 +7826,7 @@ def api_jordan_threat():
         print("[Jordan] Performing fresh scan...")
         
         if not check_rate_limit():
-            cached = get_cached_result('jordan')
+            cached = _rate_limited_read('jordan', days)
             if cached:
                 cached['stale_cache'] = True
                 return jsonify(cached)
@@ -7918,7 +8004,7 @@ def api_jordan_threat():
             'version': '3.0.0-jordan'
         }
         
-        update_cache('jordan', result)
+        _save_scan('jordan', result, days)
         
         print(f"[Jordan] Fresh scan complete: {probability}%")
         return jsonify(result)
@@ -8229,6 +8315,14 @@ def api_travel_advisories():
     try:
         force = request.args.get('force', 'false').lower() == 'true'
         now = time.time()
+        # Dec 23 2026: ?force=true goes through the public gate (one per 15 min,
+        # shared across instances). Refused -> serve the cached copy.
+        if (force and _travel_advisory_cache['data'] is not None
+                and not _public_refresh_allowed('travel-advisories')):
+            cached = _travel_advisory_cache['data'].copy()
+            cached['cached'] = True
+            cached['force_refused'] = True
+            return jsonify(cached)
 
         # Return cached data if fresh (< 24h old)
         if (not force
@@ -8267,7 +8361,7 @@ def api_travel_advisories():
 def scan_iraq():
     """Iraq stability scan — militia activity, ISIS, Kurdish tensions, US interests"""
     try:
-        days = int(request.args.get('days', 7))
+        days = _req_days()
 
         result = _check_cache_or_placeholder('Iraq', 'iraq', target='iraq', extended=True)
         if result:
@@ -8275,7 +8369,7 @@ def scan_iraq():
 
         # Fresh scan — check rate limit
         if not check_rate_limit():
-            cached = get_cached_result('iraq')
+            cached = _rate_limited_read('iraq', days)
             if cached:
                 cached['stale_cache'] = True
                 return jsonify(cached)
@@ -8520,7 +8614,9 @@ def scan_iraq():
         recent_headlines = recent_headlines[:15]
 
         # ---- Build response ----
-        return jsonify({
+        # Dec 23 2026: this route never cached its scan, so a Scan OSINT click
+        # on Iraq was lost on the next page load. Cached like the other cards.
+        result = {
             'success': True,
             'target': 'iraq',
             'timestamp': datetime.now(timezone.utc).isoformat(),
@@ -8569,7 +8665,9 @@ def scan_iraq():
             'last_updated': datetime.now(timezone.utc).isoformat(),
             'cached': False,
             'version': '2.3.0-IRAQ'
-        })
+        }
+        _save_scan('iraq', result, days)
+        return jsonify(result)
 
     except Exception as e:
         print(f"Error in /scan-iraq: {e}")
