@@ -10,6 +10,9 @@ beautifulsoup4==4.12.3
 lxml>=6.1.3,<7
 trafilatura==2.0.0
 redis==5.0.1
+# One Telegram login serves all five backends, so this version must match in
+# all of them: Telegram answers every reader in the newest format it has seen
+# from that login, and an older copy fails with "matching Constructor ID".
 telethon==1.36.0
 yfinance>=0.2.40,<0.3.0
 curl_cffi>=0.7.0
