@@ -2853,6 +2853,78 @@ def calculate_advisory_floor(signal_type, signal_detected_at):
 # ========================================
 # MAIN THREAT PROBABILITY CALCULATOR
 # ========================================
+# ========================================
+# Dec 23 2026: PRESSURE INDEX READABILITY FIX
+# ========================================
+# Rachel, Dec 23: the index read about 95 for nearly every Middle East
+# country, Algeria and Morocco included. Two causes, both fixed here:
+#  1. Untargeted lanes (the shared RSS pile, Bluesky, Lemmy, GDELT matches
+#     deep in an article body) put Russia, Serbia, football and malaria
+#     stories into Algeria's score. On Dec 23 Algeria scored on 842 articles;
+#     its top contributors did not mention Algeria.
+#  2. The score was a straight sum with a hard lid at 95, so a few hundred
+#     articles pinned every country to the lid.
+# Now an English-language article counts only if its title or summary names
+# the country (non-English GDELT results keep their query match), a repeat
+# counts once, and the final number bends toward 95 instead of hitting it.
+_EXTRA_TARGET_TERMS = {
+    'egypt': ('egypt', 'egyptian', 'cairo', 'sisi', 'sinai', 'suez'),
+    'saudi_arabia': ('saudi', 'riyadh'),
+    'hezbollah': ('hezbollah', 'hizballah', 'lebanon', 'lebanese'),
+    'houthis': ('houthi', 'houthis', 'yemen', 'yemeni'),
+}
+_NON_ENGLISH_LANGS = ('ar', 'he', 'fa', 'fr', 'tr', 'ru', 'ur', 'es', 'de')
+_relevance_rx_cache = {}
+
+
+def _target_relevance_rx(target):
+    """One regex of the words that mark an article as about this target."""
+    rx = _relevance_rx_cache.get(target)
+    if rx is None:
+        terms = set(str(k).lower().strip() for k in
+                    TARGET_KEYWORDS.get(target, {}).get('keywords', []) if k)
+        terms.add(str(target).replace('_', ' ').lower())
+        terms.update(_EXTRA_TARGET_TERMS.get(target, ()))
+        terms = sorted((t for t in terms if t), key=len, reverse=True)
+        rx = re.compile(r'(?<![a-z])(?:' + '|'.join(re.escape(t) for t in terms) + r')(?![a-z])', re.I)
+        _relevance_rx_cache[target] = rx
+    return rx
+
+
+def _relevant_articles(articles, target):
+    """Keep the articles that are about this target, each once.
+
+    Returns (kept, dropped_off_topic, dropped_repeats)."""
+    rx = _target_relevance_rx(target)
+    kept, seen, off_topic, repeats = [], set(), 0, 0
+    for a in articles or []:
+        if not isinstance(a, dict):
+            continue
+        title = ' '.join(str(a.get('title') or '').split())
+        key = str(a.get('url') or '').strip() or title.lower()[:120]
+        if key and key in seen:
+            repeats += 1
+            continue
+        lang = str(a.get('language') or '').lower()[:2]
+        if lang not in _NON_ENGLISH_LANGS:
+            if not rx.search('%s %s' % (title, a.get('description') or '')):
+                off_topic += 1
+                continue
+        if key:
+            seen.add(key)
+        kept.append(a)
+    return kept, off_topic, repeats
+
+
+def _soft_ceiling(points, knee=60.0, top=95.0, scale=40.0):
+    """Below the knee a point is a point. Above it each extra point adds
+    less, so the index approaches 95 without pinning there.
+    70 -> 68, 80 -> 74, 100 -> 82, 140 -> 90, 200 -> 93."""
+    if points <= knee:
+        return points
+    return knee + (top - knee) * (1 - math.exp(-(points - knee) / scale))
+
+
 def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
     """
     Calculate sophisticated threat probability score
@@ -2866,7 +2938,14 @@ def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
     - breakdown: detailed scoring components
     - top_contributors: articles ranked by impact
     """
-    
+
+    # Dec 23 2026: count only articles about this target, each once.
+    articles_offered = len(articles or [])
+    articles, off_topic_dropped, repeats_dropped = _relevant_articles(articles, target)
+    if articles_offered:
+        print(f"[{target}] Pressure Index: {len(articles)} of {articles_offered} articles counted "
+              f"({off_topic_dropped} off-topic, {repeats_dropped} repeats)")
+
     # Handle empty articles case
     if not articles:
         baseline_adjustment = TARGET_BASELINES.get(target, {}).get('base_adjustment', 0)
@@ -3002,9 +3081,10 @@ def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
         # Escalation scenario (0.8 dampening factor)
         probability = base_score + baseline_adjustment + (weighted_score * 0.8)
     
-    # Clamp to valid range
-    probability = int(probability)
-    probability = max(10, min(probability, 95))
+    # Dec 23 2026: keep the raw points; the 95 lid became a soft ceiling
+    # applied once, after the rhetoric boost (see _soft_ceiling).
+    raw_points = max(10.0, float(probability))
+    probability = int(_soft_ceiling(raw_points))
     
     # ========================================
     # v2.9.0: TRAVEL ADVISORY FLOOR SYSTEM
@@ -3110,7 +3190,11 @@ def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
     except Exception as e:
         print(f"[{target}] Rhetoric boost skipped: {e}")
 
-    probability = min(probability + rhetoric_boost, 95)
+    # Dec 23 2026: OSINT points and the rhetoric boost bend together toward
+    # 95; the travel-advisory floor still wins when it is higher.
+    probability = int(_soft_ceiling(raw_points + rhetoric_boost))
+    if advisory_floor > probability:
+        probability = advisory_floor
 
     # Final cap (advisory floor can push to 95% max, never 100%)
     probability = min(probability, 95)
@@ -3144,7 +3228,12 @@ def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
             'time_decay_applied': True,
             'source_weighting_applied': True,
             'rhetoric_boost': rhetoric_boost,
-            'formula': 'max(base(25) + adjustment + (weighted_score * 0.8), advisory_floor) + rhetoric_boost'
+            'raw_points': round(raw_points + rhetoric_boost, 1),
+            'articles_offered': articles_offered,
+            'off_topic_dropped': off_topic_dropped,
+            'repeats_dropped': repeats_dropped,
+            'formula': ('soft_ceiling(base(25) + adjustment + weighted_score*0.8 + rhetoric_boost), '
+                        'then max with advisory_floor; English articles must name the target')
         },
         'top_contributors': sorted(
             article_details, 
