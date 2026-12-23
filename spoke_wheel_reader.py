@@ -1370,6 +1370,20 @@ def _cut(text, n):
     return cut.rstrip(' ,;:-\u2014') + '\u2026'
 
 
+# Many trackers store top_signal already cut at a fixed length (top[:180]),
+# which is where the mid-word endings on the regional pages came from. A line
+# that stops at one of those lengths with no closing mark has its broken last
+# word dropped and an ellipsis added, so the reader can see it was shortened.
+_TRACKER_CUTS = (100, 120, 140, 150, 160, 170, 180, 200, 240)
+
+
+def _mend_cut(text):
+    t = str(text or '').rstrip()
+    if len(t) in _TRACKER_CUTS and t[-1:].isalnum() and ' ' in t:
+        t = t.rsplit(' ', 1)[0].rstrip(' ,;:-\u2014') + '\u2026'
+    return t
+
+
 # A tracker that found nothing for a pair says so; its level then comes from
 # something else (a cross-theatre boost, a volume baseline). Rachel's rule:
 # lit spokes always backed by real sourcing. Such a link is drawn QUIET, with
@@ -1511,7 +1525,7 @@ def _and_list(items):
 
 def _spoke_signal(hub, country, fp, state):
     """This cycle's one line for a link. Blank only when the link is not reporting."""
-    sig = str(fp.get('top_signal') or '').strip()
+    sig = _mend_cut(str(fp.get('top_signal') or '').strip())
     if sig:
         return _cut(sig, 240)
     if state == 'not_reporting':
