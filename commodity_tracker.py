@@ -2938,6 +2938,16 @@ _set('romania', 'natural_gas', {'role': 'producer', 'weight': 0.9, 'data_as_of':
              "Neptun Deep, the Black Sea field OMV Petrom and Romgaz are developing, is due to start production in 2027 "
              "and would make Romania a net exporter. Russian drone hits on ships off Sulina put that offshore build-out "
              "on the front line. Watch: Neptun Deep milestones, Black Sea incidents near the offshore zone."})
+# Dec 23 2026: the Baltics, with the Baltics stability page. Latvia gets no row:
+# nothing country-specific beyond what these two rows already say.
+_set('lithuania', 'natural_gas', {
+     'consumer': {'weight': 0.8, 'note': "Stopped importing Russian gas in 2022 and runs on LNG through the Klaipeda floating terminal."},
+     'transit':  {'weight': 0.9, 'note': "Klaipeda LNG also supplies Latvia and Estonia, so a strike or sabotage there is a Baltic-wide supply question."},
+     'data_as_of': '2026-12'})
+_set('estonia', 'oil', {'role': 'transit', 'weight': 0.9, 'data_as_of': '2026-12',
+     'note': "Russia's Baltic oil exports from Primorsk and Ust-Luga sail through the Gulf of Finland past Estonia, much of it on "
+             "shadow-fleet tankers. Estonia and Finland have boarded or detained tankers over cable damage; a seizure or a Russian "
+             "naval escort there is an oil-flow signal. Watch: Gulf of Finland incidents, tanker detentions, war-risk insurance."})
 _set('romania', 'sunflower_oil', {'role': 'transit', 'weight': 0.8, 'data_as_of': _V,
      'note': "Ukrainian sunflower oil also exits through Romanian Danube and Black Sea ports."})
 _set('yemen', 'wheat', {'role': 'consumer', 'weight': 1.5, 'data_as_of': _V,

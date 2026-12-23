@@ -277,7 +277,7 @@ REGIONAL_THEATRES = {
         'label': 'European Theatre',
         'icon': '🌍',
         'order': 2,
-        'actors': ['nato', 'russia', 'denmark', 'turkey', 'greece', 'ukraine', 'greenland', 'poland', 'cyprus', 'azerbaijan', 'armenia', 'hungary', 'kazakhstan', 'belarus', 'moldova', 'uk', 'romania'],
+        'actors': ['nato', 'russia', 'denmark', 'turkey', 'greece', 'ukraine', 'greenland', 'poland', 'cyprus', 'azerbaijan', 'armenia', 'hungary', 'kazakhstan', 'belarus', 'moldova', 'uk', 'romania', 'lithuania', 'latvia', 'estonia'],
         'description': 'EUCOM area — NATO, Russia, Arctic, Black Sea, Ukraine, Poland eastern flank, Greece/Aegean, Cyprus, Caucasus'
     },
     'middle_east': {
@@ -2054,6 +2054,67 @@ MILITARY_ACTORS = {
         ],
         'rss_feeds': [
             'https://news.google.com/rss/search?q=Romania+(drone+OR+airspace+OR+NATO+OR+Kogalniceanu+OR+%22Black+Sea%22)&hl=en-US&gl=US&ceid=US:en',
+        ]
+    },
+    # Dec 23 2026: the Baltics (Russia-front build #2). The Europe backend's
+    # lithuania / latvia / estonia cards read these actors (MILITARY_BOOST_TARGETS).
+    # Keywords are country-specific phrases; bare 'riga' is left out because it
+    # sits inside 'frigate'. Same tier and weight as Poland and Romania.
+    'lithuania': {
+        'name': 'Lithuania',
+        'flag': '🇱🇹',
+        'tier': 3,
+        'theatre': 'europe',
+        'weight': 0.5,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            'lithuania military', 'lithuanian army', 'lithuanian armed forces', 'lithuania defence spending',
+            'lithuania defense spending', 'german brigade lithuania', 'panzerbrigade 45', 'bundeswehr lithuania',
+            'nato battlegroup lithuania', 'us troops lithuania', 'suwalki gap', 'suwalki corridor',
+            'lithuanian airspace', 'drone over lithuania', 'drone in lithuania', 'drone crashed in lithuania',
+            'drone shot down over lithuania', 'lithuania shoots down', 'balloons from belarus',
+            'lithuania border belarus', 'kaliningrad military', 'kaliningrad troops', 'iskander kaliningrad',
+            'baltic air policing', 'siauliai air base', 'lithuania sabotage',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=Lithuania+(drone+OR+military+OR+Belarus+OR+Kaliningrad+OR+NATO)&hl=en-US&gl=US&ceid=US:en',
+        ]
+    },
+    'latvia': {
+        'name': 'Latvia',
+        'flag': '🇱🇻',
+        'tier': 3,
+        'theatre': 'europe',
+        'weight': 0.5,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            'latvia military', 'latvian army', 'latvian armed forces', 'latvian national armed forces',
+            'latvia defence spending', 'latvia defense spending', 'nato battlegroup latvia',
+            'canadian troops latvia', 'adazi', 'latvian airspace', 'drone over latvia', 'drone in latvia',
+            'drone crashed in latvia', 'drone hit latvia', 'rezekne drone', 'latvia border russia',
+            'latvia border belarus', 'latvia sabotage', 'lielvarde air base',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=Latvia+(drone+OR+military+OR+border+OR+NATO)&hl=en-US&gl=US&ceid=US:en',
+        ]
+    },
+    'estonia': {
+        'name': 'Estonia',
+        'flag': '🇪🇪',
+        'tier': 3,
+        'theatre': 'europe',
+        'weight': 0.5,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            'estonia military', 'estonian army', 'estonian defence forces', 'estonian defense forces',
+            'estonia defence spending', 'estonia defense spending', 'nato battlegroup estonia',
+            'british troops estonia', 'tapa estonia', 'amari air base', 'estonian airspace',
+            'violated estonian airspace', 'drone over estonia', 'drone in estonia', 'narva border',
+            'russian troops near narva', 'gulf of finland', 'estlink', 'balticconnector', 'baltic sentry',
+            'estonia navy', 'estonia sabotage', 'estonia gps jamming',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=Estonia+(drone+OR+military+OR+airspace+OR+Narva+OR+NATO)&hl=en-US&gl=US&ceid=US:en',
         ]
     },
     'moldova': {
