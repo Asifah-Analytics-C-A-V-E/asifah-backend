@@ -2,6 +2,15 @@
 Asifah Analytics Backend (Middle East) -- version lives in ME_BACKEND_VERSION
 February 8, 2026 (v3.0.0)  |  September 21, 2026 (v3.2.0)  |  November 1, 2026 (v3.6.0)
 
+Dec 23 2026 -- card refresh twice a day. The 7 core cards (iran, hezbollah,
+  houthis, syria, jordan, israel, iraq) refreshed whenever their read was over
+  4h old, so up to 6 scans a day each, on a fixed list (no conflict trigger).
+  They now follow the platform rule like the other 11: refresh when the
+  stored 7-day read is 12h old. The thread checks every hour (cheap Redis
+  reads) instead of sleeping 4h after a pass, so a read is refreshed within
+  about an hour of turning 12h old rather than up to 16h. Scan OSINT clicks
+  are unchanged.
+
 Dec 23 2026 -- scan windows kept apart. The 15-min rescan gate is per card AND
   per window (threat:<card>:<N>d). Only 7-day scans write the shared read
   (threat:<card>) that /api/dashboard, the Actor Matrix and the GPI read;
@@ -676,11 +685,13 @@ def is_cache_fresh(cached_data, max_age_hours=6):
 
 
 # v3.9.0 -- the background refresh covers ALL 18 cards.
-# Core cards refresh when older than 4h; the rest when older than 12h.
+# Dec 23 2026: every card refreshes when its read is 12h old (twice a day).
+# Core cards used to refresh at 4h on a fixed list; the split is kept for the
+# refresh route each group uses and for /api/cache-status.
 BG_CORE_TARGETS = ['iran', 'hezbollah', 'houthis', 'syria', 'jordan', 'israel', 'iraq']
 BG_SECONDARY_TARGETS = ['saudi_arabia', 'uae', 'qatar', 'kuwait', 'bahrain', 'oman',
                         'egypt', 'algeria', 'libya', 'morocco', 'tunisia']
-BG_CORE_MAX_AGE_H = 4
+BG_CORE_MAX_AGE_H = 12
 BG_SECONDARY_MAX_AGE_H = 12
 _BG_STATUS_KEY = 'bgrefresh:status'
 
@@ -749,14 +760,14 @@ def get_all_cache_status():
 
 def _background_refresh_all_caches():
     """
-    Background thread that refreshes all country card caches every 4 hours.
+    Background thread that refreshes each country card when its read is 12h old.
     Runs the same scan logic each endpoint uses, so no user request ever
-    triggers a cold scan. Cache TTL is 24 hours in Redis, refresh every 4 hours,
+    triggers a cold scan. Cache TTL is 24 hours in Redis, refresh at 12 hours,
     meaning cache is always warm with a 20-hour buffer even if refresh fails once.
     """
     import time as _time
 
-    REFRESH_INTERVAL = 4 * 60 * 60  # 4 hours in seconds
+    REFRESH_INTERVAL = 60 * 60  # check hourly; each card scans only when 12h old
 
     TARGETS = BG_CORE_TARGETS + BG_SECONDARY_TARGETS   # v3.9.0: all 18 cards
 
@@ -1304,7 +1315,7 @@ def start_background_refresh():
     """Start the background refresh thread (daemon so it dies with the app)."""
     thread = threading.Thread(target=_background_refresh_all_caches, daemon=True)
     thread.start()
-    print("[Background Refresh] Thread started — will refresh all caches every 4 hours")
+    print("[Background Refresh] Thread started — each card refreshes when its read is 12h old")
 
 # ========================================
 # CACHE HELPERS FOR ENDPOINTS
@@ -1458,7 +1469,7 @@ def _check_cache_or_placeholder(label, cache_key, target=None, extended=False):
         if cached:
             if refused:
                 _mark_refused(cached, days)
-            if is_cache_fresh(cached, max_age_hours=6):
+            if is_cache_fresh(cached, max_age_hours=12):
                 print(f"[{label}] Returning fresh cached data")
                 return jsonify(cached)
             else:
@@ -1983,7 +1994,7 @@ GDELT_BASE_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 # Reddit User Agent
 # v3.2.0 (Sep 21 2026) — honest UA. The spoofed Chrome string that lived here
 # was the only disguise on the platform and the only UA Reddit refused.
-ME_BACKEND_VERSION = '3.9.2'   # Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
+ME_BACKEND_VERSION = '3.9.3'   # Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
 
 # v3.3.0 -- cross-instance job ownership (Render runs 2 instances of this
 # backend; background threads must not run twice). Optional import so the
