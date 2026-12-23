@@ -170,6 +170,7 @@ COUNTRY_TO_REGION = {
     'lithuania':     'europe',
     'latvia':        'europe',
     'estonia':       'europe',
+    'bulgaria':      'europe',
     'greenland':     'europe',
     'denmark':       'europe',
     'netherlands':   'europe',

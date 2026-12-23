@@ -515,7 +515,7 @@ COUNTRY_TO_REGION = {
     'baltics': 'europe', 'latvia': 'europe', 'lithuania': 'europe',
     'estonia': 'europe', 'norway': 'europe', 'denmark': 'europe',
     'finland': 'europe', 'sweden': 'europe', 'germany': 'europe',
-    'france': 'europe', 'uk': 'europe', 'romania': 'europe',
+    'france': 'europe', 'uk': 'europe', 'romania': 'europe', 'bulgaria': 'europe',
     'serbia': 'europe', 'kosovo': 'europe', 'bosnia': 'europe',
     # Turkey and the Caucasus: geographically contested, assigned to EUROPE
     # because that is the backend and BLUF that reads them.
