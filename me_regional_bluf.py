@@ -843,6 +843,9 @@ _NON_VECTOR_KEYS = {
     'cross_theater_signals', 'cross_theater_boosts', 'contradiction_flags',
     'corpus_health', 'compound_layers', 'compound_convergence', 'levels',
     'spoke_reads', 'wheel_convergence', 'patron_subtags', 'raw',
+    # Dec 23 2026: added by the shared level_gate.py / cadence block to every
+    # tracker -- they carry a 'level' but are not vectors.
+    'level_gate', 'level_explainer', 'scan_cadence',
 }
 
 # Calendar / clock / window vectors are MULTIPLIERS, never standalone signals

@@ -21,6 +21,7 @@ Endpoints:
 """
 
 import os
+import re
 import json
 import threading
 import time
@@ -215,6 +216,37 @@ def get_yemen_humanitarian():
 # ============================================
 # ARTICLE FETCHING
 # ============================================
+def _gn_publisher(item, title=''):
+    """Publisher name for a Google News RSS item (Dec 23 2026).
+
+    Google News search feeds link every item to news.google.com, so the feed
+    URL and its query are never the outlet. Order: the item's <source>
+    element, then the " - Publisher" tail Google appends to the title, then
+    the host of a non-Google link, then plain 'Google News'.
+    """
+    try:
+        src = item.find('source') if item is not None else None
+        if src is not None:
+            name = (src.text or '').strip()
+            if name and 'news.google' not in name.lower() and 'q=' not in name:
+                return name[:80]
+    except Exception:
+        pass
+    title = title or ''
+    if ' - ' in title:
+        tail = title.rsplit(' - ', 1)[-1].strip()
+        if 2 <= len(tail) <= 60 and 'news.google' not in tail.lower():
+            return tail
+    try:
+        link = (item.findtext('link', '') if item is not None else '') or ''
+    except Exception:
+        link = ''
+    m = re.match(r'https?://([^/]+)/', link)
+    if m and 'google.' not in m.group(1).lower():
+        return m.group(1).lower().replace('www.', '')
+    return 'Google News'
+
+
 def fetch_yemen_articles(days=7):
     """Fetch Yemen/Houthi articles from Google News RSS"""
     queries = [
@@ -267,7 +299,7 @@ def fetch_yemen_articles(days=7):
                     'published': pub_str,
                     'query': query,
                     'language': lang,
-                    'source': 'Google News RSS'
+                    'source': _gn_publisher(item, title),   # Dec 23 2026: publisher, not 'Google News RSS'
                 })
         except Exception as e:
             print(f"[Yemen Articles] Error for '{query}': {e}")

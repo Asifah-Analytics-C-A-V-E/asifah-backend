@@ -886,6 +886,37 @@ def _redis_set(key, value, ttl=RHETORIC_CACHE_TTL):
     return False
 
 
+def _gn_publisher(item, title=''):
+    """Publisher name for a Google News RSS item (Dec 23 2026).
+
+    Google News search feeds link every item to news.google.com, so the feed
+    URL and its query are never the outlet. Order: the item's <source>
+    element, then the " - Publisher" tail Google appends to the title, then
+    the host of a non-Google link, then plain 'Google News'.
+    """
+    try:
+        src = item.find('source') if item is not None else None
+        if src is not None:
+            name = (src.text or '').strip()
+            if name and 'news.google' not in name.lower() and 'q=' not in name:
+                return name[:80]
+    except Exception:
+        pass
+    title = title or ''
+    if ' - ' in title:
+        tail = title.rsplit(' - ', 1)[-1].strip()
+        if 2 <= len(tail) <= 60 and 'news.google' not in tail.lower():
+            return tail
+    try:
+        link = (item.findtext('link', '') if item is not None else '') or ''
+    except Exception:
+        link = ''
+    m = re.match(r'https?://([^/]+)/', link)
+    if m and 'google.' not in m.group(1).lower():
+        return m.group(1).lower().replace('www.', '')
+    return 'Google News'
+
+
 # ============================================
 # ARTICLE FETCHING
 # ============================================
@@ -925,7 +956,9 @@ def fetch_rhetoric_articles(days=3):
                     'url': url,
                     'published': pub_str if isinstance(pub_str, str) else '',
                     'description': desc[:300],
-                    'source': feed_url.split('q=')[1].split('&')[0] if 'q=' in feed_url else 'RSS',
+                    # Dec 23 2026: the publisher, not the search query (was e.g. "Houthi+rhetoric+threat")
+                    'source': _gn_publisher(item, title),
+                    'feed': feed_url.split('q=')[1].split('&')[0] if 'q=' in feed_url else 'RSS',
                     'weight': weight
                 })
         except Exception as e:
@@ -1949,8 +1982,9 @@ def run_houthi_rhetoric_scan(days=3):
     if TEMPO_EMIT_AVAILABLE:
         try:
             _hou = actor_results.get('houthis', {}) or {}
-            _sources_seen = len({(a.get('source') or '') for a in (articles or [])
-                                 if a.get('source')})
+            # Dec 23 2026: RSS items count by feed (source is now the publisher)
+            _sources_seen = len({(a.get('feed') or a.get('source') or '') for a in (articles or [])
+                                 if a.get('feed') or a.get('source')})
             _tempo_emit(
                 'houthis',
                 streams={'statements': _hou.get('statement_count', 0)},

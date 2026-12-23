@@ -967,7 +967,7 @@ def _motion_line(full):
 _LAST_RAW_SIGNALS = []
 
 # Cache
-GPI_VERSION     = '3.24.7'   # v3.24.7 (Dec 22 2026): axis top signals carry the tracker's local / regional / global scales for the writer. v3.24.6 (Dec 18 2026): Lebanon civil peace always reaches top signals -- it was 9th of the toplines and only 5 are promoted. v3.24.5 (Dec 6 2026): Honduras recognised in country tags and the mass-casualty population table (WHA landing card). v3.24.4 (Dec 6 2026): the extra-theatre pull keys on (theatre, axis) -- Lebanon's humanitarian tally was blocking its civil-peace signal. v3.24.3 v3.24.3 (Dec 6 2026): a region's top-3 cut no longer hides other theatres -- each unseen theatre's strongest signal (priority 10+) is pulled, up to 3 per region (Lebanon's civil-peace signal was cut while its diplomatic ones were rescued). v3.24.2 v3.24.2 (Dec 6 2026): the +30 cross-regional tier counts PLACES (me/africa/europe/asia/wha), not lenses (global_food, global_humanitarian, global_market) -- food and humanitarian reads were taking the lead tier every cycle by tagging two lenses. v3.24.1 v3.24.1 (Dec 6 2026): LEBANON CIVIL PEACE at global altitude -- Hizballah's street campaign against the state named as an internal front (precedent, next rung, two-front test, unasked question), not a generic 'Lebanon L4'. v3.24.0 (Dec 5 2026): NETWORK PATTERN READS -- the Islamic State, al-Qaeda and Hizballah wheels matched against dated precedents (network_patterns.py): what happened then, competing readings, what it does not imply. v3.23.5 (Dec 5 2026): non-state hub names in the wheel prose (Islamic State, al-Qaeda, Hizballah networks). v3.23.4 (Nov 11 2026): market-fragility read carries the week-on-week match change, and -- at a STRONG match only -- who carried the losses last time. v3.23.3 (Nov 6 2026): L5 is shown only for a NEW front -- the kinetic axis and its motion tag follow the novelty gate (was 'Kinetic L5 NEW' under 'No new L5 front in 14 days'). v3.23.2 (Nov 6 2026): sustained-gate line never ends 'continues: .'. v3.23.1 (Nov 6 2026): hybrid 'mode' survives the regional-signal copy (the Cyber pill never showed). v3.23.0 (Nov 5 2026): de-escalation signals (green lines, diplomatic tracks, off-ramps) no longer set an axis level -- a peace BREAKTHROUGH was reading 'L4 talks collapsed'; signals carry direction + hybrid mode. v3.22.0 (Nov 5 2026): scheduled rebuild every 6h (the voice no longer waits for a page visit). v3.21.1 (Nov 4 2026): Argentina / Canada / Paraguay (+ Bolivia, Ecuador, Uruguay, UK) recognised in country tags; Falklands, Northwest Passage, Northern Sea Route, Magellan, Drake, Tri-Border geo features; WHA populations for the mass-casualty bar.
+GPI_VERSION     = '3.24.8'   # v3.24.8 (Dec 23 2026): convergence panel 'spokes lit' counts spokes to countries only; hub-to-hub links move to hub_links_lit. v3.24.7 (Dec 22 2026): axis top signals carry the tracker's local / regional / global scales for the writer. v3.24.6 (Dec 18 2026): Lebanon civil peace always reaches top signals -- it was 9th of the toplines and only 5 are promoted. v3.24.5 (Dec 6 2026): Honduras recognised in country tags and the mass-casualty population table (WHA landing card). v3.24.4 (Dec 6 2026): the extra-theatre pull keys on (theatre, axis) -- Lebanon's humanitarian tally was blocking its civil-peace signal. v3.24.3 v3.24.3 (Dec 6 2026): a region's top-3 cut no longer hides other theatres -- each unseen theatre's strongest signal (priority 10+) is pulled, up to 3 per region (Lebanon's civil-peace signal was cut while its diplomatic ones were rescued). v3.24.2 v3.24.2 (Dec 6 2026): the +30 cross-regional tier counts PLACES (me/africa/europe/asia/wha), not lenses (global_food, global_humanitarian, global_market) -- food and humanitarian reads were taking the lead tier every cycle by tagging two lenses. v3.24.1 v3.24.1 (Dec 6 2026): LEBANON CIVIL PEACE at global altitude -- Hizballah's street campaign against the state named as an internal front (precedent, next rung, two-front test, unasked question), not a generic 'Lebanon L4'. v3.24.0 (Dec 5 2026): NETWORK PATTERN READS -- the Islamic State, al-Qaeda and Hizballah wheels matched against dated precedents (network_patterns.py): what happened then, competing readings, what it does not imply. v3.23.5 (Dec 5 2026): non-state hub names in the wheel prose (Islamic State, al-Qaeda, Hizballah networks). v3.23.4 (Nov 11 2026): market-fragility read carries the week-on-week match change, and -- at a STRONG match only -- who carried the losses last time. v3.23.3 (Nov 6 2026): L5 is shown only for a NEW front -- the kinetic axis and its motion tag follow the novelty gate (was 'Kinetic L5 NEW' under 'No new L5 front in 14 days'). v3.23.2 (Nov 6 2026): sustained-gate line never ends 'continues: .'. v3.23.1 (Nov 6 2026): hybrid 'mode' survives the regional-signal copy (the Cyber pill never showed). v3.23.0 (Nov 5 2026): de-escalation signals (green lines, diplomatic tracks, off-ramps) no longer set an axis level -- a peace BREAKTHROUGH was reading 'L4 talks collapsed'; signals carry direction + hybrid mode. v3.22.0 (Nov 5 2026): scheduled rebuild every 6h (the voice no longer waits for a page visit). v3.21.1 (Nov 4 2026): Argentina / Canada / Paraguay (+ Bolivia, Ecuador, Uruguay, UK) recognised in country tags; Falklands, Northwest Passage, Northern Sea Route, Magellan, Drake, Tri-Border geo features; WHA populations for the mass-casualty bar.
 # previous: v3.21.0 (Nov 4 2026): axis signals carry meaning / not_implied / standing to the writer. v3.20.1 (Nov 2 2026): Philippines joins the SCS axis. v3.12.0 -- payload 'version' reads this (was a literal '3.0.0')
 GPI_CACHE_KEY   = 'gpi:global:latest'
 GPI_CACHE_TTL   = 12 * 3600   # 12h
@@ -989,6 +989,27 @@ LEVEL_CACHE_TTL = 12 * 3600
 #
 # Hubs are DISCOVERED, not listed: whatever the keyspace contains gets read,
 # so a hub that comes online later appears with no edit here.
+def _country_spokes_lit(wheel):
+    """Lit, non-diplomatic spokes on one wheel whose far end is a country,
+    not another hub. Falls back to the reader's rim_lit_count, then lit_count,
+    when the wheel carries no spoke list."""
+    spokes = wheel.get('spokes')
+    if not isinstance(spokes, list):
+        return int(wheel.get('rim_lit_count', wheel.get('lit_count', 0)) or 0)
+    n = 0
+    for sp in spokes:
+        if not isinstance(sp, dict):
+            continue
+        if sp.get('state') != 'lit' or sp.get('track') == 'diplomatic':
+            continue
+        if str(sp.get('country') or '').lower() in _WHEEL_HUBS:
+            continue
+        if sp.get('node_class') in _HUB_LINK_CLASSES:
+            continue
+        n += 1
+    return n
+
+
 def _build_global_convergence_panel():
     """Read every discoverable wheel. Never raises."""
     if not _WHEEL_READER:
@@ -1007,7 +1028,14 @@ def _build_global_convergence_panel():
         panel['converged_hubs'] = [w.get('hub') for w in converged]
         panel['converged_count'] = len(converged)
         panel['wheels_tracked'] = len(wheels)
-        panel['total_lit'] = sum(int(w.get('lit_count', 0) or 0) for w in wheels)
+        # Dec 23 2026 -- 'spokes lit' counts spokes to COUNTRIES only. It used
+        # to add up every wheel's lit_count, which includes hub-to-hub links
+        # (Iran on the China wheel, Russia on the Iran wheel) -- the same
+        # contact counted from both ends, and not a country under pressure.
+        # The hub-to-hub links are kept as their own number, hub_links_lit.
+        _all_lit = sum(int(w.get('lit_count', 0) or 0) for w in wheels)
+        panel['total_lit'] = sum(_country_spokes_lit(w) for w in wheels)
+        panel['hub_links_lit'] = max(0, _all_lit - panel['total_lit'])
         # Dec 21 2026 (reader v1.8.0) -- the lead names who is pressing where.
         # It used to list every converged hub through a plain .title() ("Us,
         # Uae, Aq") and close on a sentence that never changed. With most hubs
@@ -1765,6 +1793,11 @@ try:
     except ImportError:
         _wheel_name = lambda h: str(h).replace('_', ' ').title()
         _wheel_and = lambda xs: ', '.join(xs)
+    try:   # Dec 23 2026: the reader's own hub list, so 'spokes lit' skips hub-to-hub links
+        from spoke_wheel_reader import _KNOWN_HUBS as _WHEEL_HUBS, HUB_LINK_CLASSES as _HUB_LINK_CLASSES
+    except ImportError:
+        _WHEEL_HUBS = ()
+        _HUB_LINK_CLASSES = ('peer', 'patron', 'rival', 'sub_hub')
     _WHEEL_READER = True
 except ImportError:
     _WHEEL_READER = False
