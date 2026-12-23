@@ -725,6 +725,10 @@ def _extract_formation_signals(scan_data):
     gf = scan_data.get('government_formation') or {}
     if not gf.get('active'):
         return {'has_signal': False}
+    # v1.5.0 (Dec 23 2026) -- once a government is sworn in, formation paths are
+    # history; the coalition-durability read leads the So What instead.
+    if gf.get('cycle_state') == 'formed' and (scan_data.get('coalition_durability') or {}).get('active'):
+        return {'has_signal': False}
 
     paths = gf.get('paths') or {}
     leading = gf.get('leading_paths') or []
@@ -767,6 +771,31 @@ def _extract_formation_signals(scan_data):
         'watch_text': watch[0] if watch else '',
         'leading': leading,
     }
+
+
+def _extract_coalition_durability_signals(scan_data):
+    """Coalition durability -- the So What read. (v1.5.0, Dec 23 2026)
+
+    The tracker does the measuring (pressure lanes, budget clock, level and
+    banner gates). This only decides what the executive summary leads with:
+    the general-reader topline, then the first 'why it matters' line.
+    Estimative voice only; no odds that the government falls.
+    """
+    cd = scan_data.get('coalition_durability') or {}
+    if not cd.get('active'):
+        return {'has_signal': False}
+    sit = [cd.get('topline', '')]
+    wim = (cd.get('why_it_matters') or {}).get('israel') or []
+    if len(wim) > 1:
+        sit.append(wim[1])          # the budget-clock line
+    indicator = ''
+    if cd.get('banner_on') and cd.get('banner'):
+        indicator = ('Coalition: %s -- %s (%s)' % (cd.get('pattern_label', ''),
+                                                   (cd['banner'].get('text') or '')[:140],
+                                                   cd['banner'].get('reason', '')))
+    watch = (cd.get('watch_list') or [])[:1]
+    return {'has_signal': True, 'situation_text': ' '.join(t for t in sit if t),
+            'indicator_text': indicator, 'watch_text': watch[0] if watch else ''}
 
 
 def _build_so_what(scan_data, red_lines_triggered, historical_matches):
@@ -941,6 +970,17 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     # LEADS the situation while the formation window is open: it is the
     # question the reader has not asked yet ("which government, and what does
     # each one change?"), and every theatre read below it is conditioned on it.
+    # -- Coalition durability (v1.5.0, Dec 23 2026) -- leads once a
+    # government is sworn in: "does it hold?" replaces "which government?".
+    durability = _extract_coalition_durability_signals(scan_data)
+    if durability.get('has_signal'):
+        if durability.get('situation_text'):
+            situation_parts.insert(0, durability['situation_text'])
+        if durability.get('indicator_text'):
+            indicators.insert(0, durability['indicator_text'])
+        if durability.get('watch_text'):
+            watch_items.insert(0, durability['watch_text'])
+
     formation = _extract_formation_signals(scan_data)
     if formation.get('has_signal'):
         if formation.get('situation_text'):
@@ -1546,6 +1586,32 @@ def build_top_signals(scan_data):
                               f'{int(_gf.get("days_in_state") or 0)} -- {_lead_txt}')[:80],
             'long_text':     (f'{ISRAEL_FLAG} ISRAEL government formation: {_gf.get("headline", "")}'
                               f'{_freeze_txt} {_fr}')[:400],
+        })
+
+    # ── 12d. Coalition durability (v1.5.0, Dec 23 2026) ──────────────
+    # ONE canonical signal, and only when the read is above 'holding': a
+    # government that is simply governing is not a pressure signal for the
+    # regional BLUF or GPI. 'strained' is volume-capped at level 2 by the
+    # tracker's own gate; level 3+ needs fresh banner-grade support.
+    # pressure_type 'diplomatic' (the BLUF has no governance axis); the GPI
+    # re-tags 'coalition_durability' onto its governance axis by category.
+    _cd = scan_data.get('coalition_durability') or {}
+    if _cd.get('active') and _cd.get('pattern') in ('strained', 'fracturing', 'dissolution_track'):
+        _cp = _cd['pattern']
+        _clvl = int(_cd.get('level') or 2)
+        _bud = (_cd.get('budget') or {}).get('days_to_pass')
+        signals.append({
+            'priority':      {'strained': 7, 'fracturing': 10, 'dissolution_track': 12}[_cp],
+            'category':      'coalition_durability',
+            'pressure_type': 'diplomatic',
+            'theatre':       'israel',
+            'level':         _clvl,
+            'icon':          '🏛️',
+            'color':         _cd.get('pattern_color') or '#f59e0b',
+            'short_text':    (f'{ISRAEL_FLAG} ISRAEL coalition: {_cd.get("pattern_label", "")}'
+                              + (f' · budget due in {_bud}d' if isinstance(_bud, int) and _bud >= 0 else ''))[:80],
+            'long_text':     (f'{ISRAEL_FLAG} {_cd.get("topline", "")}')[:400],
+            'banner_on':     bool(_cd.get('banner_on')),
         })
 
     # ── 13. Diplomatic active (cross-theater off-ramps) ─────────────

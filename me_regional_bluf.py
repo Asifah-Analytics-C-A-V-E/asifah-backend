@@ -2473,6 +2473,9 @@ _ME_REGIONAL_AXIS_SETS = {
     # Oct 28 2026 -- Israeli government formation: a political/diplomatic read,
     # never kinetic. Explicit here as well as via the signal's pressure_type.
     'government_formation': ['diplomatic'],
+    # Dec 23 2026 -- does Israel's sitting coalition hold (Eisenkot minority
+    # government). Political, never kinetic.
+    'coalition_durability': ['diplomatic'],
     'diplomatic_track_active': ['diplomatic'], 'diplomatic_active': ['diplomatic'],
     # v2.6.1 (Oct 31 2026) -- Iran tracker v1.8.0: where the 8 Apr ceasefire
     # stands and which way it is moving. Diplomatic first; kinetic because the
