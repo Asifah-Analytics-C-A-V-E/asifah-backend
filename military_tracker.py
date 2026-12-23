@@ -277,7 +277,7 @@ REGIONAL_THEATRES = {
         'label': 'European Theatre',
         'icon': '🌍',
         'order': 2,
-        'actors': ['nato', 'russia', 'denmark', 'turkey', 'greece', 'ukraine', 'greenland', 'poland', 'cyprus', 'azerbaijan', 'armenia', 'hungary', 'kazakhstan', 'belarus', 'moldova', 'uk'],
+        'actors': ['nato', 'russia', 'denmark', 'turkey', 'greece', 'ukraine', 'greenland', 'poland', 'cyprus', 'azerbaijan', 'armenia', 'hungary', 'kazakhstan', 'belarus', 'moldova', 'uk', 'romania'],
         'description': 'EUCOM area — NATO, Russia, Arctic, Black Sea, Ukraine, Poland eastern flank, Greece/Aegean, Cyprus, Caucasus'
     },
     'middle_east': {
@@ -2024,6 +2024,38 @@ MILITARY_ACTORS = {
         ]
     },
 
+    # Dec 23 2026: Romania (Russia-front build #1). The Europe backend's
+    # romania card reads this actor (MILITARY_BOOST_TARGETS). Russian drones
+    # aimed at Ukraine's Danube ports cross into Tulcea and Galati, and since
+    # Oct 2026 drones have hit merchant ships off Sulina; Mihail Kogalniceanu
+    # is being built into NATO's largest base in Europe; Deveselu hosts US
+    # Aegis Ashore. Same tier and weight as Moldova and Poland.
+    'romania': {
+        'name': 'Romania',
+        'flag': '🇷🇴',
+        'tier': 3,
+        'theatre': 'europe',
+        'weight': 0.5,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            'romania military', 'romanian army', 'romanian armed forces', 'romanian air force',
+            'romanian navy', 'romanian ministry of national defence', 'romania defence spending',
+            'romania defense spending', 'mihail kogalniceanu', 'kogalniceanu air base', 'kogalniceanu base',
+            'deveselu', 'aegis ashore romania', 'us troops romania', 'us troops in romania',
+            'nato romania', 'nato battlegroup romania', 'romania f-35', 'romanian f-16',
+            'romania patriot', 'romania air defence', 'romania air defense',
+            'romanian airspace', 'drone entered romanian airspace', 'drone crashed in romania',
+            'drone in romania', 'drone over romania', 'romania drone', 'tulcea drone', 'galati drone',
+            'romania shoots down drone', 'romania scrambled jets', 'romanian waters',
+            'ship hit off sulina', 'drone hit ship sulina', 'romanian black sea',
+            'romania sabotage', 'mapn',
+            # Romanian
+            'armata romana', 'fortele aeriene romane', 'spatiul aerian romanesc', 'drona ruseasca',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=Romania+(drone+OR+airspace+OR+NATO+OR+Kogalniceanu+OR+%22Black+Sea%22)&hl=en-US&gl=US&ceid=US:en',
+        ]
+    },
     'moldova': {
         'name': 'Moldova',
         'flag': '🇲🇩',
