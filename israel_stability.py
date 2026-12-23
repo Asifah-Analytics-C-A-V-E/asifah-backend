@@ -78,81 +78,102 @@ CACHE_TTL_SECONDS = 4 * 60 * 60  # 4 hours
 
 # Political figures — status is semi-static, updated via news scan heuristics.
 # Date-stamped so the page can flag the grid as due for review once it ages.
-POLITICAL_FIGURES_REVIEWED = '2026-10-28'
+POLITICAL_FIGURES_REVIEWED = '2026-12-23'
+# v2.5.0 (Dec 23 2026) -- the Eisenkot government (38th) was sworn in on
+# Dec 10 2026. Roles below are checked against Times of Israel / AJC / JNS
+# reporting of Dec 10-21. Keys kept stable ('netanyahu', 'ben_gvir', ...)
+# because build_leadership_status() and older pages read them by key.
 POLITICAL_FIGURES = {
-    'netanyahu': {
-        'name': 'Benjamin Netanyahu',
-        'title': 'Prime Minister (caretaker until a new government is sworn in)',
-        'party': 'Likud',
-        'flag': '🇮🇱',
-        'icon': '🏛️',
-        'status': 'CARETAKER',
-        'status_color': '#fb923c',
-        'note': 'Likud largest party; bloc short of 61. On trial (bribery/fraud)'
-    },
-    'bennett': {
-        'name': 'Naftali Bennett',
-        'title': "B'Yachad co-leader (with Lapid)",
-        'party': "B'Yachad",
-        'flag': '🇮🇱',
-        'icon': '🌟',
-        'status': 'OPPOSITION',
-        'status_color': '#facc15',
-        'note': 'Former PM; part of the Eisenkot-led opposition bloc'
-    },
-    # v2.4.0 (Oct 28 2026) -- Gallant retired from the grid (out of office since
-    # Nov 2024). The three figures below are the post-election swing points:
-    # the challenger, the Path-B hinge, and the Arab kingmaker.
     'eisenkot': {
         'name': 'Gadi Eisenkot',
-        'title': 'Yashar leader / opposition bloc',
+        'title': 'Prime Minister (since Dec 10 2026)',
         'party': 'Yashar',
         'flag': '🇮🇱',
-        'icon': '🎖️',
-        'status': 'CHALLENGER',
-        'status_color': '#a78bfa',
-        'note': 'Has ruled out serving under Netanyahu, including in a rotation'
+        'icon': '🏛️',
+        'status': 'IN OFFICE',
+        'status_color': '#4ade80',
+        'note': 'Minority government, won confidence 58-50 with Ra\'am voting yes from outside'
+    },
+    'netanyahu': {
+        'name': 'Benjamin Netanyahu',
+        'title': 'Opposition leader (Likud)',
+        'party': 'Likud',
+        'flag': '🇮🇱',
+        'icon': '📣',
+        'status': 'OPPOSITION',
+        'status_color': '#fb923c',
+        'note': 'Has pledged to bring the government down; calling weekly street protests. On trial (bribery/fraud)'
     },
     'liberman': {
         'name': 'Avigdor Liberman',
-        'title': 'Yisrael Beytenu leader',
+        'title': 'Defense Minister and acting PM',
         'party': 'Yisrael Beytenu',
         'flag': '🇮🇱',
-        'icon': '⚖️',
-        'status': 'SWING',
-        'status_color': '#facc15',
-        'note': 'Opposition bloc; his seats decide whether Path B clears 61'
+        'icon': '🛡️',
+        'status': 'ACTIVE',
+        'status_color': '#4ade80',
+        'note': 'Runs the Lebanon, Gaza and Iran files day to day'
+    },
+    'lapid': {
+        'name': 'Yair Lapid',
+        'title': 'Foreign Minister',
+        'party': 'Yesh Atid',
+        'flag': '🇮🇱',
+        'icon': '🌐',
+        'status': 'ACTIVE',
+        'status_color': '#4ade80',
+        'note': 'Yesh Atid (5 seats) inside the coalition'
+    },
+    'golan': {
+        'name': 'Yair Golan',
+        'title': 'National Security Minister (police)',
+        'party': 'The Democrats',
+        'flag': '🇮🇱',
+        'icon': '🚓',
+        'status': 'ACTIVE',
+        'status_color': '#4ade80',
+        'note': 'Owns the police response to the right-wing protests'
     },
     'abbas': {
         'name': 'Mansour Abbas',
-        'title': "Ra'am leader",
+        'title': "Ra'am leader (outside support)",
         'party': "Ra'am",
         'flag': '🇮🇱',
         'icon': '🗝️',
         'status': 'KINGMAKER',
         'status_color': '#22c55e',
-        'note': 'Only Arab party leader to have joined a governing coalition (2021)'
+        'note': "8 seats vote with the government from outside; says support is conditional and wants to join"
     },
-    'smotrich': {
-        'name': 'Bezalel Smotrich',
-        'title': 'Finance Minister',
-        'party': 'Religious Zionism',
+    'bennett': {
+        'name': 'Naftali Bennett',
+        'title': "B'Yachad chairman (opposition)",
+        'party': "B'Yachad",
         'flag': '🇮🇱',
-        'icon': '💰',
-        'status': 'ACTIVE',
-        'status_color': '#4ade80',
-        'note': 'Controls settlement policy; key coalition veto player'
+        'icon': '🌟',
+        'status': 'OPPOSITION',
+        'status_color': '#facc15',
+        'note': 'Six of his MKs left to join Yashar; he voted against the government'
     },
     'ben_gvir': {
         'name': 'Itamar Ben Gvir',
-        'title': 'National Security Minister',
+        'title': 'Otzma Yehudit leader (opposition)',
         'party': 'Otzma Yehudit',
         'flag': '🇮🇱',
         'icon': '🔥',
-        'status': 'ACTIVE',
+        'status': 'OPPOSITION',
         'status_color': '#f87171',
-        'note': 'Far-right; repeatedly threatened to collapse govt over Gaza deal'
-    }
+        'note': 'Joined protesters on the Ayalon highway Dec 12'
+    },
+    'smotrich': {
+        'name': 'Bezalel Smotrich',
+        'title': 'Religious Zionist Party leader (opposition)',
+        'party': 'Religious Zionism',
+        'flag': '🇮🇱',
+        'icon': '💰',
+        'status': 'OPPOSITION',
+        'status_color': '#facc15',
+        'note': 'Co-filed the Dec 21 no-confidence motion with Otzma Yehudit'
+    },
 }
 
 # ========================================
@@ -756,9 +777,11 @@ WAR_KW_HOSTAGE = [
 ]
 
 WAR_KW_COALITION = [
-    'Ben Gvir resign', 'Ben Gvir threatens', 'Smotrich coalition',
-    'Netanyahu coalition', 'no confidence Netanyahu', 'coalition collapse',
-    'Netanyahu resign', 'Netanyahu indictment',
+    # v2.5.0 (Dec 23 2026) -- the sitting coalition is Eisenkot's. The old
+    # Ben Gvir / Smotrich exit-threat terms now describe the opposition.
+    'Eisenkot coalition', 'Eisenkot government', 'no confidence Eisenkot',
+    'leaves the coalition', 'quits the coalition', "Ra'am support", 'UTJ coalition',
+    'coalition collapse', 'Netanyahu indictment',
     # New in v2.1.0
     'coalition crisis Israel', 'haredi draft', 'ultra-Orthodox draft',
     'Knesset dissolved', 'Knesset vote no confidence', 'Likud rebellion',
@@ -801,6 +824,10 @@ OPPOSITION_KW = [
     # Hebrew first; the English wires follow by a day)
     'בחירות מוקדמות', 'פיזור הכנסת', 'ממשלת מעבר', 'הצבעת אי אמון',
     'בנט', 'לפיד', 'איזנקוט', 'גנץ', 'ליברמן', 'האופוזיציה',
+    # v2.5.0 (Dec 23 2026) -- after Dec 10 the opposition is Netanyahu's bloc.
+    'opposition leader Netanyahu', 'Netanyahu opposition', 'Likud opposition',
+    'right-wing protest Israel', 'Kaplan protest', 'Ayalon protest',
+    'נתניהו האופוזיציה', 'הפגנת הימין',
     # Polling signals
     'Israel poll', 'Channel 12 poll Israel', 'Channel 13 poll Israel',
     'Maariv poll', 'Walla poll Israel', 'Israeli poll seats',
@@ -824,7 +851,8 @@ OPPOSITION_KW = [
 #      hits * 10 saturated at ten articles.
 ELECTIONS_PROXIMITY_BASE_EN = [
     'early elections Israel', 'snap election Israel', 'dissolve Knesset',
-    'Israel goes to elections', 'Knesset dissolved', 'no confidence Netanyahu',
+    'Israel goes to elections', 'Knesset dissolved', 'no confidence Eisenkot',
+    'Eisenkot government falls', '2027 budget deadline',
     'no confidence vote Israel', 'budget vote fails', 'coalition collapse',
     'caretaker government Israel', 'election date set Israel',
     'mandate to form a government', 'unable to form a government',
@@ -1654,11 +1682,19 @@ ELECTION_STATE_TRIGGERS = {
         'dissolution bill passes', 'knesset votes to dissolve',
         'הכנסת התפזרה', 'פיזור הכנסת',
     ],
+    # v2.5.0 (Dec 23 2026) -- bare 'no confidence' / 'הצבעת אי אמון' removed.
+    # Israeli oppositions file no-confidence motions almost weekly and they
+    # usually fail by twenty votes (Dec 21 2026: 40 and 41 of 61 needed). A
+    # FILED motion is routine; a partner LEAVING, a motion PASSING, or a budget
+    # FAILING is a crisis. The coalition-durability lane on the rhetoric page
+    # reads the routine motions as one pattern among several.
     'coalition_crisis': [
-        'coalition crisis', 'coalition collapse', 'no confidence',
-        'threatens to leave the coalition', 'quits the coalition',
+        'coalition crisis', 'coalition collapse', 'coalition collapses',
+        'threatens to leave the coalition', 'quits the coalition', 'leaves the coalition',
+        'bolts the coalition', 'pulls out of the coalition', 'coalition loses',
+        'no-confidence motion passes', 'loses no-confidence', 'loses a no-confidence',
         'budget vote fails', 'haredi draft crisis', 'likud rebellion',
-        'משבר קואליציוני', 'הצבעת אי אמון', 'פרישה מהקואליציה',
+        'משבר קואליציוני', 'פרישה מהקואליציה', 'עוזבת את הקואליציה', 'פורשת מהקואליציה',
     ],
 }
 
@@ -1869,12 +1905,34 @@ def _detect_election_state(articles):
     except Exception:
         anchored_since = None
 
+    # v2.5.0 (Dec 23 2026) -- ANCHOR 'formed' FROM THE GOVERNMENT CONFIG. A
+    # confidence vote that has happened is a fact, not a keyword. If the
+    # machine is still in voted/formation once GOVERNMENT['sworn_in'] has
+    # passed (and it postdates this election), it moves to 'formed' dated FROM
+    # the swearing-in, so the 30/100-day off-ramp counts from the real day. If
+    # keywords already reached 'formed' on a different day, formed_at is
+    # corrected to the swearing-in date. One-shot per government.
+    gov_anchor_since = None
+    try:
+        _sw = datetime.fromisoformat(GOVERNMENT['sworn_in']).replace(tzinfo=timezone.utc)
+        _ed3 = datetime.fromisoformat(ELECTION_RESULTS['election_date']).replace(tzinfo=timezone.utc)
+        _anch = prior.get('anchored_government') == GOVERNMENT['sworn_in']
+        if _sw <= now and _sw > _ed3 and not _anch:
+            if prior_state in ('voted', 'formation') and accepted in (None, 'voted', 'formation', 'formed'):
+                accepted = 'formed'
+                gov_anchor_since = _sw.isoformat()
+            elif prior_state == 'formed' and not accepted:
+                prior = dict(prior, formed_at=_sw.isoformat(), since=_sw.isoformat())
+                prior_since = _sw.isoformat()
+    except Exception as _ga_err:
+        print('[Israel Election] government anchor skipped: %s' % str(_ga_err)[:100])
+
     history = list(prior.get('history') or [])
     formed_at = prior.get('formed_at')
 
     if accepted and accepted != prior_state:
         state, changed = accepted, True
-        since = anchored_since or now.isoformat()
+        since = gov_anchor_since or anchored_since or now.isoformat()
         history.append({'from': prior_state, 'to': state, 'at': since})
         history = history[-12:]
         if state == 'formed':
@@ -1914,6 +1972,9 @@ def _detect_election_state(articles):
                 'hits': hits, 'updated': now.isoformat(),
                 'formed_at': formed_at, 'history': history,
                 'anchored_election': anchored_election,
+                'anchored_government': (GOVERNMENT['sworn_in'] if state == 'formed' and formed_at
+                                        and formed_at[:10] == GOVERNMENT['sworn_in']
+                                        else prior.get('anchored_government')),
                 # v2.4.2 -- the freeze flags travel WITH the state, so readers
                 # (framework_gates, the GPI policy-branch narrative) do not
                 # each have to re-derive which states freeze decisions.
@@ -2077,41 +2138,188 @@ def fetch_acled_strikes():
 # KNESSET / COALITION POLITICS
 # ========================================
 
-# Static coalition data — update as needed
+# Static coalition data — update as needed.
+# v2.5.0 (Dec 23 2026): the 38th government (Eisenkot), sworn in Dec 10 2026.
+# Seat-by-seat detail, the budget clock and the confidence vote live in
+# GOVERNMENT below; this dict keeps the legacy shape older readers expect.
 COALITION_DATA = {
-    'pm': 'Benjamin Netanyahu',
+    'pm': 'Gadi Eisenkot',
     'president': 'Isaac Herzog',
-    'defense_minister': 'Israel Katz (since Nov 2024)',
-    'coalition_seats': 64,
+    'defense_minister': 'Avigdor Liberman (since Dec 10 2026)',
+    'coalition_seats': 54,              # on paper; see GOVERNMENT['effective_note']
     'knesset_total': 120,
     'majority_threshold': 61,
     'coalition_parties': [
-        {'name': 'Likud', 'seats': 32, 'leader': 'Netanyahu'},
-        {'name': 'Shas', 'seats': 11, 'leader': 'Deri'},
-        {'name': 'United Torah Judaism', 'seats': 7, 'leader': 'Gafni'},
-        {'name': 'Religious Zionism', 'seats': 7, 'leader': 'Smotrich'},
-        {'name': 'Otzma Yehudit', 'seats': 6, 'leader': 'Ben Gvir'},
-        {'name': 'Noam', 'seats': 1, 'leader': 'Maoz'}
+        {'name': 'Yashar', 'seats': 27, 'leader': 'Eisenkot'},
+        {'name': 'The Democrats', 'seats': 8, 'leader': 'Golan'},
+        {'name': 'Yisrael Beytenu', 'seats': 7, 'leader': 'Liberman'},
+        {'name': 'United Torah Judaism', 'seats': 7, 'leader': ''},
+        {'name': 'Yesh Atid', 'seats': 5, 'leader': 'Lapid'},
     ],
-    'opposition_leader': 'Naftali Bennett (Together / מחר — formerly Bennett 2026 + Yesh Atid)',
-    'opposition_party': 'Together (מחר) — led by Bennett, merged Apr 26 2026',
+    'outside_support': [{'name': "Ra'am", 'seats': 8, 'leader': 'Abbas'}],
+    'opposition_leader': 'Benjamin Netanyahu (Likud)',
+    'opposition_party': 'Likud',
     'opposition_other_blocs': [
-        'Yashar! (Eisenkot) — courted to join Together',
-        'National Unity (Gantz)',
-        'Yisrael Beiteinu (Liberman)',
-        'Democrats / Labor',
-        'Hadash-Taal / Ra\'am (Arab parties)',
+        'Shas', 'Otzma Yehudit', 'Religious Zionist Party', "B'Yachad (Bennett)",
+        'Joint List (abstained on the confidence vote)',
     ],
-    'formed': '2022-12-29',
-    'next_election': 'By October 2026 (can be called earlier)',
-    'war_cabinet_active': False,  # Gantz resigned June 2024
+    'formed': '2026-12-10',
+    'next_election': 'Due by late 2030; early if the 2027 budget fails by May 9 2027 or the Knesset dissolves itself',
+    'war_cabinet_active': False,
     'icc_warrants': ['Netanyahu', 'Gallant (former)'],
-    'criminal_trial': 'Netanyahu — bribery, fraud, breach of trust (ongoing)',
-    # v2.4.0 -- this is the OUTGOING government. It stays in office as a
-    # caretaker until the new one is sworn in, which is why it is kept rather
-    # than deleted. The new Knesset lives in ELECTION_RESULTS below.
-    'status': 'outgoing_caretaker',
+    'criminal_trial': 'Netanyahu — bribery, fraud, breach of trust (ongoing; now opposition leader)',
+    'status': 'governing_minority',
 }
+
+
+# ============================================================================
+# THE 38th GOVERNMENT  (v2.5.0, Dec 23 2026)
+# ----------------------------------------------------------------------------
+# WHY A CONFIG: who sits in a government, the confidence vote and the legal
+# budget deadline are published FACTS. Keyword scanning cannot produce them.
+# The day counters and the budget countdown are computed from the dates, so
+# nothing here goes stale by itself except the facts, and `reviewed` nags when
+# those age. Party moves (a defection, a partner leaving, Ra'am joining) are
+# exactly what the rhetoric page's coalition-durability lane watches for; when
+# one is CONFIRMED, update the table here.
+#
+# Sources (read Dec 23 2026): Times of Israel Dec 11 + Dec 12 (vote, coalition
+# 54 on paper, five MKs voting against), AJC (ministers), JNS Dec 3 (B'Yachad
+# split), JNS Dec 15 (Ra'am conditional support), Jerusalem Post Dec 16 and
+# Knesset legal adviser (budget deadline), JNS / IBTimes Dec 21-22
+# (no-confidence motions 40 and 41 votes).
+# ============================================================================
+GOVERNMENT = {
+    'number': 38,
+    'pm': 'Gadi Eisenkot',
+    'pm_party': 'Yashar',
+    'sworn_in': '2026-12-10',
+    'reviewed': '2026-12-23',
+    'review_every_days': 14,
+    'confidence_vote': {'for': 58, 'against': 50, 'abstain': 11, 'absent': 1,
+                        'note': "Ra'am's 8 voted yes from outside; the Joint List's 11 abstained."},
+    'majority': 61,
+    'coalition': [
+        {'key': 'yashar',    'name': 'Yashar',               'seats': 27, 'note': "21 elected + 6 who left B'Yachad"},
+        {'key': 'democrats', 'name': 'The Democrats',        'seats': 8,  'note': ''},
+        {'key': 'yb',        'name': 'Yisrael Beytenu',      'seats': 7,  'note': ''},
+        {'key': 'utj',       'name': 'United Torah Judaism', 'seats': 7,  'note': 'coalition deal covers draft law and yeshiva funding'},
+        {'key': 'yesh_atid', 'name': 'Yesh Atid',            'seats': 5,  'note': ''},
+    ],
+    'outside_support': [
+        {'key': 'raam', 'name': "Ra'am", 'seats': 8,
+         'note': 'Votes with the government; Abbas says support is conditional and wants to join'},
+    ],
+    'abstaining': [{'key': 'joint', 'name': 'Joint List', 'seats': 11}],
+    # MKs inside coalition parties who voted AGAINST on Dec 10. Bennett is
+    # listed separately: his faction left him, so he is opposition, not a rebel.
+    'dissenters': [
+        {'name': 'Elyasaf Peretz', 'party': 'Yashar'},
+        {'name': 'Sharon Sharabi', 'party': 'Yisrael Beytenu'},
+        {'name': 'Meir Porush', 'party': 'United Torah Judaism'},
+        {'name': 'Eliakim Stark', 'party': 'United Torah Judaism'},
+    ],
+    'effective_note': ('54 seats on paper. Four of them voted against on Dec 10, so the reliable core '
+                       "is about 50, and every confidence vote and law needs Ra'am's 8 or Joint List abstentions."),
+    'ministers': {
+        'Prime Minister': 'Gadi Eisenkot (Yashar)',
+        'Defense / acting PM': 'Avigdor Liberman (Yisrael Beytenu)',
+        'Foreign': 'Yair Lapid (Yesh Atid)',
+        'Finance': 'Liran Avishar Ben Horin (Yashar)',
+        'Justice': 'Oded Forer (Yisrael Beytenu)',
+        'National Security': 'Yair Golan (The Democrats)',
+        'Deputy PM': 'Yoram Cohen (Yashar)',
+        'Education': 'Adi Altschuler (Yashar)',
+    },
+    # Basic Law budget clock, as set out by the Knesset legal adviser (Dec 16):
+    # tabled by Mar 6 2027; passed by May 9 2027 (day 145 fell on a Saturday);
+    # otherwise the Knesset is deemed dissolved on May 10 2027.
+    'budget': {
+        'year': 2027,
+        'table_by': '2027-03-06',
+        'pass_by': '2027-05-09',
+        'auto_dissolve_on': '2027-05-10',
+        'source': 'Knesset legal adviser Sagit Afik, as reported by the Jerusalem Post, Dec 16 2026',
+    },
+    'opposition_leader': 'Benjamin Netanyahu (Likud)',
+}
+
+
+def build_government_status(now=None):
+    """Day counters, budget countdown and seat margins from GOVERNMENT.
+
+    Informational: facts and clocks, no score. The read of whether the
+    coalition is holding lives on the rhetoric page (coalition durability).
+    """
+    g = GOVERNMENT
+    now = now or datetime.now(timezone.utc)
+    today = now.date()
+
+    def _d(iso):
+        try:
+            return datetime.fromisoformat(iso).date()
+        except Exception:
+            return None
+
+    sworn = _d(g['sworn_in'])
+    coalition_seats = sum(int(p['seats']) for p in g['coalition'])
+    outside = sum(int(p['seats']) for p in g.get('outside_support', []))
+    b = g.get('budget') or {}
+    table_by, pass_by, dissolve = _d(b.get('table_by', '')), _d(b.get('pass_by', '')), _d(b.get('auto_dissolve_on', ''))
+
+    def _left(d):
+        return (d - today).days if d else None
+
+    reviewed = _d(g.get('reviewed', ''))
+    review_age = (today - reviewed).days if reviewed else None
+    days_in_office = (today - sworn).days if sworn else None
+
+    pass_left = _left(pass_by)
+    table_left = _left(table_by)
+
+    def _fmt(d):
+        return ('%s %d, %d' % (d.strftime('%b'), d.day, d.year)) if d else '?'
+    if pass_left is not None and pass_left < 0:
+        budget_line = ('The %d budget deadline (%s) has passed. If no budget passed, the Knesset was '
+                       'deemed dissolved on %s.' % (b.get('year', 0), _fmt(pass_by), _fmt(dissolve)))
+    elif table_left is not None and table_left >= 0:
+        budget_line = ('The %d budget must be tabled by %s (%d days) and passed by %s (%d days), '
+                       'or the Knesset dissolves itself and elections follow.'
+                       % (b.get('year', 0), _fmt(table_by), table_left, _fmt(pass_by), pass_left))
+    else:
+        budget_line = ('The %d budget must pass by %s (%d days), or the Knesset dissolves itself '
+                       'on %s and elections follow.' % (b.get('year', 0), _fmt(pass_by), pass_left or 0,
+                                                       _fmt(dissolve)))
+
+    return {
+        'number': g['number'],
+        'pm': g['pm'],
+        'pm_party': g['pm_party'],
+        'sworn_in': g['sworn_in'],
+        'days_in_office': days_in_office,
+        'confidence_vote': g['confidence_vote'],
+        'majority': g['majority'],
+        'coalition': g['coalition'],
+        'coalition_seats': coalition_seats,
+        'coalition_short_of_majority': max(0, g['majority'] - coalition_seats),
+        'outside_support': g.get('outside_support', []),
+        'outside_support_seats': outside,
+        'with_outside_support': coalition_seats + outside,
+        'abstaining': g.get('abstaining', []),
+        'dissenters': g.get('dissenters', []),
+        'effective_note': g.get('effective_note', ''),
+        'ministers': g.get('ministers', {}),
+        'budget': dict(b, days_to_table=table_left, days_to_pass=pass_left, days_to_auto_dissolve=_left(dissolve),
+                       table_by_label=_fmt(table_by), pass_by_label=_fmt(pass_by),
+                       auto_dissolve_label=_fmt(dissolve)),
+        'budget_line': budget_line,
+        'opposition_leader': g.get('opposition_leader', ''),
+        'reviewed': g.get('reviewed'),
+        'review_due': bool(review_age is not None and review_age > g.get('review_every_days', 14)),
+        'note': ('Minority government: %d seats on paper against %d needed, %d with Ra\'am voting from outside. '
+                 'Seats are reviewed by hand when a party move is confirmed.' %
+                 (coalition_seats, g['majority'], coalition_seats + outside)),
+    }
 
 
 # ============================================================================
@@ -2135,20 +2343,22 @@ COALITION_DATA = {
 ELECTION_RESULTS = {
     'knesset': 26,
     'election_date': '2026-10-27',
-    'status': 'provisional',                  # 'provisional' -> 'official'
-    'as_of': '2026-10-28',
-    'source': 'Central Elections Committee figures as reported by the Jerusalem Post, 28 Oct 2026',
+    'status': 'official',                     # 'provisional' -> 'official'
+    # v2.5.0 (Dec 23 2026): final CEC count. Changes from the Oct 28
+    # provisional table: Likud 26->27, Shas 7->6, Joint List 12->11, Ra'am 7->8.
+    'as_of': '2026-10-30',
+    'source': 'Central Elections Committee final results as reported by the Times of Israel, 30 Oct 2026 (turnout 77.9%)',
     'review_every_days': {'provisional': 2, 'official': 60},
     'majority': 61,
     'total_seats': 120,
     'blocs': {
         'netanyahu': {'label': 'Netanyahu bloc', 'color': '#3b82f6'},
-        'change':    {'label': 'Opposition bloc (Eisenkot)', 'color': '#a78bfa'},
+        'change':    {'label': 'Eisenkot bloc (as campaigned)', 'color': '#a78bfa'},
         'arab':      {'label': 'Arab parties', 'color': '#22c55e'},
     },
     'parties': [
-        {'key': 'likud',    'name': 'Likud',                   'name_he': 'הליכוד',            'leader': 'Netanyahu', 'seats': 26, 'bloc': 'netanyahu'},
-        {'key': 'shas',     'name': 'Shas',                    'name_he': 'ש"ס',               'leader': 'Deri',      'seats': 7,  'bloc': 'netanyahu'},
+        {'key': 'likud',    'name': 'Likud',                   'name_he': 'הליכוד',            'leader': 'Netanyahu', 'seats': 27, 'bloc': 'netanyahu'},
+        {'key': 'shas',     'name': 'Shas',                    'name_he': 'ש"ס',               'leader': 'Deri',      'seats': 6,  'bloc': 'netanyahu'},
         {'key': 'utj',      'name': 'United Torah Judaism',    'name_he': 'יהדות התורה',       'leader': '',          'seats': 7,  'bloc': 'netanyahu'},
         {'key': 'otzma',    'name': 'Otzma Yehudit',           'name_he': 'עוצמה יהודית',      'leader': 'Ben Gvir',  'seats': 7,  'bloc': 'netanyahu'},
         {'key': 'rzp',      'name': 'Religious Zionist Party', 'name_he': 'הציונות הדתית',     'leader': 'Smotrich',  'seats': 6,  'bloc': 'netanyahu'},
@@ -2156,8 +2366,8 @@ ELECTION_RESULTS = {
         {'key': 'byachad',  'name': "B'Yachad",                'name_he': 'ביחד',              'leader': 'Bennett / Lapid', 'seats': 12, 'bloc': 'change'},
         {'key': 'democrats','name': 'The Democrats',           'name_he': 'הדמוקרטים',         'leader': 'Golan',     'seats': 8,  'bloc': 'change'},
         {'key': 'yb',       'name': 'Yisrael Beytenu',         'name_he': 'ישראל ביתנו',       'leader': 'Liberman',  'seats': 7,  'bloc': 'change'},
-        {'key': 'joint',    'name': 'Joint List',              'name_he': 'הרשימה המשותפת',    'leader': '',          'seats': 12, 'bloc': 'arab'},
-        {'key': 'raam',     'name': "Ra'am",                   'name_he': 'רע"ם',              'leader': 'Abbas',     'seats': 7,  'bloc': 'arab'},
+        {'key': 'joint',    'name': 'Joint List',              'name_he': 'הרשימה המשותפת',    'leader': '',          'seats': 11, 'bloc': 'arab'},
+        {'key': 'raam',     'name': "Ra'am",                   'name_he': 'רע"ם',              'leader': 'Abbas',     'seats': 8,  'bloc': 'arab'},
     ],
     # Path arithmetic. Each variant is a list of members ('bloc:<k>' or a party
     # key) minus an optional exclude list. These are SUMS, not forecasts: the
@@ -2272,11 +2482,13 @@ def build_election_results(now=None):
 def scan_knesset_news():
     """Scan for Knesset/coalition/election news."""
     print("[Knesset] Scanning political news...")
+    # v2.5.0 (Dec 23 2026) -- queries follow the Eisenkot government, not the
+    # outgoing Netanyahu coalition.
     knesset_queries = [
-        'Netanyahu Knesset coalition 2026',
-        'Israel election early vote',
-        'Ben Gvir Smotrich coalition threat',
-        'Naftali Bennett Israel leadership'
+        'Eisenkot coalition Knesset',
+        'Israel early election budget 2027',
+        'Netanyahu opposition protest Eisenkot government',
+        "Ra'am UTJ Eisenkot government support",
     ]
     articles = []
     for q in knesset_queries:
@@ -2309,7 +2521,8 @@ def scan_knesset_news():
             unique.append(a)
 
     # Check for election signals
-    election_keywords = ['early election', 'snap election', 'coalition collapse', 'no confidence', 'new election']
+    election_keywords = ['early election', 'snap election', 'coalition collapse', 'dissolve the knesset',
+                         'knesset dissolution', 'new election', 'leaves the coalition', 'quits the coalition']
     election_signals  = [a for a in unique if any(kw in a['title'].lower() for kw in election_keywords)]
 
     print(f"[Knesset] {len(unique)} political articles | {len(election_signals)} election signals")
@@ -2340,17 +2553,23 @@ def build_leadership_status(conflict_data, knesset_data):
         )
     ]
 
-    # Netanyahu — check for coalition threat signals
-    if any('resign' in t or 'no confidence' in t or 'coalition collapse' in t for t in all_titles):
-        figures['netanyahu']['status'] = 'UNDER PRESSURE'
-        figures['netanyahu']['status_color'] = '#fb923c'
+    # v2.5.0 (Dec 23 2026) -- statuses follow the new roles. A filed
+    # no-confidence motion is routine and does not move the PM badge; a partner
+    # walking out or the Knesset dissolving does.
+    if any(('leaves the coalition' in t or 'quits the coalition' in t or 'coalition collapse' in t
+            or 'dissolve the knesset' in t or 'knesset dissolution' in t) for t in all_titles):
+        figures['eisenkot']['status'] = 'UNDER PRESSURE'
+        figures['eisenkot']['status_color'] = '#fb923c'
 
-    # Ben Gvir — check for resignation threats
-    if any('ben gvir' in t and ('resign' in t or 'threat' in t or 'quit' in t) for t in all_titles):
-        figures['ben_gvir']['status'] = 'THREATENING EXIT'
-        figures['ben_gvir']['status_color'] = '#f87171'
+    if any(('netanyahu' in t and ('protest' in t or 'rally' in t or 'riot' in t)) for t in all_titles):
+        figures['netanyahu']['status'] = 'MOBILIZING'
+        figures['netanyahu']['status_color'] = '#f87171'
 
-    # Bennett — check for active campaigning signals
+    if any(('abbas' in t or "ra'am" in t or 'raam' in t) and ('withdraw' in t or 'pull support' in t
+            or 'ultimatum' in t or 'stop supporting' in t) for t in all_titles):
+        figures['abbas']['status'] = 'WAVERING'
+        figures['abbas']['status_color'] = '#fb923c'
+
     if conflict_data.get('bennett_mentions', 0) > 2:
         figures['bennett']['status'] = 'ACTIVE'
         figures['bennett']['status_color'] = '#6495ED'
@@ -2830,9 +3049,11 @@ def scan_israel_stability():
             # certified), and the date the leadership grid was last reviewed.
             'election_results': build_election_results(),
             'leadership_reviewed': POLITICAL_FIGURES_REVIEWED,
+            # v2.5.0 -- the sitting government: seats, confidence vote, budget clock.
+            'government': build_government_status(),
             'all_articles': conflict.get('all_articles', [])[:30],
             'last_updated': datetime.now(timezone.utc).isoformat(),
-            'version': '2.4.3-israel',
+            'version': '2.5.0-israel',
             'from_cache': False
         }
 
@@ -2871,6 +3092,7 @@ def api_israel_leadership():
         'figures_reviewed': POLITICAL_FIGURES_REVIEWED,
         'election_results': build_election_results(),
         'coalition': COALITION_DATA,
+        'government': build_government_status(),
         'last_updated': datetime.now(timezone.utc).isoformat()
     })
 

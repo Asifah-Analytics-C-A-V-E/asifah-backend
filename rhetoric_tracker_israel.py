@@ -2355,10 +2355,12 @@ RHETORIC_RSS_FEEDS += [
 # telegram_signals as before.
 RHETORIC_RSS_FEEDS += [
     ('https://news.google.com/rss/search?q=Israel+coalition+talks+Eisenkot+Netanyahu&hl=en&gl=US&ceid=US:en', 1.1),
+    # v1.5.0 (Dec 23 2026) -- the formation-only feeds (Herzog mandate, Hebrew
+    # 'forming the government' and 'coalition negotiations') were swapped for
+    # coalition-durability feeds once the Eisenkot government was sworn in, so
+    # the scan makes the same number of requests. The Hebrew durability feeds
+    # sit in the _gn() block below.
     ('https://news.google.com/rss/search?q=Israel+government+formation+Arab+parties+Raam+Joint+List&hl=en&gl=US&ceid=US:en', 1.1),
-    ('https://news.google.com/rss/search?q=Herzog+mandate+form+government+Israel&hl=en&gl=US&ceid=US:en', 1.0),
-    ('https://news.google.com/rss/search?q=%D7%94%D7%A8%D7%9B%D7%91%D7%AA+%D7%94%D7%9E%D7%9E%D7%A9%D7%9C%D7%94&hl=iw&gl=IL&ceid=IL:iw', 1.2),
-    ('https://news.google.com/rss/search?q=%D7%9E%D7%95%22%D7%9E+%D7%A7%D7%95%D7%90%D7%9C%D7%99%D7%A6%D7%99%D7%95%D7%A0%D7%99&hl=iw&gl=IL&ceid=IL:iw', 1.2),
     ('https://news.google.com/rss/search?q=%D8%AA%D8%B4%D9%83%D9%8A%D9%84+%D8%A7%D9%84%D8%AD%D9%83%D9%88%D9%85%D8%A9+%D8%A7%D9%84%D8%A5%D8%B3%D8%B1%D8%A7%D8%A6%D9%8A%D9%84%D9%8A%D8%A9&hl=ar&gl=SA&ceid=SA:ar', 1.0),
 ]
 
@@ -2379,6 +2381,10 @@ RHETORIC_RSS_FEEDS += [
     (_gn('القائمة المشتركة الحكومة الكنيست', 'ar', 'EG', 'EG:ar'), 1.2),
     (_gn('site:arab48.com الكنيست الحكومة', 'ar', 'EG', 'EG:ar'), 1.2),
     (_gn('site:panet.co.il الائتلاف الحكومة', 'ar', 'EG', 'EG:ar'), 1.1),
+    # v1.5.0 (Dec 23 2026) -- coalition durability (replacing three formation feeds).
+    (_gn('Eisenkot coalition no-confidence budget', 'en', 'US', 'US:en'), 1.1),
+    (_gn('קואליציה איזנקוט אי אמון תקציב', 'iw', 'IL', 'IL:iw'), 1.2),
+    (_gn('הפגנה נתניהו קפלן איילון', 'iw', 'IL', 'IL:iw'), 1.1),
 ]
 
 # NITTER -- RETIRED 18 Oct 2026. Every public mirror (poast.org, privacydev.net,
@@ -3838,6 +3844,460 @@ def _detect_government_formation(articles, inbound_fp=None, us_voice=None, gaza_
 
 
 
+# ============================================================================
+# COALITION DURABILITY — DOES THE EISENKOT GOVERNMENT HOLD?  (v1.5.0, Dec 23 2026)
+# ----------------------------------------------------------------------------
+# Rachel, Dec 23 2026: "we need to be watching this AND tracking the patterns
+# on whether or not Eisenkot will sustain his coalition and govt, or if it will
+# fail and new elections will be called."
+#
+# The formation detector above answers "which government?". Once a government
+# is sworn in, the question becomes "does it last?". This lane runs while the
+# election-cycle machine reads formed / coalition_crisis / dissolution.
+#
+# WHAT IS MEASURED. Pressure lanes (what pulls a minority government apart)
+# and one reinforcement lane (what props it up), each counted as FIRSTHAND
+# reporting vs COMMENTARY (the financial-access commentary guard is reused),
+# plus one fact-based clock: the 2027 budget deadline from the stability
+# module's GOVERNMENT config. Lanes:
+#   partner_exit     a coalition party threatening or announcing an exit
+#   defection        named MKs voting against / being declared defectors
+#   outside_support  Ra'am (or the Joint List) conditioning or pulling support
+#   confidence       no-confidence motions -- routine when they fail by ~20
+#   budget           the 2027 budget's progress or failure
+#   dissolution      Knesset dissolution bills / early-election moves
+#   draft_law        the Haredi draft law, UTJ's price for staying
+#   street           opposition street pressure, and whether it turns violent
+#   polling          polls (counted, not read for direction: they disagree)
+#   reinforcement    partners joining, budget milestones, motions defeated
+#
+# THE PATTERN READ is an ordered state, not a forecast:
+#     holding -> strained -> fracturing -> dissolution_track
+# and it goes through the platform's two shared rules:
+#   * level gate: volume alone reaches L2 ("strained") at most. L3
+#     ("fracturing") needs banner-grade support (two outlets or one official
+#     source inside 72 hours) in a STRUCTURAL lane -- street protest and polls
+#     alone never get there. L4 ("dissolution track") needs the cycle machine
+#     to read dissolution, or banner-grade support for a dissolution / budget
+#     failure / partner exit.
+#   * banner gate: the banner is ON only while that fresh support exists, and
+#     names the headline that lit it; it fades when the window passes.
+#
+# WHAT IS NOT MEASURED. No odds that the government falls, no election date
+# guess. The text names the mechanism and the next test, in the general
+# reader's terms first.
+# ============================================================================
+
+COALITION_DURABILITY_KEY = 'israel:coalition_durability'
+DURABILITY_STATES = ['holding', 'strained', 'fracturing', 'dissolution_track']
+DURABILITY_LEVEL = {'holding': 1, 'strained': 2, 'fracturing': 3, 'dissolution_track': 4}
+DURABILITY_LABELS = {
+    'holding': 'Holding',
+    'strained': 'Under strain',
+    'fracturing': 'Fracture signals',
+    'dissolution_track': 'On a path to elections',
+}
+DURABILITY_COLORS = {'holding': '#10b981', 'strained': '#f59e0b',
+                     'fracturing': '#f97316', 'dissolution_track': '#dc2626'}
+
+# Coalition partners and the outside supporter, with Hebrew and Arabic names.
+_DUR_PARTNERS = {
+    'UTJ': ['united torah judaism', 'utj', 'gafni', 'goldknopf', 'porush', 'יהדות התורה', 'גפני', 'דגל התורה', 'אגודת ישראל'],
+    'Yisrael Beytenu': ['yisrael beytenu', 'yisrael beiteinu', 'liberman', 'lieberman', 'ישראל ביתנו', 'ליברמן'],
+    'The Democrats': ['the democrats', 'democrats party', 'yair golan', 'הדמוקרטים', 'יאיר גולן'],
+    'Yesh Atid': ['yesh atid', 'lapid', 'יש עתיד', 'לפיד'],
+    'Yashar': ['yashar', 'ישר!', 'ישר '],
+}
+_DUR_OUTSIDE = ["ra'am", 'raam', 'mansour abbas', 'joint list', 'רע"ם', 'מנסור עבאס', 'הרשימה המשותפת',
+                'القائمة الموحدة', 'منصور عباس', 'القائمة المشتركة']
+_DUR_DISSENTERS = ['elyasaf peretz', 'sharon sharabi', 'meir porush', 'eliakim stark', 'tal ohana',
+                   'אליאסף פרץ', 'שרון שרעבי', 'מאיר פרוש', 'אליקים סטרק']
+_DUR_GOVT_SCOPE = ['eisenkot', 'coalition', 'government', 'knesset', 'איזנקוט', 'קואליציה', 'ממשלה', 'הכנסת',
+                   'أيزنكوت', 'ايزنكوت', 'الائتلاف', 'الكنيست', 'الحكومة الاسرائيلية']
+
+DURABILITY_LANES = {
+    'partner_exit': {
+        'label': 'A coalition party threatens to leave',
+        'structural': True, 'pressure': True,
+        'actors': [k for v in _DUR_PARTNERS.values() for k in v],
+        # Infinitives ("to leave the coalition") are left out on purpose: they
+        # are how OTHERS urge a partner to go ("Likud calls on UTJ to leave").
+        # Threats and announcements are in the partner's own voice.
+        'verbs': ['leaves the coalition', 'quits the coalition', 'threatens to leave', 'threatens to quit',
+                  'ultimatum', 'pulls out of the government', 'withdraws from the government',
+                  'will not vote for the budget', 'won\'t vote for the budget', 'considering leaving',
+                  'מאיימת לפרוש', 'מאיים לפרוש', 'פורשת מהקואליציה', 'אולטימטום', 'עוזבת את הממשלה'],
+        'strong': ['leaves the coalition', 'quits the coalition', 'pulls out of the government',
+                   'withdraws from the government', 'פורשת מהקואליציה', 'עוזבת את הממשלה'],
+    },
+    'defection': {
+        'label': 'Coalition MKs voting against or defecting',
+        'structural': True, 'pressure': True,
+        'actors': _DUR_DISSENTERS + ['coalition mk', 'coalition lawmaker', 'ח"כ מהקואליציה'],
+        'verbs': ['defect', 'defector', 'voted against', 'vote against', 'rebel', 'crossed the floor',
+                  'join likud', 'joins likud', 'declared a defector', 'עריק', 'פורש', 'הצביע נגד', 'מורד'],
+        'strong': ['declared a defector', 'joins likud', 'crossed the floor', 'הוכרז כפורש'],
+    },
+    'outside_support': {
+        'label': "Ra'am / Arab parties condition or pull support",
+        'structural': True, 'pressure': True,
+        'actors': _DUR_OUTSIDE,
+        'verbs': ['conditional', 'not an endless', 'withdraw support', 'pull support', 'stop supporting',
+                  'will not support', 'won\'t support', 'ultimatum', 'demands', 'freeze support',
+                  'vote against the government', 'תמיכה מותנית', 'יפסיק לתמוך', 'יפסיקו לתמוך', 'דרישות',
+                  'سحب الدعم', 'دعم مشروط', 'وقف دعم', 'مطالب'],
+        'strong': ['withdraw support', 'pull support', 'stop supporting', 'freeze support',
+                   'vote against the government', 'יפסיק לתמוך', 'سحب الدعم', 'وقف دعم'],
+    },
+    'confidence': {
+        'label': 'No-confidence motions',
+        'structural': True, 'pressure': True,
+        'actors': [],
+        'verbs': ['no-confidence', 'no confidence', 'constructive no-confidence', 'הצבעת אי אמון',
+                  'אי אמון', 'حجب الثقة', 'سحب الثقة'],
+        # A motion PASSING or gathering 61 is the strong form; a filed or
+        # defeated motion is routine and lands in this lane's weak count.
+        'strong': ['motion passes', 'passed a no-confidence', 'loses no-confidence', 'loses a no-confidence',
+                   'government falls', 'government has fallen', 'הממשלה נפלה', 'אי האמון התקבלה'],
+    },
+    'budget': {
+        'label': 'The 2027 budget',
+        'structural': True, 'pressure': True,
+        'actors': [],
+        'verbs': ['2027 budget', 'state budget', 'budget vote', 'budget bill', 'budget deadline',
+                  'תקציב 2027', 'תקציב המדינה', 'חוק התקציב', 'ميزانية 2027'],
+        'strong': ['budget fails', 'budget failed', 'budget vote fails', 'budget defeated', 'fails to pass the budget',
+                   'התקציב לא עבר', 'התקציב נפל'],
+    },
+    'dissolution': {
+        'label': 'Knesset dissolution / early elections',
+        'structural': True, 'pressure': True,
+        'actors': [],
+        'verbs': ['dissolution bill', 'dissolve the knesset', 'knesset dissolution', 'early elections',
+                  'snap election', 'new elections', 'חוק פיזור', 'פיזור הכנסת', 'בחירות מוקדמות',
+                  'حل الكنيست', 'انتخابات مبكرة'],
+        'strong': ['dissolution bill passes', 'preliminary reading', 'knesset votes to dissolve',
+                   'knesset dissolved', 'elections called', 'election date set', 'הכנסת התפזרה',
+                   'חוק הפיזור עבר', 'אושר בקריאה'],
+    },
+    'draft_law': {
+        'label': 'Haredi draft law (UTJ\'s price)',
+        'structural': True, 'pressure': True,
+        'actors': [],
+        'verbs': ['draft law', 'conscription law', 'haredi draft', 'ultra-orthodox draft', 'yeshiva funding',
+                  'military service law', 'חוק הגיוס', 'גיוס חרדים', 'תקציבי הישיבות', 'تجنيد الحريديم'],
+        'strong': ['utj threatens', 'utj will leave', 'rabbis order', 'gedolim', 'מועצת גדולי התורה',
+                   'הוראת הרבנים'],
+    },
+    'street': {
+        'label': 'Opposition street pressure',
+        'structural': False, 'pressure': True,
+        'actors': [],
+        'verbs': ['protest', 'protesters', 'demonstration', 'rally', 'kaplan', 'ayalon', 'riot',
+                  'הפגנה', 'מפגינים', 'עצרת', 'קפלן', 'איילון', 'مظاهرة', 'متظاهرين'],
+        'strong': ['riot', 'officers injured', 'police officers were hurt', 'officers hurt', 'arrested',
+                   'lynch', 'stun grenades', 'water cannon', 'attacked arab', 'hospitalized', 'hospitalised',
+                   'לינץ', 'נעצרו', 'שוטרים נפצעו', 'מכת"זית', 'اعتداء', 'اعتقال'],
+    },
+    'polling': {
+        'label': 'Polls',
+        'structural': False, 'pressure': False,
+        'actors': [],
+        'verbs': ['poll', 'survey shows', 'seats in a poll', 'סקר', 'מנדטים', 'استطلاع'],
+        'strong': [],
+    },
+    'reinforcement': {
+        'label': 'Things propping the government up',
+        'structural': True, 'pressure': False,
+        'actors': [],
+        'verbs': ['joins the coalition', 'join the coalition', 'joined the coalition', 'coalition agreement signed',
+                  'motion defeated', 'motions defeated', 'motion fails', 'motions fail', 'survives no-confidence',
+                  'budget approved', 'cabinet approves budget', 'budget passes', 'first reading of the budget',
+                  'מצטרפת לקואליציה', 'הצטרף לקואליציה', 'התקציב אושר', 'אי האמון נדחתה'],
+        'strong': ['joins the coalition', 'joined the coalition', 'budget passes', 'budget approved',
+                   'מצטרפת לקואליציה', 'התקציב אושר'],
+    },
+}
+
+_DUR_PRESSURE_STRUCTURAL = [k for k, v in DURABILITY_LANES.items() if v['structural'] and v['pressure']]
+
+
+def _dur_lane_hit(raw, lane):
+    """(hit, strong) for one item in one lane."""
+    spec = DURABILITY_LANES[lane]
+    if spec['actors'] and not _formation_hit(raw, spec['actors']):
+        return False, False
+    if not _formation_hit(raw, spec['verbs']) and not _formation_hit(raw, spec['strong'] or ['\x00']):
+        return False, False
+    return True, bool(spec['strong'] and _formation_hit(raw, spec['strong']))
+
+
+def _read_government():
+    """Facts and clocks from the stability module (one source of truth)."""
+    try:
+        import israel_stability as _ist
+        return _ist.build_government_status()
+    except Exception as _e:
+        print('[Israel Durability] government config unavailable: %s' % str(_e)[:100])
+        return {}
+
+
+def _detect_coalition_durability(articles, cycle=None):
+    """Does the sitting coalition hold? See the block comment above."""
+    try:
+        import banner_gate as _bg
+    except Exception:
+        _bg = None
+    cycle = dict(cycle or _redis_get(ELECTION_CYCLE_KEY_RO) or {})
+    state = cycle.get('state', 'unknown')
+    gov = _read_government()
+    if state not in ('formed', 'coalition_crisis', 'dissolution', 'campaign') or not gov:
+        return {'active': False, 'cycle_state': state,
+                'headline': 'No sitting government to track yet.',
+                'note': 'The coalition-durability lane runs once a government has been sworn in.'}
+
+    scoped = [a for a in (articles or []) if _formation_hit(_formation_blob(a), _DUR_GOVT_SCOPE)]
+    lanes = {}
+    fh_total = cm_total = 0
+    for lane, spec in DURABILITY_LANES.items():
+        fh, cm, strong_fh = [], 0, []
+        for a in scoped:
+            raw = _formation_blob(a)
+            hit, strong = _dur_lane_hit(raw, lane)
+            if not hit:
+                continue
+            if _fin_is_commentary(raw, a.get('source', '')):
+                cm += 1
+                continue
+            fh.append(a)
+            if strong:
+                strong_fh.append(a)
+        sup = _bg.support(strong_fh or fh) if _bg else {'on': False, 'reason': 'banner gate unavailable'}
+        strong_sup = _bg.support(strong_fh) if (_bg and strong_fh) else {'on': False}
+        lanes[lane] = {
+            'label': spec['label'],
+            'structural': spec['structural'],
+            'pressure': spec['pressure'],
+            'firsthand': len(fh),
+            'strong_firsthand': len(strong_fh),
+            'commentary': cm,
+            'fresh_support': bool(sup.get('on')),
+            'strong_support': bool(strong_sup.get('on')),
+            'support_reason': sup.get('reason', ''),
+            'lead_title': sup.get('lead_title', ''),
+            'lead_url': sup.get('lead_url', ''),
+            'lead_outlet': sup.get('lead_outlet', ''),
+            'examples': [{'title': (x.get('title') or '')[:140], 'url': x.get('url', ''),
+                          'published': x.get('published', '')} for x in (strong_fh or fh)[:3]],
+        }
+        fh_total += len(fh)
+        cm_total += cm
+
+    # ── Budget clock (fact, not keywords) ──
+    b = gov.get('budget') or {}
+    days_to_pass = b.get('days_to_pass')
+    budget_passed = lanes['reinforcement']['strong_support'] and any(
+        'budget' in (e.get('title') or '').lower() or 'תקציב' in (e.get('title') or '')
+        for e in lanes['reinforcement']['examples'])
+    budget_close = (days_to_pass is not None and 0 <= days_to_pass <= 30 and not budget_passed)
+    budget_missed = (days_to_pass is not None and days_to_pass < 0 and not budget_passed)
+
+    # ── Pattern read, through the level gate ──
+    active_struct = [l for l in _DUR_PRESSURE_STRUCTURAL
+                     if lanes[l]['firsthand'] and not (l == 'confidence' and not lanes[l]['strong_firsthand'])]
+    # Routine no-confidence motions (filed, debated, defeated) are friction,
+    # not fracture: they count only in their strong form.
+    street_violent = lanes['street']['strong_firsthand'] > 0
+    # A partner's own threat to leave, carried by two outlets, is enough. The
+    # other lanes need their STRONG form carried that way (Ra'am pulling
+    # support, an MK declared a defector, rabbis ordering UTJ out).
+    supported_struct = [l for l in _DUR_PRESSURE_STRUCTURAL if lanes[l]['strong_support']
+                        or (l == 'partner_exit' and lanes[l]['fresh_support'])]
+    terminal_lanes = [l for l in ('dissolution', 'budget', 'partner_exit', 'confidence')
+                      if lanes[l]['strong_support']]
+
+    raw_state = 'holding'
+    reasons = []
+    if active_struct or street_violent or budget_close:
+        raw_state = 'strained'
+    if len(active_struct) >= 2 or supported_struct:
+        raw_state = 'fracturing'
+    if terminal_lanes or state in ('dissolution', 'campaign') or budget_missed:
+        raw_state = 'dissolution_track'
+
+    # Level gate: volume alone stops at strained.
+    pattern = raw_state
+    if pattern == 'dissolution_track' and not (terminal_lanes or state in ('dissolution', 'campaign') or budget_missed):
+        pattern = 'fracturing'
+    if pattern == 'fracturing' and not supported_struct:
+        pattern = 'strained'
+        reasons.append('Several pressure lanes have firsthand coverage, but none is carried by two outlets '
+                       'or an official source in the last 72 hours, so the read stops at "under strain".')
+    if state == 'coalition_crisis' and DURABILITY_STATES.index(pattern) < 1:
+        pattern = 'strained'
+
+    level = DURABILITY_LEVEL[pattern]
+    banner_on = pattern in ('fracturing', 'dissolution_track') and bool(
+        supported_struct or terminal_lanes or state in ('dissolution', 'campaign') or budget_missed)
+    lead_lane = next((l for l in ('dissolution', 'budget', 'partner_exit', 'confidence', 'outside_support',
+                                  'defection', 'draft_law') if l in (terminal_lanes or supported_struct)), None)
+    banner = None
+    if banner_on:
+        lead = lanes.get(lead_lane, {}) if lead_lane else {}
+        banner = {
+            'title': 'Israel: ' + DURABILITY_LABELS[pattern].lower(),
+            'text': (lead.get('lead_title') or cycle.get('note') or '')[:220],
+            'outlet': lead.get('lead_outlet', ''), 'url': lead.get('lead_url', ''),
+            'reason': lead.get('support_reason', 'Election-cycle machine reads dissolution.'),
+            'color': DURABILITY_COLORS[pattern],
+        }
+
+    ctx = {'pattern': pattern, 'lanes': lanes, 'gov': gov, 'cycle': cycle, 'state': state,
+           'budget_close': budget_close, 'budget_missed': budget_missed, 'days_to_pass': days_to_pass,
+           'street_violent': street_violent}
+
+    out = {
+        'active': True,
+        'block_version': '1.0.0',
+        'scored': False,
+        'cycle_state': state,
+        'pattern': pattern,
+        'pattern_raw': raw_state,
+        'pattern_label': DURABILITY_LABELS[pattern],
+        'pattern_color': DURABILITY_COLORS[pattern],
+        'level': level,
+        'level_gate_note': ' '.join(reasons) or ('Volume alone can only reach "under strain" (L2). '
+                                                 'Higher reads need two outlets or an official source within 72 hours.'),
+        'state_ladder': DURABILITY_STATES,
+        'state_labels': DURABILITY_LABELS,
+        'banner_on': banner_on,
+        'banner': banner,
+        'topline': _dur_topline(ctx),
+        'why_it_matters': {
+            'israel': _pick_fragments(ctx, DUR_SO_WHAT_ISRAEL),
+            'region': _pick_fragments(ctx, DUR_SO_WHAT_REGION),
+            'us': _pick_fragments(ctx, DUR_SO_WHAT_US),
+        },
+        'unasked': _pick_fragments(ctx, DUR_UNASKED),
+        'watch_list': _pick_fragments(ctx, DUR_WATCH)[:6],
+        'lanes': lanes,
+        'lane_order': ['partner_exit', 'outside_support', 'defection', 'draft_law', 'budget',
+                       'confidence', 'dissolution', 'street', 'polling', 'reinforcement'],
+        'government': {k: gov.get(k) for k in ('number', 'pm', 'sworn_in', 'days_in_office', 'coalition_seats',
+                                               'outside_support_seats', 'with_outside_support', 'majority',
+                                               'effective_note', 'budget_line', 'confidence_vote', 'reviewed',
+                                               'review_due')},
+        'budget': b,
+        'corpus': {'in_scope': len(scoped), 'firsthand': fh_total, 'commentary': cm_total},
+        'doctrine_note': ('Ordered pattern states describe what the reporting shows about the coalition, not odds '
+                          'that it falls. Seats and the budget deadline are facts from the government table; '
+                          'everything else is read from this scan.'),
+        'updated': datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        _summary = {k: out[k] for k in ('active', 'pattern', 'pattern_label', 'level', 'banner_on', 'topline',
+                                        'cycle_state', 'updated')}
+        _summary['days_to_budget_deadline'] = days_to_pass
+        _summary['lanes_active'] = [l for l in out['lane_order'] if lanes[l]['firsthand']]
+        _redis_set(COALITION_DURABILITY_KEY, _summary, ttl=3 * 24 * 3600)
+    except Exception as _e:
+        print('[Israel Durability] summary write failed: %s' % str(_e)[:100])
+    return out
+
+
+def _dur_topline(ctx):
+    """General reader first: one or two plain sentences."""
+    g, L, p = ctx['gov'], ctx['lanes'], ctx['pattern']
+    seats = g.get('coalition_seats')
+    out_s = g.get('outside_support_seats')
+    days = g.get('days_in_office')
+    lead = {
+        'holding': "Israel's new government is holding for now",
+        'strained': "Israel's new government is under strain",
+        'fracturing': "Israel's new government is showing fracture signals",
+        'dissolution_track': 'Israel looks headed toward early elections',
+    }[p]
+    why = []
+    if p == 'dissolution_track' and ctx['state'] in ('dissolution', 'campaign'):
+        why.append('the Knesset has moved to dissolve itself')
+    if L['partner_exit']['firsthand']:
+        why.append('a coalition party is reported threatening to leave')
+    if L['outside_support']['firsthand']:
+        why.append("Ra'am, whose votes it needs from outside, is putting conditions on its support")
+    if L['defection']['firsthand']:
+        why.append('some of its own MKs are voting against it')
+    if L['draft_law']['firsthand']:
+        why.append('the Haredi draft law is testing its ultra-Orthodox partner')
+    if ctx['street_violent']:
+        why.append("Netanyahu's street protests have turned violent")
+    if ctx['budget_close']:
+        why.append('the budget deadline is %d days away' % ctx['days_to_pass'])
+    if not why and p == 'holding':
+        why.append('no partner is reported walking out, and opposition motions to topple it are failing')
+    s = lead + ': ' + '; '.join(why[:3]) + '.'
+    s += (' It is a minority government: %s seats, short of the 61 needed, or %s with Ra\'am voting from '
+          'outside. Day %s in office.' % (seats, (seats or 0) + (out_s or 0), days))
+    return s
+
+
+# Why it matters -- (condition, text) fragments, three altitudes.
+DUR_SO_WHAT_ISRAEL = [
+    (lambda c: True,
+     lambda c: ('A minority government lives vote to vote. Every law, and every confidence vote, needs Ra\'am\'s '
+                'outside votes or the Joint List to abstain, so any one of four small groups can stall it.')),
+    (lambda c: (c['days_to_pass'] or 999) >= 0,
+     lambda c: (c['gov'].get('budget_line') or '') + ' The budget is the one vote it cannot lose.'),
+    (lambda c: c['lanes']['street']['firsthand'] > 0,
+     lambda c: ('Street pressure is the opposition\'s main tool while it lacks 61 votes in the Knesset. It cannot '
+                'remove the government by itself, but violence (including attacks on Arab citizens) raises the '
+                'cost for Ra\'am of being seen to prop the government up, and for the government of policing it.')),
+    (lambda c: c['lanes']['draft_law']['firsthand'] > 0,
+     lambda c: ('The draft law is the seam inside the coalition: secular partners campaigned on drafting the '
+                'ultra-Orthodox, and UTJ joined on terms that protect yeshiva students.')),
+]
+DUR_SO_WHAT_REGION = [
+    (lambda c: True,
+     lambda c: ('Lebanon, Gaza and Iran counterparts can read the same budget clock. A government that may face '
+                'elections by summer has less room to make concessions that need a Knesset vote, and its '
+                'counterparts have a reason to wait it out. This is a structural pattern, not a statement of '
+                'anyone\'s intent.')),
+    (lambda c: c['pattern'] in ('fracturing', 'dissolution_track'),
+     lambda c: ('If the coalition fractures, Israel returns to a caretaker period. On this platform that turns the '
+                'decision freeze back on: stalls in the Lebanon and Gaza frameworks would then read as parked, '
+                'not failing.')),
+]
+DUR_SO_WHAT_US = [
+    (lambda c: True,
+     lambda c: ('Washington is now dealing with a new prime minister whose survival depends on an Arab party\'s '
+                'votes. Any US ask that needs Knesset approval (aid terms, a Gaza or Syria framework) runs '
+                'through that arithmetic.')),
+]
+DUR_UNASKED = [
+    (lambda c: True,
+     lambda c: ('What would early elections look like? If the budget fails by May 9, the Knesset is deemed '
+                'dissolved on May 10 and elections follow, usually about three months later; the government '
+                'stays on as caretaker until a new one is sworn in.')),
+    (lambda c: True,
+     lambda c: ('Can Netanyahu bring it down sooner? Only with 61 votes for a named alternative government '
+                '(a constructive no-confidence vote) or a dissolution bill that passes. His bloc won 53 seats '
+                'in October; the first motions on Dec 21 drew 40 and 41 votes.')),
+    (lambda c: True,
+     lambda c: ('Why does Ra\'am matter so much? Its 8 votes are the difference between 54 and 62. Ra\'am says '
+                'its support is conditional and that it wants to join the coalition; a Ra\'am exit would leave '
+                'the government unable to pass anything that the opposition and the Joint List oppose.')),
+]
+DUR_WATCH = [
+    (lambda c: True, lambda c: 'The vote count on the next no-confidence motion: a gap shrinking from about 20 votes is the early warning.'),
+    (lambda c: True, lambda c: "Ra'am statements on joining, or conditioning, its support."),
+    (lambda c: True, lambda c: 'UTJ and its rabbis on the draft law; Porush and Stark voted against the government on day one.'),
+    (lambda c: True, lambda c: ('The 2027 budget tabled by %s (%s days).'
+                                % ((c['gov'].get('budget') or {}).get('table_by_label', '?'),
+                                   (c['gov'].get('budget') or {}).get('days_to_table', '?')))),
+    (lambda c: True, lambda c: 'Saturday protest size and violence, and whether Likud lawmakers break with the street tactic.'),
+    (lambda c: True, lambda c: 'Polls: they disagree sharply (one gives the Netanyahu bloc plus UTJ 63 seats, another 57), so watch the trend across pollsters, not one poll.'),
+]
+
+
 def classify_articles(articles):
     actor_results = {
         actor_id: {
@@ -4259,7 +4719,7 @@ def run_israel_rhetoric_scan(days=3):
         'coordination_signals': theatre_summary['coordination_signals'][:5],
         'actors': actor_results,
         'scan_time_seconds': scan_time,
-        'version': '1.4.1-israel-ladder',
+        'version': '1.5.0-israel-coalition',
     }
 
     # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
@@ -4416,6 +4876,22 @@ def run_israel_rhetoric_scan(days=3):
             'headline': 'Formation block failed to build -- this is NOT a reading of quiet.',
             'error': str(_e)[:160]}
 
+    # Coalition durability (v1.5.0, Dec 23 2026) -- once a government is sworn
+    # in: does it hold, or is it on a path to early elections? Ordered pattern
+    # states through the level and banner gates; runs BEFORE the interpreter so
+    # the So What and top_signals can lead with it.
+    try:
+        result['coalition_durability'] = _detect_coalition_durability(articles)
+        _cd = result['coalition_durability']
+        print(f"[Israel Rhetoric] Coalition durability: active={_cd.get('active')} "
+              f"pattern={_cd.get('pattern')} (raw {_cd.get('pattern_raw')}) banner={_cd.get('banner_on')}")
+    except Exception as _e:
+        print(f"[Israel Rhetoric] Coalition durability read failed: {str(_e)[:120]}")
+        result['coalition_durability'] = {
+            'active': False, 'pattern': 'could_not_assess',
+            'headline': 'Coalition durability block failed to build -- this is NOT a reading of quiet.',
+            'error': str(_e)[:160]}
+
     # Signal interpretation — So What, Red Lines, Historical Patterns
     if INTERPRETER_AVAILABLE:
         try:
@@ -4513,7 +4989,7 @@ def register_israel_rhetoric_routes(app):
             'theatre_escalation_label': 'Scanning...',
             'theatre_escalation_color': '#6b7280',
             'message': 'First scan in progress — reading cross-theater fingerprints + Pikud HaOref...',
-            'version': '1.4.1-israel-ladder',
+            'version': '1.5.0-israel-coalition',
         })
 
     @app.route('/api/rhetoric/israel/summary', methods=['GET'])

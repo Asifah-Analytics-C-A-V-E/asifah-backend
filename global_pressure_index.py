@@ -612,6 +612,7 @@ CATEGORY_STATE = {
     'market_fragility':       'market fragility elevated',
     'diplomatic_track':       'diplomatic track active',
     'government_formation':   'government formation underway',
+    'coalition_durability':   'governing coalition under strain',
     'displacement':           'mass displacement underway',
     'famine_risk':            'famine conditions emerging',
     'disease_outbreak':       'disease outbreak spreading',
@@ -631,6 +632,7 @@ CATEGORY_AXIS_HINTS = {
     'diplomatic_track': 'diplomatic', 'mediation': 'diplomatic',
     'kinetic_tempo': 'kinetic', 'red_line_breached': 'kinetic',
     'government_formation': 'governance', 'israel_formation_window': 'governance',
+    'coalition_durability': 'governance',
 }
 
 
@@ -2272,6 +2274,8 @@ GOVERNANCE_CATEGORY_HINTS = (
     'succession', 'coup', 'junta', 'legitimacy', 'governance',
     'no_confidence', 'parliament_dissolution', 'leadership_transition',
     'transition_of_power', 'constitutional_crisis',
+    # Dec 23 2026 -- Israel's minority-coalition read.
+    'coalition_durability',
 )
 
 
