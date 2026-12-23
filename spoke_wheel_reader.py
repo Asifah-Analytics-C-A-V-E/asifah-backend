@@ -1418,6 +1418,25 @@ def _actor_articles(actor):
     return [a for a in arts if isinstance(a, dict) and (a.get('title') or '').strip()]
 
 
+_SEARCH_OUTLET = re.compile(r'news\.google|https?://|[?&]q=|^\S+\+\S+$|^google news (rss|search)', re.I)
+
+
+def _clean_outlet(outlet, title=''):
+    """Dec 23 2026: an outlet is a publisher, never a search feed. Some trackers
+    stored the Google News query ("Houthi+rhetoric+threat") or the feed URL as
+    the source; read the " - Publisher" tail Google appends to the title
+    instead, and fall back to plain 'Google News'."""
+    outlet = str(outlet or '').strip()
+    if outlet and not _SEARCH_OUTLET.search(outlet):
+        return outlet
+    t = str(title or '')
+    if ' - ' in t:
+        tail = t.rsplit(' - ', 1)[-1].strip()
+        if 2 <= len(tail) <= 60 and not _SEARCH_OUTLET.search(tail):
+            return tail
+    return 'Google News' if outlet else ''
+
+
 def _live_signal(hub, country):
     """The top sourced headline for THIS hub in the country's own scan, or ''."""
     data = _latest_scan(country)
@@ -1450,6 +1469,7 @@ def _live_signal(hub, country):
     outlet = a.get('source') or a.get('outlet') or ''
     if isinstance(outlet, dict):
         outlet = outlet.get('name') or outlet.get('title') or ''
+    outlet = _clean_outlet(outlet, a.get('title', ''))
     return _cut('%s: "%s"%s' % (_display(country), title,
                                 (' (%s)' % outlet) if outlet else ''), 220)
 
@@ -1534,9 +1554,9 @@ def _spoke_signal(hub, country, fp, state):
     if live:
         return live
     if state == 'lit':
-        return ('%s tracker reads this link at L%d; no headline naming both %s and %s '
-                'came with it this cycle.' % (_display(country), _coerce_level(fp),
-                                              _display(hub), _display(country)))
+        return ('%s tracker: L%d. No headline this cycle names both %s and %s.'
+                % (_display(country), _coerce_level(fp),
+                   _display(hub), _display(country)))
     return ''
 
 
