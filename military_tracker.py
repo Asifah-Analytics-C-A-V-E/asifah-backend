@@ -10264,6 +10264,51 @@ def determine_alert_level(score):
 # MAIN SCAN FUNCTION
 # ========================================
 
+def _signal_is_for_target(signal, target):
+    """True when a signal counts toward this country's card (mirrors the
+    per_target_scores loop: its targets, plus self-target actors)."""
+    targets = list(signal.get('targets') or [])
+    if signal.get('actor') in SELF_TARGET_ACTORS and signal.get('actor') not in targets:
+        targets.append(signal.get('actor'))
+    return target in targets
+
+
+def _banner_support(signals):
+    """banner_gate.support() over military signals; fails closed."""
+    try:
+        import banner_gate
+        return banner_gate.support(signals or [])
+    except Exception as e:
+        return {'on': False, 'outlets': [], 'official': False, 'fresh_count': 0,
+                'lead_title': '', 'lead_url': '', 'lead_outlet': '',
+                'reason': 'banner check unavailable: %s' % str(e)[:60]}
+
+
+def _evacuation_alert_rows(evacuation_signals):
+    return [
+        {
+            'subtype': s.get('evacuation_subtype', 'unspecified'),
+            'actor': s.get('actor_name', ''),
+            'title': s.get('article_title', ''),
+            'url': s.get('article_url', ''),
+            'weight': s.get('weight', 0),
+            'source': s.get('source', ''),
+            'published': s.get('published', ''),
+        }
+        for s in evacuation_signals
+    ]
+
+
+def _cache_older_than(data, hours):
+    try:
+        cached_at = datetime.fromisoformat(str(data.get('cached_at')))
+        if cached_at.tzinfo is None:
+            cached_at = cached_at.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - cached_at).total_seconds() > hours * 3600
+    except Exception:
+        return False
+
+
 def scan_military_posture(days=7, force_refresh=False):
     """Main entry point."""
 
@@ -10562,7 +10607,18 @@ def _run_full_scan(days=7):
     for target, score in per_target_scores.items():
         alert_level = determine_alert_level(score)
         threshold = ALERT_THRESHOLDS[alert_level]
-        relevant_signals = sorted(all_signals, key=lambda x: x['weight'], reverse=True)
+        # Dec 23 2026: only this country's own signals (the banner used to
+        # quote the heaviest article anywhere in the world).
+        relevant_signals = sorted(
+            [s for s in all_signals if _signal_is_for_target(s, target)],
+            key=lambda x: x['weight'], reverse=True)
+
+        # Dec 23 2026 banner rule (banner_gate): the banner shows only while
+        # fresh reporting backs it -- two outlets, or one official source, in
+        # the last 72 hours. A war-footing floor can hold the score up, but it
+        # cannot light the banner on its own.
+        support = _banner_support(relevant_signals)
+        show_banner = bool(threshold['dashboard_banner'] and support['on'])
 
         target_postures[target] = {
             'score': score,
@@ -10570,7 +10626,8 @@ def _run_full_scan(days=7):
             'alert_label': threshold['label'],
             'alert_color': threshold['color'],
             'alert_icon': threshold['icon'],
-            'show_banner': threshold['dashboard_banner'],
+            'show_banner': show_banner,
+            'banner_support': support,
             'top_signals': relevant_signals[:5],
             'tension_multiplier': tension_multiplier
         }
@@ -10670,17 +10727,16 @@ def _run_full_scan(days=7):
         'actor_summaries': actor_summaries,
         'theatre_groupings': theatre_data,
         'asset_distribution': asset_type_counts,
-        'evacuation_alerts': [
-            {
-                'subtype': s.get('evacuation_subtype', 'unspecified'),
-                'actor': s.get('actor_name', ''),
-                'title': s.get('article_title', ''),
-                'url': s.get('article_url', ''),
-                'weight': s.get('weight', 0),
-                'source': s.get('source', '')
-            }
-            for s in evacuation_signals
-        ],
+        # Dec 23 2026 banner rule: the evacuation banner lists alerts only
+        # while fresh reporting backs them (2 outlets or 1 official, 72h).
+        'evacuation_alerts': (
+            _evacuation_alert_rows(evacuation_signals)
+            if _banner_support(evacuation_signals)['on'] else []
+        ),
+        'evacuation_signals_unconfirmed': (
+            [] if _banner_support(evacuation_signals)['on']
+            else _evacuation_alert_rows(evacuation_signals)
+        ),
         'top_signals': sorted(all_signals, key=lambda x: x['weight'], reverse=True)[:25],
         'source_breakdown': {
             'defense_rss': len(rss_articles),
@@ -10870,12 +10926,19 @@ def get_military_posture(target):
         top_signals = posture.get('top_signals', [])
 
         evac_alerts = data.get('evacuation_alerts', [])
-        if evac_alerts and posture.get('show_banner'):
-            top_evac = evac_alerts[0]
+        show_banner = bool(posture.get('show_banner', False))
+        # Dec 23 2026 banner rule: a scan older than the 72-hour window cannot
+        # keep a banner lit.
+        if show_banner and _cache_older_than(data, 72):
+            show_banner = False
+        # Dec 23 2026: name an evacuation only when it is this country's own.
+        evac_here = [s for s in top_signals if s.get('asset') == 'base_evacuation']
+        if evac_alerts and evac_here and show_banner:
+            top_evac = evac_here[0]
             banner_text = (
-                f"🚨 BASE EVACUATION: {top_evac.get('title', '')[:80]}"
+                f"🚨 BASE EVACUATION: {top_evac.get('article_title', '')[:80]}"
             )
-        elif top_signals and posture.get('show_banner'):
+        elif top_signals and show_banner:
             top = top_signals[0]
             banner_text = (
                 f"{ALERT_THRESHOLDS[alert_level]['icon']} "
@@ -10889,8 +10952,9 @@ def get_military_posture(target):
             'alert_label': posture.get('alert_label', 'Normal'),
             'alert_color': posture.get('alert_color', 'green'),
             'military_bonus': military_bonus,
-            'show_banner': posture.get('show_banner', False),
+            'show_banner': show_banner,
             'banner_text': banner_text,
+            'banner_support': posture.get('banner_support', {}),
             'detail_url': '/military.html',
             'top_signals': top_signals[:3],
             'tension_multiplier': data.get('tension_multiplier', 1.0),

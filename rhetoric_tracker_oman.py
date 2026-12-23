@@ -508,6 +508,15 @@ def _read_cross_theater_signals():
         print(f"[Oman Rhetoric] cross-theater read error: {e}")
         return signals
 
+    # Dec 23 2026 banner rule: a read borrowed from another tracker counts
+    # only while it is fresh (72 hours). Older fingerprints are ignored.
+    try:
+        from banner_gate import fingerprint_fresh as _fp_fresh
+    except Exception:
+        _fp_fresh = lambda fp, hours=72: False
+    fingerprints = {k: v for k, v in (fingerprints or {}).items()
+                    if isinstance(v, dict) and _fp_fresh(v)}
+
     iran_fp = fingerprints.get('iran', {}) or {}
     if iran_fp:
         signals['iran_salalah_targeted']       = bool(iran_fp.get('salalah_targeted', False))
@@ -1135,6 +1144,11 @@ def _compute_vectors(actor_results, cross_signals):
     Apply cross-theater fingerprint boosts to actor levels first.
     """
     actor_levels = {aid: actor_results[aid]['max_level'] for aid in ACTORS.keys()}
+    # Dec 23 2026 banner rule: THREAT/INFLUENCE MODE needs Oman's own
+    # corroborated reporting (two outlets at L3+). A boost borrowed from
+    # another tracker can raise a level on the page, but it cannot switch
+    # the banner into a mode by itself.
+    own_levels = dict(actor_levels)
     actor_levels, boosts = _apply_cross_theater_boosts(actor_levels, cross_signals)
 
     # Re-write boosted levels back into actor_results for display
@@ -1146,13 +1160,15 @@ def _compute_vectors(actor_results, cross_signals):
 
     threat_level    = max((actor_levels.get(aid, 0) for aid in threat_actors),    default=0)
     influence_level = max((actor_levels.get(aid, 0) for aid in influence_actors), default=0)
+    own_threat_level    = max((own_levels.get(aid, 0) for aid in threat_actors),    default=0)
+    own_influence_level = max((own_levels.get(aid, 0) for aid in influence_actors), default=0)
 
-    # Display banner determination (Rachel's spec)
-    if threat_level >= 3:
+    # Display banner determination (Rachel's spec; Dec 23 2026: own reads only)
+    if own_threat_level >= 3:
         banner_mode  = 'THREAT'
         banner_color = '#dc2626' if threat_level >= 4 else '#ea580c'
         banner_label = 'THREAT MODE'
-    elif influence_level >= 3:
+    elif own_influence_level >= 3:
         banner_mode  = 'INFLUENCE'
         banner_color = '#7c3aed'
         banner_label = 'INFLUENCE MODE'

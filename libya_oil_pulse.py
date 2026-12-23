@@ -426,6 +426,22 @@ def detect_oil_status(articles):
     if band == 'flowing' and th > 0 and ro == 0:
         band = 'disrupted'
 
+    # Dec 23 2026 banner rule (banner_gate): a red or amber band needs fresh
+    # support -- two outlets, or one official source such as the NOC, in the
+    # last 72 hours. One article is "reported, not confirmed": it steps the
+    # band down one notch instead of lighting it.
+    status_support = {'on': True, 'reason': 'No disruption band to check.'}
+    if band != 'flowing':
+        try:
+            from banner_gate import support as _support
+            _kinds = ('force_majeure', 'blockade') if band in ('shutdown', 'force_majeure') \
+                else ('blockade', 'threat')
+            status_support = _support([e for e in events if e['event_type'] in _kinds])
+        except Exception as _e:
+            status_support = {'on': False, 'reason': 'banner check unavailable: %s' % str(_e)[:60]}
+        if not status_support.get('on'):
+            band = 'disrupted' if band in ('shutdown', 'force_majeure') else 'flowing'
+
     # --- Headline: lead with the most severe present event, else honest baseline ---
     def _first(etype):
         for e in events:
@@ -462,6 +478,7 @@ def detect_oil_status(articles):
         'status_band': band,
         'status_label': label,
         'status_color': color,
+        'status_support': status_support,
         'headline': headline,
         'production_figure': production_figure,
         'facilities': facilities,
