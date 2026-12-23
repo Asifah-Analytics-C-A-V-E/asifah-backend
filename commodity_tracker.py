@@ -2932,6 +2932,12 @@ _set('romania', 'wheat', {
      'data_as_of': _V})
 _set('romania', 'corn', {'role': 'transit', 'weight': 1.0, 'data_as_of': _V,
      'note': "Constanta and the Danube ports carry large volumes of Ukrainian corn."})
+# Dec 23 2026: Black Sea gas, with the Romania stability page.
+_set('romania', 'natural_gas', {'role': 'producer', 'weight': 0.9, 'data_as_of': '2026-12',
+     'note': "One of the EU's larger gas producers and among its least dependent on imports (Romgaz, OMV Petrom). "
+             "Neptun Deep, the Black Sea field OMV Petrom and Romgaz are developing, is due to start production in 2027 "
+             "and would make Romania a net exporter. Russian drone hits on ships off Sulina put that offshore build-out "
+             "on the front line. Watch: Neptun Deep milestones, Black Sea incidents near the offshore zone."})
 _set('romania', 'sunflower_oil', {'role': 'transit', 'weight': 0.8, 'data_as_of': _V,
      'note': "Ukrainian sunflower oil also exits through Romanian Danube and Black Sea ports."})
 _set('yemen', 'wheat', {'role': 'consumer', 'weight': 1.5, 'data_as_of': _V,

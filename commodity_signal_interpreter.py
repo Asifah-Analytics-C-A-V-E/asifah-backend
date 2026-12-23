@@ -166,6 +166,7 @@ COUNTRY_TO_REGION = {
     'hungary':       'europe',
     'belarus':       'europe',
     'moldova':       'europe',
+    'romania':       'europe',
     'greenland':     'europe',
     'denmark':       'europe',
     'netherlands':   'europe',
