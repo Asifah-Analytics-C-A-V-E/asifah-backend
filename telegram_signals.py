@@ -1014,7 +1014,13 @@ async def _async_fetch_messages(channels, hours_back=24, report=None):
             except Exception as e:
                 # A cached peer that no longer works (channel went private,
                 # access_hash rejected) is dropped so a later sweep re-resolves.
-                if rec and not rec.get('dead'):
+                # Only then (Dec 23 2026): any other error, such as a reply in
+                # a format this Telethon cannot read, says nothing about the
+                # saved id. Dropping on every error wiped good lookups, and
+                # looking them all up again brought on the FloodWait.
+                rejected = any(t in type(e).__name__ for t in
+                               ('ChannelInvalid', 'ChannelPrivate', 'PeerIdInvalid'))
+                if rejected and rec and not rec.get('dead'):
                     _ec_drop(channel)
                     print(f"[Telegram] @{channel}: cached entity rejected — dropped for re-resolve")
                 print(f"[Telegram] @{channel} error: {str(e)[:100]}")
