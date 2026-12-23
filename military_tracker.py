@@ -7182,50 +7182,37 @@ def fetch_bluesky_military_aggregated(days=7):
     regional bluesky_signals_* modules. Returns list of article dicts ready
     for downstream military signal analysis.
     Non-fatal: any module that fails to import is silently skipped."""
+    import importlib
+    import importlib.util
+
     all_posts = []
     seen_urls = set()
 
-    # ── Asia module ──
-    try:
-        from bluesky_signals_asia import fetch_bluesky_for_target as fetch_asia
-        # 'china' is just a target key — accounts marked '*' will return
-        # regardless of which target we pass. Theatre-specific accounts
-        # (PLA Primer, etc.) are still pulled but they're high-signal anyway.
-        asia_posts = fetch_asia('china', days=days, max_posts_per_account=15)
-        for p in asia_posts:
-            url = p.get('url', '')
-            if url and url not in seen_urls:
-                seen_urls.add(url)
-                p['feed_type'] = 'bluesky'
-                all_posts.append(p)
-    except Exception as e:
-        print(f"[Military BlueSky] Asia module error (non-fatal): {str(e)[:100]}")
-
-    # ── Middle East module ──
-    try:
-        from bluesky_signals_me import fetch_bluesky_for_target as fetch_me
-        me_posts = fetch_me('iran', days=days, max_posts_per_account=15)
-        for p in me_posts:
-            url = p.get('url', '')
-            if url and url not in seen_urls:
-                seen_urls.add(url)
-                p['feed_type'] = 'bluesky'
-                all_posts.append(p)
-    except Exception as e:
-        print(f"[Military BlueSky] ME module error (non-fatal): {str(e)[:100]}")
-
-    # ── Western Hemisphere module ──
-    try:
-        from bluesky_signals_wha import fetch_bluesky_for_target as fetch_wha
-        wha_posts = fetch_wha('cuba', days=days, max_posts_per_account=15)
-        for p in wha_posts:
-            url = p.get('url', '')
-            if url and url not in seen_urls:
-                seen_urls.add(url)
-                p['feed_type'] = 'bluesky'
-                all_posts.append(p)
-    except Exception as e:
-        print(f"[Military BlueSky] WHA module error (non-fatal): {str(e)[:100]}")
+    # (module, target key) — '*'-scoped accounts return whatever key is
+    # passed. Dec 23 2026: the Asia and WHA modules live on their own
+    # backends and are not in this repo, so trying to import them only
+    # logged "No module named ..." every scan. Modules that are not
+    # present are now skipped quietly; if one is ever copied in, it is
+    # picked up again with no code change.
+    sources = (
+        ('bluesky_signals_asia', 'china', 'Asia'),
+        ('bluesky_signals_me',   'iran',  'ME'),
+        ('bluesky_signals_wha',  'cuba',  'WHA'),
+    )
+    for module_name, target_key, label in sources:
+        if importlib.util.find_spec(module_name) is None:
+            continue
+        try:
+            fetch = importlib.import_module(module_name).fetch_bluesky_for_target
+            posts = fetch(target_key, days=days, max_posts_per_account=15)
+            for p in posts:
+                url = p.get('url', '')
+                if url and url not in seen_urls:
+                    seen_urls.add(url)
+                    p['feed_type'] = 'bluesky'
+                    all_posts.append(p)
+        except Exception as e:
+            print(f"[Military BlueSky] {label} module error (non-fatal): {str(e)[:100]}")
 
     print(f"[Military BlueSky] Total aggregated posts: {len(all_posts)}")
     return all_posts
