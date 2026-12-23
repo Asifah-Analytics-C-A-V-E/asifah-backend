@@ -124,7 +124,7 @@ import json
 import requests
 from datetime import datetime, timezone
 
-__version__ = '1.8.0'   # Dec 21 2026 (b): panel text -- blank and design-note signals filled from each country's latest scan (top headline + outlet for the matching actor); relationship_note; plain headlines; converged = 2+ rim spokes (peers excluded); Ghana, Cote d'Ivoire, Benin, Togo mapped to Africa; display names. 1.7.3 Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
+__version__ = '1.9.0'   # Dec 23 2026: readability -- a borrowed headline must name the hub AND the country; a spoke whose own tracker found no evidence is drawn quiet, not lit; text is cut at a word with an ellipsis. 1.8.0 Dec 21 2026 (b): panel text -- blank and design-note signals filled from each country's latest scan (top headline + outlet for the matching actor); relationship_note; plain headlines; converged = 2+ rim spokes (peers excluded); Ghana, Cote d'Ivoire, Benin, Togo mapped to Africa; display names. 1.7.3 Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
 # v1.6.4 Nov 27 2026: UGANDA hub (small wheel); drc on the US and UAE wheels
 # v1.6.3 Nov 22 2026: RWANDA hub (mini wheel); car on the UAE, China and US wheels
 # v1.6.2 Nov 21 2026: lebanon on the Turkey wheel (expansion_vector)
@@ -1183,7 +1183,10 @@ def _spoke_state(fp, source, freshness_hours, lit_threshold):
         return {'state': 'not_reporting', 'reason': 'stale', 'level': level,
                 'age_hours': round(age, 1)}
     state = 'lit' if level >= lit_threshold else 'dark'
-    return {'state': state, 'reason': '', 'level': level,
+    reason = ''
+    if state == 'lit' and _no_evidence(fp):     # v1.9.0
+        state, reason = 'dark', 'no_evidence'
+    return {'state': state, 'reason': reason, 'level': level,
             'age_hours': round(age, 1) if age is not None else None}
 
 
@@ -1279,6 +1282,110 @@ _INTERNAL_MARKERS = re.compile(
 _latest_cache = {}
 
 
+# v1.9.0 Dec 23 2026 -- READABILITY
+# Rachel: "We always want to back up lit spokes with real data/sourcing." The
+# live GPI showed Israel->Yemen lit by "Somalia condemns Israeli military
+# presence in Syria" and Iran->Paraguay by a medical-school story: the
+# fallback took the first article of an actor whose NAME matched the hub and
+# never checked the headline itself. A borrowed headline must now name both
+# the hub and the country. If none does, the line says so plainly.
+_HUB_HEADLINE_WORDS = {
+    'us': ('united states', 'american', 'americans', 'washington', 'pentagon', 'white house', 'trump',
+           'centcom', 'indopacom', 'africom', 'southcom', 'estados unidos', 'eeuu'),
+    'isis': ('islamic state', 'isis', 'isil', 'daesh', 'iswap', 'iscap'),
+    'aq': ('al-qaeda', 'al qaeda', 'qaeda', 'jnim', 'shabaab', 'aqap', 'aqim'),
+    'hizballah': ('hezbollah', 'hizballah', 'hizbollah', 'hizbullah'),
+    'houthis': ('houthi', 'houthis', 'ansarallah', 'ansar allah'),
+}
+# Words for a country beyond its own name (demonyms, capitals). Countries not
+# listed match on their name alone, which is the strict and honest default.
+_COUNTRY_HEADLINE_WORDS = {
+    'yemen': ('yemeni', 'houthi', 'houthis', 'sanaa', 'aden'),
+    'lebanon': ('lebanese', 'beirut', 'hezbollah'),
+    'syria': ('syrian', 'damascus'), 'iraq': ('iraqi', 'baghdad', 'erbil'),
+    'iran': ('iranian', 'tehran', 'irgc'), 'israel': ('israeli', 'idf'),
+    'egypt': ('egyptian', 'cairo'), 'jordan': ('jordanian', 'amman'),
+    'saudi_arabia': ('saudi', 'riyadh'), 'uae': ('emirati', 'emirates', 'abu dhabi', 'dubai'),
+    'qatar': ('qatari', 'doha'), 'oman': ('omani', 'muscat'), 'kuwait': ('kuwaiti',),
+    'bahrain': ('bahraini', 'manama'), 'libya': ('libyan', 'tripoli', 'benghazi'),
+    'algeria': ('algerian', 'algiers'), 'morocco': ('moroccan', 'rabat'), 'tunisia': ('tunisian', 'tunis'),
+    'turkey': ('turkish', 'turkiye', 'ankara', 'erdogan'), 'russia': ('russian', 'moscow', 'kremlin'),
+    'china': ('chinese', 'beijing'), 'ukraine': ('ukrainian', 'kyiv'), 'belarus': ('belarusian', 'minsk'),
+    'sudan': ('sudanese', 'khartoum', 'rsf'), 'somalia': ('somali', 'mogadishu', 'shabaab'),
+    'mali': ('malian', 'bamako'), 'niger': ('nigerien', 'niamey'), 'burkina_faso': ('burkinabe', 'ouagadougou'),
+    'venezuela': ('venezuelan', 'caracas', 'venezolano'), 'cuba': ('cuban', 'havana', 'cubano', 'la habana'),
+    'paraguay': ('paraguayan', 'paraguayo', 'asuncion', 'ciudad del este'),
+    'argentina': ('argentine', 'argentino', 'buenos aires'), 'brazil': ('brazilian', 'brasil', 'brasilia'),
+    'bolivia': ('bolivian', 'boliviano', 'la paz'), 'honduras': ('honduran', 'hondureno', 'tegucigalpa'),
+    'mexico': ('mexican', 'mexicano'), 'panama': ('panamanian', 'panameno'),
+    'north_korea': ('north korean', 'pyongyang', 'dprk'), 'taiwan': ('taiwanese', 'taipei'),
+    'afghanistan': ('afghan', 'kabul', 'taliban'), 'pakistan': ('pakistani', 'islamabad'),
+    'armenia': ('armenian', 'yerevan'), 'azerbaijan': ('azerbaijani', 'azeri', 'baku'),
+    'georgia': ('georgian', 'tbilisi'), 'serbia': ('serbian', 'belgrade'), 'hungary': ('hungarian', 'budapest'),
+    'greece': ('greek', 'athens'), 'cyprus': ('cypriot', 'nicosia'), 'poland': ('polish', 'warsaw'),
+    'drc': ('congo', 'congolese', 'kinshasa', 'goma'), 'ethiopia': ('ethiopian', 'addis ababa'),
+}
+_word_rx_cache = {}
+
+
+def _words_rx(words):
+    key = tuple(words)
+    rx = _word_rx_cache.get(key)
+    if rx is None:
+        alts = sorted({w.lower() for w in words if w}, key=len, reverse=True)
+        rx = re.compile(r'(?<![a-z])(?:' + '|'.join(re.escape(w) for w in alts) + r')(?![a-z])', re.I)
+        _word_rx_cache[key] = rx
+    return rx
+
+
+_US_ABBREV_RX = re.compile(r'(?<![A-Za-z])U\.?S\.?(?![A-Za-z])')   # case-sensitive: never the word "us"
+
+
+def _names_hub(hub, text):
+    hub = str(hub).lower()
+    if hub == 'us' and _US_ABBREV_RX.search(text or ''):
+        return True
+    words = set(_HUB_HEADLINE_WORDS.get(hub, ())) | set(_HUB_ACTOR_WORDS.get(hub, ()))
+    words.add(_display(hub).lower())
+    words.discard('us')            # the pronoun; the abbreviation is matched above
+    return bool(_words_rx(sorted(words)).search(text or ''))
+
+
+def _names_country(country, text):
+    c = str(country).lower()
+    words = {c.replace('_', ' '), _display(c).lower()} | set(_COUNTRY_HEADLINE_WORDS.get(c, ()))
+    if c == 'us':
+        return _names_hub('us', text)
+    return bool(_words_rx(sorted(words)).search(text or ''))
+
+
+def _cut(text, n):
+    """Shorten at a word, never mid-word, and say so with an ellipsis."""
+    t = ' '.join(str(text or '').split())
+    if len(t) <= n:
+        return t
+    cut = t[:n - 1]
+    if ' ' in cut[n // 2:]:
+        cut = cut.rsplit(' ', 1)[0]
+    return cut.rstrip(' ,;:-\u2014') + '\u2026'
+
+
+# A tracker that found nothing for a pair says so; its level then comes from
+# something else (a cross-theatre boost, a volume baseline). Rachel's rule:
+# lit spokes always backed by real sourcing. Such a link is drawn QUIET, with
+# the tracker's own words kept as the reason, never lit.
+_NO_EVIDENCE_RX = re.compile(r'^no\b.*\b(reached the scanners|named both sides)', re.I)
+
+
+def _no_evidence(fp):
+    if not isinstance(fp, dict):
+        return False
+    tj = fp.get('trajectory') if isinstance(fp.get('trajectory'), dict) else {}
+    if tj.get('confidence') == 'no_evidence':
+        return True
+    return bool(_NO_EVIDENCE_RX.search(str(fp.get('top_signal') or '').strip()))
+
+
 def _latest_scan(country):
     """The country's own latest rhetoric scan, read once per process cycle."""
     key = str(country).lower()
@@ -1313,7 +1420,10 @@ def _live_signal(hub, country):
                         .replace(')', ' ').split())
             if not toks & set(words):
                 continue
-            arts = _actor_articles(actor)
+            # v1.9.0: only a headline that names both sides may speak for the link
+            arts = [x for x in _actor_articles(actor)
+                    if _names_hub(hub, '%s %s' % (x.get('title', ''), x.get('description', '')))
+                    and _names_country(country, '%s %s' % (x.get('title', ''), x.get('description', '')))]
             if not arts:
                 continue
             n = len(arts)
@@ -1322,12 +1432,12 @@ def _live_signal(hub, country):
     if not best:
         return ''
     a = best[1]
-    title = ' '.join(str(a.get('title', '')).split())[:140]
+    title = _cut(a.get('title', ''), 140)
     outlet = a.get('source') or a.get('outlet') or ''
     if isinstance(outlet, dict):
         outlet = outlet.get('name') or outlet.get('title') or ''
-    return ('%s: "%s"%s' % (_display(country), title,
-                            (' (%s)' % outlet) if outlet else ''))[:200]
+    return _cut('%s: "%s"%s' % (_display(country), title,
+                                (' (%s)' % outlet) if outlet else ''), 220)
 
 
 def _reader_note(text):
@@ -1340,7 +1450,7 @@ def _reader_note(text):
         clauses = [c for c in clauses if c and not _INTERNAL_MARKERS.search(c)]
         if clauses:
             keep.append('; '.join(clauses) + '.')
-    return ' '.join(keep)[:240]
+    return _cut(' '.join(keep), 240)
 
 
 def _relationship_note(fp):
@@ -1352,12 +1462,12 @@ def _relationship_note(fp):
     """
     why = fp.get('why')
     if why:
-        return str(why)[:240]
+        return _cut(why, 240)
     rel = str(fp.get('relationship') or '')
     if ' ' in rel.strip():
-        return rel[:240]
+        return _cut(rel, 240)
     if fp.get('dependency_note'):
-        return str(fp.get('dependency_note'))[:240]
+        return _cut(fp.get('dependency_note'), 240)
     return _reader_note(fp.get('hub_note') or '')
 
 
@@ -1403,15 +1513,16 @@ def _spoke_signal(hub, country, fp, state):
     """This cycle's one line for a link. Blank only when the link is not reporting."""
     sig = str(fp.get('top_signal') or '').strip()
     if sig:
-        return sig[:240]
+        return _cut(sig, 240)
     if state == 'not_reporting':
         return ''
     live = _live_signal(hub, country)
     if live:
         return live
     if state == 'lit':
-        return ('%s tracker reads this link at L%d; no %s-specific headline came '
-                'with it this cycle.' % (_display(country), _coerce_level(fp), _display(hub)))
+        return ('%s tracker reads this link at L%d; no headline naming both %s and %s '
+                'came with it this cycle.' % (_display(country), _coerce_level(fp),
+                                              _display(hub), _display(country)))
     return ''
 
 
