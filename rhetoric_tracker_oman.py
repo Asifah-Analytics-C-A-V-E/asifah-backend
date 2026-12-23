@@ -542,12 +542,13 @@ def _apply_cross_theater_boosts(actor_levels, cross_signals):
     Returns updated actor_levels dict and a list of applied boost descriptions.
     """
     boosts = []
+    # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
 
     # External threats inbound — boosted by Iran targeting + Yemen + Pakistan
     ext_boost = 0
     if cross_signals['iran_salalah_targeted']:
-        ext_boost = max(ext_boost, 3)
-        boosts.append("Iran rhetoric targeting Salalah → external_threats +3")
+        ext_boost = max(ext_boost, 2)
+        boosts.append("Iran rhetoric targeting Salalah → external_threats +2")
     if cross_signals['iran_duqm_logistics_active']:
         ext_boost = max(ext_boost, 2)
         boosts.append("Iran rhetoric on Duqm UK base → external_threats +2")
@@ -565,10 +566,10 @@ def _apply_cross_theater_boosts(actor_levels, cross_signals):
         ))
 
     # v1.5.0 -- Hormuz floor for Omani waters (a floor, never a ceiling-raiser
-    # past L3: the chokepoint band is reporting density, and L4+ still needs
+    # past L2 (Dec 23 2026): the chokepoint band is reporting density, and L3+ needs
     # a corroborated incident in Omani waters themselves).
     _band = cross_signals.get('hormuz_chokepoint', '')
-    _floor = {'disrupted': 3, 'contested': 2}.get(_band, 0)
+    _floor = {'disrupted': 2, 'contested': 2}.get(_band, 0)
     if _floor and actor_levels.get('hormuz_omani_waters', 0) < _floor:
         actor_levels['hormuz_omani_waters'] = _floor
         boosts.append("The military tracker reads the Strait of Hormuz %s, and its shipping lanes run through Omani waters off Musandam (hormuz_omani_waters held at L%d)."
@@ -578,9 +579,9 @@ def _apply_cross_theater_boosts(actor_levels, cross_signals):
     if cross_signals['iran_oman_diplomatic_active']:
         actor_levels['mediation_activity'] = min(5, max(
             actor_levels.get('mediation_activity', 0),
-            3
+            2
         ))
-        boosts.append("Iran tracker confirms Muscat channel active → mediation +3")
+        boosts.append("Iran tracker confirms Muscat channel active → mediation +2")
 
     return actor_levels, boosts
 
@@ -1435,6 +1436,18 @@ def run_oman_rhetoric_scan(force=False):
             result['red_lines']   = []
             result['so_what']     = None
             result['top_signals'] = []
+
+        # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+        # the threat and influence levels, before anything is cached or written
+        # for other trackers: volume reaches L2; L3 needs changing rhetoric or
+        # converging threads; L4+ needs two kinds of support. The raw level stays
+        # in result['level_gate'].
+        try:
+            import level_gate
+            result = level_gate.apply(result, 'oman', ladder=None,
+                                      level_keys=('threat_level', 'influence_level'))
+        except Exception as _lg_err:
+            print(f"[Oman Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 
         # Cross-theater fingerprint write
         _write_crosstheater_signal(result)

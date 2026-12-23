@@ -4262,6 +4262,24 @@ def run_israel_rhetoric_scan(days=3):
         'version': '1.4.1-israel-ladder',
     }
 
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # the theatre level, before anything is cached or written for other
+    # trackers: volume reaches L2; L3 needs changing rhetoric or converging
+    # threads; L4+ needs two kinds of support. The raw level stays in
+    # result['level_gate']. (Dashboards too: the ME BLUF reads inbound_max_level.)
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'israel', ladder=ESCALATION_LEVELS,
+                                  level_keys=('theatre_level', 'theatre_escalation_level',
+                                              'inbound_max_level', 'outbound_max_level'))
+        overall_max = result.get('theatre_escalation_level', overall_max)
+        result['theatre_escalation_description'] = ESCALATION_LEVELS.get(overall_max, {}).get('description', '')
+        scores['overall_max'] = overall_max
+        scores['inbound_max_level'] = result.get('inbound_max_level', scores['inbound_max_level'])
+        scores['outbound_max_level'] = result.get('outbound_max_level', scores['outbound_max_level'])
+    except Exception as _lg_err:
+        print(f"[Israel Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
     # Cache
     _redis_set(RHETORIC_CACHE_KEY, result)
     _redis_set(RHETORIC_CACHE_KEY_LEGACY, result)

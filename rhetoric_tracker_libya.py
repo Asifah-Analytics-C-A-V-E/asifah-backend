@@ -2169,6 +2169,19 @@ def run_rhetoric_scan(days=3):
         'version': '2.0.0',
     }
 
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # the theatre level, before anything is cached or written for other
+    # trackers: volume reaches L2; L3 needs changing rhetoric or converging
+    # threads; L4+ needs two kinds of support. The raw level stays in
+    # result['level_gate'].
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'libya', ladder=ESCALATION_LEVELS)
+        theatre_level = result.get('theatre_escalation_level', theatre_level)
+        theatre_info = ESCALATION_LEVELS.get(theatre_level, theatre_info)
+    except Exception as _lg_err:
+        print(f"[Libya Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
     # ── Save to Redis cache ──
     _redis_set(RHETORIC_CACHE_KEY, result, ttl=24 * 3600)
 

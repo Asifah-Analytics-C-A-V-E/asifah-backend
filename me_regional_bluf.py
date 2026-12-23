@@ -726,6 +726,14 @@ def _legacy_get_theatre_level(data, theatre):
     elif theatre == 'iran':
         return data.get('theatre_escalation_level', 0)
     elif theatre == 'yemen':
+        # Dec 23 2026: prefer the gated level (level_gate.py), then Yemen's own
+        # integer theatre level; the score bands are only a last resort.
+        lg = data.get('level_gate')
+        if isinstance(lg, dict) and isinstance(lg.get('level'), int):
+            return lg['level']
+        lvl = data.get('theatre_escalation_level')
+        if isinstance(lvl, (int, float)) and not isinstance(lvl, bool):
+            return int(lvl)
         # Yemen uses string level
         score = data.get('theatre_score', 0)
         if score >= 80: return 5

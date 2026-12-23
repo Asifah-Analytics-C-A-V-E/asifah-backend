@@ -1510,6 +1510,19 @@ def run_iraq_rhetoric_scan(days=3):
         'version': '2.0.0-iraq-rhetoric',
     }
 
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # the theatre level, before anything is cached or written for other
+    # trackers: volume reaches L2; L3 needs changing rhetoric or converging
+    # threads; L4+ needs two kinds of support. The raw level stays in
+    # result['level_gate'].
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'iraq', ladder=ESCALATION_LEVELS)
+        max_level = result.get('theatre_escalation_level', max_level)
+        result['theatre_escalation_description'] = ESCALATION_LEVELS.get(max_level, {}).get('description', '')
+    except Exception as _lg_err:
+        print(f"[Iraq Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
     # Save to both keys (unified + legacy)
     _redis_set(RHETORIC_CACHE_KEY, result)
     _redis_set(RHETORIC_CACHE_KEY_LEGACY, result)

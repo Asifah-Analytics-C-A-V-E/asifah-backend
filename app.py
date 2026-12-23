@@ -2924,6 +2924,13 @@ def _pressure_with_bonus(scoring_result, bonus, probability):
     return int(min(pressure_index.TOP, (probability or 0) + (bonus or 0)))
 
 
+# Dec 23 2026: the rhetoric boost reads the gated country level (level_gate.py)
+# when a tracker's cache carries one; the raw vector maximum is the fallback.
+def _gated_level(cache, fallback):
+    lg = (cache or {}).get('level_gate') or {}
+    return lg.get('level', fallback) if isinstance(lg, dict) else fallback
+
+
 def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
     """
     Calculate sophisticated threat probability score
@@ -3112,42 +3119,42 @@ def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
             from rhetoric_tracker_yemen import RHETORIC_CACHE_KEY as YEMEN_RHETORIC_KEY, _redis_get as _yemen_redis_get
             rhetoric_cache = _yemen_redis_get(YEMEN_RHETORIC_KEY)
             if rhetoric_cache:
-                max_level = max(
+                max_level = _gated_level(rhetoric_cache, max(
                     rhetoric_cache.get('maritime_level', 0),
                     rhetoric_cache.get('direct_strike_level', 0),
                     rhetoric_cache.get('somaliland_level', 0)
-                )
+                ))
                 rhetoric_boost = RHETORIC_BOOST.get(max_level, 0)
                 print(f"[{target}] Rhetoric boost: +{rhetoric_boost}% (level {max_level})")
         elif target == 'hezbollah':
             from rhetoric_tracker import RHETORIC_CACHE_KEY as LB_RHETORIC_KEY, cache_get
             rhetoric_cache = cache_get(LB_RHETORIC_KEY)
             if rhetoric_cache:
-                level = rhetoric_cache.get('theatre_escalation_level', 0)
+                level = _gated_level(rhetoric_cache, rhetoric_cache.get('theatre_escalation_level', 0))
                 rhetoric_boost = RHETORIC_BOOST.get(level, 0)
                 print(f"[{target}] Rhetoric boost: +{rhetoric_boost}% (level {level})")
         elif target == 'syria':
             from rhetoric_tracker_syria import RHETORIC_CACHE_KEY as SYRIA_RHETORIC_KEY, _redis_get as _syria_redis_get
             rhetoric_cache = _syria_redis_get(SYRIA_RHETORIC_KEY)
             if rhetoric_cache:
-                level = max(
+                level = _gated_level(rhetoric_cache, max(
                     rhetoric_cache.get('factional_level', 0),
                     rhetoric_cache.get('israeli_strike_level', 0),
                     rhetoric_cache.get('isis_level', 0),
-                )
+                ))
                 rhetoric_boost = RHETORIC_BOOST.get(level, 0)
                 print(f"[{target}] Rhetoric boost: +{rhetoric_boost}% (level {level})")
         elif target == 'iraq':
             from rhetoric_tracker_iraq import RHETORIC_CACHE_KEY as IRAQ_RHETORIC_KEY, _redis_get as _iraq_redis_get
             rhetoric_cache = _iraq_redis_get(IRAQ_RHETORIC_KEY)
             if rhetoric_cache:
-                level = max(
+                level = _gated_level(rhetoric_cache, max(
                     rhetoric_cache.get('pmf_level', 0),
                     rhetoric_cache.get('iran_strike_level', 0),
                     rhetoric_cache.get('us_base_level', 0),
                     rhetoric_cache.get('kurdish_level', 0),
                     rhetoric_cache.get('isis_level', 0),
-                )
+                ))
                 rhetoric_boost = RHETORIC_BOOST.get(level, 0)
                 print(f"[{target}] Rhetoric boost: +{rhetoric_boost}% (level {level})")
         elif target == 'israel':
@@ -3180,7 +3187,7 @@ def calculate_threat_probability(articles, days_analyzed=7, target='iran'):
                 proxy_level = rhetoric_cache.get('proxy_activation_level', 0)
                 theatre_level = rhetoric_cache.get('theatre_escalation_level', 0)
                 # Use max of irgc_direct and theatre for primary boost
-                primary_level = max(irgc_level, theatre_level)
+                primary_level = _gated_level(rhetoric_cache, max(irgc_level, theatre_level))
                 rhetoric_boost = (
                     IRAN_RHETORIC_BOOST.get(primary_level, 0) +
                     IRAN_PROXY_BOOST.get(proxy_level, 0)
