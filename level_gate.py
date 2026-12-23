@@ -1,6 +1,8 @@
 """
 level_gate.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 backends)
 v1.1.0 -- 23 December 2026 (floors and plain-English explainer added)
+v1.1.1 -- 23 December 2026 (explainer names the real outlet, not a feed label;
+          plainer sentence on why a reading was held)
 
 ONE LEVEL RULE FOR EVERY RHETORIC TRACKER.
 
@@ -68,7 +70,7 @@ import json
 import os
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.1.0'
+__version__ = '1.1.1'
 
 LEVEL_KEYS = ('theatre_level', 'theatre_escalation_level', 'overall_level',
               'escalation_level', 'theater_level')
@@ -354,7 +356,28 @@ def _display_name(tracker, name=None):
     return _DISPLAY_NAMES.get(t, t.replace('_', ' ').title())
 
 
+_GENERIC_OUTLETS = {'rss', 'gnews', 'gdelt', 'google news', 'google_news', 'googlenews', 'google',
+                    'newsapi', 'brave', 'feed', 'news', 'web', 'unknown', 'n/a', 'none'}
+
+
+def _outlet_from_url(url):
+    try:
+        from urllib.parse import urlparse
+        host = (urlparse(str(url or '')).netloc or '').lower().split(':')[0]
+    except Exception:
+        return ''
+    if not host or 'news.google.' in host or 'gdelt' in host:
+        return ''
+    for pre in ('www.', 'en.', 'english.', 'm.', 'amp.'):
+        if host.startswith(pre):
+            host = host[len(pre):]
+    return host
+
+
 def _headline_of(item):
+    """(title, outlet). The outlet is the publisher: a feed label ("RSS") or a
+    search string ("Khamenei+statement+when:7d") is never shown as one; the
+    title's " - Outlet" suffix or the article's own domain is used instead."""
     if not isinstance(item, dict):
         return None
     title = item.get('title') or item.get('headline') or item.get('article_title')
@@ -363,10 +386,19 @@ def _headline_of(item):
     outlet = item.get('outlet') or item.get('source') or ''
     if isinstance(outlet, dict):
         outlet = outlet.get('name') or ''
+    outlet = ' '.join(str(outlet or '').split())
     title = ' '.join(str(title).split())
+    suffix = ''
+    if ' - ' in title:
+        head, tail = title.rsplit(' - ', 1)
+        if head and 0 < len(tail) <= 60 and len(tail.split()) <= 6:
+            title, suffix = head, tail
+    if (not outlet or outlet.lower() in _GENERIC_OUTLETS
+            or any(c in outlet for c in ('+', ':', '%', '='))):
+        outlet = suffix or _outlet_from_url(item.get('url') or item.get('link'))
     if len(title) > 140:
         title = title[:140].rsplit(' ', 1)[0] + '...'
-    return title, str(outlet or '').strip()
+    return title, outlet
 
 
 def _best_headline(result):
@@ -424,7 +456,11 @@ def explain(tracker, level, basis='', headline=None, name=None, held_from=None, 
     if held_from is not None and held_from > lv:
         third = (' The tracker read L%d, but a reading only goes above L2 when the rhetoric is rising '
                  'or two threads converge, and this one had neither.' % held_from) if lv == 2 else \
-                (' The tracker read L%d; L4 and above need two kinds of support.' % held_from)
+                (' The tracker read L%d. Going above L3 takes two signs at once, such as rhetoric rising '
+                 'since last week, several threads converging or other outlets confirming it, and this '
+                 'scan showed only one.' % held_from) if lv == 3 else \
+                (' The tracker read L%d, but going higher takes more confirmation than this scan showed.'
+                 % held_from)
     return {'level': lv, 'label': label, 'meaning': gloss, 'sentence': first + second + third,
             'headline': headline[0] if headline else '', 'outlet': headline[1] if headline else ''}
 
