@@ -86,18 +86,22 @@ BLUESKY_TIMEOUT = 8
 # this is that decision, made from a live scan rather than a guess. NOT
 # replaced with invented handles: ~64% of this roster failed.
 # ═══════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════
+# DEC 23 2026 PRUNE — removed from the roster below:
+#   state-department.bsky.social
+#   realdonaldtrump.govmirrors.com
+#   statedept.govmirrors.com
+# state-department.bsky.social and the statedept / realdonaldtrump
+# govmirrors mirrors have not posted since late Oct 2025, so every post
+# they return is older than the recency window. The others return
+# HTTP 400 (handle does not exist). Re-add only after a live check.
+# ═══════════════════════════════════════════════════════════════════════
 BLUESKY_ACCOUNTS_ME = [
     # ── US Government — native Bluesky (global scope) ───────────
-    ('state-department.bsky.social',    1.0, ['*'],
-        'US State Department (official) — travel advisories, ME policy'),
 
     # ── US Government — govmirrors.com (X / Truth Social sourced) ──
     # Trump Truth Social mirroring is critical for ME — his posts on
     # Iran negotiations, Hormuz, Gaza, Lebanon are primary US signals.
-    ('realdonaldtrump.govmirrors.com',  1.2, ['*'],
-        'Trump Truth Social (X mirror) — Iran/Israel/Lebanon/Hormuz statements; PRIMARY US signal source'),
-    ('statedept.govmirrors.com',        0.9, ['*'],
-        'StateDept (X mirror) — redundant with native, kept as backup'),
 
     # ── Regional Combatant Commands ─────────────────────────────
 
