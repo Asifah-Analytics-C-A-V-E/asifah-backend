@@ -2019,36 +2019,14 @@ rate_limit_data = {
 # ========================================
 # U.S. STATE DEPT TRAVEL ADVISORIES
 # ========================================
-_travel_advisory_cache = {'data': None, 'fetched_at': None, 'ttl': 86400}  # 24hr cache
-TRAVEL_ADVISORY_API = "https://cadataapi.state.gov/api/TravelAdvisories"
-
-TRAVEL_ADVISORY_CODES = {
-    'hezbollah': ['LE'],   # Lebanon (FIPS)
-    'iran': ['IR'],
-    'iraq': ['IZ'],        # Iraq (FIPS — not IQ!)
-    'houthis': ['YM'],     # Yemen (FIPS)
-    'israel': ['IS', 'GZ', 'WE', 'IL'],  # Israel/West Bank/Gaza (FIPS + ISO — covers combined advisory)
-    'syria': ['SY'],
-    'jordan': ['JO'],
-    'algeria': ['AG'],     # Algeria (FIPS)
-    'libya': ['LY'],       # Libya (FIPS)
-    'morocco': ['MO'],     # Morocco (FIPS)
-    'tunisia': ['TS'],     # Tunisia (FIPS)
-    'bahrain': ['BA'],     # Bahrain (FIPS)
-    'kuwait': ['KU'],      # Kuwait (FIPS — not KW!)
-    'saudi_arabia': ['SA'],# Saudi Arabia (FIPS)
-    'uae': ['AE', 'TC'],   # UAE (FIPS AE + TC for Trucial States legacy code)
-    'oman': ['MU'],        # Oman (FIPS — not OM!)
-    'qatar': ['QA'],       # Qatar (FIPS)
-    'egypt': ['EG'],       # Egypt (FIPS)
-}
-
-TRAVEL_ADVISORY_LEVELS = {
-    1: {'label': 'Exercise Normal Precautions', 'short': 'Normal Precautions', 'color': '#10b981'},
-    2: {'label': 'Exercise Increased Caution', 'short': 'Increased Caution', 'color': '#f59e0b'},
-    3: {'label': 'Reconsider Travel', 'short': 'Reconsider Travel', 'color': '#f97316'},
-    4: {'label': 'Do Not Travel', 'short': 'Do Not Travel', 'color': '#ef4444'}
-}
+# Dec 24 2026: read by travel_advisories.py -- one background read a day of
+# State's whole list, saved in Redis. No page view ever calls State, and no
+# level is typed in here. To add a country, add its key to this list.
+TRAVEL_ADVISORY_TARGETS = [
+    'hezbollah', 'iran', 'iraq', 'houthis', 'israel', 'syria', 'jordan', 'algeria',
+    'libya', 'morocco', 'tunisia', 'bahrain', 'kuwait', 'saudi_arabia', 'uae', 'oman',
+    'qatar', 'egypt', 'gaza', 'west_bank',
+]
 
 # ========================================
 # SOURCE WEIGHTS
@@ -8309,147 +8287,11 @@ def api_syria_conflicts():
 # ========================================
 # TRAVEL ADVISORY SCAN + ENDPOINT
 # ========================================
-def _run_travel_advisory_scan():
-    """Fetch U.S. State Dept travel advisories for ME targets."""
-    try:
-        response = requests.get(TRAVEL_ADVISORY_API, timeout=15)
-        if response.status_code != 200:
-            print(f"[Travel Advisory] API returned HTTP {response.status_code}")
-            return {'success': False, 'advisories': {}}
-
-        all_advisories = response.json()
-        results = {}
-
-        for target, codes in TRAVEL_ADVISORY_CODES.items():
-          for advisory in all_advisories:
-                category_list = advisory.get('Category', [])
-                if any(cat in codes for cat in category_list):
-                    category = category_list[0] if category_list else ''
-                    title = advisory.get('Title', '')
-                    level_match = re.search(r'Level\s+(\d)', title)
-                    level = int(level_match.group(1)) if level_match else 0
-                    level_info = TRAVEL_ADVISORY_LEVELS.get(level, {})
-
-                    summary_html = advisory.get('Summary', '')
-                    import re as re2
-                    first_p = re2.search(r'<p[^>]*>(.*?)</p>', summary_html, re2.DOTALL | re2.IGNORECASE)
-                    short_summary = ''
-                    if first_p:
-                        short_summary = re2.sub(r'<[^>]+>', '', first_p.group(1)).strip()[:300]
-                    if not short_summary:
-                        short_summary = re2.sub(r'<[^>]+>', '', summary_html).strip()[:300]
-
-                    published = advisory.get('Published', '')
-                    updated = advisory.get('Updated', '')
-                    link = advisory.get('Link', '')
-
-                    recently_changed = False
-                    change_description = ''
-                    try:
-                        updated_dt = datetime.fromisoformat(updated)
-                        if updated_dt.tzinfo is None:
-                            updated_dt = updated_dt.replace(tzinfo=timezone.utc)
-                        days_since = (datetime.now(timezone.utc) - updated_dt).days
-                        if days_since <= 30:
-                            recently_changed = True
-                            summary_lower = summary_html.lower()
-                            if 'advisory level was increased' in summary_lower or 'upgraded' in summary_lower:
-                                change_description = f'Advisory level INCREASED (updated {days_since} days ago)'
-                            elif 'advisory level was decreased' in summary_lower or 'downgraded' in summary_lower:
-                                change_description = f'Advisory level DECREASED (updated {days_since} days ago)'
-                            else:
-                                change_description = f'Updated {days_since} days ago'
-                    except Exception:
-                        pass
-
-                    results[target] = {
-                        'country_code': category,
-                        'title': title,
-                        'level': level,
-                        'level_label': level_info.get('label', 'Unknown'),
-                        'level_short': level_info.get('short', 'Unknown'),
-                        'level_color': level_info.get('color', '#6b7280'),
-                        'short_summary': short_summary,
-                        'link': link,
-                        'published': published,
-                        'updated': updated,
-                        'recently_changed': recently_changed,
-                        'change_description': change_description
-                    }
-                    break  # Found advisory for this target, move to next target
-
-        # Israel fallback — State Dept uses combined "Israel, the West Bank and Gaza" advisory
-        # which may not match standard FIPS codes. Updated July 13, 2025.
-        if 'israel' not in results:
-            results['israel'] = {
-                'country_code': 'IS',
-                'title': 'Israel, the West Bank and Gaza Travel Advisory',
-                'level': 3,
-                'level_label': 'Reconsider Travel',
-                'level_short': 'See Individual Summaries',
-                'level_color': '#f97316',
-                'short_summary': 'Reconsider travel to Israel and the West Bank due to terrorism and civil unrest. Do Not Travel to Gaza due to terrorism and armed conflict. Updated to reflect termination of authorized departure status for family members of U.S. government personnel.',
-                'link': 'https://travel.state.gov/content/travel/en/traveladvisories/traveladvisories/israel-west-bank-and-gaza-travel-advisory.html',
-                'published': '2025-07-13T00:00:00',
-                'updated': '2025-07-13T00:00:00',
-                'recently_changed': False,
-                'change_description': 'Termination of authorized departure; reconsider travel to Israel/West Bank; do not travel to Gaza'
-            }
-            print("[Travel Advisory] Israel not found in API — using updated fallback (July 2025)")
-
-        return {'success': True, 'advisories': results}
-
-    except Exception as e:
-        print(f"[Travel Advisory] Error: {e}")
-        import traceback
-        traceback.print_exc()
-        return {'success': False, 'advisories': {}}
-
-
-@app.route('/api/travel-advisories', methods=['GET'])
-def api_travel_advisories():
-    """Return U.S. State Dept travel advisories for ME targets. Cached 24h."""
-    try:
-        force = request.args.get('force', 'false').lower() == 'true'
-        now = time.time()
-        # Dec 23 2026: ?force=true goes through the public gate (one per 15 min,
-        # shared across instances). Refused -> serve the cached copy.
-        if (force and _travel_advisory_cache['data'] is not None
-                and not _public_refresh_allowed('travel-advisories')):
-            cached = _travel_advisory_cache['data'].copy()
-            cached['cached'] = True
-            cached['force_refused'] = True
-            return jsonify(cached)
-
-        # Return cached data if fresh (< 24h old)
-        if (not force
-                and _travel_advisory_cache['data'] is not None
-                and _travel_advisory_cache['fetched_at'] is not None
-                and (now - _travel_advisory_cache['fetched_at']) < _travel_advisory_cache['ttl']):
-            cached = _travel_advisory_cache['data'].copy()
-            cached['cached'] = True
-            return jsonify(cached)
-
-        # Fetch fresh data
-        data = _run_travel_advisory_scan()
-        data['timestamp'] = datetime.now(timezone.utc).isoformat()
-        data['version'] = '3.2.0-HRANA'
-        data['cached'] = False
-
-        # Store in cache
-        _travel_advisory_cache['data'] = data
-        _travel_advisory_cache['fetched_at'] = now
-
-        return jsonify(data)
-    except Exception as e:
-        print(f"[Travel Advisory] Endpoint error: {e}")
-        # If cache exists, return stale data rather than an error
-        if _travel_advisory_cache['data'] is not None:
-            stale = _travel_advisory_cache['data'].copy()
-            stale['cached'] = True
-            stale['stale'] = True
-            return jsonify(stale)
-        return jsonify({'success': False, 'error': str(e), 'advisories': {}}), 500
+try:
+    from travel_advisories import register_travel_advisories
+    register_travel_advisories(app, '/api/travel-advisories', TRAVEL_ADVISORY_TARGETS, _public_refresh_allowed)
+except Exception as e:
+    print(f"[Travel Advisories] not registered: {e}")
 
 # ========================================
 # IRAQ SCAN ENDPOINT
