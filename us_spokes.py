@@ -82,14 +82,14 @@ _US_CASED = (r"(?<![A-Za-z$.])U\.?S\.?A?\.?(?![A-Za-z$])(?!\s+(?:dollars?|Open|M
 _US_WORDS = (
     r"(?<!latin )(?<!south )(?<!north )(?<!central )\bamericans?\b(?! (?:university|college|airlines|football))"
     r"|\bunited states\b|\bwashington\b(?!\s+(?:post|times|examiner|institute|state|nationals|commanders))"
-    r"|\btrump\b|\bwhite house\b|\bal.?udeid\b|\bal dhafra\b|\bain al.?asad\b|\bcamp lemonnier\b|\bpentagon\b|\bstate department\b|\brubio\b|\bhegseth\b|\bwitkoff\b"
+    r"|\btrump\b|\bwhite house\b|\bal.?udeid\b|\bal dhafra\b|\bain al.?asad\b|\bcamp lemonnier\b|\bpentagon\b|\bexim bank\b|\bstate department\b|\brubio\b|\bhegseth\b|\bwitkoff\b"
     r"|\bcentcom\b|\bafricom\b|\bsouthcom\b|\bindopacom\b|\beucom\b|\btom barrack\b|\bmorgan ortagus\b|\bmassad boulos\b"
     r"|\bestados unidos\b|\bestadounidenses?\b|\bcasa blanca\b|\bétats-unis\b|\betats-unis\b|\bam[ée]ricaine?s?\b"
     r"|\bamerika\w*|\bamerykańsk\w*|\bamerikai\b|\begyesült államok\b|\bvašingt\w*|\bwaszyngton\w*"
     r"|трамп\w*|вашингтон\w*|американ\w*|пентагон\w*|αμερικαν\w*|ουάσι[νγ]γκτον|τραμπ|թրամփ|վաշինգտոն"
     r"|أمريك|أميرك|امريك|اميرك|واشنطن|ترامب|ترمب|البنتاغون|سنتكوم|الولايات المتحدة|آمریکا|امریکا|امریکہ|ترامپ|ٹرمپ|واشنگتن"
     r"|ארה[\"״”']?ב|אמריק|וושינגטון|טראמפ|הבית הלבן|פנטגון|hoa kỳ|अमेरिका|अमेरिकी|ट्रंप|वॉशिंगटन|वाशिंगटन"
-    r"|米国|トランプ|アメリカ|美国|美國|特朗普|川普|华盛顿|미국|트럼프|mareykan\w*|maraykan\w*")
+    r"|米国|日米|在日米軍|米軍|米大統領|トランプ|アメリカ|美国|美國|特朗普|川普|华盛顿|미국|트럼프|mareykan\w*|maraykan\w*")
 US_RX = re.compile('(?:%s)|(?i:%s)' % (_US_CASED, _US_WORDS))
 
 # Country words, in the languages the trackers read. Used for the country the
@@ -207,18 +207,18 @@ _THREAD_SRC = {
              r"صفقة (?:أسلحة|سلاح|صواريخ)|مساعدات عسكرية|بيع أسلحة|סיוע (?:ה)?ביטחוני|עסקת נשק|военн\w+ помощ\w*|поставк\w+ оружия|\bventa de armas\b|"
              r"\bsilah satış\w*|εξοπλισ\w+|軍售|军售|武器売却|\bsprzedaż broni\b)"],
     'forces': [r"(?:U\.?S\.?|American|USA)[\s\-]+(?i:%s|military|army|navy|air force|carriers?|bombers?|destroyers?)" % _BASE,
-               r"(?i:\bjoint (?:military |naval |air )?(?:exercises?|drills?|patrols?|training|operations?|raid)\b|\bmilitary (?:exercises?|drills|bases?|access)\b|"
-               r"\b(?:defen[cs]e|security|military) (?:deal|pact|agreement|cooperation agreement|guarantee)s?\b|\bdeploy(?:s|ed|ment|ments|ing)?\b|\b(?:troops|marines|soldiers|warships?|carriers?|bombers?) (?:head|arriv|sent|mass|land|mov|gather|surg|built?d)\w*|\bbattlegroup\b|\bbright star\b|\bbalikatan\b|\bal.?udeid\b|\bal dhafra\b|\bsouda\b|\bpituffik\b|\bbagram\b|"
+               r"(?i:\bjoint (?:military |naval |maritime |air )?(?:exercises?|drills?|patrols?|sails?|training|operations?|raid)\b|\bmilitary (?:exercises?|drills|bases?|access)\b|"
+               r"\b(?:defen[cs]e|security|military) (?:deal|pact|agreement|cooperation agreement|guarantee)s?\b|\bdeploy(?:s|ed|ment|ments|ing)?\b|\b(?:troops|marines|soldiers|warships?|carriers?|bombers?) (?:head|arriv|sent|mass|land|mov|gather|surg|built?d)\w*|\bbattlegroup\b|\bbright star\b|\bbalikatan\b|\bal.?udeid\b|\bal dhafra\b|\bsouda\b|\bpituffik\b|\bbagram\b|\bintelligence (?:operations?|sharing|deal|flights?|cooperation)\b|\bsurveillance (?:flights?|drones?|support)\b|\bdrones?\b[\w\s]{0,30}\bbase\b|"
                r"قوات [أا]م[ير]+ك\w*|القوات الأ?ا?م[ير]+ك\w*|قاعدة عسكرية|مناورات|\bejercicios militares\b|\btropas\b|американск\w+ (?:войск\w*|военн\w*)|\bwojsk\w* (?:usa|amery\w*)|\btatbikat\w*|\bameryka\w+ żołnierz\w*|\bJAV kari\w*|\bASV karav\w*|\bUSA sõdur\w*|αμυντικ\w+ (?:συνεργασ|συμφων)\w*|在日米軍|米軍|美军|美軍)"],
     'money': [r"(?i:\binvest(?:s|ment|ments|ing|ors?)?\b|\bloans?\b|\bgrants?\b|\bfinanc(?:e|es|ing)\b|\btrade (?:deal|agreement|pact|accord)s?\b|"
-              r"\b(?:critical )?minerals? (?:deal|agreement|pact|partnership)\b|\bhumanitarian (?:aid|assistance)\b|\bswap line\b|\bcurrency swap\b|"
+              r"\b(?:critical )?minerals? (?:deal|agreement|pact|partnership)\b|\bhumanitarian (?:aid|assistance)\b|\bhealth (?:agreement|deal|funding|aid)\b|\bswap line\b|\bcurrency swap\b|"
               r"\b(?:lift|eas|waiv|remov|suspend|relax|repeal|end)\w*\b[\w\s'’\-]{0,25}\b(?:sanctions|tariffs|restrictions)\b|\bsanctions relief\b|\b(?:energy|gas|lng|oil|nuclear) (?:deal|agreement)\b|"
               r"\bboeing\b|\bfunding (?:call|package|boost|for)\b|\bgranturi\b|\b(?:tungsten|uranium|lithium|copper|titanium|rare.earths?)\b[\w\s]{0,20}\b(?:deal|agreement|project|mine|stake|venture)\b|\btripp\b[\w\s]{0,25}\b(?:construct|fund|invest|launch|ratif|build)\w*|\b(?:launch|fund|build|start)\w*\b[\w\s]{0,15}\btripp\b|\b(?:u\.?s\.?|american) aid\b|رفع العقوبات|استثمار\w*|اتفاق تجاري|הסרת הסנקציות|снят\w+ санкци\w*|инвестици\w*|торгов\w+ (?:сделк\w*|соглашен\w*)|\bacuerdo (?:comercial|de minerales)\b|\b(?:levant|alivi|elimin)\w*\b[\w\s]{0,20}\b(?:sanciones|aranceles)\b|\bpr[ée]stamo\b|\binversi[óo]n\w*|"
               r"\baccord commercial\b|\bticaret anlaşma\w*|επενδύσ\w+|व्यापार समझौत\w*|निवेश|thỏa thuận thương mại|贸易协议|貿易協定)"],
     'talks': [r"(?i:\bmediat\w+|\bbroker(?:s|ed|ing)?\b|\benvoys?\b|\bnegotiat\w+|\btalks?\b(?! (?:of|about) (?:military|war|strik|invasion|action))|\bceasefire\b|\btruce\b|\bpeace (?:plan|deal|agreement|process|talks)\b|"
-              r"\bframework agreement\b|\bsummit\b|\bmeets?\b|\bmet with\b|\bmeeting\b|\bvisit(?:s|ed|ing)?\b|\bdelegation\b|\bphone call\b|\bcall with\b|\bdialogue\b|\bdiscuss\w*|\bprisoner (?:releases?|swap|deal)\b|договор[её]нност\w*|"
+              r"\bframework agreement\b|\bsummit\b|\bmeets?\b|\bmet with\b|\bmeeting\b|\bvisit(?:s|ed|ing)?\b|\bdelegation\b|\bphone call\b|\bcall with\b|\bdialogue\b|\bdiscuss\w*|\bagree(?:s|d)? (?:to|on)\b|\bwork closely\b|\bcooperat\w+|\bprisoner (?:releases?|swap|deal)\b|договор[её]нност\w*|"
               r"\bnormali[sz]ation\b|مفاوضات|محادثات|وساطة|مبعوث|هدنة|لقاء|يلتقي|زيارة|مذاکرات|گفتگو|"
-              r"שיחות|משא ומתן|פגישה|שליח|переговор\w*|перемири\w*|посланник\w*|встреч\w*|спецпосланник\w*|\bnegociaci\w+|\bdi[áa]logo\b|\breuni[óo]n\b|\bn[ée]gociation\w*|"
+              r"שיחות|משא ומתן|פגישה|שליח|переговор\w*|перемири\w*|посланник\w*|встреч\w*|спецпосланник\w*|\bn[ée]goci\w+|\bdi[áa]logo\b|\breuni[óo]n\b|\bn[ée]gociation\w*|"
               r"\bpourparlers\b|\bmédiation\b|\bgörüşme\w*|\bmüzakere\w*|\brozmow\w*|\bspotkan\w*|συνάντηση\w*|συνομιλί\w+|会談|首脳会談|会谈|會談|वार्ता|मुलाकात|đàm phán)"],
     'migration': [r"(?i:\bdeport\w*|\bthird.country (?:nationals|deportees|agreement)\b|\basylum (?:deal|agreement)\b|\bmigrants?\b|\bmigraci[óo]n\b|\bmigrantes?\b|\bredadas?\b|\bICE\b(?= (?:raid|agent|detain|arrest)))"],
     'pullback': [r"(?:U\.?S\.?|American|Pentagon|Trump|Washington)(?:[\s\-]+(?!(?i:mediated|brokered|backed|led|envoy|urges?|calls?|talks?|expects?|demands?|wants?|welcomes?|and|says)\b)[\w'’]+){0,4}?[\s\-]+(?i:withdr[ae]w\w*|pull(?:s|ed|ing)? out|pull(?:s|ed|ing)? (?:its |all )?(?:troops|forces)|drawdown|leav(?:e|es|ing) (?:its )?base)",
