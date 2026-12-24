@@ -2070,9 +2070,13 @@ def _yemen_action_clause(so_what):
     return clause
 
 
-def _build_bluf_prose_v2(posture, trackers):
+def _build_bluf_prose_v2(posture, trackers, reasons=None):
     """
     BLUF prose v2 — human-language regional analytical summary.
+
+    Dec 24 2026: `reasons` ({theatre: level_reasons.build(...)}) says why each
+    country is at its level in plain words. Where a country has one, it takes
+    the place of the analytical read, the vector list and the Yemen clause.
 
     Structure (per editorial decisions May 22 2026):
         Para 1: Regional posture headline + theater count + most-volatile theater dive
@@ -2134,6 +2138,8 @@ def _build_bluf_prose_v2(posture, trackers):
     top_factor = _extract_so_what_phrase(top_raw)
     top_vectors = _extract_active_vectors(top_raw, threshold=2)
 
+    reasons = reasons or {}
+    top_why = ((reasons.get(top_theatre) or {}).get('reason') or '').strip()
     if top_level >= 3:
         # v2.x -- state phrase leads, level rides along inside _ts_level().
         # Direction is appended only when there IS one, so we never emit a
@@ -2142,7 +2148,10 @@ def _build_bluf_prose_v2(posture, trackers):
                 f"{_ts_level(top_level)}")
         if top_direction.get('phrase'):
             dive += f", {top_direction['phrase']}"
-        if top_factor:
+        if top_why:
+            dive += f" -- {top_why}"
+            top_vectors = []
+        elif top_factor:
             dive += f" -- analytical read: {top_factor}."
         else:
             dive += "."
@@ -2155,7 +2164,9 @@ def _build_bluf_prose_v2(posture, trackers):
         dive = f"Highest tracker is **{top_name}** -- {_ts_level(top_level)}"
         if top_direction.get('phrase'):
             dive += f" ({top_direction['phrase']})"
-        if top_factor:
+        if top_why:
+            dive += f" -- {top_why}"
+        elif top_factor:
             dive += f" -- {top_factor}."
         else:
             dive += "."
@@ -2163,7 +2174,7 @@ def _build_bluf_prose_v2(posture, trackers):
 
     # Yemen regional chokepoint/strike read -- names the Bab el-Mandeb + Israel
     # action reads at regional altitude (recomputed from the action_reads bands).
-    if top_theatre == 'yemen':
+    if top_theatre == 'yemen' and not top_why:
         _yclause = _yemen_action_clause(top_data.get('so_what'))
         if _yclause:
             para1_parts.append(_yclause)
@@ -2186,11 +2197,14 @@ def _build_bluf_prose_v2(posture, trackers):
         history = _read_history_snapshot(theatre, depth=3)
         direction = _compute_direction(level, history)
         factor = _extract_so_what_phrase(raw)
+        why = ((reasons.get(theatre) or {}).get('reason') or '').strip()
 
         sent = f"**{name}** -- {_ts_level(level)}"
         if direction.get('phrase'):
             sent += f" ({direction['phrase']})"
-        if factor:
+        if why:
+            sent += f" -- {why}"
+        elif factor:
             sent += f" -- {factor}."
         else:
             vecs = _extract_active_vectors(raw, threshold=2)
@@ -2198,7 +2212,7 @@ def _build_bluf_prose_v2(posture, trackers):
                 sent += f" -- {_ts_named(vecs[0][0], vecs[0][1])}."
             else:
                 sent += "."
-        if theatre == 'yemen':
+        if theatre == 'yemen' and not why:
             _yclause = _yemen_action_clause(data.get('so_what'))
             if _yclause:
                 sent += f" {_yclause}"
@@ -2695,6 +2709,20 @@ def build_regional_bluf(force=False):
         return _build_fresh_impl(force=True)
 
 
+def _level_reasons(trackers):
+    """{theatre: reason} -- why each country is at the level this summary shows,
+    in plain words (level_reasons.py, Dec 24 2026). Reads only the saved
+    tracker results. Never raises; a missing reason leaves the old wording."""
+    try:
+        import level_reasons
+        entries = {t: (d.get('raw') or {}, (d.get('levels') or {}).get('threat', 0),
+                       THEATRE_DISPLAY_NAMES.get(t)) for t, d in (trackers or {}).items()}
+        return {t: r for t, r in level_reasons.build_region(entries).items() if r}
+    except Exception as e:
+        print(f"[ME BLUF] level reasons unavailable: {str(e)[:160]}")
+        return {}
+
+
 def _build_fresh_impl(force=False):
     """
     Build the ME regional BLUF. Reads every tracker cache, synthesizes,
@@ -2777,6 +2805,10 @@ def _build_fresh_impl(force=False):
         max_level, theatres_at_l3plus, top_signals_capped
     )
 
+    # Dec 24 2026: why each country is at its level, in plain words. The map
+    # panel and the country cards read theatre_summary[t]['level_reason'].
+    level_reasons_by_theatre = _level_reasons(trackers)
+
     # v2.0: Per-theatre summary (now includes BOTH axis levels for dual-axis trackers)
     theatre_summary = {}
     for t, data in trackers.items():
@@ -2803,6 +2835,7 @@ def _build_fresh_impl(force=False):
             # Oman and the Gulf trio publish their own headline wording; use it
             # when present so the hub does not fall back to a bare '---'.
             'tracker_label':    _extract_display_label(data.get('raw', {}) or {}),
+            'level_reason':     level_reasons_by_theatre.get(t),
             # v2.0 NEW dual-axis fields:
             'threat_level':     threat_lvl,
             'influence_level':  infl_lvl,
@@ -2825,7 +2858,7 @@ def _build_fresh_impl(force=False):
             'breached_count':     sum(1 for l in levels.values() if l >= 4),
             'region':             'me',
         }
-        bluf_v2_md = _build_bluf_prose_v2(posture_for_v2, trackers)
+        bluf_v2_md = _build_bluf_prose_v2(posture_for_v2, trackers, reasons=level_reasons_by_theatre)
         bluf_v2 = _me_prose_v2_to_blocks(bluf_v2_md)   # approach B blocks
     except Exception as e:
         print(f"[ME BLUF] prose_v2 build error: {str(e)[:200]}")
