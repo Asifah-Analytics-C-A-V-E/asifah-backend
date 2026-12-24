@@ -98,6 +98,8 @@ except Exception:                       # tzdata missing: fall back to IST (UTC+
     _IL_TZ = timezone(timedelta(hours=2))
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 
 # Signal interpreter — So What, Red Lines, Historical Patterns + canonical top_signals
 try:
@@ -2451,7 +2453,7 @@ def fetch_rhetoric_articles(days=3):
 
     for feed_url, weight in RHETORIC_RSS_FEEDS:
         try:
-            resp = requests.get(feed_url, timeout=12, headers={"User-Agent": "Mozilla/5.0"})
+            resp = requests.get(_ER.fresh_url(feed_url), timeout=12, headers={"User-Agent": "Mozilla/5.0"})
             if resp.status_code != 200:
                 continue
             root = ET.fromstring(resp.content)
@@ -2523,6 +2525,9 @@ def fetch_rhetoric_articles(days=3):
         if u and u not in seen:
             seen.add(u)
             unique.append(a)
+
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, _recency = _ER.fresh(unique, 'Israel Rhetoric')
 
     tg_c  = sum(1 for a in unique if 'Telegram' in str(a.get('source', '')))
     red_c = sum(1 for a in unique if str(a.get('source', '')).startswith('r/'))
@@ -4298,6 +4303,45 @@ DUR_WATCH = [
 ]
 
 
+# Dec 24 2026 (the Iraq/Oman rule, PR #73): what puts a story on Israel at L3
+# or higher on the article vectors. A trigger phrase at L3+ counts only when
+# the HEADLINE (without the publisher's name) names Israel, an Israeli place,
+# Gaza or the West Bank, or Israel's own leaders and forces. "Iran launches
+# missiles" at a US base, or Hezbollah firing at the Lebanese army, carry the
+# same phrases. The inbound fingerprints (Iran, Lebanon, Yemen trackers) and
+# the Pikud HaOref alerts are untouched: they are the war path to L3+.
+ISRAEL_HEADLINE_ANCHORS = [
+    'israel', 'israeli', 'idf', 'iaf', 'netanyahu', 'eisenkot', 'israel katz', 'zamir',
+    'smotrich', 'ben gvir', 'ben-gvir', 'mossad', 'shin bet', 'knesset',
+    'tel aviv', 'jerusalem', 'haifa', 'eilat', 'dimona', 'negev', 'galilee', 'golan',
+    'kiryat shmona', 'metula', 'nahariya', 'ashkelon', 'ashdod', 'sderot', 'beersheba',
+    'gaza', 'gazan', 'rafah', 'khan younis', 'west bank', 'jenin', 'nablus', 'tulkarm',
+    'hebron', 'ramallah', 'settler', 'settlement', 'hamas', 'islamic jihad', 'iron dome',
+    'tzeva adom', 'pikud haoref', 'home front command', 'northern command',
+    'ישראל', 'צה"ל', 'צהל', 'נתניהו', 'איזנקוט', 'עזה', 'יהודה ושומרון', 'הגדה',
+    'תל אביב', 'ירושלים', 'חיפה', 'אילת', 'הצפון', 'חמאס', 'חיזבאללה',
+    'إسرائيل', 'اسرائيل', 'الإسرائيلي', 'الاحتلال', 'غزة', 'الضفة', 'جنين', 'نابلس',
+    'تل أبيب', 'القدس', 'حيفا', 'إيلات', 'حماس', 'نتنياهو',
+]
+
+
+def _israel_trigger(kw, level, text, head, head_israel):
+    """Does trigger phrase `kw` at `level` fire on this story? Below L3, as
+    before. L3+: the headline must name Israel (head_israel), and a
+    force-movement phrase in a peace / monitoring / verification story (the
+    Lebanon verifier mission, UNIFIL's successor) does not count. L4+: the
+    headline itself must also carry the phrase (the Iraq rule)."""
+    if not _ER.phrase_in(kw, text):
+        return False
+    if level >= 3 and not head_israel:
+        return False
+    if level >= 3 and _PM.blocks(kw, text):
+        return False
+    if level >= 4 and not _ER.phrase_in(kw, head):
+        return False
+    return True
+
+
 def classify_articles(articles):
     actor_results = {
         actor_id: {
@@ -4331,24 +4375,39 @@ def classify_articles(articles):
         'all_specificity_scores': [],
     }
 
+    # Dec 24 2026, the shared evidence rule: (actor or 'theatre', vector) ->
+    # {outlet: highest level that outlet carried}. L3+ needs two outlets.
+    vector_outlets = {}
+
+    def _carried(owner, vector, level, outlet):
+        seen = vector_outlets.setdefault((owner, vector), {})
+        seen[outlet] = max(seen.get(outlet, 0), level)
+
     for article in articles:
-        text = f"{article.get('title', '')} {article.get('description', '')}".lower()
+        # Dec 24 2026: the headline without the publisher's name, plus the
+        # description, so "... - Times of Israel" never puts a story on Israel.
+        text = _ER.match_text(article).lower()
+        head = _ER.headline_of(article).lower()
+        head_israel = any(_ER.phrase_in(k, head) for k in ISRAEL_HEADLINE_ANCHORS)
+        outlet = _ER.outlet_of(article)
         pub_date = article.get('published', '')
-        _rec_w = _recency_weight(pub_date)  # recency decay weight for this article
+        # Dec 24 2026: the 7-day window (_ER.fresh in the fetch) replaces the
+        # 45-day fade; a story inside the window scores at full strength.
+        _rec_w = 1.0
 
         spec_score = _score_specificity(text)
         if spec_score > 0:
             theatre_summary['all_specificity_scores'].append(spec_score)
 
-        is_reporting = any(p in text for p in REPORTING_LANGUAGE)
-        is_greenlight = any(p in text for p in US_GREENLIGHT_PATTERNS)
-        is_brake = any(p in text for p in US_BRAKE_PATTERNS)
+        is_reporting = any(_ER.phrase_in(p, text) for p in REPORTING_LANGUAGE)
+        is_greenlight = any(_ER.phrase_in(p, text) for p in US_GREENLIGHT_PATTERNS)
+        is_brake = any(_ER.phrase_in(p, text) for p in US_BRAKE_PATTERNS)
 
         # Multi-actor matching
         matched = []
         for actor_id in ACTORS:
             for kw in ACTOR_KEYWORDS.get(actor_id, []):
-                if kw.lower() in text:
+                if _ER.phrase_in(kw.lower(), text):
                     matched.append(actor_id)
                     break
 
@@ -4379,7 +4438,7 @@ def classify_articles(articles):
             for level in range(5, 0, -1):
                 # Outbound: Strike Posture
                 for kw in STRIKE_POSTURE_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _israel_trigger(kw, level, text, head, head_israel):
                         eff = 2 if is_reporting_ctx and level >= 3 else level
                         eff = _decay_level(eff, _rec_w)
                         _dl = _decay_level(level, _rec_w)
@@ -4387,11 +4446,13 @@ def classify_articles(articles):
                             ar['strike_posture_score'] = eff
                         if _dl > theatre_summary['strike_posture_max']:
                             theatre_summary['strike_posture_max'] = _dl
+                        _carried(actor_id, 'strike_posture_score', eff, outlet)
+                        _carried('theatre', 'strike_posture_max', _dl, outlet)
                         break
 
                 # Outbound: Annexation
                 for kw in ANNEXATION_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _israel_trigger(kw, level, text, head, head_israel):
                         eff = 2 if is_reporting_ctx and level >= 3 else level
                         eff = _decay_level(eff, _rec_w)
                         _dl = _decay_level(level, _rec_w)
@@ -4399,36 +4460,44 @@ def classify_articles(articles):
                             ar['annexation_score'] = eff
                         if _dl > theatre_summary['annexation_max']:
                             theatre_summary['annexation_max'] = _dl
+                        _carried(actor_id, 'annexation_score', eff, outlet)
+                        _carried('theatre', 'annexation_max', _dl, outlet)
                         break
 
                 # Inbound: Ballistic
                 for kw in BALLISTIC_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _israel_trigger(kw, level, text, head, head_israel):
                         _dl = _decay_level(level, _rec_w)
                         if _dl > ar['ballistic_score']:
                             ar['ballistic_score'] = _dl
                         if _dl > theatre_summary['ballistic_max']:
                             theatre_summary['ballistic_max'] = _dl
+                        _carried(actor_id, 'ballistic_score', _dl, outlet)
+                        _carried('theatre', 'ballistic_max', _dl, outlet)
                         break
 
                 # Inbound: Northern Front
                 for kw in NORTHERN_FRONT_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _israel_trigger(kw, level, text, head, head_israel):
                         _dl = _decay_level(level, _rec_w)
                         if _dl > ar['northern_score']:
                             ar['northern_score'] = _dl
                         if _dl > theatre_summary['northern_max']:
                             theatre_summary['northern_max'] = _dl
+                        _carried(actor_id, 'northern_score', _dl, outlet)
+                        _carried('theatre', 'northern_max', _dl, outlet)
                         break
 
                 # Inbound: Asymmetric
                 for kw in ASYMMETRIC_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _israel_trigger(kw, level, text, head, head_israel):
                         _dl = _decay_level(level, _rec_w)
                         if _dl > ar['asymmetric_score']:
                             ar['asymmetric_score'] = _dl
                         if _dl > theatre_summary['asymmetric_max']:
                             theatre_summary['asymmetric_max'] = _dl
+                        _carried(actor_id, 'asymmetric_score', _dl, outlet)
+                        _carried('theatre', 'asymmetric_max', _dl, outlet)
                         break
 
         # Coordination signals
@@ -4455,6 +4524,16 @@ def classify_articles(articles):
                 'article': article.get('title', '')[:100],
                 'published': pub_date,
             })
+
+    # Dec 24 2026, the shared evidence rule: an article vector reaches L3 or
+    # higher only when two different outlets carry it at that level; one
+    # outlet stops at L2.
+    for (owner, vector), by_outlet in vector_outlets.items():
+        held = _ER.corroborated_level(by_outlet)
+        if owner == 'theatre':
+            theatre_summary[vector] = min(theatre_summary[vector], held)
+        else:
+            actor_results[owner][vector] = min(actor_results[owner][vector], held)
 
     # Finalize actors
     for actor_id, ar in actor_results.items():

@@ -88,6 +88,8 @@ import json
 import time
 import threading
 import requests
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 import urllib.parse
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
@@ -1157,7 +1159,7 @@ def _fetch_rss(url, source_name, weight=0.85, lang='eng', max_items=20):
     """Fetch RSS feed and return list of article dicts."""
     _t0 = time.time()
     try:
-        resp = requests.get(url, timeout=RSS_TIMEOUT_SEC, headers={
+        resp = requests.get(_ER.fresh_url(url), timeout=RSS_TIMEOUT_SEC, headers={   # Dec 24 2026: this week only
             'User-Agent': (
                 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
                 'AppleWebKit/537.36 (KHTML, like Gecko) '
@@ -1610,28 +1612,33 @@ def _fetch_all_articles():
 # ════════════════════════════════════════════════════════════════════
 
 def _score_article_for_actor(article, actor_key, actor_def):
-    """Score how well an article matches a specific actor. Returns (score, tripwire_hit)."""
-    title = (article.get('title') or '').lower()
-    desc  = (article.get('description') or '').lower()
-    text = title + ' ' + desc
+    """Score how well an article matches a specific actor. Returns (score, tripwires_hit).
+
+    Dec 24 2026: the headline without the publisher's name plus the
+    description (evidence_rules.match_text), read as whole words. Returns the
+    tripwire phrases that fired (a list; empty when none), so the caller can
+    count the outlets carrying each one. A force-movement tripwire ('us
+    troops to', 'carrier deploys') in a peace / monitoring / verification
+    story does not fire."""
+    text = _ER.match_text(article).lower()
 
     score = 0
     matched_keywords = 0
     for kw in actor_def['keywords']:
-        if kw.lower() in text:
+        if _ER.phrase_in(kw.lower(), text):
             matched_keywords += 1
             score += 1
     if matched_keywords == 0:
-        return 0, False
+        return 0, []
 
-    tripwire_hit = False
+    tripwires_hit = []
     for tw in actor_def.get('tripwires', []):
-        if tw.lower() in text:
+        if _ER.phrase_in(tw.lower(), text) and not _PM.blocks(tw, text):
             score += 5
-            tripwire_hit = True
+            tripwires_hit.append(tw.lower())
 
     base_weight = article.get('weight', 1.0)
-    return score * base_weight, tripwire_hit
+    return score * base_weight, tripwires_hit
 
 
 def _classify_articles(articles):
@@ -1648,18 +1655,28 @@ def _classify_articles(articles):
     print(f"[US Rhetoric] Dedup: {len(articles)} -> {len(deduped)} articles")
 
     actor_results = {k: {'articles': [], 'statement_count': 0, 'tripwires': 0,
+                          'tripwires_single_outlet': 0, 'tripwires_corroborated': [],
                           'total_score': 0.0, 'sample_articles': []}
                      for k in ACTORS.keys()}
 
+    # Dec 24 2026, the shared evidence rule: (actor, tripwire phrase) -> the
+    # outlets that carried it. A tripwire article adds +8 to its actor only
+    # when two different outlets carried that tripwire this week.
+    tw_outlets = {}
+    tw_articles = []
+
     for art in deduped:
+        _outlet = _ER.outlet_of(art)
         for actor_key, actor_def in ACTORS.items():
-            score, tripwire = _score_article_for_actor(art, actor_key, actor_def)
+            score, tripwires_hit = _score_article_for_actor(art, actor_key, actor_def)
             if score > 0:
                 actor_results[actor_key]['articles'].append(art)
                 actor_results[actor_key]['statement_count'] += 1
                 actor_results[actor_key]['total_score'] += score
-                if tripwire:
-                    actor_results[actor_key]['tripwires'] += 1
+                if tripwires_hit:
+                    for _tw in tripwires_hit:
+                        tw_outlets.setdefault((actor_key, _tw), set()).add(_outlet)
+                    tw_articles.append((actor_key, tripwires_hit))
                 if len(actor_results[actor_key]['sample_articles']) < 12:
                     actor_results[actor_key]['sample_articles'].append({
                         'title':     art.get('title', '')[:200],
@@ -1668,6 +1685,18 @@ def _classify_articles(articles):
                         'published': art.get('published', ''),
                         'language':  art.get('language', 'eng'),
                     })
+
+    def _two_outlets(actor_key, tw):
+        return len(tw_outlets.get((actor_key, tw), set()) - {'unknown'}) >= 2
+
+    for actor_key, tws in tw_articles:
+        if any(_two_outlets(actor_key, tw) for tw in tws):
+            actor_results[actor_key]['tripwires'] += 1
+        else:
+            actor_results[actor_key]['tripwires_single_outlet'] += 1
+    for (actor_key, tw) in tw_outlets:
+        if _two_outlets(actor_key, tw) and tw not in actor_results[actor_key]['tripwires_corroborated']:
+            actor_results[actor_key]['tripwires_corroborated'].append(tw)
 
     for actor_key, result in actor_results.items():
         actor_def = ACTORS[actor_key]
@@ -2550,6 +2579,9 @@ def run_us_rhetoric_scan(force=False):
         print("[US Rhetoric] Phase 1: fetching articles...")
         articles = _fetch_all_articles()
         print(f"[US Rhetoric] Total articles fetched: {len(articles)}")
+        # Dec 24 2026: old stories never set a level (recency_gate.py, shared
+        # with Africa and Asia). The direct RSS feeds carry no date filter.
+        articles, _recency = _ER.fresh(articles, 'US Rhetoric')
 
         # Phase 2: classify by actor
         print("[US Rhetoric] Phase 2: classifying by actor...")
@@ -2572,14 +2604,37 @@ def run_us_rhetoric_scan(force=False):
         # Map tier_lvl (string 'L0'-'L5') to integer for BLUF compatibility,
         # compute L5 gate (ceasefire-aware for kinetic axis), build signal text.
         raw_theatre_level = _us_tier_to_int(tier_lvl)
+
+        # ── EVIDENCE HOLD (Dec 24 2026, the shared evidence rule) ──
+        # The tier is article volume against each actor's baseline. Volume
+        # tops out at L2. L3 stands only when an actor's tripwire is carried
+        # by two different outlets this week; L4 and above need that in two
+        # or more separate actors (converging, corroborated events). The
+        # governance lane keeps its own 2+ reports / 2+ sources rule.
+        confirmed_tripwires = sorted('%s: %s' % (k, tw) for k, r in actor_results.items()
+                                     for tw in r.get('tripwires_corroborated') or [])
+        _lanes = sum(1 for r in actor_results.values() if r.get('tripwires_corroborated'))
+        _allowed = 2 if _lanes == 0 else (3 if _lanes == 1 else 5)
+        held_level = min(raw_theatre_level, _allowed)
+        if held_level < raw_theatre_level:
+            evidence_note = ('Held at L%d (volume read L%d): %s' % (
+                held_level, raw_theatre_level,
+                'article volume alone tops out at L2, and no tripwire is carried by two different '
+                'outlets this week.' if _lanes == 0 else
+                'one actor has a tripwire carried by two outlets; L4 and above need that in two actors.'))
+            print(f"[US Rhetoric] evidence hold: L{raw_theatre_level} -> L{held_level}")
+        else:
+            evidence_note = 'L%d stands%s.' % (held_level, '' if held_level <= 2 else
+                                                 ': tripwires carried by two outlets (%s)' % ', '.join(confirmed_tripwires)[:140])
+
         l5_gate = _compute_us_l5_gate(tier_lvl, actor_results, cross_theater_fps, outbound_targets)
-        if raw_theatre_level >= 5 and not l5_gate['any']:
+        if held_level >= 5 and not l5_gate['any']:
             theatre_level = 4
             l5_capped = True
             print(f"[US Rhetoric] L5 gate enforced: raw={raw_theatre_level} capped at L4 "
                   f"(reason: {l5_gate['reason']})")
         else:
-            theatre_level = raw_theatre_level
+            theatre_level = held_level
             l5_capped = False
 
         # ── Build label + signal text for BLUF consumption ──
@@ -2738,6 +2793,9 @@ def run_us_rhetoric_scan(force=False):
             'signal_text_long':        signal_text['long'],
             'l5_gate':                 l5_gate,
             'raw_theatre_level':       raw_theatre_level,
+            # Dec 24 2026: the evidence hold (volume tops out at L2).
+            'evidence_hold':           {'raw': raw_theatre_level, 'held': held_level, 'note': evidence_note},
+            'confirmed_tripwires':     confirmed_tripwires,
             'l5_capped':               l5_capped,
             'source_class':            'command_node_anchor',  # US is command-node + platform anchor tracker
             'actors':                  {k: {kk: v[kk] for kk in v if kk != 'articles'}

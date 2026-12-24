@@ -41,6 +41,9 @@ import traceback
 from datetime import datetime, timezone, timedelta
 
 import requests
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
+import volume_hold as _VH      # Dec 24 2026: volume tops out at L2; L3+ needs a two-outlet event
 
 # Oct 18 2026: GDELT goes ONLY through the shared gateway (v2.4.x): one
 # platform-wide clock (1 request / 5.5s), a shared 15-min stand-down after
@@ -558,7 +561,17 @@ TRIPWIRES = {
                      # v2.4.0 Dec 19 2026: Dec wire wording that fired nothing
                      'houthi missile tower riyadh', 'houthi attack riyadh landmark',
                      'missiles downed saudi', 'ballistic missiles fired houthi',
-                     'houthi eastern province missile', 'houthi attack power plant'],
+                     'houthi eastern province missile', 'houthi attack power plant',
+                     # Dec 24 2026: the interception wording wires use every day of
+                     # this campaign ("Saudi-led coalition intercepts Houthi
+                     # missile ...", "Saudi forces down missile, drones as
+                     # Houthis ...") matched nothing, so a salvo confirmed by the
+                     # target could never be carried by two outlets.
+                     'intercepts houthi missile', 'intercepted houthi missile',
+                     'intercept houthi missile', 'intercepts houthi drone',
+                     'intercepted houthi drone', 'coalition intercepts houthi',
+                     'saudi downs houthi', 'saudi forces down missile houthis',
+                     'saudi arabia downs missile houthis'],
         'severity': 'high',
         'note': 'Kinetic-inbound salvo on Saudi territory.',
     },
@@ -841,7 +854,7 @@ def fetch_rss_articles(feed_id, feed_config, max_articles=30):
         return []
     articles = []
     try:
-        feed = feedparser.parse(feed_config['url'])
+        feed = feedparser.parse(_ER.fresh_url(feed_config['url']))   # Dec 24 2026: this week only
         for entry in feed.entries[:max_articles]:
             if _rss_entry_too_old(entry):
                 continue
@@ -922,8 +935,11 @@ def _check_tripwires_tiered(articles_for_actor):
     Returns [{'id', 'severity', 'confirmation', 'claim_channels'}].
     """
     hits = {}
+    _confirm_outlets = {}
     for art in articles_for_actor or []:
-        text = f"{art.get('title','')} {art.get('description','')}"
+        # Dec 24 2026: the headline without the publisher, plus the description
+        # (evidence_rules.match_text) -- "... - Saudi Gazette" names no event.
+        text = _ER.match_text(art)
         tier = art.get('source_tier')          # None for RSS/GDELT/wire
         for tw_id, sev, _pat, _sent in _check_tripwires(text, detail=True):
             rec = hits.setdefault(tw_id, {'id': tw_id, 'severity': sev,
@@ -948,6 +964,9 @@ def _check_tripwires_tiered(articles_for_actor):
                 # No tier = conventional feed (RSS/GDELT/NewsAPI/Brave), which
                 # is an independent source for this purpose.
                 rec['confirmed_by'] += 1
+                _o = _ER.outlet_of(art)
+                if _o != 'unknown':
+                    _confirm_outlets.setdefault(tw_id, set()).add(_o)
             else:
                 rec['claim_by'] += 1
                 ch = art.get('channel') or art.get('source')
@@ -957,6 +976,12 @@ def _check_tripwires_tiered(articles_for_actor):
     for rec in hits.values():
         rec['confirmation'] = ('confirmed' if rec['confirmed_by'] > 0
                                else 'claim_sourced')
+        # Dec 24 2026, the shared evidence rule: how many DIFFERENT outlets
+        # confirmed it (claims and aggregators excluded). Two or more lets
+        # the tripwire hold the Kingdom at L3+.
+        rec['outlet_names'] = sorted(_confirm_outlets.get(rec['id'], ()))[:6]
+        rec['outlets'] = len(_confirm_outlets.get(rec['id'], ()))
+        rec['corroborated'] = rec['outlets'] >= 2
         rec['claim_channels'] = rec['claim_channels'][:4]
         out.append(rec)
     return out
@@ -1356,7 +1381,7 @@ COUNTRY_GATE = (
 def _passes_country_gate(text):
     """True when the text names Saudi Arabia or a Saudi place/institution."""
     t = _normalize_text(text)
-    return any(g in t for g in COUNTRY_GATE)
+    return any(_ER.phrase_in(g, t) for g in COUNTRY_GATE)   # Dec 24 2026: whole words
 
 
 def _kw_parts(k):
@@ -1429,9 +1454,9 @@ def _classify_article_actor(article):
     matching is allowed -- "Houthi strike on Riyadh airport, Aramco exports
     unaffected" legitimately hits both houthi_yemen and aramco_energy.
     """
-    title = _normalize_text(article.get('title', ''))
-    desc  = _normalize_text(article.get('description', ''))
-    text  = title + ' ' + desc
+    # Dec 24 2026: headline without the publisher, plus the description --
+    # "... - Arab News" or "... - Saudi Gazette" never puts a story on the Kingdom.
+    text  = _normalize_text(_ER.match_text(article))
 
     # GATE FIRST. An article that never names Saudi Arabia is not a Saudi
     # signal, however many actor keywords it happens to contain.
@@ -1521,7 +1546,12 @@ _CLAIMANT_RX = re.compile(r'\b(?:houthis?|ansar\s?allah|ansarullah|yemeni armed 
                           r'sanaa)\b|\u0627\u0644\u062d\u0648\u062b\u064a|\u0633\u0631\u064a\u0639')
 _TARGET_CONFIRMS_RX = re.compile(r'\b(?:saudi (?:civil defen[cs]e|ministry|press agency|authorities|'
                                  r'defminister|air defen[cs]es?)|coalition (?:said|says)|aramco (?:said|says|confirm\w*)|'
-                                 r'spa reported)\b')
+                                 r'spa reported|'
+                                 # Dec 24 2026: an interception announced by the target
+                                 # is the target confirming, even when the same headline
+                                 # adds "as the Houthis claim attacks".
+                                 r'(?:saudi(?:-led)? coalition|coalition|saudi arabia|saudi forces|saudi air defen[cs]es?) '
+                                 r'(?:intercepts?|intercepted|downs?|downed|destroys?|destroyed))\b')
 
 
 def _sentence_is_claim(sentence):
@@ -1543,10 +1573,12 @@ def _tripwire_match(pattern, text):
     p = pattern.lower().strip()
     if len(p) > 2 and p[0] == '"' and p[-1] == '"':
         _ph = p[1:-1]
-        if _ph not in text:
+        # Dec 24 2026: a strict phrase is whole words at both ends.
+        _rx = re.compile(r'(?<![a-z0-9])' + re.escape(_ph) + r'(?![a-z0-9])')
+        if not _rx.search(text):
             return ''
         for _sent in _SENTENCE_SPLIT.split(text):
-            if _sent and _ph in _sent:
+            if _sent and _rx.search(_sent):
                 return _sent
         return text                                 # explicit strict phrase
     parts = _kw_parts(p)                            # v2.1.1: hyphen-safe
@@ -1589,6 +1621,10 @@ def _check_tripwires(text, detail=False):
         for pattern in tw_data['patterns']:
             # v2.2.0: sentence-scoped, NOT the actor-keyword matcher.
             _sent = _tripwire_match(pattern, text_tw)
+            # Dec 24 2026: forces sent to a peace / monitoring / verification
+            # mission are not an escalation event.
+            if _sent and _PM.blocks(pattern, _sent):
+                _sent = ''
             if _sent:
                 triggered.append((tw_id, tw_data['severity'], pattern, _sent) if detail
                                  else (tw_id, tw_data['severity']))
@@ -1642,7 +1678,7 @@ def _score_actor_articles(articles_for_actor, actor_id):
         src_count[src] = src_count.get(src, 0) + 1
 
         # Tripwire check
-        full_text = f"{art.get('title', '')} {art.get('description', '')}"
+        full_text = _ER.match_text(art)   # Dec 24 2026: no publisher name
         for tw_id, severity in _check_tripwires(full_text):
             tripwires_seen.add((tw_id, severity))
 
@@ -2235,6 +2271,8 @@ def scan_saudi_rhetoric(force=False, days=7):
             deduped.append(a)
     all_articles = deduped
     print(f"[KSA Rhetoric] Articles after dedup: {len(all_articles)}")
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    all_articles, _recency = _ER.fresh(all_articles, 'KSA Rhetoric', days)
     # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
     try:
         import us_spoke_countries
@@ -2282,6 +2320,17 @@ def scan_saudi_rhetoric(force=False, days=7):
             # tw now carries confirmation / claim_channels; both ride up so the
             # interpreter and the page can label a claim-sourced tripwire.
             tripwires_global.append({'actor': actor_id, **tw})
+
+    # Dec 24 2026, the shared evidence rule: read once across every article
+    # (an event's outlets can be split between actors) -- which tripwires two
+    # different outlets CONFIRMED this week (claims excluded).
+    _tw_all = {r['id']: r for r in _check_tripwires_tiered(all_articles)}
+    tw_map = {i: {'severity': r['severity'], 'outlets': set(r.get('outlet_names') or ())}
+              for i, r in _tw_all.items()}
+    for tw in tripwires_global:
+        _r = _tw_all.get(tw.get('id')) or {}
+        tw['outlets'] = _r.get('outlets', 0)
+        tw['corroborated'] = bool(_r.get('corroborated'))
 
     # Post archive (Dec 19 2026): keep a copy of flagged Telegram / Bluesky / Lemmy posts
     # shown as evidence on this tracker, before a channel deletes them.
@@ -2400,18 +2449,28 @@ def scan_saudi_rhetoric(force=False, days=7):
     # Cap theatre_score at 100 — composite_score is unbounded by design
     theatre_score = min(100, int(composite_score))
 
+    # ── EVIDENCE HOLD (Dec 24 2026, evidence_rules / volume_hold) ──
+    # composite_level is article volume against each actor's baseline. Volume
+    # tops out at L2; 'high' (L3) or 'surge' (L4) stands only when a tripwire
+    # of that severity is confirmed by two different outlets this week (a
+    # Houthi claim, however widely relayed, is not a confirmation).
+    held_level, _ev_level, confirmed_tripwires, evidence_note = _VH.hold(raw_theatre_level, tw_map)
+    if held_level != raw_theatre_level:
+        print(f"[KSA Rhetoric] evidence hold: L{raw_theatre_level} -> L{held_level} ({evidence_note[:90]})")
+
     # ── L5 RESERVATION CONTRACT (v1.0.0 May 21 2026) ──
     # Compute L5 gate; cap theatre_level at L4 if raw is L5 but gate didn't fire.
     # Saudi Arabia scaffolds today — no severity-5 tripwires yet. Gate is silent until
     # weekend audit adds real L5-class triggers per axis.
-    l5_gate = _compute_saudi_l5_gate(tripwires_global, actor_summaries, vector_scores)
-    if raw_theatre_level >= 5 and not l5_gate['any']:
+    l5_gate = _compute_saudi_l5_gate([tw for tw in tripwires_global if tw.get('corroborated')],
+                                     actor_summaries, vector_scores)   # Dec 24 2026: two outlets
+    if held_level >= 5 and not l5_gate['any']:
         theatre_level = 4
         l5_capped = True
         print(f"[KSA Rhetoric] L5 gate enforced: raw={raw_theatre_level} capped at L4 "
               f"(reason: {l5_gate['reason']})")
     else:
-        theatre_level = raw_theatre_level
+        theatre_level = held_level
         l5_capped = False
 
     # ── Build label + signal text for BLUF consumption ──
@@ -2440,6 +2499,9 @@ def scan_saudi_rhetoric(force=False, days=7):
         'signal_text_long':      signal_text['long'],
         'l5_gate':               l5_gate,
         'raw_theatre_level':     raw_theatre_level,
+        # Dec 24 2026: the evidence hold (volume tops out at L2).
+        'evidence_hold':         {'raw': raw_theatre_level, 'held': held_level, 'note': evidence_note},
+        'confirmed_tripwires':   confirmed_tripwires,
         'l5_capped':             l5_capped,
         'source_class':          'contested_node',  # mixed-polarity node: pact anchor + Iran-wheel friction tier
         'vector_scores':         vector_scores,

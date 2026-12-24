@@ -65,6 +65,8 @@ import traceback
 from datetime import datetime, timezone, timedelta
 
 import requests
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 
 MODULE_VERSION = '1.0.1'   # Nov 1 2026: Gaza aid != Egyptian bread stress; 'Study|' is commentary; Saudi lens lanes
 
@@ -530,6 +532,8 @@ def gather_articles(days=WINDOW_DAYS):
             seen_u.add(u)
         seen_t.add(t)
         out.append(a)
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    out, _recency = _ER.fresh(out, 'Egypt Rhetoric', days)
     return out
 
 
@@ -737,7 +741,13 @@ def build_lenses():
 # CLASSIFICATION
 # ============================================================
 def _text(a):
-    return f"{a.get('title') or ''} . {a.get('description') or ''}"
+    """Dec 24 2026: the headline without the publisher's name, plus the
+    description with the publisher taken out (evidence_rules.match_text), so
+    "... - Egypt Independent" or "... - Ahram Online" never puts a story on
+    Egypt by itself."""
+    head = _ER.headline_of(a) or ''
+    full = _ER.match_text(a)
+    return f"{head} . {full[len(head):]}" if full.startswith(head) else full
 
 
 _SENT_SPLIT = re.compile(r'(?<=[.!?؟])\s+|\s+[—–]\s+|\s+-\s+(?=[A-Z])')
@@ -750,6 +760,11 @@ def _ladder_hit(front, text):
         for lvl, rx in front['ladder']:
             m = rx.search(sent)
             if not m:
+                continue
+            # Dec 24 2026: troops or forces sent to a peace, monitoring or
+            # verification mission (a Gaza stabilization force, observers) are
+            # not an escalation rung.
+            if lvl >= 3 and _PM.blocks(m.group(0), sent):
                 continue
             hedged = bool(_HEDGE_RX.search(sent[max(0, m.start() - 50):m.start()]))
             claim = bool(_CLAIM_VERB_RX.search(sent) and _CLAIMANT_RX.search(sent)) and not _CONFIRMS_RX.search(sent)
@@ -767,6 +782,11 @@ def classify(articles):
         txt = _text(a)
         if not _EGYPT_GATE.search(txt):
             continue
+        # Dec 24 2026 (the Iraq/Oman rule, PR #73): a rung at L3 or higher needs
+        # the HEADLINE (without the publisher) to name Egypt or an Egyptian
+        # place. A Red Sea ship attack that mentions Suez in its last line, or
+        # a Sudan battle that mentions Cairo's position, stays at L2 for Egypt.
+        head_egypt = bool(_EGYPT_GATE.search(_ER.headline_of(a) or ''))
         egypt.append(a)
         if _COMMENTARY_RX.search(a.get('title') or ''):
             skipped += 1
@@ -780,6 +800,8 @@ def classify(articles):
                 continue
             fronts[fid]['topic'].append(a)
             lvl, phrase, hedged, claim = _ladder_hit(f, txt)
+            if lvl >= 3 and not head_egypt:
+                lvl = 2
             if hedged and phrase:
                 fronts[fid]['mooted'].append({'title': a.get('title'), 'url': a.get('url'), 'source': a.get('source'),
                                               'phrase': phrase})
@@ -811,17 +833,23 @@ def score_front(fid, data, lenses, corpus_ok):
         if h['claim']:
             lvl = min(lvl, 3)
         by_level.setdefault(lvl, []).append(h)
+    # Dec 24 2026, the shared evidence rule (evidence_rules.corroborated_level):
+    # L3 or higher needs two different outlets at or above that level. A
+    # single-outlet L4 used to be held only one step down, at L3; now it is
+    # held at the highest level two outlets support, never above L2.
+    by_outlet = {}
+    for lvl, hs in by_level.items():
+        for h in hs:
+            by_outlet[h['source_key']] = max(by_outlet.get(h['source_key'], 0), lvl)
     level, basis = 0, None
-    for lvl in sorted(by_level, reverse=True):
-        srcs = {h['source_key'] for h in by_level[lvl]}
-        if lvl >= 3 and len(srcs) < 2:
-            cand = lvl - 1
-            if cand > level:
-                level, basis = cand, f'single-source L{lvl} report held at L{cand} until corroborated'
-            continue
-        if lvl > level:
-            level, basis = lvl, f'{len(by_level[lvl])} report(s) from {len(srcs)} source(s)'
-        break
+    top = max(by_level) if by_level else 0
+    held = _ER.corroborated_level(by_outlet) if by_outlet else 0
+    if held:
+        n_src = sum(1 for v in by_outlet.values() if v >= held)
+        n_rep = sum(len(hs) for lv, hs in by_level.items() if lv >= held)
+        level, basis = held, f'{n_rep} report(s) from {n_src} source(s)'
+        if top > held:
+            basis += f'; a single-source L{top} report is held at L{held} until a second outlet carries it'
     if level == 0 and topic_n >= MIN_FRONT_TOPIC:
         level, basis = 1, f'{topic_n} on-topic articles, no escalation phrase'
     lens_level = max([l.get('level', 0) for l in lenses] or [0])

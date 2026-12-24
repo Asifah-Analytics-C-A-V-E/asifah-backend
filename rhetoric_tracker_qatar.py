@@ -23,6 +23,8 @@ import traceback
 from datetime import datetime, timezone, timedelta
 
 import requests
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import volume_hold as _VH      # Dec 24 2026: volume tops out at L2; L3+ needs a two-outlet event
 
 # Oct 18 2026: GDELT goes ONLY through the shared gateway (v2.4.x): one
 # platform-wide clock (1 request / 5.5s), a shared 15-min stand-down after
@@ -305,6 +307,19 @@ TRIPWIRES = {
         'severity': 'surge',
         'note': 'Kinetic strike on Qatari territory -- an attack on the mediation venue itself.',
     },
+    # Dec 24 2026: an attack on a Qatari ship (Nakilat / QatarEnergy LNG
+    # carriers, Dec 2026) was firing doha_strike through the substring
+    # "attack on qatar(i ...)". It is a real event, but not a strike on Qatari
+    # soil: it gets its own tripwire one step lower ('high' = L3), and like
+    # every tripwire it holds Qatar at L3 only when two outlets carry it.
+    'qatari_vessel_attack': {
+        'patterns': ['qatari lng tanker attack', 'qatari lng carrier attack', 'qatari tanker attacked',
+                     'attack qatari lng', 'qatar lng carrier hit', 'qatar lng tanker hit',
+                     'qatari lng carrier hit', 'nakilat carrier hit', 'nakilat tanker hit',
+                     'qatar blames iran lng', 'qatar accuses iran lng'],
+        'severity': 'high',
+        'note': 'A Qatari LNG carrier attacked at sea -- the gas-export lane under fire, short of a strike on Qatari soil.',
+    },
     'hamas_office_expulsion': {
         'patterns': ['hamas office closed doha','qatar expels hamas','hamas leaves qatar',
                      'hamas office expelled'],
@@ -473,7 +488,7 @@ def fetch_rss_articles(feed_id, feed_config, max_articles=30):
         return []
     articles = []
     try:
-        feed = feedparser.parse(feed_config['url'])
+        feed = feedparser.parse(_ER.fresh_url(feed_config['url']))   # Dec 24 2026: this week only
         for entry in feed.entries[:max_articles]:
             if _rss_entry_too_old(entry):
                 continue
@@ -737,7 +752,7 @@ COUNTRY_GATE = (
 def _passes_country_gate(text):
     """True when the text names Qatar or a Qatari place/institution."""
     t = _normalize_text(text)
-    return any(g in t for g in COUNTRY_GATE)
+    return any(_ER.phrase_in(g, t) for g in COUNTRY_GATE)   # Dec 24 2026: whole words
 
 
 def _kw_parts(k):
@@ -770,9 +785,9 @@ def _kw_match(kw, text, tokens):
 def _classify_article_actor(article):
     """Match an article against actor keyword lists, COUNTRY-GATED.
     Returns (actor_id, hit_count) tuples; multi-actor matching allowed."""
-    title = _normalize_text(article.get('title', ''))
-    desc  = _normalize_text(article.get('description', ''))
-    text  = title + ' ' + desc
+    # Dec 24 2026: headline without the publisher, plus the description --
+    # "... - The Peninsula Qatar" never puts a story on Qatar.
+    text  = _normalize_text(_ER.match_text(article))
     if not _passes_country_gate(text):
         return []
     tokens = set(re.findall(r"[a-z0-9]+", text))   # no apostrophe: "Qatar's" -> qatar, s
@@ -794,7 +809,9 @@ def _tripwire_match(pattern, text):
     """Sentence-scoped, plural-tolerant, never prefix-matched; "quoted" = strict phrase."""
     p = pattern.lower().strip()
     if len(p) > 2 and p[0] == '"' and p[-1] == '"':
-        return p[1:-1] in text
+        # Dec 24 2026: a strict phrase is whole words at both ends --
+        # '"attack on qatar"' no longer fires on "attack on Qatari LNG tanker".
+        return bool(re.search(r'(?<![a-z0-9])' + re.escape(p[1:-1]) + r'(?![a-z0-9])', text))
     parts = _kw_parts(p)
     if not parts:
         return False
@@ -861,8 +878,8 @@ def _score_actor_articles(articles_for_actor, actor_id):
         src = art.get('source', 'Unknown')
         src_count[src] = src_count.get(src, 0) + 1
 
-        # Tripwire check
-        full_text = f"{art.get('title', '')} {art.get('description', '')}"
+        # Tripwire check (Dec 24 2026: no publisher name in the text)
+        full_text = _ER.match_text(art)
         for tw_id, severity in _check_tripwires(full_text):
             ev = tripwires_seen.setdefault((tw_id, severity), [])
             if len(ev) < 3:
@@ -1361,6 +1378,8 @@ def scan_qatar_rhetoric(force=False, days=7):
             deduped.append(a)
     all_articles = deduped
     print(f"[QAT Rhetoric] Articles after dedup: {len(all_articles)}")
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    all_articles, _recency = _ER.fresh(all_articles, 'QAT Rhetoric', days)
     # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
     try:
         import us_spoke_countries
@@ -1377,7 +1396,7 @@ def scan_qatar_rhetoric(force=False, days=7):
     for art in all_articles:
         matches = _classify_article_actor(art)
         if not matches:
-            for _tw in _check_tripwires(f"{art.get('title', '')} {art.get('description', '')}"):
+            for _tw in _check_tripwires(_ER.match_text(art)):
                 _ev = orphan_tripwires.setdefault(_tw, [])
                 if len(_ev) < 3:
                     _ev.append({'title': art.get('title', ''), 'url': art.get('url', ''),
@@ -1421,6 +1440,14 @@ def scan_qatar_rhetoric(force=False, days=7):
     for (_tw_id, _sev), _ev in sorted(orphan_tripwires.items()):
         if _tw_id not in _claimed:
             tripwires_global.append({'actor': None, 'id': _tw_id, 'severity': _sev, 'evidence': _ev})
+
+    # Dec 24 2026, the shared evidence rule: which tripwires two different
+    # outlets carried this week. Only those can floor or hold Qatar at L3+.
+    tw_map = _VH.tripwire_outlets(all_articles, _check_tripwires)
+    for tw in tripwires_global:
+        _outs = (tw_map.get(tw.get('id')) or {}).get('outlets') or set()
+        tw['outlets'] = len(_outs)
+        tw['corroborated'] = len(_outs) >= 2
 
     # ── Compute 4-vector composite scores ──
     vector_scores = {}
@@ -1477,6 +1504,10 @@ def scan_qatar_rhetoric(force=False, days=7):
         if _tw.get('id') in DEESCALATORY_TRIPWIRES:
             continue
         _sev = _tw.get('severity', 'low')
+        # Dec 24 2026: a floor at L3 or higher ('high', 'surge') needs the
+        # tripwire carried by two different outlets; one outlet floors at L2.
+        if _sev in ('high', 'surge') and not _tw.get('corroborated'):
+            _sev = 'elevated'
         if _sev in _ORDER and _ORDER.index(_sev) > _ORDER.index(composite_level):
             composite_level = _sev
 
@@ -1541,18 +1572,28 @@ def scan_qatar_rhetoric(force=False, days=7):
     # Cap theatre_score at 100 — composite_score is unbounded by design
     theatre_score = min(100, int(composite_score))
 
+    # ── EVIDENCE HOLD (Dec 24 2026, evidence_rules / volume_hold) ──
+    # Threat-vector volume tops out at L2; 'high' (L3) or 'surge' (L4) stands
+    # only when a pressure tripwire of that severity is carried by two
+    # different outlets this week.
+    held_level, _ev_level, confirmed_tripwires, evidence_note = _VH.hold(
+        raw_theatre_level, tw_map, exclude=DEESCALATORY_TRIPWIRES)
+    if held_level != raw_theatre_level:
+        print(f"[QAT Rhetoric] evidence hold: L{raw_theatre_level} -> L{held_level} ({evidence_note[:90]})")
+
     # ── L5 RESERVATION CONTRACT (v1.0.0 May 21 2026) ──
     # Compute L5 gate; cap theatre_level at L4 if raw is L5 but gate didn't fire.
     # Qatar scaffolds today — no severity-5 tripwires yet. Gate is silent until
     # weekend audit adds real L5-class triggers per axis.
-    l5_gate = _compute_qatar_l5_gate(tripwires_global, actor_summaries, vector_scores)
-    if raw_theatre_level >= 5 and not l5_gate['any']:
+    l5_gate = _compute_qatar_l5_gate([tw for tw in tripwires_global if tw.get('corroborated')],
+                                     actor_summaries, vector_scores)   # Dec 24 2026: two outlets
+    if held_level >= 5 and not l5_gate['any']:
         theatre_level = 4
         l5_capped = True
         print(f"[QAT Rhetoric] L5 gate enforced: raw={raw_theatre_level} capped at L4 "
               f"(reason: {l5_gate['reason']})")
     else:
-        theatre_level = raw_theatre_level
+        theatre_level = held_level
         l5_capped = False
 
     # ── Build label + signal text for BLUF consumption ──
@@ -1581,6 +1622,9 @@ def scan_qatar_rhetoric(force=False, days=7):
         'signal_text_long':      signal_text['long'],
         'l5_gate':               l5_gate,
         'raw_theatre_level':     raw_theatre_level,
+        # Dec 24 2026: the evidence hold (volume tops out at L2).
+        'evidence_hold':         {'raw': raw_theatre_level, 'held': held_level, 'note': evidence_note},
+        'confirmed_tripwires':   confirmed_tripwires,
         'l5_capped':             l5_capped,
         'source_class':          'mediation_node',  # v2.0.0: was the AZ-schema 'contested_node' clone label
         'vector_scores':         vector_scores,

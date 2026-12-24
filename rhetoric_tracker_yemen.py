@@ -29,6 +29,8 @@ import time
 import requests
 from datetime import datetime, timezone, timedelta
 from flask import jsonify, request
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 
 # ── v2.1: Signal interpreter (so_what, red_lines, historical_matches) ──
 # Optional — tracker continues to function if import fails (graceful degradation).
@@ -931,7 +933,7 @@ def fetch_rhetoric_articles(days=3):
     # ── RSS feeds ──
     for feed_url, weight in RHETORIC_RSS_FEEDS:
         try:
-            resp = requests.get(feed_url, timeout=10,
+            resp = requests.get(_ER.fresh_url(feed_url), timeout=10,
                                 headers={"User-Agent": "Mozilla/5.0"})
             if resp.status_code != 200:
                 continue
@@ -1028,6 +1030,9 @@ def fetch_rhetoric_articles(days=3):
             seen.add(a['url'])
             unique.append(a)
 
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, _recency = _ER.fresh(unique, 'Yemen Rhetoric')
+
     tg_count = sum(1 for a in unique if 'Telegram' in a.get('source',''))
     reddit_count = sum(1 for a in unique if a.get('source','').startswith('r/'))
     rss_final = len(unique) - tg_count - reddit_count
@@ -1038,6 +1043,43 @@ def fetch_rhetoric_articles(days=3):
 # ============================================
 # CLASSIFY ARTICLES
 # ============================================
+# Dec 24 2026 (the Iraq/Oman rule, PR #73): what puts a story on Yemen at L3
+# or higher. A trigger phrase at L3+ counts only when the HEADLINE (without the
+# publisher's name) names the Houthis, Yemen, a Yemeni place, the Red Sea /
+# Bab el-Mandeb / Gulf of Aden lane, or Somaliland (the tracker's own vectors).
+# 'sank', 'ballistic missile hits', 'us base struck' and 'eastern province' are
+# written about Iran, Russia, Ukraine and Saudi Arabia's own news as well.
+YEMEN_HEADLINE_ANCHORS = [
+    'yemen', 'yemeni', 'houthi', 'ansar allah', 'ansarallah', 'ansarullah', 'saree',
+    'abdulmalik', 'sanaa', "sana'a", 'saada', 'hodeidah', 'hudaydah', 'hudayda', 'aden',
+    'taiz', 'marib', 'mukalla', 'hadramaut', 'hadramawt', 'shabwa', 'al-jawf', 'lahj',
+    'lahij', 'dhale', 'mokha', 'dhubab', 'ras isa', 'salif', 'kamaran',
+    'red sea', 'bab el-mandeb', 'bab el mandab', 'bab al-mandab', 'gulf of aden', 'ukmto',
+    'somaliland', 'berbera', 'socotra', 'perim',
+    'اليمن', 'اليمني', 'اليمنية', 'الحوثي', 'الحوثيين', 'أنصار الله', 'انصار الله',
+    'صنعاء', 'صعدة', 'الحديدة', 'عدن', 'تعز', 'مأرب', 'سريع', 'القوات المسلحة اليمنية',
+    'البحر الأحمر', 'باب المندب', 'خليج عدن', 'أم الرشراش',
+    'תימן', 'חות\'ים', 'חותים', 'החות\'ים',
+]
+
+
+def _yemen_hit(kw, level, text, head, head_yemen):
+    """Does trigger phrase `kw` at `level` fire on this story? Below L3, as
+    before. L3+: the headline must name Yemen or the Houthis (head_yemen), and
+    a force-movement phrase in a peace / monitoring / verification story (UN
+    observers at Hodeidah) does not count. L4+: the headline itself must also
+    carry the phrase (the Iraq rule)."""
+    if not _ER.phrase_in(kw, text):
+        return False
+    if level >= 3 and not head_yemen:
+        return False
+    if level >= 3 and _PM.blocks(kw, text):
+        return False
+    if level >= 4 and not _ER.phrase_in(kw, head):
+        return False
+    return True
+
+
 def classify_articles(articles):
     """Classify articles by actor and escalation vector"""
 
@@ -1081,10 +1123,11 @@ def classify_articles(articles):
     for article in articles:
         # v2.3.0: drop the " - Outlet" tail Google News adds to titles, so
         # "... - Times of Israel" no longer counts as Israel speaking.
-        _title = article.get('title', '') or ''
-        if ' - ' in _title and len(_title.rsplit(' - ', 1)[-1]) <= 60:
-            _title = _title.rsplit(' - ', 1)[0]
-        text = f"{_title} {article.get('description','')}".lower()
+        # Dec 24 2026: the shared reading (evidence_rules.match_text) -- the
+        # publisher is taken out of the description too.
+        text = _ER.match_text(article).lower()
+        head = _ER.headline_of(article).lower()
+        head_yemen = any(_ER.phrase_in(k, head) for k in YEMEN_HEADLINE_ANCHORS)
         pub_date = article.get('published', '')
 
         # v2.3.0: the Iran actor reads the text with labels like "Iran-backed"
@@ -1098,7 +1141,7 @@ def classify_articles(articles):
         for aid in ACTORS:
             _t = iran_text if aid == 'iran' else text
             for kw in ACTOR_KEYWORDS.get(aid, []):
-                if kw.lower() in _t:
+                if _ER.phrase_in(kw.lower(), _t):
                     matched_actors.append(aid)
                     break
 
@@ -1123,7 +1166,7 @@ def classify_articles(articles):
                 if lv[vec]:
                     continue
                 for kw in trig.get(level, []):
-                    if kw in text:
+                    if _yemen_hit(kw, level, text, head, head_yemen):
                         lv[vec] = level
                         hit[vec] = kw
                         break
@@ -1144,7 +1187,7 @@ def classify_articles(articles):
             found = False
             for level in range(5, 0, -1):
                 for kw in mig_trig.get(level, []):
-                    if kw in text:
+                    if _ER.phrase_in(kw, text):
                         if level > theatre_summary[max_key]:
                             theatre_summary[max_key] = level
                         if len(theatre_summary[sig_key]) < 5:
@@ -1169,7 +1212,7 @@ def classify_articles(articles):
 
         for level in range(3, 0, -1):
             for kw in CONDITIONAL_TRIGGERS.get(level, []):
-                if kw in text:
+                if _ER.phrase_in(kw, text):
                     theatre_summary.setdefault('conditional_threats', []).append({
                         'phrase': kw,
                         'level': level,
@@ -1184,7 +1227,7 @@ def classify_articles(articles):
         # story. It is not evidence of coordination, so it is removed before
         # the Iran test. What remains has to name Iran, the IRGC or Tehran.
         if 'houthis' in matched_actors:
-            if any(kw in iran_text for kw in ACTOR_KEYWORDS['iran'] if kw not in _IRAN_LABELS):
+            if any(_ER.phrase_in(kw, iran_text) for kw in ACTOR_KEYWORDS['iran'] if kw not in _IRAN_LABELS):
                 theatre_summary['coordination_signals'].append({
                     'message': 'Houthis and Iran named together (not by itself proof of coordination)',
                     'article': article.get('title', '')[:100],
@@ -1193,7 +1236,7 @@ def classify_articles(articles):
             # Houthis named with another Iran-aligned group: a co-mention the
             # reader can check, never scored as coordination on its own.
             for proxy_id, proxy_kws in PROXY_KEYWORDS.items():
-                if any(kw in text for kw in proxy_kws):
+                if any(_ER.phrase_in(kw, text) for kw in proxy_kws):
                     if len(theatre_summary['proxy_mentions']) < 12:
                         theatre_summary['proxy_mentions'].append({
                             'proxy': proxy_id,
@@ -1664,29 +1707,28 @@ def _y_is_houthi_voice(outlet, title):
 
 
 def _y_gate(hits):
-    """hits: {level: {outlet: (title, houthi_voice)}} -> (gated_level, raw_level, reason)."""
+    """hits: {level: {outlet: (title, houthi_voice)}} -> (gated_level, raw_level, reason).
+
+    Dec 24 2026, the shared evidence rule (evidence_rules.corroborated_level):
+    L3 or higher needs two different outlets AT OR ABOVE that level -- one
+    outlet at L4 and another at L3 make L3. A single outlet stops at L2."""
     raw = max((lv for lv, v in hits.items() if v), default=0)
-    for lv in range(5, 0, -1):
-        h = hits.get(lv) or {}
-        if not h:
-            continue
-        if lv <= 2:
-            return lv, raw, f'L{lv} (no corroboration needed below L3)'
-        if len(h) >= 2:
-            if lv == 5 and all(hv for (_t, hv) in h.values()):
+    for lv in range(5, 2, -1):
+        outs = {}
+        for lv2 in range(lv, 6):
+            for outlet, (_t, hv) in (hits.get(lv2) or {}).items():
+                outs.setdefault(outlet, hv)
+        if len(outs) >= 2:
+            if lv == 5 and all(outs.values()):
                 # every L5 outlet is the Houthis' own voice -> confirmation missing
                 return 4, raw, 'L5 held at L4: only Houthi outlets / claims assert it'
-            return lv, raw, f'L{lv} confirmed by {len(h)} outlets'
-        # single outlet at L3+: hold at L2 unless a lower rung is corroborated
-    lower = [lv for lv in (4, 3) if len(hits.get(lv) or {}) >= 2]
-    if lower:
-        return lower[0], raw, f'L{lower[0]} confirmed; higher reads single-outlet'
-    return (2 if raw >= 2 else raw), raw, (f'single-outlet L{raw} held at L2' if raw >= 3 else f'L{raw}')
+            return lv, raw, f'L{lv} confirmed by {len(outs)} outlets'
+    return min(raw, 2), raw, (f'single-outlet L{raw} held at L2' if raw >= 3 else f'L{raw}')
 
 
 def _corroborate_and_split(articles):
     """Re-reads the scan's articles for the gate and the target split."""
-    vec = {'maritime': {}, 'direct_strike': {}, 'ground': {}}
+    vec = {'maritime': {}, 'direct_strike': {}, 'ground': {}, 'somaliland': {}}
     by_target = {t: {} for t in _Y_TARGETS}
     inbound = {a: {} for a in _Y_INB_ACTORS}
     seen = set()
@@ -1695,14 +1737,17 @@ def _corroborate_and_split(articles):
         if not title or title in seen:
             continue
         seen.add(title)
-        _bare = title.rsplit(' - ', 1)[0] if (' - ' in title and len(title.rsplit(' - ', 1)[-1]) <= 60) else title
-        text = f"{_bare} {a.get('description', '')}".lower()   # v2.3.0: outlet tail out of the target test
+        # Dec 24 2026: the shared reading -- headline without the publisher,
+        # plus the description with the publisher taken out of it too.
+        text = _ER.match_text(a).lower()
+        head = _ER.headline_of(a).lower()
+        head_yemen = any(_ER.phrase_in(k, head) for k in YEMEN_HEADLINE_ANCHORS)
         outlet = _y_outlet(a)
         hv = _y_is_houthi_voice(outlet, title)
         for vname, triggers in (('maritime', MARITIME_TRIGGERS), ('direct_strike', DIRECT_STRIKE_TRIGGERS),
-                                ('ground', GROUND_TRIGGERS)):
+                                ('ground', GROUND_TRIGGERS), ('somaliland', SOMALILAND_TRIGGERS)):
             for lv in range(5, 0, -1):
-                if any(kw in text for kw in triggers.get(lv, [])):
+                if any(_yemen_hit(kw, lv, text, head, head_yemen) for kw in triggers.get(lv, [])):
                     vec[vname].setdefault(lv, {}).setdefault(outlet, (title[:140], hv))
                     if vname == 'direct_strike':
                         for tname, trx in _Y_TARGETS.items():
@@ -1718,6 +1763,9 @@ def _corroborate_and_split(articles):
                 if not am or am.start() > hm.start():
                     continue
                 if _Y_PREP.search(tl):
+                    # Dec 24 2026: a deployment to a peace / monitoring mission is not escalation
+                    if _PM.is_mission(tl):
+                        continue
                     lv = 3
                 elif _Y_KINETIC.search(tl) and not _Y_THREAT.search(tl):
                     lv = 4
@@ -1778,8 +1826,9 @@ def run_houthi_rhetoric_scan(days=3):
     # -- v2.2.0: corroboration gate on the two threat vectors + target split
     try:
         corroboration = _corroborate_and_split(articles)
+        # Dec 24 2026: Somaliland is gated too -- it counts toward the overall level.
         for _v, _key in (('maritime', 'maritime_max_level'), ('direct_strike', 'direct_strike_max_level'),
-                         ('ground', 'ground_max_level')):
+                         ('ground', 'ground_max_level'), ('somaliland', 'somaliland_max_level')):
             _g = corroboration['vectors'].get(_v)
             if _g is not None and _g < theatre_summary[_key]:
                 print(f"[Yemen Rhetoric] {_v}: L{theatre_summary[_key]} -> L{_g} "
