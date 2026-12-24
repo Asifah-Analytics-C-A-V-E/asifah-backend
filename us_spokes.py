@@ -197,7 +197,7 @@ _THREAD_SRC = {
                   r"\bdroits de douane\b|\byaptırım\w*|\bsankcj\w*|\bcła\b|κυρώσεις|制裁|関税|关税|關稅|प्रतिबंध|टैरिफ|\btarifas\b)"],
     'friction': [r"(?i:\bthreat(?:en|ens|ened|ening|s)?\b|\bultimatum\b|\bdemand(?:s|ed|ing)?\b|\bpressur(?:e|es|ed|ing)\b|\bcoerc\w+|"
                  r"\bwarn(?:s|ed|ing)?\b(?! (?:citizens|americans|against travel|systems?|shots?|radars?|network))|\bslam(?:s|med)?\b|\bcondemn(?:s|ed|ing)?\b|\baccus(?:e|es|ed|ing)\b|"
-                 r"\brebuk\w+|\bsummon(?:s|ed)?\b|\breject(?:s|ed)?\b|\bviolat\w+|\binvasion\b|\binvade\b|\bannex\w*|\bnot for sale\b|\bmilitary (?:action|options?)\b|\btake over\b|\btakeover\b|\b(?:possible|potential|plan\w*|prepar\w+|options?|threat\w*|consider\w*|weigh\w*|mull\w*)\b[\w\s]{0,24}\b(?:strikes?|attacks?|raids?|invasion)\b|"
+                 r"\brebuk\w+|\bsummon(?:s|ed)?\b|\breject(?:s|ed)?\b|\bviolat\w+|\binvasion\b|\binvade\b|\bannex\w*|\bnot for sale\b|\b51st state\b|\bmilitary (?:action|options?)\b|\btake over\b|\btakeover\b|\b(?:possible|potential|plan\w*|prepar\w+|options?|threat\w*|consider\w*|weigh\w*|mull\w*)\b[\w\s]{0,24}\b(?:strikes?|attacks?|raids?|invasion)\b|"
                  r"يهدد|تهديد|تحذر|تحذير|يدين|تدين|ضغوط|تهدید|هشدار|איום|מאיים|угро\w+|требу\w+|осужда\w+|\bamenaza\w*|\bcondena\w*|\bpresi[óo]n\b|"
                  r"\bmenac\w+|\btehdit\w*|\bgroź\w+|απειλ\w+|धमकी)"],
     'arms': [r"(?i:\b(?:arms|weapons?|missiles?|fighter|jets?|aircraft|drones?|helicopters?|radars?|patriot|f-?(?:16|15|35)|himars|sidewinder|javelin|"
@@ -213,7 +213,7 @@ _THREAD_SRC = {
     'money': [r"(?i:\binvest(?:s|ment|ments|ing|ors?)?\b|\bloans?\b|\bgrants?\b|\bfinanc(?:e|es|ing)\b|\btrade (?:deal|agreement|pact|accord)s?\b|"
               r"\b(?:critical )?minerals? (?:deal|agreement|pact|partnership)\b|\bhumanitarian (?:aid|assistance)\b|\bswap line\b|\bcurrency swap\b|"
               r"\b(?:lift|eas|waiv|remov|suspend|relax|repeal|end)\w*\b[\w\s'’\-]{0,25}\b(?:sanctions|tariffs|restrictions)\b|\bsanctions relief\b|\b(?:energy|gas|lng|oil|nuclear) (?:deal|agreement)\b|"
-              r"\bboeing\b|\b(?:u\.?s\.?|american) aid\b|رفع العقوبات|استثمار\w*|اتفاق تجاري|הסרת הסנקציות|снят\w+ санкци\w*|инвестици\w*|торгов\w+ (?:сделк\w*|соглашен\w*)|\bacuerdo comercial\b|\binversi[óo]n\w*|"
+              r"\bboeing\b|\b(?:u\.?s\.?|american) aid\b|رفع العقوبات|استثمار\w*|اتفاق تجاري|הסרת הסנקציות|снят\w+ санкци\w*|инвестици\w*|торгов\w+ (?:сделк\w*|соглашен\w*)|\bacuerdo (?:comercial|de minerales)\b|\b(?:levant|alivi|elimin)\w*\b[\w\s]{0,20}\b(?:sanciones|aranceles)\b|\bpr[ée]stamo\b|\binversi[óo]n\w*|"
               r"\baccord commercial\b|\bticaret anlaşma\w*|επενδύσ\w+|व्यापार समझौत\w*|निवेश|thỏa thuận thương mại|贸易协议|貿易協定)"],
     'talks': [r"(?i:\bmediat\w+|\bbroker(?:s|ed|ing)?\b|\benvoys?\b|\bnegotiat\w+|\btalks?\b(?! (?:of|about) (?:military|war|strik|invasion|action))|\bceasefire\b|\btruce\b|\bpeace (?:plan|deal|agreement|process|talks)\b|"
               r"\bframework agreement\b|\bsummit\b|\bmeets?\b|\bmet with\b|\bmeeting\b|\bvisit(?:s|ed|ing)?\b|\bdelegation\b|\bphone call\b|\bcall with\b|\bdialogue\b|\bdiscuss\w*|"
@@ -234,7 +234,7 @@ _MAYBE = re.compile(r"\b(?:possible|potential|planning|plans?|planned|prepar\w+|
 _TRADE = re.compile(r"\btrade (?:deal|agreement|pact|accord)|\btariffs? (?:cut|deal|relief|truce)|\b(?:slash|cut|scrap|end|reduc|eliminat|dodg)\w*\b[\w\s'’%\-]{0,25}\btariffs?\b|acuerdo comercial|accord commercial", re.I)
 _SANCTION = re.compile(r"sanction|blacklist|blockade|embargo|عقوبات|санкци|sancion|bloqueo", re.I)
 _RELIEF = re.compile(r"\b(?:lift|eas|waiv|remov|relax|repeal|scrap)\w*\b[\w\s'’\-]{0,30}\b(?:sanctions|tariffs?|embargo|restrictions|blockade)\b|"
-                     r"\bsanctions relief\b|\b(?:sanctions|tariffs?|embargo) (?:lifted|removed|eased|waived)\b|رفع العقوبات|снят\w+ санкци", re.I)
+                     r"\bsanctions relief\b|\b(?:sanctions|tariffs?|embargo) (?:lifted|removed|eased|waived)\b|رفع العقوبات|снят\w+ санкци|(?:levant|alivi|elimin|suspend)\w*\b[\w\s]{0,20}\b(?:sanciones|aranceles)|lev[ée]e? des sanctions", re.I)
 
 # "somebody else is meant" is tested for every thread except these: talks name
 # third parties by nature, and the strike and pullback patterns already carry
@@ -284,11 +284,9 @@ _TAIL = re.compile(r'\s+[-–—|]\s+([^-–—|]{2,60})$')
 def _split_title(item):
     """(headline without its publisher tail, outlet a reader would recognise)."""
     title = ' '.join(_s(item.get('title')).split())
-    src = ''
-    for k in ('outlet', 'source', 'source_name', 'channel', 'feed', 'publisher'):
-        src = _s(item.get(k))
-        if src:
-            break
+    names = [_s(item.get(k)) for k in ('source', 'outlet', 'source_name', 'publisher', 'channel', 'feed')]
+    names = [n for n in names if n]
+    src = next((n for n in names if not _FEEDISH.search(n)), names[0] if names else '')
     url = _s(item.get('url') or item.get('link'))
     m = _TAIL.search(title)
     google = 'news.google' in url
@@ -363,6 +361,14 @@ def _threads_in(unit, country, others):
 def _ascii_share(t):
     letters = [c for c in t if c.isalpha()]
     return (sum(1 for c in letters if ord(c) < 128) / len(letters)) if letters else 0
+
+
+_NOT_EN = re.compile(r"\b(?:el|la|los|las|del|en|por|con|para|una?|se|y|le|les|des|et|du|est|une|il|di|der|die|und|och|w|na|nie|si|cu|din|ir|ja|ve|bir)\b", re.I)
+
+
+def _english(t):
+    """Good enough to put an English headline first when there is one."""
+    return _ascii_share(t) > 0.9 and len(_NOT_EN.findall(t)) < 2
 
 
 def read(country, items, now=None):
@@ -487,7 +493,8 @@ def _plain(name, lean, ev, live, level, alongside, mediates, lines, hostile=Fals
         return 'The US is both backing and pressing %s: %s, alongside %s.' % (
             who, _join([THREAD_WORDS[t] for t in back[:2]]), _join([THREAD_WORDS[t] for t in push[:2]]))
     if lean == 'pressure' and push:
-        return 'The US and %s are at odds, with %s in the news.' % (who, _join([THREAD_WORDS[t] for t in push[:2]]))
+        words = dict(THREAD_WORDS, forces='US troop movements nearby') if hostile else THREAD_WORDS
+        return 'The US and %s are at odds, with %s in the news.' % (who, _join([words[t] for t in push[:2]]))
     if lean == 'support' and back:
         if back[:2] == ['money']:
             return 'The US and %s are doing business, with trade, investment or aid in the news.' % who
@@ -513,7 +520,7 @@ def _headline(ev, live, lean, mediates=False):
         fit = (0 if th & set(live) & set(order) else 1 if th & set(order) else 2 if th else 3)
         kin = 0 if th & {'strikes', 'under_fire'} else 1
         med = 0 if (mediates and lean == 'talks' and _BROKERED.search(it['title'])) else 1
-        return (fit, kin, med, 0 if _ascii_share(it['title']) > 0.8 else 1, 0 if it['outlet'] else 1, -it['when'].timestamp())
+        return (fit >= 2, kin, 0 if _english(it['title']) else 1, fit, med, 0 if it['outlet'] else 1, -it['when'].timestamp())
     pool = [i for i in ev['items'] if i['in_title'] and i['head']]
     return min(pool, key=rank) if pool else None
 
