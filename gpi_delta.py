@@ -1,7 +1,10 @@
 """
 Asifah Analytics -- GPI Delta Engine  (Newsletter Slice 2)
-v1.1.0 -- Oct 5 2026  |  ME backend (reads gpi_snapshot.py's archive)
-  (v1.0.0 Jul 23 2026; v1.1.0 stops counting unmeasured cycles as 'holding')
+v1.2.0 -- Dec 24 2026  |  ME backend (reads gpi_snapshot.py's archive)
+  (v1.0.0 Jul 23 2026; v1.1.0 stops counting unmeasured cycles as 'holding';
+   v1.2.0: a window that crosses a scoring-rule change says so; one signal is
+   one signal whichever list it came from; spokes that lit up or went quiet;
+   per-country moves; one entry per day; /delta reads only the days it needs)
 
 WHAT THIS IS
 ═══════════════════════════════════════════════════════════════════════
@@ -44,7 +47,7 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 import json
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 try:
     from gpi_snapshot import read_history, HISTORY_CAP
@@ -84,6 +87,119 @@ def _parse_date(datestr):
         return datetime.strptime(_s(datestr), '%Y-%m-%d').date()
     except Exception:
         return None
+
+
+def one_per_day(history):
+    """Newest entry of each day. Four days in the archive were saved twice, and
+    counting them twice made every streak a little long."""
+    out, seen = [], set()
+    for snap in _l(history):
+        date = _s(_d(snap).get('date'))
+        if date and date in seen:
+            continue
+        seen.add(date)
+        out.append(_d(snap))
+    return out
+
+
+def signals_by_key(snap):
+    """{(theatre, category): signal}, one entry per signal.
+
+    The archive holds many signals twice: 'global|lebanon|x' from the full list,
+    which carries no region, and 'me|lebanon|x' from the ranked one. The ranked
+    copy comes and goes with the ranking, so on Dec 24 2026 Lebanon's crisis was
+    listed as ended while its other copy stood at L5 for the twentieth day. The
+    region adds nothing (a country has one), so it is left out of the key. This
+    works on days already saved; nothing in the archive is rewritten."""
+    out = {}
+    for s in _l(_d(snap).get('signals')):
+        s = _d(s)
+        ident = _s(s.get('id'))
+        if not ident:
+            continue
+        parts = (ident.split('|') + ['', ''])[:3]
+        key = (_s(s.get('theatre')) or parts[1], _s(s.get('category')) or parts[2])
+        held = out.get(key)
+        if held is None:
+            out[key] = dict(s)
+            continue
+        if _i(s.get('level')) > _i(held.get('level')):
+            held['level'] = s.get('level')
+        for f in ('label', 'priority', 'axis'):
+            if not held.get(f) and s.get(f):
+                held[f] = s[f]
+    return out
+
+
+def rule_changes(prev, cur, scope):
+    """Scoring rules that changed between two snapshots (scoring_rules.py)."""
+    try:
+        import scoring_rules
+        return scoring_rules.changed_between(_d(prev).get('captured_at'), _d(cur).get('captured_at'), scope)
+    except Exception:
+        return []
+
+
+def _rules_note(rules):
+    if not rules:
+        return ''
+    days = []
+    for r in rules:
+        try:
+            d = datetime.fromisoformat(r['at'])
+        except Exception:
+            continue
+        word = '%s %d' % (d.strftime('%b'), d.day)
+        if word not in days:
+            days.append(word)
+    listed = ', '.join(days[:-1]) + (' and ' if len(days) > 1 else '') + days[-1]
+    return ('Scoring rules changed on %s, inside this window. A level that moved may be the new rule and not news; '
+            'the country list says which.' % listed)
+
+
+def spoke_changes(history, days_back):
+    """Spokes that lit up, went quiet or stopped reporting between the newest
+    snapshot and the one about `days_back` days earlier.
+
+    Lit and quiet are only claimed when the spoke REPORTED on both days. A spoke
+    that is silent on either side is a coverage gap, listed apart. A wheel or a
+    spoke the older day does not have is new to Asifah, not newly lit."""
+    prev, actual = _find_comparison(history, days_back)
+    if prev is None or not _window_sufficient(days_back, actual):
+        return {'available': False, 'reason': 'archive does not span this window yet'}
+    cur = _d(history[0])
+    now_p, then_p = _wheel_pairs(cur), _wheel_pairs(prev)
+    window = [_d(h) for h in history if _s(_d(h).get('date')) >= _s(_d(prev).get('date'))]
+    pairs_by_day = [(_s(h.get('date')), _wheel_pairs(h)) for h in window]
+    state = lambda rec: {'lit': 'lit', 'not_reporting': 'silent'}.get(_s(_d(rec).get('s')), 'quiet')
+    out = {'newly_lit': [], 'gone_quiet': [], 'stopped_reporting': [], 'reporting_again': [], 'new_on_the_wheel': []}
+    for (hub, country), rec in sorted(now_p.items()):
+        row = {'hub': hub, 'country': country, 'level': _i(rec.get('l'))}
+        old = then_p.get((hub, country))
+        if old is None:
+            if any(h == hub for h, _ in then_p):
+                out['new_on_the_wheel'].append(dict(row, state=state(rec)))
+            continue
+        a, b = state(old), state(rec)
+        if a == b:
+            continue
+        if b == 'silent':
+            out['stopped_reporting'].append({'hub': hub, 'country': country, 'was_level': _i(old.get('l'))})
+        elif a == 'silent':
+            out['reporting_again'].append(dict(row, state=b))
+        else:
+            row['was_level'] = _i(old.get('l'))
+            since = None
+            for date, pairs in pairs_by_day:           # newest first
+                if state(pairs.get((hub, country)) or {'s': 'not_reporting'}) != b:
+                    break
+                since = date
+            row['since'] = since
+            out['newly_lit' if b == 'lit' else 'gone_quiet'].append(row)
+    rules = rule_changes(prev, cur, 'wheels')
+    out.update(available=True, from_date=_s(prev.get('date')), to_date=_s(cur.get('date')),
+               counts={k: len(v) for k, v in out.items()}, rules_changed=rules, rules_note=_rules_note(rules))
+    return out
 
 
 # ============================================================
@@ -224,8 +340,7 @@ def compare(current, previous):
             }
 
     # ── signals ──
-    cur_sigs = {_s(s.get('id')): _d(s) for s in _l(cur.get('signals')) if _s(_d(s).get('id'))}
-    prev_sigs = {_s(s.get('id')): _d(s) for s in _l(prev.get('signals')) if _s(_d(s).get('id'))}
+    cur_sigs, prev_sigs = signals_by_key(cur), signals_by_key(prev)
 
     appeared = [cur_sigs[k] for k in cur_sigs if k not in prev_sigs]
     resolved = [prev_sigs[k] for k in prev_sigs if k not in cur_sigs]
@@ -253,9 +368,13 @@ def compare(current, previous):
     narr_map = {_s(_d(n).get('category')): _d(n) for n in _l(cur.get('narratives'))}
     prev_map = {_s(_d(n).get('category')): _d(n) for n in _l(prev.get('narratives'))}
 
+    rules = rule_changes(prev, cur, ('levels', 'world'))
     return {
         'from_date': _s(prev.get('date')),
         'to_date':   _s(cur.get('date')),
+        # v1.2.0 -- never let a new scoring rule read as news
+        'rules_changed': rules,
+        'rules_note':    _rules_note(rules),
         'global':    global_delta,
         'axes':      axes,
         'regions':   regions,
@@ -331,17 +450,16 @@ def compute_streaks(history, axis_floor=5, region_floor=4):
         streaks['regions'][name] = {'level': lvl, 'days': run, 'floor': region_floor}
 
     # signal persistence + first-seen
-    cur_ids = {_s(_d(s).get('id')): _d(s) for s in _l(newest.get('signals'))}
-    for sid, sig in cur_ids.items():
+    keys_by_day = [set(signals_by_key(snap)) for snap in history]
+    for key, sig in signals_by_key(newest).items():
         run = 0
-        for snap in history:
-            ids = {_s(_d(s).get('id')) for s in _l(_d(snap).get('signals'))}
-            if sid in ids:
+        for keys in keys_by_day:
+            if key in keys:
                 run += 1
             else:
                 break
         streaks['signals'].append({
-            'id': sid, 'label': _s(sig.get('label')), 'level': _i(sig.get('level')),
+            'id': _s(sig.get('id')), 'label': _s(sig.get('label')), 'level': _i(sig.get('level')),
             'days': run, 'first_seen_in_window': run < len(history),
         })
     streaks['signals'].sort(key=lambda s: (-s['days'], -s['level']))
@@ -381,8 +499,9 @@ def archive_health(history):
 # PUBLIC API
 # ============================================================
 def build_delta(days=7):
-    """Diff the newest snapshot against ~`days` ago."""
-    history = read_history(limit=HISTORY_CAP)
+    """Diff the newest snapshot against ~`days` ago. Reads only the days it
+    needs (plus room for gaps and doubles), not the whole archive."""
+    history = one_per_day(read_history(limit=min(HISTORY_CAP, days + 15)))
     health = archive_health(history)
 
     if len(history) < 2:
@@ -404,7 +523,8 @@ def build_delta(days=7):
     diff['actual_days'] = actual_days
     diff['window_exact'] = (actual_days == days)
     diff['window_sufficient'] = _window_sufficient(days, actual_days)
-    diff['archive'] = health
+    diff['archive'] = dict(health, note='Only the days this comparison needed were read.')
+    diff['spokes'] = spoke_changes(history, days)
     if actual_days != days:
         diff['window_note'] = ('Closest available snapshot is %d days back, not %d -- '
                                'archive does not yet span the requested window.'
@@ -597,9 +717,15 @@ def build_summary():
     Windows chosen to match the intended Monday-morning read: what moved
     yesterday, what moved over the week, what moved over the month.
     """
-    history = read_history(limit=HISTORY_CAP)
+    history = one_per_day(read_history(limit=HISTORY_CAP))
     health = archive_health(history)
     newest = _d(history[0]) if history else {}
+    try:
+        import gpi_countries
+        country_moves = gpi_countries.changes((1, 7, 30))
+    except Exception as e:
+        print('[GPI Delta] country moves skipped: %s' % str(e)[:120])
+        country_moves = {}
 
     out = {
         'success': True,
@@ -663,6 +789,11 @@ def build_summary():
                 'persisting_count': diff['signals']['persisting_count'],
             },
             'narratives': diff['narratives'],
+            # v1.2.0
+            'rules_changed': diff['rules_changed'],
+            'rules_note':    diff['rules_note'],
+            'spokes':        spoke_changes(history, days),
+            'countries':     country_moves.get(days) or {'available': False, 'reason': 'not read'},
         }
     return out
 
@@ -746,7 +877,7 @@ if __name__ == '__main__':
     d7 = compare(hist[0], hist[7])
     print('  global: L%s -> L%s (%+d)' % (d7['global']['from'], d7['global']['to'], d7['global']['change']))
     print('  axes changed:', {k: '%s->%s' % (v['from'], v['to']) for k, v in d7['axes'].items()})
-    print('  regions changed:', {k: '%s->%s' % (v['from'], v['to']) for k, v in d7['regions'].items()})
+    print('  regions changed:', {k: '%s->%s' % (v['from'], v['to']) for k, v in d7['regions'].items() if v['comparable']})
     print('  appeared:', len(d7['signals']['appeared']), '| resolved:', len(d7['signals']['resolved']))
     print('  narratives appeared:', [n['category'] for n in d7['narratives']['appeared']])
     assert d7['global']['change'] == 1

@@ -606,8 +606,24 @@ def register_gpi_snapshot_routes(app, start_scheduler=True):
             days = HISTORY_CAP
         days = max(1, min(days, HISTORY_CAP))
         hist = read_history(limit=days)
+        if flask_request.args.get('view') == 'map':
+            # What the Pressure Map's Change view draws, and no more: the whole
+            # record is several times this size and grows with every wheel.
+            hist = [{'date': h.get('date'), 'captured_at': h.get('captured_at'),
+                     'completeness': {'picture_complete': _d(h.get('completeness')).get('picture_complete')},
+                     'signals': [{k: _d(s).get(k) for k in ('theatre', 'axis', 'level', 'label', 'category')}
+                                 for s in _l(h.get('signals'))]} for h in hist]
+        try:
+            import scoring_rules
+            rules = scoring_rules.changed_between(hist[-1].get('captured_at'), hist[0].get('captured_at'),
+                                                  ('levels', 'world')) if hist else []
+        except Exception:
+            rules = []
         return jsonify({
             'success':      True,
+            # Scoring-rule changes inside these days, so a reader can tell a
+            # new rule from news (scoring_rules.py).
+            'rules_changed': rules,
             'count':        len(hist),
             'cap':          HISTORY_CAP,
             'oldest':       hist[-1]['date'] if hist else None,
@@ -696,5 +712,5 @@ if __name__ == '__main__':
     size = len(json.dumps(snap))
     print('  size:       %d bytes (x84 days = %.0f KB archive)' % (size, size * 84 / 1024))
     assert snap['signals'][0]['id'] == 'africa|somalia|red_line_breached'
-    assert snap['signals'][1]['id'] == 'me|global|wheat_lebanon', snap['signals'][1]['id']
+    assert snap['signals'][1]['id'] == 'global|global|wheat_lebanon', snap['signals'][1]['id']
     print('\nIdentity keys stable \u2705  (region|theatre|category)')

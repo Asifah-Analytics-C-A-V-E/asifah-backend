@@ -88,7 +88,7 @@ CROSS-THEATER ARCHITECTURE:
 ENDPOINTS:
   GET /api/rhetoric/oman           -- full scan
   GET /api/rhetoric/oman/summary   -- compact summary
-  GET /api/rhetoric/oman/history   -- 12-week trail
+  GET /api/rhetoric/oman/history   -- last 120 scans, oldest first
 
 SOURCE STRATEGY (per Rachel's directive — go broad):
   Primary RSS (English):    Reuters Middle East, Al Jazeera, Times of Oman EN, Muscat Daily
@@ -742,6 +742,36 @@ def _redis_set(key, value, ttl=None):
     except Exception as e:
         print(f"[Oman Rhetoric Redis] SET error: {str(e)[:80]}")
         return False
+
+
+def _redis_command(*parts):
+    """One Upstash command. (ok, result)."""
+    if not UPSTASH_REDIS_URL or not UPSTASH_REDIS_TOKEN:
+        return False, None
+    try:
+        r = requests.post(UPSTASH_REDIS_URL,
+                          headers={'Authorization': f'Bearer {UPSTASH_REDIS_TOKEN}',
+                                   'Content-Type': 'application/json'},
+                          json=list(parts), timeout=5)
+        return r.ok, (r.json().get('result') if r.ok else None)
+    except Exception as e:
+        print(f"[Oman Rhetoric Redis] {parts[0]} error: {str(e)[:80]}")
+        return False, None
+
+
+def _save_history(result):
+    """Dec 24 2026: the trail this file always promised. One line per scan,
+    newest first, 336 kept, no expiry. theatre_level is the THREAT level, as the
+    regional summary reads it; mediation is the influence level beside it."""
+    ok, _ = _redis_command('LPUSH', HISTORY_KEY, json.dumps({
+        'scanned_at': result.get('scanned_at'),
+        'theatre_level': result.get('threat_level'),
+        'influence_level': result.get('influence_level'),
+        'raw_level': (result.get('level_gate') or {}).get('raw_level'),
+        'banner_mode': result.get('banner_mode'),
+    }))
+    if ok:
+        _redis_command('LTRIM', HISTORY_KEY, 0, 335)
 
 
 # ============================================
@@ -1455,6 +1485,7 @@ def run_oman_rhetoric_scan(force=False):
 
         # Cache
         _redis_set(RHETORIC_CACHE_KEY, result, ttl=24 * 3600)
+        _save_history(result)
 
         return result
     except Exception as e:
@@ -1555,6 +1586,12 @@ def register_oman_rhetoric_routes(app):
                 cached['scan_triggered'] = True
                 return jsonify(cached)
             return jsonify({'success': False, 'error': 'Scan timeout, no cache available'}), 503
+
+    @app.route('/api/rhetoric/oman/history', methods=['GET'])
+    def oman_rhetoric_history():
+        ok, rows = _redis_command('LRANGE', HISTORY_KEY, 0, 119)
+        history = [json.loads(x) for x in (rows or [])][::-1]      # oldest first
+        return jsonify({'success': bool(ok), 'count': len(history), 'history': history})
 
     @app.route('/api/rhetoric/oman/summary', methods=['GET'])
     def oman_rhetoric_summary():

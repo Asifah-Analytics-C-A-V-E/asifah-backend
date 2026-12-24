@@ -1847,7 +1847,11 @@ def _compute_direction(current_level, history_snapshots):
         return {'direction': 'first_scan', 'delta': 0, 'previous': None, 'phrase': ''}
 
     previous = history_snapshots[1]
+    # Dec 24 2026: seven trackers (Lebanon, Iran, Iraq, Israel, Libya, Syria,
+    # Yemen) save this as 'level', so their direction text never appeared.
     prev_level = previous.get('theatre_level')
+    if prev_level is None:
+        prev_level = previous.get('level')
     if prev_level is None:
         return {'direction': 'no_history', 'delta': 0, 'previous': None, 'phrase': ''}
 

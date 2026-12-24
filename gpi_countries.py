@@ -1,6 +1,8 @@
 """
 Asifah Analytics -- DAILY COUNTRY RECORD  (Newsletter Slice 3)
-v1.0.0 -- 24 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+v1.1.0 -- 24 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+  (v1.1.0 adds compare(): what moved between two days, and whether a scoring
+   rule changed in between)
 
 WHY THIS EXISTS
 gpi_snapshot.py saves the world once a day, but nothing per country beyond its
@@ -45,8 +47,9 @@ same keys, only where a day has no record yet, marked 'recovered'. It brings
 back levels and scores from before the Dec 23 2026 rule change. It cannot bring
 back headlines or the Pressure Index, which were never saved.
 
-ENDPOINT
+ENDPOINTS
   GET /api/gpi/countries?days=1&country=iran&date=2026-12-24
+  GET /api/gpi/countries/changes?days=7
 """
 
 import json
@@ -55,7 +58,7 @@ from datetime import datetime, timezone, timedelta
 
 import scoring_rules
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 RECORD_VERSION = 1
 
 DAY_KEY = 'gpi:countries:day:%s'
@@ -619,6 +622,100 @@ def read_days(dates, cmd=None):
     return {d: rec for d, rec in ((d, _unwrap(r)) for d, r in zip(dates, res) if r) if isinstance(rec, dict)}
 
 
+# ── what moved, and whether it was news ─────────────────────────────────
+SAME_SCORE = 5          # a score this close is the same reading
+
+
+def _day_words(iso):
+    d = _date(iso)
+    return '%s %d' % (d.strftime('%b'), d.day) if d else ''
+
+
+def _cause(country, was, now_line, then_at=None, now_at=None):
+    """('news'|'rule'|'unclear', rules, plain sentence) for a level that moved."""
+    rules = scoring_rules.changed_between(was.get('at') or then_at, now_line.get('at') or now_at, 'levels', country,
+                                          'up' if now_line['level'] > was['level'] else 'down')
+    if not rules:
+        return 'news', [], ''
+    days = ' and '.join(dict.fromkeys(_day_words(r['at']) for r in rules))
+    a, b = was.get('score'), now_line.get('score')
+    moved = 'L%d to L%d' % (was['level'], now_line['level'])
+    ids = [r['id'] for r in rules]
+    # Before the shared rule a tracker showed its own reading, so the old level
+    # compares with today's raw one.
+    raw = now_line.get('raw', now_line['level'])
+    if raw == was['level']:
+        return 'rule', ids, '%s is the scoring rule that changed on %s, not news: the tracker itself still reads L%d.' % (
+            moved, days, raw)
+    if a is not None and b is not None and abs(b - a) <= SAME_SCORE:
+        return 'rule', ids, ('%s is the scoring rule that changed on %s, not news: the score is about the same '
+                             '(%g then, %g now).' % (moved, days, a, b))
+    return 'unclear', ids, 'The scoring rules changed on %s, so %s may be partly the new rule.' % (days, moved)
+
+
+def compare(then, now_rec):
+    """What moved per country between two day records. A country without a level
+    on both days is not compared; it is listed as not comparable."""
+    a, b = (then or {}).get('countries') or {}, (now_rec or {}).get('countries') or {}
+    moves, not_comparable = [], []
+    for c in sorted(set(a) | set(b)):
+        if c not in COUNTRIES:
+            continue
+        was, cur = a.get(c) or {}, b.get(c) or {}
+        row = {'country': c, 'region': COUNTRIES[c]['region']}
+        if 'level' in was and 'level' in cur:
+            if was['level'] != cur['level']:
+                cause, rules, why = _cause(c, was, cur, then.get('captured_at'), now_rec.get('captured_at'))
+                row['level'] = {'from': was['level'], 'to': cur['level'], 'cause': cause}
+                if rules:
+                    row['level'].update(rules=rules, note=why)
+        elif COUNTRIES[c]['tracker']:
+            not_comparable.append(c)
+        if 'pressure' in was and 'pressure' in cur and abs(cur['pressure'] - was['pressure']) >= SAME_SCORE:
+            row['pressure'] = {'from': was['pressure'], 'to': cur['pressure']}
+            if scoring_rules.changed_between(was.get('pressure_at'), cur.get('pressure_at'), 'pressure', c):
+                row['pressure']['crosses_rule_change'] = True
+        if 'advisory' in was and 'advisory' in cur and was['advisory'] != cur['advisory']:
+            row['advisory'] = {'from': was['advisory'], 'to': cur['advisory']}
+        if len(row) > 2:
+            if cur.get('headline'):
+                row['headline'] = cur['headline']
+            elif cur.get('no_headline'):
+                row['no_headline'] = cur['no_headline']
+            moves.append(row)
+    size = lambda r: abs((r.get('level') or {}).get('to', 0) - (r.get('level') or {}).get('from', 0))
+    moves.sort(key=lambda r: (-size(r), r['country']))
+    return {
+        'from_date': (then or {}).get('date'), 'to_date': (now_rec or {}).get('date'),
+        'from_is_recovered': bool((then or {}).get('recovered')),
+        'rules_changed': scoring_rules.changed_between((then or {}).get('captured_at'),
+                                                       (now_rec or {}).get('captured_at'), 'levels'),
+        'moved_on_news': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'news'],
+        'moved_on_rule_change': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'rule'],
+        'moved_unclear': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'unclear'],
+        'moves': moves, 'not_comparable': not_comparable,
+    }
+
+
+def changes(windows, now=None, cmd=None):
+    """{days: compare()} for each window, from one read. If the exact day has no
+    record, a neighbour within a fifth of the window stands in, and says so."""
+    now = now or datetime.now(timezone.utc)
+    day = lambda n: (now - timedelta(days=n)).strftime('%Y-%m-%d')
+    order = {w: [w + s for k in range(0, max(1, round(w * 0.2)) + 1) for s in ((k, -k) if k else (0,)) if w + s > 0]
+             for w in windows}
+    found = read_days(sorted({day(0), day(1)} | {day(n) for ns in order.values() for n in ns}), cmd=cmd)
+    newest = found.get(day(0)) or found.get(day(1))
+    out = {}
+    for w, ns in order.items():
+        then = next((found[day(n)] for n in ns if day(n) in found and found[day(n)] is not newest), None)
+        if not newest or not then:
+            out[w] = {'available': False, 'reason': 'no country record that far back yet'}
+        else:
+            out[w] = dict(compare(then, newest), available=True, requested_days=w, exact=then['date'] == day(w))
+    return out
+
+
 def register_gpi_countries_routes(app):
     from flask import jsonify, request
 
@@ -641,4 +738,12 @@ def register_gpi_countries_routes(app):
         return jsonify({'success': True, 'count': len(records), 'missing_days': [d for d in dates if d not in found],
                         'country': country or None, 'days': records})
 
-    print('[Country Record] \u2705 Route registered: /api/gpi/countries')
+    @app.route('/api/gpi/countries/changes', methods=['GET'])
+    def gpi_countries_changes():
+        try:
+            days = max(1, min(int(request.args.get('days', 7)), 90))
+        except (TypeError, ValueError):
+            days = 7
+        return jsonify(dict(changes([days])[days], success=True))
+
+    print('[Country Record] \u2705 Routes registered: /api/gpi/countries, /api/gpi/countries/changes')
