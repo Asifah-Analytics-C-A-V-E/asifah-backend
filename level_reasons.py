@@ -54,7 +54,7 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 import re
 from datetime import datetime, timezone, timedelta
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'   # Dec 24 2026: a failed scan's scan_health note replaces the reason
 
 # The site's ladder (level_gate.PLATFORM_LADDER), in lower case.
 _WORD = {0: 'monitoring', 1: 'rhetoric', 2: 'warning', 3: 'confrontation', 4: 'coercion',
@@ -656,6 +656,15 @@ def _build(theatre, raw, level, name, others, now):
     lead = ('%s %s at L0. The scan is running.' % (who, be) if level == 0 else
             '%s %s at L6. A red line is breached.' % (who, be) if level == 6 else
             '%s %s at L%d, %s %s posture.' % (who, be, level, 'an' if word[0] in 'aeiou' else 'a', word))
+    # A failed or nearly empty scan (scan_health.py): its own sentence takes the
+    # reason's place, so the page never explains a level from a scan that failed.
+    _ex = raw.get('level_explainer') if isinstance(raw.get('level_explainer'), dict) else {}
+    _sh = _ex.get('scan_health') if isinstance(_ex.get('scan_health'), dict) else {}
+    if _s(_sh.get('note')):
+        note = _s(_sh.get('note'))
+        return {'level': level, 'label': word, 'lead': '', 'reason': note, 'source': '', 'headline': '',
+                'outlet': '', 'url': '', 'thread': '', 'topics': [], 'basis': 'scan_health', 'lifted_by': [],
+                'text': note, 'version': VERSION}
     gate = raw.get('level_gate') if isinstance(raw.get('level_gate'), dict) else {}
     held = bool(gate.get('held')) and (_int(gate.get('raw_level')) or 0) > level
     parts, item, basis, lifted, tops, tids = [], None, '', [], [], []
