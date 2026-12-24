@@ -2593,7 +2593,7 @@ def _write_crosstheater_signal(result):
         print(f"[Iran Rhetoric] Cross-theater write error: {e}")
 
 
-def _write_us_iran_spoke(result):
+def _write_us_iran_spoke(result, articles=None):
     """v1.10.0 (Nov 11 2026) -- the US-Iran line, ONE line for both directions.
 
     Iran sits on the US wheel as a PEER. Its level is the higher of:
@@ -2629,14 +2629,27 @@ def _write_us_iran_spoke(result):
             direction = 'expanding' if lvl > p else ('contracting' if lvl < p else 'holding')
         except (TypeError, ValueError):
             direction = 'holding'
-        _redis_set('spoke:us:iran', {
+        payload = {
             'ts': datetime.now(timezone.utc).isoformat(), 'hub': 'us', 'country': 'iran',
             'level': lvl, 'channel_level': talks, 'pressure_level': pressure, 'track': track,
             'relationship': 'adversary_talks', 'top_signal': top[:180],
             'trajectory': {'direction': direction, 'level': lvl,
                            'confidence': 'corroborated' if pressure >= 3 or talks >= 3 else 'reported'},
             'source': 'rhetoric_tracker_iran',
-        }, ttl=30 * 3600)
+        }
+        # Dec 24 2026: a sourced headline, a plain sentence and why it matters.
+        # The level above is this tracker's own and is not changed here.
+        try:
+            import us_spokes
+            payload['why'] = ('Washington and Tehran are each other\u2019s main adversary in the region. Whether they are talking or '
+                              'trading threats sets the risk for the Gulf, Hormuz and every Iran-backed group.')
+            payload = us_spokes.enrich(
+                payload, 'iran', articles or [], keep_level=True, hostile=True,
+                lean='talks' if track == 'diplomatic' else 'pressure',
+                lines={'talks': 'The US and Iran are talking, directly or through go-betweens.'})
+        except Exception as _us_err:
+            print(f"[US spokes] iran skipped: {str(_us_err)[:80]}")
+        _redis_set('spoke:us:iran', payload, ttl=30 * 3600)
         print(f"[Iran Rhetoric] spoke:us:iran written (L{lvl}, talks={talks}, pressure={pressure}, track={track})")
     except Exception as e:
         print(f"[Iran Rhetoric] US-Iran spoke write error: {e}")
@@ -4502,7 +4515,7 @@ def run_iran_rhetoric_scan(days=3):
 
     # Write command node fingerprint THEN detect coordination
     _write_crosstheater_signal(result)
-    _write_us_iran_spoke(result)
+    _write_us_iran_spoke(result, articles)
     result['crosstheater_coordination'] = _detect_crosstheater_coordination(
         proxy_activation_level, proxy_detail, result.get('iran_coordination')
     )

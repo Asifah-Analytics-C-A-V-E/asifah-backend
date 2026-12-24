@@ -46,6 +46,9 @@ RULES = [
      'what': 'Iran counts US and Israeli pressure on it, and a false word match was removed.'},
     {'id': '2026-12-24b', 'at': '2026-12-24T16:57:00+00:00', 'scope': ['levels', 'world'], 'countries': ['iran'], 'moves': 'up',
      'what': 'IRGC coordination of Hezbollah, the Houthis and Kataib Hezbollah became the standing assumption.'},
+    {'id': '2026-12-24c', 'at': '2026-12-24T19:15:00+00:00', 'scope': ['wheels'], 'countries': None,
+     'what': ('US lines are read from headlines that name both the US and the country, and say whether they show '
+              'support, talks, pressure or a pullback. Many countries joined the US wheel.')},
 ]
 
 

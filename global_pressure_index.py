@@ -1048,7 +1048,9 @@ def _build_global_convergence_panel():
         parts = []
         if ranked:
             lead = ranked[:2]
-            parts.append('%s %s pressing on the most countries this cycle (%s).' % (
+            # Dec 24 2026: 'active in', not 'pressing on': a US line can now be
+            # support (arms, troops, trade) as well as pressure.
+            parts.append('%s %s active in the most countries this cycle (%s).' % (
                 _wheel_and([_wheel_name(w.get('hub')) for w in lead]),
                 'are' if len(lead) > 1 else 'is',
                 ' and '.join(str(int(w.get('rim_lit_count', w.get('lit_count', 0)) or 0)) for w in lead)))

@@ -1,7 +1,18 @@
 """
 spoke_wheel_reader.py
 Asifah Analytics -- SHARED MODULE (deploy byte-identical to ALL backends)
-v1.7.0 -- Dec 5, 2026  (v1.6.0 Nov 11 2026; v1.5.1 Nov 4 2026; v1.5.0 Oct 11 2026; v1.4.0 Oct 5 2026; v1.0.6 Jul 25 2026)
+v1.10.0 -- Dec 24, 2026  (v1.9.0 Dec 23 2026; v1.8.0 Dec 21 2026; v1.7.0 Dec 5 2026; v1.6.0 Nov 11 2026; v1.5.1 Nov 4 2026; v1.5.0 Oct 11 2026; v1.4.0 Oct 5 2026; v1.0.6 Jul 25 2026)
+
+v1.10.0: THE US WHEEL SAYS WHAT KIND OF TIE IS LIT. A US arms sale and a US
+air strike used to draw the same line. us_spokes.py now writes, and this
+reader passes on:
+  lean        pressure | support | talks | pullback | migration | mixed
+  plain       one plain sentence for the general reader
+  signal_url  the link behind the quoted headline
+The registry gains the Middle East, Africa, Europe and Asia countries that
+have a tracker, and the Baltics become three lines (Lithuania, Latvia,
+Estonia). Venezuela moves from adversary to transition_sponsor: Washington
+has backed the interim government since January 2026.
 
 v1.7.0: NON-STATE HUBS. A hub no longer has to be a state. Three join:
   'isis'      -- the Islamic State's provinces (Mozambique, the DRC, Somalia,
@@ -275,25 +286,43 @@ HUB_REGISTRY = {
         'icon': '\U0001F1FA\U0001F1F8',
         'node_classes': {
             # Hemisphere
-            'cuba': 'hemispheric_adversary', 'venezuela': 'hemispheric_adversary',
-            'nicaragua': 'hemispheric_adversary',
+            'cuba': 'hemispheric_adversary', 'nicaragua': 'hemispheric_adversary',
+            'venezuela': 'transition_sponsor', # v1.10.0 -- backs the interim government since Jan 2026
             'colombia': 'hemispheric_partner', 'brazil': 'hemispheric_partner',
             'chile': 'hemispheric_partner', 'peru': 'hemispheric_partner',
             'argentina': 'hemispheric_partner', 'ecuador': 'hemispheric_partner',
+            'paraguay': 'hemispheric_partner', # v1.10.0
             'bolivia': 'hemispheric_partner',  # v1.7.3 -- ambassadors restored, DEA back (2026)
             'honduras': 'hemispheric_partner', # v1.7.3 -- Soto Cano, migration, deportation flights
             'haiti': 'fragile_state',
             'mexico': 'inbound_target', 'panama': 'inbound_target',
+            'canada': 'inbound_target',        # v1.10.0 -- tariffs, trade-pact review, annexation talk
             'greenland': 'inbound_target',
-            # Treaty allies
+            # Middle East and North Africa (v1.10.0, us_spoke_countries.py on ME)
+            'israel': 'close_ally', 'egypt': 'security_assistance',
+            'iraq': 'contested_partner', 'syria': 're_engaging', 'yemen': 'adversary',
+            'lebanon': 'mediated_talks', 'libya': 'mediated_talks',
+            'qatar': 'base_host', 'uae': 'security_partner', 'saudi_arabia': 'security_partner',
+            'oman': 'mediation',
+            # Europe and the Caucasus
+            'uk': 'guarantor_ally', 'poland': 'guarantor_ally', 'romania': 'guarantor_ally',
+            'bulgaria': 'guarantor_ally', 'finland': 'guarantor_ally',
+            'lithuania': 'guarantor_ally', 'latvia': 'guarantor_ally', 'estonia': 'guarantor_ally',
+            'greece': 'guarantor_ally', 'turkey': 'guarantor_ally',
+            'ukraine': 'security_assistance', 'moldova': 'energy_partner',
+            'belarus': 'sanctions_bargain', 'kazakhstan': 'minerals_partner',
+            # Asia
             'japan': 'guarantor_ally', 'south_korea': 'guarantor_ally',
             'philippines': 'guarantor_ally', 'australia': 'guarantor_ally',
-            'poland': 'guarantor_ally', 'baltics': 'guarantor_ally',
-            'ukraine': 'security_assistance', 'israel': 'guarantor_ally',
             'taiwan': 'security_assistance',
+            'india': 'security_partner', 'vietnam': 'security_partner',
+            'pakistan': 'mediation', 'afghanistan': 'unrecognised_government',
+            # Africa
             'niger': 're_engaging',            # v1.6.1 -- DFC $414M Dasa uranium + equipment, after the 2024 exit
+            'mali': 're_engaging', 'burkina_faso': 're_engaging',
             'car': 're_engaging',              # v1.6.3 -- Africom assessments (Feb 2026), Treasury designations on Wagner-linked firms
             'drc': 'minerals_partner',         # v1.6.4 -- Washington Accords broker + minerals-for-security partnership (4 Dec 2025)
+            'somalia': 'joint_operations', 'sudan': 'mediated_talks',
             # Peers -- wheel-to-wheel, excluded from rim force-render
             'russia': 'peer', 'china': 'peer', 'iran': 'peer', 'dprk': 'peer',
         },
@@ -1525,6 +1554,11 @@ _PLAIN_CLASS = {
     'axis_reversal_watch': 'turning away', 'opposition_channel': 'political channel',
     'fragile_state': 'fragile state', 'aligned_multiplier': 'aligned', 'junction': 'junction',
     'pacific_client': 'Pacific client', 'resource_interest': 'resource interest',
+    # v1.10.0 -- the US wheel
+    'contested_partner': 'partner under strain', 'mediated_talks': 'US-brokered talks',
+    'close_ally': 'close ally', 'base_host': 'hosts US forces', 'transition_sponsor': 'backs the transition',
+    'joint_operations': 'joint operations', 'sanctions_bargain': 'sanctions for releases',
+    'unrecognised_government': 'government not recognized',
     'cold_peace': 'cold peace', 'war_economy_client': 'war-economy client',
     'aligned_partner': 'aligned partner', 'expansion_vector': 'expansion',
     'peer': 'another hub', 'unclassified': '',
@@ -1541,6 +1575,21 @@ def _and_list(items):
     if len(items) <= 1:
         return ''.join(items)
     return ', '.join(items[:-1]) + ' and ' + items[-1]
+
+
+_LEANS = ('pressure', 'support', 'talks', 'pullback', 'migration', 'mixed')
+
+
+def _character(fp, state):
+    """v1.10.0 -- what kind of tie is lit, in words, and the headline's link.
+    Blank when the tracker does not say; never guessed here."""
+    url = str(fp.get('signal_url') or '')
+    lit = state == 'lit'
+    return {
+        'lean': fp.get('lean') if lit and fp.get('lean') in _LEANS else '',
+        'plain': _cut(str(fp.get('plain') or ''), 240) if lit else '',
+        'signal_url': url if re.match(r'^https?://[^\s"<>]+$', url) else '',
+    }
 
 
 def _spoke_signal(hub, country, fp, state):
@@ -1658,6 +1707,7 @@ def read_wheel(hub, extra_spokes=None, freshness_hours=DEFAULT_FRESHNESS_HOURS,
                 'hub_declared': bool(fp.get('hub_declared')),
                 'top_signal': _spoke_signal(hub, country, fp, st['state']),
                 'relationship_note': _relationship_note(fp),   # v1.8.0
+                **_character(fp, st['state']),                 # v1.10.0
                 # v1.6.0 -- 'diplomatic' = the lit thing is a back channel in
                 # use, not pressure. Only meaningful while lit.
                 'track': ('diplomatic' if st['state'] == 'lit'
@@ -1796,6 +1846,7 @@ def read_emanating(countries, exclude_hubs=(), freshness_hours=DEFAULT_FRESHNESS
                     'trajectory': _spoke_trajectory(fp, hub),   # v1.4.0
                     'top_signal': _spoke_signal(hub, country, fp, st['state']),
                     'relationship_note': _relationship_note(fp),   # v1.8.0
+                    **_character(fp, st['state']),                 # v1.10.0
                 })
         out.sort(key=lambda x: (-x['level'], x['hub'], x['country']))
     except Exception as e:

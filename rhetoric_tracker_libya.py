@@ -1872,6 +1872,12 @@ def run_rhetoric_scan(days=3):
         print("[Rhetoric Scan] No articles fetched, returning empty result")
         return _build_empty_result()
 
+    # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('libya', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] libya skipped: {str(_us_err)[:80]}")
     # Per-actor analysis state
     actor_results = {}
     for actor_id, actor_data in LIBYA_ACTORS.items():

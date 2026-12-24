@@ -1458,6 +1458,12 @@ def run_iraq_rhetoric_scan(days=3):
     start = datetime.now(timezone.utc)
 
     articles = fetch_rhetoric_articles(days=days)
+    # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('iraq', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] iraq skipped: {str(_us_err)[:80]}")
     actor_results, theatre_summary = classify_articles(articles)
     rhetoric_score = _calculate_rhetoric_score(actor_results, theatre_summary)
 

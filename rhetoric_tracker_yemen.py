@@ -1759,6 +1759,12 @@ def run_houthi_rhetoric_scan(days=3):
             return _prev
         return {'success': False, 'error': 'no_articles', 'timestamp': datetime.now(timezone.utc).isoformat()}
 
+    # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('yemen', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] yemen skipped: {str(_us_err)[:80]}")
     actor_results, theatre_summary = classify_articles(articles)
 
     # Post archive (Dec 19 2026): keep a copy of flagged Telegram / Bluesky / Lemmy posts

@@ -962,6 +962,12 @@ def scan_egypt_rhetoric(days=WINDOW_DAYS):
     t0 = time.time()
     now = datetime.now(timezone.utc)
     articles = gather_articles(days)
+    # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('egypt', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] egypt skipped: {str(_us_err)[:80]}")
     egypt, fr_raw, act_raw, skipped = classify(articles)
     corpus_ok = len(egypt) >= MIN_CORPUS_SENSED
     lenses = build_lenses()

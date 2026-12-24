@@ -2993,6 +2993,12 @@ def run_rhetoric_scan(days=3):
     recency_dropped = _n_before - len(articles)
     print(f"[Rhetoric Scan] Recency gate: kept {len(articles)}/{_n_before} "
           f"(dropped {recency_dropped} older than {RECENCY_ZERO_DAYS}d; {_undated} undated kept)")
+    # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('lebanon', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] lebanon skipped: {str(_us_err)[:80]}")
 
     # Per-actor analysis state
     actor_results = {}
