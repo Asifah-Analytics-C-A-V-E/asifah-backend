@@ -190,12 +190,13 @@ TEMPO_REGISTRY = {
     },
 
     # ── Future targets: uncomment when the emitter ships in that tracker. ──
-    # 'dprk': {
-    #     'theatre': 'dprk', 'backend': 'asia', 'mode': 'actor',
-    #     'streams': ['statements', 'kcna_cadence'],
-    #     'flag': '\U0001f1f0\U0001f1f5',
-    #     'note': 'The canonical quiet-before-storm case. KCNA routine pauses are signal.',
-    # },
+    # Dec 24 2026: live. The Asia backend now carries this file, so the tracker's counts arrive.
+    'dprk': {
+        'theatre': 'dprk', 'backend': 'asia', 'mode': 'actor',
+        'streams': ['statements', 'principal_appearances'],
+        'flag': '\U0001f1f0\U0001f1f5',
+        'note': 'The canonical quiet-before-storm case. KCNA routine pauses are signal.',
+    },
     # 'irgc': {
     #     'theatre': 'iran', 'backend': 'me', 'mode': 'actor',
     #     'streams': ['statements'],
