@@ -4,6 +4,8 @@ Asifah Analytics -- ME Backend Module
 v2.4.1  (Oct 11 2026; v2.4.0 Oct 5 2026)
 
 VERSION HISTORY AT A GLANCE
+  v2.6.6 Dec 24 2026 -- a cross-theater finding with confidence None (Iran's
+                       standing coordination line) no longer stops the rebuild.
   v2.6.4 Dec 5 2026  -- Hizballah joins RESIDENT_HUBS as a sub-hub of Iran.
   v2.6.3 Nov 11 2026 -- humanitarian country signals are ME countries only.
                        The global humanitarian cache covers the world, so the
@@ -85,7 +87,7 @@ import os
 # The marker itself fires at the BOTTOM of this file, because _CANON_AVAILABLE
 # does not exist yet up here -- printing it at import-time would NameError.
 # ════════════════════════════════════════════════════════════════════
-BLUF_VERSION = '2.6.5'   # Dec 6 2026: Lebanon's internal front named in the prose (was 'Hezbollah at L4'). 2.6.4 Dec 5 2026: Hizballah sub-hub resident (spoke_wheel_reader v1.7.0)
+BLUF_VERSION = '2.6.6'   # Dec 24 2026: a finding with no confidence number no longer stops the rebuild. 2.6.5 Dec 6 2026: Lebanon's internal front named in the prose (was 'Hezbollah at L4'). 2.6.4 Dec 5 2026: Hizballah sub-hub resident (spoke_wheel_reader v1.7.0)
 
 UPSTASH_REDIS_URL   = os.environ.get('UPSTASH_REDIS_URL', '')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN', '')
@@ -622,7 +624,7 @@ def _synthesize_top_signals_legacy(theatre, raw_data, threat_int, influence_int,
 
     # Cross-theater coordination
     for ct in raw_data.get('crosstheater_coordination', []):
-        if ct.get('confidence', 0) >= 60 and ct.get('type') == 'simultaneous_elevation':
+        if (ct.get('confidence') or 0) >= 60 and ct.get('type') == 'simultaneous_elevation':
             theaters_in = ct.get('theaters', [])
             signals.append({
                 'priority':  8,
@@ -2313,7 +2315,10 @@ def _write_bluf_prose(trackers, levels, scores, max_level,
     coordination_theatres = []
     for t, data in trackers.items():
         for ct in data.get('crosstheater_coordination', []) or []:
-            if ct.get('confidence', 0) >= 60:
+            # Dec 24 2026: Iran's standing coordination line carries confidence
+            # None (an assumption, not a detection). None >= 60 raised, and every
+            # rebuild failed from 12:06 PM ET until this line was fixed.
+            if (ct.get('confidence') or 0) >= 60:
                 for theatre in ct.get('theaters', []):
                     if theatre not in coordination_theatres:
                         coordination_theatres.append(theatre)
