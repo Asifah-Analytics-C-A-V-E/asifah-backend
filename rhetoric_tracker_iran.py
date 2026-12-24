@@ -4240,7 +4240,8 @@ def run_iran_rhetoric_scan(days=3):
         for _who in ('us', 'israel'):
             _ip = (inbound_pressure or {}).get(_who) or {}
             _obl = _ip.get('outlets_by_level') or {}
-            _n4 = sum(int(_obl.get(str(_k), 0) or 0) for _k in (4, 5))
+            # outlets_by_level uses int keys in the live result (str only after JSON)
+            _n4 = sum(int(_obl.get(_k, _obl.get(str(_k), 0)) or 0) for _k in (4, 5))
             if int(_ip.get('level') or 0) >= 4 and _n4 >= 3:
                 _op[_who] = {'level': int(_ip.get('level') or 0), 'outlets_at_l4_plus': _n4}
         if _op:
