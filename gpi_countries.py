@@ -88,7 +88,7 @@ _ROSTER = {
     'europe': ('armenia azerbaijan baltics belarus bulgaria cyprus finland greece greenland hungary '
                'kazakhstan moldova poland romania russia turkey uk ukraine',
                'albania belgium lithuania latvia estonia turkmenistan'),
-    'asia': ('afghanistan china dprk india japan pakistan philippines taiwan vietnam', 'south_korea'),
+    'asia': ('afghanistan china dprk india japan pakistan philippines south_korea taiwan vietnam', ''),
     'wha': ('argentina bolivia canada chile cuba honduras mexico panama paraguay peru us venezuela',
             'brazil colombia haiti'),
     'africa': ('burkina_faso car cote_d_ivoire drc ghana mali mozambique niger rwanda somalia sudan',
@@ -134,7 +134,7 @@ _WORDS = {
     'dprk': 'pyongyang|north korea|north korean|kim jong un', 'india': 'indian|new delhi|modi',
     'japan': 'japanese tokyo', 'pakistan': 'pakistani islamabad',
     'philippines': 'philippine filipino manila marcos', 'taiwan': 'taiwanese taipei',
-    'vietnam': 'vietnamese hanoi', 'south_korea': 'seoul|south korea|south korean|korean',
+    'vietnam': 'vietnamese hanoi', 'south_korea': 'seoul kospi|south korea|south korean|korean won|lee jae myung',
     'argentina': 'argentine argentinian milei|buenos aires', 'bolivia': 'bolivian|la paz',
     'canada': 'canadian ottawa carney', 'chile': 'chilean', 'cuba': 'cuban havana',
     'honduras': 'honduran tegucigalpa', 'mexico': 'mexican sheinbaum', 'panama': 'panamanian',

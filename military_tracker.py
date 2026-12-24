@@ -270,7 +270,7 @@ REGIONAL_THEATRES = {
         'order': 1,
         # v3.15 (Nov 2 2026): japan was defined as an actor but missing here, so it
         # never counted toward the Asia theatre; philippines added with its actor.
-        'actors': ['china', 'taiwan', 'japan', 'philippines', 'vietnam', 'north_korea', 'pakistan', 'afghanistan'],
+        'actors': ['china', 'taiwan', 'japan', 'philippines', 'vietnam', 'north_korea', 'south_korea', 'pakistan', 'afghanistan'],
         'description': 'INDOPACOM area — China/PLAN, Taiwan Strait, South China Sea, Luzon Strait, Korean Peninsula, South/Central Asia'
     },
     'europe': {
@@ -961,6 +961,45 @@ MILITARY_ACTORS = {
         'rss_feeds': [
             'https://news.google.com/rss/search?q=%22west+philippine+sea%22+OR+%22second+thomas%22+OR+scarborough+OR+%22philippine+coast+guard%22&hl=en-PH&gl=PH&ceid=PH:en',
             'https://news.google.com/rss/search?q=balikatan+OR+edca+OR+typhon+philippines+OR+nmesis+OR+%22luzon+strait%22&hl=en&gl=US&ceid=US:en',
+        ]
+    },
+
+    # Dec 24 2026: South Korea, with its full build. The military page and the Asia
+    # backend's card already asked for this actor and nothing answered. About 28,500
+    # US troops, Camp Humphreys and the THAAD battery sit here; North Korea's own
+    # launches stay with the north_korea actor, so no bare 'missile' or 'dmz' here.
+    'south_korea': {
+        'name': 'South Korea',
+        'flag': '🇰🇷',
+        'tier': 2,
+        'theatre': 'asia_pacific',
+        'weight': 0.7,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            # South Korean forces
+            'south korean military', 'south korea military', 'south korean troops', 'south korean army',
+            'south korean navy', 'south korean air force', 'south korean marines', 'rok military', 'rok army',
+            'rok navy', 'rok air force', 'republic of korea armed forces', 'south korea joint chiefs',
+            "south korea's joint chiefs", 'south korean defence ministry', 'south korean defense ministry',
+            'kf-21', 'hyunmoo', 'south korea missile defence', 'south korea missile defense',
+            'south korea nuclear submarine', 'south korean nuclear submarine', 'south korean warship',
+            'south korean destroyer',
+            # US forces and the alliance
+            'us forces korea', 'u.s. forces korea', 'usfk', 'camp humphreys', 'osan air base', 'kunsan air base',
+            'us troops in south korea', 'u.s. troops in south korea', 'american troops in south korea',
+            'freedom shield', 'ulchi freedom shield', 'combined forces command', 'opcon transfer',
+            'wartime operational control', 'thaad south korea', 'thaad seongju', 'nuclear consultative group',
+            'freedom edge',
+            # Border and air approaches
+            'military demarcation line', 'south korea fires warning shots', 'south korea scrambles',
+            'south korea scrambled', 'kadiz', 'korea air defence identification zone',
+            'korea air defense identification zone', 'yeonpyeong', 'baengnyeong',
+            # Korean
+            '주한미군', '한미연합', '합동참모본부', '합참', '전작권', '자유의 방패', '군사분계선', '방공식별구역',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=%22South+Korea%22+(military+OR+troops+OR+USFK+OR+%22joint+chiefs%22+OR+warship)&hl=en-US&gl=US&ceid=US:en',
+            'https://news.google.com/rss/search?q=%EC%A3%BC%ED%95%9C%EB%AF%B8%EA%B5%B0+OR+%ED%95%A9%EC%B0%B8+OR+%EA%B5%B0%EC%82%AC%EB%B6%84%EA%B3%84%EC%84%A0&hl=ko&gl=KR&ceid=KR:ko',
         ]
     },
 
