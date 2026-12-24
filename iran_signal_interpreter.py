@@ -369,6 +369,17 @@ HISTORICAL_PRECEDENTS = [
 # CORE SCORING FUNCTIONS
 # ============================================================
 
+def _coordination(scan_data):
+    """Iran's coordination state (Rachel's rule, Dec 24 2026): IRGC
+    coordination of Hezbollah, the Houthis and Kataib Hezbollah is assumed
+    unless all fronts are quiet or one of the groups breaks with Iran.
+    Older cached results have no state; they read as the default."""
+    st = scan_data.get('iran_coordination') or {}
+    if not st.get('status'):
+        st = {'status': 'assumed', 'active': True, 'fresh_evidence': [], 'breaks': []}
+    return st
+
+
 def _score_red_lines(scan_data):
     """
     Evaluate current Iran signal state against each red line.
@@ -447,22 +458,22 @@ def _score_red_lines(scan_data):
         })
 
     # ── Full proxy axis simultaneous activation ──
-    # Dec 24 2026: BREACHED needs a sign that Iran is DIRECTING the proxies
-    # (directive language, or 2+ Iran-directed proxy actors at L2+), as the
-    # red line's own wording says. Proxy theatres that are busy for their
-    # own reasons read APPROACHING, with the reason shown.
+    # Dec 24 2026: Iran's direction is assumed (Rachel's rule), so BREACHED
+    # needs the proxy GROUPS themselves activated -- directive language, or
+    # 2+ of Hezbollah / Houthi / PMF actors at L2+ -- not just busy proxy
+    # theatres. Otherwise APPROACHING, with the reason shown.
     if proxy_level >= 4:
-        directed = fp.get('proxy_directed')
+        directed = fp.get('proxy_actors_active', fp.get('proxy_directed'))
         if directed is None:   # older cached result: check the actors here
             directed = (bool(fp.get('proxy_directive_signals')) or
                         sum(1 for a in ('hezbollah_iran', 'houthi_iran', 'pmf_iran')
                             if int(actors.get(a, {}).get('escalation_level', 0) or 0) >= 2) >= 2)
         breached = proxy_level >= 5 and bool(directed)
         if breached:
-            trig = f'Proxy activation level L{proxy_level} -- {fp.get("proxy_directed_reason") or "Iran directing proxies"}'
+            trig = f'Proxy activation level L{proxy_level} -- {fp.get("proxy_directed_reason") or "proxy groups active"}'
         else:
-            trig = (f'Proxy activation level L{proxy_level}: proxy theatres elevated, '
-                    f'but no sign yet that Iran is directing them')
+            trig = (f'Proxy activation level L{proxy_level}: proxy theatres elevated, but the '
+                    f'groups themselves (Hezbollah, Houthis, PMF) are not all acting yet')
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'proxy_simultaneous_activation'),
             'status':  'BREACHED' if breached else 'APPROACHING',
@@ -857,11 +868,21 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
             f'Iran\'s IRGC is operating at L{irgc_level}{otp_txt}.'
         )
 
+    _co = _coordination(fp)
     if proxy_level >= 3:
-        situation_parts.append(
-            f'Proxy activation level L{proxy_level} -- Iran is coordinating simultaneous '
-            f'operations across multiple theaters (Hezbollah, Houthi, PMF Iraq).'
-        )
+        if _co['status'] == 'fresh':
+            situation_parts.append(
+                f'Proxy activation level L{proxy_level} -- Iran is coordinating operations across '
+                f'multiple theaters (Hezbollah, Houthi, Kataib Hezbollah), with fresh signs in this '
+                f'scan: {"; ".join(_co.get("fresh_evidence") or [])}.')
+        elif _co['status'] == 'break':
+            situation_parts.append(
+                f'Proxy activation level L{proxy_level}. {_co.get("text", "")}')
+        else:
+            situation_parts.append(
+                f'Proxy activation level L{proxy_level} -- IRGC coordination of Hezbollah, the '
+                f'Houthis and Kataib Hezbollah is the standing assumption; this scan shows no '
+                f'new orders.')
 
     if unity_level >= 2:
         grievance_label = unity_detail.get('headline_label', 'a shared grievance')
@@ -1012,9 +1033,20 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
             f'Current signal pattern shows {top_match["similarity"]}% similarity to '
             f'{top_match["label"]}. In that case: {top_match["outcome"].lower()}'
         )
+        _co = _coordination(fp)
+        if _co['status'] == 'fresh':
+            _cn = ('Assess: Iran is operating in command node mode -- directing rather than merely '
+                   'supporting proxy operations, with fresh signs in this scan.')
+        elif _co['status'] == 'break':
+            _cn = ('Assess: Iran\'s command node role is weakened -- '
+                   + _co.get('text', 'a proxy group broke with Iran.'))
+        elif _co['status'] == 'fronts_quiet':
+            _cn = 'Assess: proxy fronts are quiet; Iran\'s command node role is not being exercised.'
+        else:
+            _cn = ('Assess: Iran remains the command node for its proxies (standing assumption; '
+                   'this scan shows no new orders).')
         assessment_parts.append(
-            f'Assess: Iran is operating in command node mode -- directing rather than merely '
-            f'supporting proxy operations. Confidence: {top_match["confidence"]} -- '
+            f'{_cn} Confidence: {top_match["confidence"]} -- '
             f'{_confidence_caveat(top_match["confidence"])}.'
         )
         assessment_parts.append(
@@ -1545,6 +1577,8 @@ def build_top_signals(scan_data):
         })
 
     # ── 4. Cross-theater proxy orchestration (axis activation) ───────
+    _co = _coordination(scan_data)
+    _co_st = _co.get('status')
     if proxy_lvl >= 4:
         signals.append({
             'priority':   10 + (proxy_lvl - 4),  # L4=10, L5=11
@@ -1554,11 +1588,15 @@ def build_top_signals(scan_data):
             'icon':       '🕸️',
             'color':      '#7c3aed',
             'short_text': (f'{IRAN_FLAG} IRAN: Proxy activation L{proxy_lvl} '
-                           f'(axis orchestrating)'),
+                           + {'fresh': '(axis orchestrating)',
+                              'break': '(a proxy broke with Iran)'}.get(_co_st, '(IRGC coordination assumed)')),
             'long_text':  (f'{IRAN_FLAG} IRAN proxy activation L{proxy_lvl} — '
-                           f'Hezbollah (Hizbullah), Houthis, Iraqi militias, '
-                           f'PMF coordinated directive language detected. '
-                           f'Command node tempo elevated.'),
+                           + (f'Hezbollah, Houthis, Iraqi militias: fresh coordination signs '
+                              f'({"; ".join(_co.get("fresh_evidence") or [])})'[:150] + '.'
+                              if _co_st == 'fresh' else
+                              (_co.get('text', '')[:150] if _co_st == 'break' else
+                               'theatres elevated; IRGC coordination of Hezbollah, the Houthis '
+                               'and Kataib Hezbollah is assumed, no new orders this scan.'))),
         })
 
     # ── 4b. Unity of Fronts: grievance convergence (وحدة الساحات) ────
