@@ -1032,10 +1032,11 @@ HEZBOLLAH_LEADERSHIP = {
     },
     'hashem_safieddine': {
         'name': 'Hashem Safieddine',
-        'title': 'Head of Executive Council',
+        'title': 'Former Head of Executive Council',
         'title_ar': 'رئيس المجلس التنفيذي',
         'since': '2000-01-01',
-        'note': 'Reported killed Oct 2024; status disputed. Was considered likely successor to Nasrallah.',
+        'confirmed_status': 'killed',
+        'note': 'Killed in an Israeli strike in Beirut in early October 2024; Hezbollah confirmed it on Oct 23, 2024. Was the expected successor to Nasrallah.',
         'keywords_alive': ['safieddine alive', 'safieddine speech', 'safieddine statement',
                            'safieddine appears', 'safieddine resurfaces'],
         'keywords_killed': ['safieddine killed', 'safieddine dead', 'safieddine eliminated',
@@ -1062,7 +1063,7 @@ HEZBOLLAH_LEADERSHIP = {
         'title_ar': 'رئيس كتلة الوفاء للمقاومة',
         'since': None,
         'confirmed_status': 'alive',
-        'note': 'Reports of death on March 2, 2026 were false. Raad voted in Lebanese parliamentary elections March 9, 2026. Remains head of Loyalty to the Resistance Bloc. Son was killed in previous war.',
+        'note': 'Reports of death on March 2, 2026 were false. Remains head of the Loyalty to the Resistance Bloc (in post Dec 2026). Son was killed in previous war.',
         'keywords_alive': ['raad alive', 'raad speech', 'raad parliament', 'raad statement',
                            'raad votes', 'raad attends', 'raad appears'],
         'keywords_killed': ['mohammad raad killed', 'raad killed', 'hezbollah parliament killed',
@@ -1437,7 +1438,7 @@ def scan_security_situation(days=7):
             'icon': unifil_icon,
             'scores': unifil_scores,
             'indicators': unifil_indicators[:5],
-            'mandate_note': 'UNIFIL mandate renewal pending; scheduled drawdown by end of 2027',
+            'mandate_note': 'Mandate ends Dec 31, 2026. The Security Council (Dec 18, 2026) allowed limited tasks during a drawdown that finishes at the end of 2027.',
         },
         'hezbollah_leadership': leadership_results,
         'total_articles_scanned': len(all_articles),
@@ -1514,6 +1515,8 @@ def calculate_lebanon_stability(currency_data, bond_data, hezbollah_data, securi
     
     # ── Election proximity bonus ──
     election_bonus = 0
+    # Parliament extended its term to May 2028 (vote of Mar 9, 2026; upheld Apr 7). No polling day
+    # is set: the 10th is a placeholder for the month, so pages must show 'due May 2028', not a day.
     election_date = datetime(2028, 5, 10, tzinfo=timezone.utc)
     days_until_election = (election_date - datetime.now(timezone.utc)).days
     
@@ -1922,6 +1925,7 @@ def _background_lebanon_refresh():
                 'days_with_president': stability.get('days_with_president', 0),
                 'president_elected_date': '2025-01-09',
                 'parliamentary_election_date': '2028-05-10',
+                'parliamentary_election_label': 'Due May 2028 (no date set)',
                 'days_until_election': stability.get('days_until_election', 0)
             },
             'cache_status': {
@@ -2036,6 +2040,7 @@ def scan_lebanon_stability():
                     'days_with_president': stability.get('days_with_president', 0),
                     'president_elected_date': '2025-01-09',
                     'parliamentary_election_date': '2028-05-10',
+                    'parliamentary_election_label': 'Due May 2028 (no date set)',
                     'days_until_election': stability.get('days_until_election', 0)
                 },
                 'last_updated': datetime.now(timezone.utc).isoformat(),
@@ -2063,6 +2068,7 @@ def scan_lebanon_stability():
                 'days_with_president': stability.get('days_with_president', 0),
                 'president_elected_date': '2025-01-09',
                 'parliamentary_election_date': '2028-05-10',
+                'parliamentary_election_label': 'Due May 2028 (no date set)',
                 'days_until_election': stability.get('days_until_election', 0)
             },
             'cache_status': {

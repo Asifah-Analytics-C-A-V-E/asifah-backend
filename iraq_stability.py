@@ -188,14 +188,14 @@ def get_iraq_oil_production():
 
         # KRG northern oil  -  separate pipeline, separate dispute
         "krg_northern": {
-            "status": "suspended",
-            "status_emoji": "🔴",
-            "status_text": "KIRKUK-CEYHAN PIPELINE SUSPENDED",
-            "detail": "Kirkuk-Ceyhan pipeline suspended since March 2023 ICC arbitration ruling. "
-                      "~450K bpd of northern exports offline. Baghdad-KRG revenue dispute unresolved.",
-            "bpd_offline": 450000,
+            "status": "flowing",
+            "status_emoji": "🟢",
+            "status_text": "KIRKUK-CEYHAN PIPELINE FLOWING",
+            "detail": "Flowing again after a halt that began in March 2023: Kurdish crude since Sep 2025, "
+                      "Kirkuk crude since Mar 2026. Baghdad-KRG revenue dispute unresolved.",
+            "bpd_offline": 0,
             "dispute_active": True,
-            "source": "Reuters / Iraq Oil Report"
+            "source": "Rudaw / The National (Mar 2026); Kurdistan24 (Sep 2026)"
         },
 
         "government_revenue_oil_pct": 90,
@@ -280,8 +280,8 @@ def get_iraq_governance():
             "next_election": "Not scheduled (last parliamentary election 11 Nov 2025)",
             "note": "Businessman with no prior government experience, nominated by the Coordination "
                     "Framework after months of deadlock following the Nov 2025 election. Parliament "
-                    "approved his government on 14 May 2026 but did not agree on several cabinet posts, "
-                    "including the interior minister. Succeeded Mohammed Shia' al-Sudani."
+                    "approved the government on 14 May 2026, then confirmed 11 more ministers, including "
+                    "Interior, and three deputy PMs on 15 Oct 2026. Succeeded Mohammed Shia' al-Sudani."
         },
         "president": {
             "name":   "Nizar Mohammed Amedi",
@@ -294,8 +294,8 @@ def get_iraq_governance():
             "status":       "functional",
             "status_emoji": "🟡",
             "note": "Quorum issues chronic. PMF-aligned blocs hold blocking minority. "
-                    "Elected Nov 2025; approved the al-Zaidi government on 14 May 2026 "
-                    "with several cabinet posts left unagreed."
+                    "Elected Nov 2025; approved the al-Zaidi government on 14 May 2026 and "
+                    "most of the remaining cabinet posts on 15 Oct 2026."
         },
         "krg_dispute": {
             "active":       True,
@@ -315,10 +315,12 @@ def get_iraq_governance():
             "note": "PMF/Hashd al-Shaabi has parallel state authority. "
                     "Kata'ib Hezbollah and Asa'ib Ahl al-Haq operate outside "
                     "government control while nominally under MoD. "
-                    "Attacks on US forces during the March 2026 war undermined then-PM al-Sudani's authority."
+                    "The disarmament deadline is now 30 Jun 2027 and the government says six factions "
+                    "have joined. In mid-Dec 2026 PM al-Zaidi ordered three Kata'ib Hezbollah "
+                    "brigades dissolved; the group refused."
         },
-        "as_of": "2026-12-22",
-        "source": "Al-Monitor (14 May 2026); EUAA Iraq Security Situation COI report (Nov 2026); Kurdistan24 (28 Sep 2026); earlier open source / think tank analysis",
+        "as_of": "2026-12-24",
+        "source": "Al Jazeera (17 Dec 2026); Long War Journal (Oct 2026); Al-Monitor (14 May 2026); EUAA Iraq Security Situation COI report (Nov 2026); Kurdistan24 (28 Sep 2026); earlier open source / think tank analysis",
         "source_url": "https://www.al-monitor.com/originals/2026/05/iraq-parliament-approves-government-prime-minister-zaidi"
     }
 

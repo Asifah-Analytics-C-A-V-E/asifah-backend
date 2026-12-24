@@ -383,7 +383,7 @@ def _read_iran_commodity_pressure():
 # nobody re-checked must not look current. To update: change the fact AND
 # the 'verified' date together.
 GOVT_REVIEW_DAYS = 45
-GOVT_LAST_REVIEW = '2026-10-31'
+GOVT_LAST_REVIEW = '2026-12-24'
 
 
 def _govt_static():
@@ -403,16 +403,17 @@ def _govt_static():
         "mujtaba_khamenei": {       # key kept for the page; spelling is Mojtaba (common English usage)
             "name": "Mojtaba Khamenei",
             "title": "Supreme Leader",
-            "since": "2026-03-14",
+            "since": "2026-03-08",
             "note": "Son of Ali Khamenei; chosen by surviving Assembly of Experts members.",
             "status": "ACTIVE",
             "status_color": "red",
-            "status_date": "2026-10-31",
-            "verified": "2026-10-31",
-            "status_detail": ("Oct 31: said any threat warrants a 'geographically unrestricted' "
-                              "response and ordered target lists updated to cover US and Israeli "
-                              "assets. Aug 10: appointed new senior military commanders."),
-            "source": "Fox News live (Oct 31 2026); The National (Aug 10 2026)",
+            "status_date": "2026-12-13",
+            "verified": "2026-12-24",
+            "status_detail": ("Dec 13: declined the top clerical rank (marja) in a written statement. "
+                              "Dec 7: Iran's nuclear chief said the Supreme Leader has not authorised "
+                              "nuclear talks. Rules through written statements; has not been seen "
+                              "or heard in public since being chosen."),
+            "source": "Al Jazeera (Dec 8 and Dec 14 2026); Iran International (Mar 8 2026)",
         },
         "president": {
             "name": "Masoud Pezeshkian",
@@ -422,9 +423,10 @@ def _govt_static():
             "note": "9th President; government functioning under wartime conditions.",
             "status": "ACTIVE",
             "status_color": "yellow",
-            "status_date": "2026-10-31",
-            "verified": "2026-10-31",
-            "status_detail": "In office and active.",
+            "status_date": "2026-12-17",
+            "verified": "2026-12-24",
+            "status_detail": "Dec 17: said Tehran wants to end the 'neither war nor peace' state with the US.",
+            "source": "Middle East Monitor (Dec 17 2026)",
         },
         "speaker_of_parliament": {
             "name": "Mohammad Bagher Ghalibaf",
@@ -433,40 +435,40 @@ def _govt_static():
             "note": "Former Tehran mayor; conservative; prominent voice on negotiations.",
             "status": "ACTIVE",
             "status_color": "yellow",
-            "status_date": "2026-10-30",
-            "verified": "2026-10-31",
-            "status_detail": ("Oct 30: said progress depends on Iran's seven conditions (sanctions "
-                              "relief, end of the US naval blockade, guarantees against strikes, "
-                              "unfrozen assets)."),
-            "source": "Al Jazeera (Oct 30 2026), citing Tasnim",
+            "status_date": "2026-12-03",
+            "verified": "2026-12-24",
+            "status_detail": ("Early Dec: said Iran will not reopen the Strait of Hormuz unless the "
+                              "US lifts its naval blockade."),
+            "source": "CBS News (Dec 3 2026)",
         },
         "irgc_commander": {
             "name": "Maj. Gen. Ahmad Vahidi",
             "title": "Commander-in-Chief, IRGC",
-            "since": "2026-08-10",
-            "note": "Appointed by Mojtaba Khamenei, succeeding Pakpour (Salami was killed in Jun 2025).",
+            "since": "2026-03-01",
+            "note": "Took over on Mar 1 after Mohammad Pakpour was killed in the Feb 28 strikes; confirmed by decree and promoted on Aug 10.",
             "status": "ACTIVE",
             "status_color": "red",
             "status_date": "2026-08-10",
             "verified": "2026-10-31",
-            "source": "The National; Anadolu (Aug 10 2026)",
+            "source": "Iran International (Mar 1 2026); The National (Aug 11 2026)",
         },
         "armed_forces_chief": {
             "name": "Maj. Gen. Ali Abdollahi",
             "title": "Chief of Staff, Armed Forces",
             "since": "2026-08-10",
-            "note": "Appointed in the same Aug 10 decrees.",
+            "note": "Appointed in the Aug 10 decrees, replacing Abdolrahim Mousavi, killed in the Feb 28 strikes.",
             "status": "ACTIVE",
             "status_color": "red",
-            "status_date": "2026-08-10",
-            "verified": "2026-10-31",
-            "source": "Anadolu (Aug 10 2026)",
+            "status_date": "2026-12-19",
+            "verified": "2026-12-24",
+            "status_detail": "Dec 19: warned that US troops would face greater risks if the war resumes.",
+            "source": "Iran International (Dec 19 2026); The National (Aug 11 2026)",
         },
         "snsc_secretary": {
             "name": "Mohsen Rezaei",
             "title": "Secretary, Supreme National Security Council",
-            "since": "N/A",
-            "note": "Addressee of the US Vice President's letter proposing direct talks (delivered via Qatar, Oct 26).",
+            "since": "2026-08-09",
+            "note": "Replaced Mohammad Bagher Zolghadr. Addressee of the US Vice President's letter proposing direct talks (delivered via Qatar, Oct 26).",
             "status": "ACTIVE",
             "status_color": "yellow",
             "status_date": "2026-10-30",
@@ -478,21 +480,24 @@ def _govt_static():
             "title": "Foreign Minister",
             "since": "2024-08-21",
             "note": "Lead diplomatic voice; engaged with Qatari mediators.",
+            "status_detail": "Dec 5-7: said there is only a negotiated solution, and that no fatwa against nuclear weapons now applies after Ali Khamenei's death.",
+            "source": "Al Jazeera (Dec 8 2026)",
             "status": "ACTIVE",
             "status_color": "yellow",
-            "status_date": "2026-10-31",
-            "verified": "2026-10-31",
+            "status_date": "2026-12-07",
+            "verified": "2026-12-24",
         },
         "quds_force_commander": {
             "name": "Brig. Gen. Esmail Qaani",
             "title": "Commander, IRGC Quds Force",
             "since": "2020-01-03",
             "note": "Succeeded Qasem Soleimani.",
-            "status": "NOT CONFIRMED",
+            "status": "REPORTED ACTIVE",
             "status_color": "orange",
-            "status_date": "2026-03-05",
-            "verified": "2026-10-31",
-            "status_detail": "Current status not confirmed in open reporting as of the last review.",
+            "status_date": "2026-11-17",
+            "verified": "2026-12-24",
+            "status_detail": "Unnamed sources told Al Arabiya English that Qaani led an Iranian delegation to Baghdad on Nov 16. No official confirmation found.",
+            "source": "Al Arabiya English (Nov 17 2026)",
         },
         "ali_shamkhani": {
             "name": "Ali Shamkhani",
@@ -565,10 +570,10 @@ def get_government_status():
         card['status_stale'] = (age is None) or (age > GOVT_REVIEW_DAYS and not card.get('historical'))
     out["days_pezeshkian_in_office"] = (datetime.now() - datetime(2024, 7, 28)).days
     summary = ("Ali Khamenei was killed Feb 28; Mojtaba Khamenei has been Supreme Leader since "
-               "Mar 14. A ceasefire with the US has held since 8 Apr, extended indefinitely. The US "
-               "maintains a naval blockade of Iranian ports; tankers struck mines in the Strait of "
-               "Hormuz on Oct 30. US strike options were briefed Oct 29 while Qatari mediators carry "
-               "a US offer of direct talks.")
+               "Mar 8. A ceasefire with the US has held since 8 Apr. A memorandum signed in June "
+               "has stalled over shipping through the Strait of Hormuz. The US naval blockade was "
+               "still in force in mid-December, and Iran says it will not reopen the strait until "
+               "the blockade ends. Qatar and Pakistan are mediating.")
     live = _ceasefire_line()
     out["regime_status_summary"] = {
         "overall": "WARTIME LEADERSHIP — CEASEFIRE UNDER STRAIN",
