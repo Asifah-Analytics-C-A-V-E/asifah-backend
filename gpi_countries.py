@@ -273,6 +273,13 @@ def level_block(tracker, summary):
     to the regional summary (which is what word-level trackers show)."""
     t = tracker if isinstance(tracker, dict) else {}
     s = summary if isinstance(summary, dict) else {}
+    try:
+        import scan_health
+        if scan_health.no_reading(t):       # no healthy scan for 48 hours: blank, not L0
+            return {}
+        kept_from = scan_health.reading_time(t)
+    except Exception:
+        kept_from = None
     gate = t.get('level_gate') if isinstance(t.get('level_gate'), dict) else {}
     level = _num(t.get('theatre_level_platform'))
     two_axes = _num(t.get('threat_level')) is not None and _num(t.get('influence_level')) is not None
@@ -303,6 +310,8 @@ def level_block(tracker, summary):
             out['score'] = round(score, 1)
             break
     at = next((_date(t.get(f)) for f in _TIME_FIELDS if _date(t.get(f))), None) or _date(s.get('timestamp'))
+    if kept_from and _date(kept_from):      # a failed scan kept the last good level: this is when it was read
+        at, out['kept'] = _date(kept_from), True
     if at:
         out['at'] = at.isoformat(timespec='seconds')
     return out

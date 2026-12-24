@@ -679,6 +679,16 @@ def _synthesize_top_signals_legacy(theatre, raw_data, threat_int, influence_int,
 # DATA INGESTION -- read every tracker cache
 # ============================================================
 
+def _no_reading(raw):
+    """True when a country has had no healthy scan for 48 hours (scan_health.py,
+    Dec 24 2026). It has no reading then. It is not calm, and it is not L0."""
+    try:
+        import scan_health
+        return scan_health.no_reading(raw)
+    except Exception:
+        return False
+
+
 def _read_all_trackers():
     """Read every ME tracker cache. Returns (results, missing, stale).
 
@@ -694,6 +704,10 @@ def _read_all_trackers():
         raw = _redis_get(primary_key)
         if not raw and fallback_key:
             raw = _redis_get(fallback_key)
+        if _no_reading(raw):
+            missing.append(theatre)
+            print('[ME BLUF] %s: no healthy scan for 48 hours, so no reading' % theatre)
+            continue
         if raw:
             normalized = _normalize_tracker_data(theatre, raw)
             if normalized:
