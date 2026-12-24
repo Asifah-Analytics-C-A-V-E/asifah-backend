@@ -637,16 +637,19 @@ STATIC_HUMANITARIAN = {
     'governance_transition': {
         'event': 'Fall of Assad regime',
         'date': '2024-12-08',
-        'current_authority': 'Interim government (HTS-led transition)',
+        'current_authority': 'Transitional government under President Ahmed al-Sharaa',
         'key_developments': [
             'Power shift in Damascus Dec 8, 2024',
             'IOM reestablished presence in Damascus Dec 15, 2024',
+            'Al-Sharaa and SDF leader Abdi signed a framework deal Mar 10, 2025',
             'SDF-Government ceasefire and integration agreement Jan 30, 2026',
             'Al-Hol camp closed Feb 22, 2026',
-            'Aleppo emergency stabilizing (70% returns)',
+            'New People\'s Assembly first met Jul 12, 2026',
+            'US removed Syria from its state sponsors of terrorism list Aug 24, 2026',
+            'SDF announced its dissolution Aug 25, 2026, after merging into the army',
         ],
-        'source': 'IOM / OCHA / multiple',
-        'as_of': '2026-03-10',
+        'source': 'IOM / OCHA / Al Jazeera (Aug 2026) / International IDEA (Jul 2026)',
+        'as_of': '2026-12-24',
         'assertion_type': 'condition',
     },
 
