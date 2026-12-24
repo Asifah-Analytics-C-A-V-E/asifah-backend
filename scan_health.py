@@ -46,6 +46,7 @@ tracker (one read and one write a scan). Every function fails OPEN.
 PUBLIC API
   assess(result, tracker, now)                       -> health
   settle(result, tracker, health, level, keys, floor, now, name) -> result
+  keep_words(result, tracker, level)                 -> result (trackers with word levels)
   no_reading(result)                                 -> bool
   reading_time(result)                               -> ISO time of a kept level, or None
 """
@@ -280,6 +281,32 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
         (write or level_gate._redis_set)(_key(tracker), memo, KEY_TTL)
     except Exception as e:
         print('[Scan Health] %s: not settled (%s)' % (tracker, str(e)[:80]))
+    return result
+
+
+def keep_words(result, tracker, level, name=None, now=None, code=None):
+    """The same guard for a tracker that reads in words ('high', 'critical') and does
+    not use the shared level rule: Belarus and Poland. `level` is the level the
+    regional summary reads from this result. A healthy scan leaves the result as it
+    was. A kept level goes in theatre_level_platform, which the summary reads first."""
+    try:
+        import sys
+        import level_gate
+        now = now or datetime.now(timezone.utc)
+        health = assess(result, tracker, now, code=code or code_of(sys._getframe(1)))
+        best = level_gate._best_headline(result) or ('', '')
+        result['level_explainer'] = {'tracker': str(tracker), 'headline': best[0], 'outlet': best[1]}
+        settle(result, tracker, health, int(level or 0), (), now=now, name=name)
+        info = _info(result)
+        if info.get('state') not in ('kept', 'no_reading'):
+            result.pop('level_explainer', None)
+        elif info['state'] == 'kept':
+            result['theatre_level_platform'] = result['level_explainer']['level']
+        else:
+            result['level_explainer']['level'] = 0
+    except Exception as e:
+        result.pop('level_explainer', None)
+        print('[Scan Health] %s: words not checked (%s)' % (tracker, str(e)[:80]))
     return result
 
 
