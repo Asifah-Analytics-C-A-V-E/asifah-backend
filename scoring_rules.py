@@ -86,6 +86,14 @@ RULES += [
               'The old feed had stopped in June 2025.')},
 ]
 
+RULES += [
+    {'id': '2026-12-24l', 'at': '2026-12-24T21:20:00+00:00',
+     'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['philippines'], 'moves': 'down',
+     'what': ('Politics at home stops at L2 for the Philippines. L3 needs a confrontation from outside, such as a '
+              'clash at sea, in two outlets.')},
+]
+
 
 def _when(value):
     if isinstance(value, datetime):
