@@ -209,14 +209,14 @@ _THREAD_SRC = {
     'forces': [r"(?:U\.?S\.?|American|USA)[\s\-]+(?i:%s|military|army|navy|air force|carriers?|bombers?|destroyers?)" % _BASE,
                r"(?i:\bjoint (?:military |naval |air )?(?:exercises?|drills?|patrols?|training|operations?|raid)\b|\bmilitary (?:exercises?|drills|bases?|access)\b|"
                r"\b(?:defen[cs]e|security|military) (?:deal|pact|agreement|cooperation agreement|guarantee)s?\b|\bdeploy(?:s|ed|ment|ments|ing)?\b|\b(?:troops|marines|soldiers|warships?|carriers?|bombers?) (?:head|arriv|sent|mass|land|mov|gather|surg|built?d)\w*|\bbattlegroup\b|\bbright star\b|\bbalikatan\b|\bal.?udeid\b|\bal dhafra\b|\bsouda\b|\bpituffik\b|\bbagram\b|"
-               r"قوات [أا]م[ير]+ك\w*|القوات الأ?ا?م[ير]+ك\w*|قاعدة عسكرية|مناورات|\bejercicios militares\b|\btropas\b|американск\w+ (?:войск\w*|военн\w*)|\bwojsk\w* (?:usa|amery\w*)|\btatbikat\w*|在日米軍|米軍|美军|美軍)"],
+               r"قوات [أا]م[ير]+ك\w*|القوات الأ?ا?م[ير]+ك\w*|قاعدة عسكرية|مناورات|\bejercicios militares\b|\btropas\b|американск\w+ (?:войск\w*|военн\w*)|\bwojsk\w* (?:usa|amery\w*)|\btatbikat\w*|\bameryka\w+ żołnierz\w*|\bJAV kari\w*|\bASV karav\w*|\bUSA sõdur\w*|αμυντικ\w+ (?:συνεργασ|συμφων)\w*|在日米軍|米軍|美军|美軍)"],
     'money': [r"(?i:\binvest(?:s|ment|ments|ing|ors?)?\b|\bloans?\b|\bgrants?\b|\bfinanc(?:e|es|ing)\b|\btrade (?:deal|agreement|pact|accord)s?\b|"
               r"\b(?:critical )?minerals? (?:deal|agreement|pact|partnership)\b|\bhumanitarian (?:aid|assistance)\b|\bswap line\b|\bcurrency swap\b|"
               r"\b(?:lift|eas|waiv|remov|suspend|relax|repeal|end)\w*\b[\w\s'’\-]{0,25}\b(?:sanctions|tariffs|restrictions)\b|\bsanctions relief\b|\b(?:energy|gas|lng|oil|nuclear) (?:deal|agreement)\b|"
-              r"\bboeing\b|\b(?:u\.?s\.?|american) aid\b|رفع العقوبات|استثمار\w*|اتفاق تجاري|הסרת הסנקציות|снят\w+ санкци\w*|инвестици\w*|торгов\w+ (?:сделк\w*|соглашен\w*)|\bacuerdo (?:comercial|de minerales)\b|\b(?:levant|alivi|elimin)\w*\b[\w\s]{0,20}\b(?:sanciones|aranceles)\b|\bpr[ée]stamo\b|\binversi[óo]n\w*|"
+              r"\bboeing\b|\bfunding (?:call|package|boost|for)\b|\bgranturi\b|\b(?:tungsten|uranium|lithium|copper|titanium|rare.earths?)\b[\w\s]{0,20}\b(?:deal|agreement|project|mine|stake|venture)\b|\btripp\b[\w\s]{0,25}\b(?:construct|fund|invest|launch|ratif|build)\w*|\b(?:launch|fund|build|start)\w*\b[\w\s]{0,15}\btripp\b|\b(?:u\.?s\.?|american) aid\b|رفع العقوبات|استثمار\w*|اتفاق تجاري|הסרת הסנקציות|снят\w+ санкци\w*|инвестици\w*|торгов\w+ (?:сделк\w*|соглашен\w*)|\bacuerdo (?:comercial|de minerales)\b|\b(?:levant|alivi|elimin)\w*\b[\w\s]{0,20}\b(?:sanciones|aranceles)\b|\bpr[ée]stamo\b|\binversi[óo]n\w*|"
               r"\baccord commercial\b|\bticaret anlaşma\w*|επενδύσ\w+|व्यापार समझौत\w*|निवेश|thỏa thuận thương mại|贸易协议|貿易協定)"],
     'talks': [r"(?i:\bmediat\w+|\bbroker(?:s|ed|ing)?\b|\benvoys?\b|\bnegotiat\w+|\btalks?\b(?! (?:of|about) (?:military|war|strik|invasion|action))|\bceasefire\b|\btruce\b|\bpeace (?:plan|deal|agreement|process|talks)\b|"
-              r"\bframework agreement\b|\bsummit\b|\bmeets?\b|\bmet with\b|\bmeeting\b|\bvisit(?:s|ed|ing)?\b|\bdelegation\b|\bphone call\b|\bcall with\b|\bdialogue\b|\bdiscuss\w*|"
+              r"\bframework agreement\b|\bsummit\b|\bmeets?\b|\bmet with\b|\bmeeting\b|\bvisit(?:s|ed|ing)?\b|\bdelegation\b|\bphone call\b|\bcall with\b|\bdialogue\b|\bdiscuss\w*|\bprisoner (?:releases?|swap|deal)\b|договор[её]нност\w*|"
               r"\bnormali[sz]ation\b|مفاوضات|محادثات|وساطة|مبعوث|هدنة|لقاء|يلتقي|زيارة|مذاکرات|گفتگو|"
               r"שיחות|משא ומתן|פגישה|שליח|переговор\w*|перемири\w*|посланник\w*|встреч\w*|спецпосланник\w*|\bnegociaci\w+|\bdi[áa]logo\b|\breuni[óo]n\b|\bn[ée]gociation\w*|"
               r"\bpourparlers\b|\bmédiation\b|\bgörüşme\w*|\bmüzakere\w*|\brozmow\w*|\bspotkan\w*|συνάντηση\w*|συνομιλί\w+|会談|首脳会談|会谈|會談|वार्ता|मुलाकात|đàm phán)"],
@@ -269,6 +269,9 @@ def _when(item):
             return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
         except ValueError:
             pass
+        ago = re.match(r'^(\d+) (minute|hour|day|week)s? ago$', raw)
+        if ago:
+            return datetime.now(timezone.utc) - timedelta(**{ago.group(2) + 's': int(ago.group(1))})
         try:
             d = parsedate_to_datetime(raw)
             return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
@@ -368,7 +371,8 @@ _NOT_EN = re.compile(r"\b(?:el|la|los|las|del|en|por|con|para|una?|se|y|le|les|d
 
 def _english(t):
     """Good enough to put an English headline first when there is one."""
-    return _ascii_share(t) > 0.9 and len(_NOT_EN.findall(t)) < 2
+    return (_ascii_share(t) > 0.9 and len(_NOT_EN.findall(t)) < 2
+            and bool(re.search(r"\b(?:the|of|to|in|on|for|with|and|as|at|from|by|after|over|US|says|over|against)\b|U\.S\.|'s\b|’s\b", t)))
 
 
 def read(country, items, now=None):
@@ -440,6 +444,11 @@ def _grade(ev, alongside, hostile=False):
         level, basis = (2 if n >= VOLUME_FOR_L2 else 1 if n else 0), 'volume only'
     if level == 1 and live:
         level, basis = 2, 'a live thread on 2+ outlets: %s' % ', '.join(live)
+    if level == 1:
+        for word, names in (('pressure', _push(hostile)), ('support', SUPPORT)):
+            if len(set().union(*[ev['outlets'][t] for t in names])) >= 2:
+                level, basis = 2, '%s on 2+ outlets, by different means' % word
+                break
     if n == 0:
         level = 1 if ev['named_both'] >= VOLUME_FOR_L2 else 0
         basis = ('named together, no act reported' if ev['named_both']
@@ -464,8 +473,7 @@ def _lean(ev, live, alongside, hostile=False):
 
 
 def _join(parts):
-    parts = [p for p in parts if p]
-    return parts[0] if len(parts) == 1 else ', '.join(parts[:-1]) + ' and ' + parts[-1] if parts else ''
+    return ', plus '.join(p for p in parts if p)
 
 
 def _plain(name, lean, ev, live, level, alongside, mediates, lines, hostile=False, who=''):
@@ -490,8 +498,8 @@ def _plain(name, lean, ev, live, level, alongside, mediates, lines, hostile=Fals
     if lines.get(lean):
         return lines[lean]
     if lean == 'mixed' and push and back:
-        return 'The US is both backing and pressing %s: %s, alongside %s.' % (
-            who, _join([THREAD_WORDS[t] for t in back[:2]]), _join([THREAD_WORDS[t] for t in push[:2]]))
+        return 'The US is both backing and pressing %s: %s, but also %s.' % (
+            who, THREAD_WORDS[back[0]], THREAD_WORDS[push[0]])
     if lean == 'pressure' and push:
         words = dict(THREAD_WORDS, forces='US troop movements nearby') if hostile else THREAD_WORDS
         return 'The US and %s are at odds, with %s in the news.' % (who, _join([words[t] for t in push[:2]]))
