@@ -86,6 +86,25 @@ RULES += [
               'The old feed had stopped in June 2025.')},
 ]
 
+# Dec 24 2026: Africa (PR #33) and the Americas (PR #45). Each rule is live when its
+# pull request is merged, so the windows run one more day.
+RULES += [
+    {'id': '2026-12-24n', 'at': '2026-12-24T21:30:00+00:00',
+     'until': '2026-12-26T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['mali', 'burkina_faso', 'niger', 'car', 'drc', 'rwanda', 'mozambique', 'cote_d_ivoire', 'ghana', 'somalia'],
+     'what': ('A count of stories stops at L2 in Africa. L3 and above need this week\u2019s event in the country, '
+              'or a pattern of direct threats, in two outlets.')},
+    {'id': '2026-12-24o', 'at': '2026-12-24T21:30:00+00:00',
+     'until': '2026-12-26T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['sudan'], 'moves': 'up',
+     'what': ('Sudan\u2019s scan reads the last three days of news and counts each paper by its own name, '
+              'so the drone strikes on Darfur now set the level.')},
+    {'id': '2026-12-24p', 'at': '2026-12-24T21:30:00+00:00',
+     'until': '2026-12-26T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['us'], 'moves': 'down',
+     'what': ('A count of stories stops at L2 for the United States. Higher needs the same warning sign in two outlets.')},
+]
+
 RULES += [
     {'id': '2026-12-24l', 'at': '2026-12-24T21:20:00+00:00',
      'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
