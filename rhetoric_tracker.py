@@ -1,6 +1,28 @@
 """
-Asifah Analytics — Lebanon Rhetoric & Escalation Tracker v2.1.0
-March 2026 · v2.1.0 Dec 5 2026
+Asifah Analytics — Lebanon Rhetoric & Escalation Tracker v2.4.0
+March 2026 · v2.1.0 Dec 5 2026 · v2.4.0 Dec 24 2026
+
+v2.4.0 (Dec 24 2026) -- why Lebanon swung between L2 and L5 (Dec 18-24):
+  - THE SHARED SCORING RULE (evidence_rules.py, as Iraq/Oman in PR #73): only
+    this week's news sets a level; whole words, read from the headline without
+    the publisher plus the description; L3+ needs two real outlets (every GDELT
+    article had counted as ONE outlet, "GDELT (eng)"); an L3+ phrase counts only
+    when the headline names Lebanon, and an L4+ phrase must be in the headline.
+  - UNDOF AND THE GOLAN ARE SYRIA. The L5 days were the days the UNIFIL/UN actor
+    read "Four Nepalese peacekeepers killed after Israeli military strikes UN
+    position in the Golan" (UN News, Dec 16) as Lebanon news. A Golan/UNDOF story
+    now scores L1 at most here; "peacekeepers killed" needs the peacekeepers
+    placed in Lebanon. 'lebanon war' (the war's name) moved from L5 to L2.
+  - REAL STRIKES COUNT: kinetic_event() reads the headline for the event itself.
+    Israeli strike in Lebanon L3; on Beirut, or 10+ killed, L4; Hizballah attack
+    on Israel L4; a barrage L5. Before, "Israel says launched new strikes on
+    Hezbollah's 'weapons site' in east Bekaa" scored L1.
+  - Israeli PRESENCE phrases moved from L5 to L3 (the standing condition, not an
+    event); withdrawal phrases removed from ground operations.
+  - STEADINESS: this week's L3+ outlet evidence is kept in Redis (7-day expiry),
+    so one outlet leaving the feed between scans no longer moves the level.
+  - THE LEVEL LINE names the news that sets the level (Minto order, ASD-STE100),
+    not the hottest actor's first article (on Dec 24, an Iranian commander).
 
 v2.1.0 (Dec 5 2026) -- the week Hizballah supporters fought the army in Beirut:
   - TWO-OUTLET RULE for every vector and actor at L3+. One Telegram post
@@ -674,25 +696,19 @@ GROUND_OPS_TRIGGERS = {
         # Original
         'idf enters lebanon', 'ground invasion lebanon', 'troops cross border',
         'idf ground operation', 'ground forces inside lebanon',
-        'unifil attacked', 'peacekeepers killed', 'peacekeepers shot',
         'hts seizes border', 'syrian forces cross into lebanon',
-        # v2.1: Current reality — IDF stationed/present inside Lebanon
-        'israeli forces inside lebanon', 'idf inside lebanon',
-        'israeli troops inside lebanon', 'israeli soldiers in lebanon',
-        'idf stationed in lebanon', 'israeli positions in lebanon',
-        'idf positions in southern lebanon', 'israel occupies',
-        'israeli military presence in lebanon', 'idf remain in lebanon',
-        'israeli forces remain', 'troops remain in lebanon',
-        'israeli occupation southern lebanon', 'idf holds positions',
-        'idf withdrawal from lebanon', 'israeli withdrawal lebanon',
-        # Hebrew transliterated / English reporting on Hebrew sources
-        'nekudot amida', 'standing positions lebanon',
-        # Arabic reporting phrases
-        'قوات إسرائيلية داخل لبنان', 'جنود إسرائيليون داخل لبنان',
-        'الاحتلال الإسرائيلي جنوب لبنان', 'تمركز قوات إسرائيلية',
-        'نقاط إسرائيلية في لبنان',
+        # v2.4.0 (Dec 24 2026): moved DOWN. 'peacekeepers killed' / 'unifil
+        # attacked' / 'peacekeepers shot' -> L4 (an incident; they count only when
+        # the peacekeepers are placed in Lebanon -- leb_trigger). Israeli PRESENCE
+        # in the south ('israeli forces remain', 'israel occupies', ...) -> L3:
+        # it is the standing condition since 2024, not a new event, and at L5 any
+        # two outlets restating it set Lebanon to Active Conflict. Withdrawal
+        # phrases ('idf withdrawal from lebanon', 'israeli withdrawal lebanon')
+        # are REMOVED: a withdrawal, or talk of one, is not escalation (the
+        # ceasefire vector reads withdrawals).
     ],
     4: [
+        'unifil attacked', 'peacekeepers killed', 'peacekeepers shot',   # v2.4.0: from L5
         'preparing ground operation', 'ground incursion imminent',
         'troops massing border', 'armored vehicles border',
         'idf readying ground', 'ground operation authorized',
@@ -704,6 +720,18 @@ GROUND_OPS_TRIGGERS = {
         'expanding positions in lebanon', 'new idf position',
     ],
     3: [
+        # v2.4.0: Israeli presence inside Lebanon, from L5 (the standing condition)
+        'israeli forces inside lebanon', 'idf inside lebanon',
+        'israeli troops inside lebanon', 'israeli soldiers in lebanon',
+        'idf stationed in lebanon', 'israeli positions in lebanon',
+        'idf positions in southern lebanon', 'israel occupies',
+        'israeli military presence in lebanon', 'idf remain in lebanon',
+        'israeli forces remain', 'troops remain in lebanon',
+        'israeli occupation southern lebanon', 'idf holds positions',
+        'nekudot amida', 'standing positions lebanon',
+        'قوات إسرائيلية داخل لبنان', 'جنود إسرائيليون داخل لبنان',
+        'الاحتلال الإسرائيلي جنوب لبنان', 'تمركز قوات إسرائيلية',
+        'نقاط إسرائيلية في لبنان',
         'will enter lebanon', 'ground operation option', 'idf prepares incursion',
         'troops deployed north', 'infantry brigade border',
         'unifil harassed', 'peacekeepers blocked', 'un forces obstructed',
@@ -733,29 +761,35 @@ ROCKETS_TRIGGERS = {
         'rockets hit israel', 'missiles hit israel', 'hezbollah barrage',
         'rocket volley', 'rocket salvo', 'dozens of rockets',
         'hezbollah fired', 'hezbollah launched rockets',
-        'idf strikes beirut', 'airstrikes beirut',
-        'katyusha', 'falaq rocket', 'burkan missile', 'kornet missile',
-        'kiryat shmona', 'nahariya', 'upper galilee rockets',
+        'upper galilee rockets',
+        # v2.4.0: a weapon's or a town's NAME is not an attack. 'katyusha',
+        # 'falaq rocket', 'burkan missile', 'kornet missile' -> L2; 'kiryat
+        # shmona', 'nahariya' -> L1. Israeli strikes on Beirut -> L4.
     ],
     4: [
         'launching rockets at israel', 'firing missiles at israel',
         'hezbollah fires toward', 'rockets toward israel',
-        'idf strikes hezbollah', 'airstrikes southern lebanon',
+        'idf strikes beirut', 'airstrikes beirut',               # v2.4.0: from L5
         'anti-ship missile fired', 'drone attack israel',
         'precision missile', 'long-range missile',
     ],
     3: [
+        # v2.4.0: Israeli strikes in the south and the Bekaa are the confrontation
+        # level (from L4). kinetic_event() reads the headline for real strikes.
+        'idf strikes hezbollah', 'airstrikes southern lebanon',
         'will fire rockets', 'will launch missiles', 'will strike israel',
         'rocket threat', 'missile threat', 'threatens rocket fire',
         'resume rocket fire', 'escalate rocket attacks',
         'expand strikes', 'widen attacks',
     ],
     2: [
+        'katyusha', 'falaq rocket', 'burkan missile', 'kornet missile',   # v2.4.0: from L5
         'rocket incident', 'projectiles fired', 'stray fire',
         'idf artillery', 'idf airstrikes', 'airstrikes resume',
         'rocket alarm', 'red alert north',
     ],
     1: [
+        'kiryat shmona', 'nahariya',                                      # v2.4.0: from L5
         'rockets', 'missiles', 'projectiles', 'drone',
         'airstrikes', 'strikes', 'bombardment',
         'صواريخ', 'رشقة', 'غارة',
@@ -837,7 +871,10 @@ CEASEFIRE_TRIGGERS = {
 CROSSBORDER_TRIGGERS = {
     5: [
         'all-out war lebanon', 'full scale war', 'war declared lebanon',
-        'lebanon war', 'war has begun', 'war erupts',
+        'war has begun', 'war erupts',
+        # v2.4.0: 'lebanon war' -> L2. It is the NAME of the 2026 war, used in
+        # every story about it ("peacekeepers prepare to leave after the Lebanon
+        # war"), not news that a war has begun.
     ],
     4: [
         'point of no return', 'decision has been made', 'war inevitable',
@@ -852,6 +889,7 @@ CROSSBORDER_TRIGGERS = {
         'last warning', 'final warning', 'ultimatum',
     ],
     2: [
+        'lebanon war',                                                     # v2.4.0: from L5
         'growing tensions', 'escalation risk', 'dangerous path',
         'miscalculation risk', 'spiral of violence',
         'deeply concerned', 'urges restraint',
@@ -1912,7 +1950,8 @@ def fetch_lebanon_articles(days=3):
         RHETORIC_FEED_COUNT = len(rss_feeds)
 
     for name, url in rss_feeds.items():
-        articles = _fetch_rss(url, name)
+        # v2.4.0: Google News searches ask for this week only (evidence_rules.fresh_url)
+        articles = _fetch_rss(_ER.fresh_url(url), name)
         all_articles.extend(articles)
         time.sleep(0.3)
 
@@ -2164,18 +2203,29 @@ def fetch_lebanon_articles(days=3):
 # ========================================
 
 def classify_actor(article):
-    """Determine which Lebanon-theatre actor(s) an article relates to — multi-match."""
-    title   = (article.get('title') or '').lower()
-    desc    = (article.get('description') or '').lower()
-    content = (article.get('content') or '').lower()
-    text    = f"{title} {desc} {content}"
-
+    """Determine which Lebanon-theatre actor(s) an article relates to — multi-match.
+    v2.4.0: read from the headline without the publisher plus the description,
+    in whole words, so "... - Al-Manar TV Lebanon" no longer puts every story on
+    Hizballah and the government. A story about UN peacekeepers sits with the
+    UNIFIL actor only when it places them in Lebanon: UNDOF and the Golan are Syria,
+    and "UN peacekeepers" alone names no country."""
+    text = _ER.match_text(article).lower()
+    un_place = None
     matched = []
     for actor_id, actor_data in LEBANON_ACTORS.items():
         for kw in actor_data['keywords']:
-            if kw in text:
+            if kw in text and _ER.phrase_in(kw, text):
+                if actor_id == 'unifil':
+                    un_place = un_place or un_mission_place(text) or 'none'
+                    if un_place != 'lebanon':
+                        break
                 matched.append(actor_id)
                 break
+    # v2.4.0: a headline placed in Lebanon by a street or district name that
+    # Lebanese outlets use without saying "Lebanon" ("airport road", "Serail")
+    # sits with the host state, as a story naming "Lebanon" already does.
+    if not matched and lebanon_headline(_ER.headline_of(article).lower()):
+        matched.append('lebanese_government')
     return matched
 
 
@@ -2267,13 +2317,429 @@ def _peacekeeping_phrase(kw):
     return any(w in k for w in _PK_PHRASE_WORDS) and not any(w in k for w in _PK_STATE_WORDS)
 
 
-def score_vectors(text, skip_peacekeeping=False):
+# ── THE SHARED SCORING RULE, FOR LEBANON (v2.4.0, Dec 24 2026) ──────────────
+# The rule every tracker now follows (evidence_rules.py, PR #73 for Iraq/Oman):
+#   1. only this week's news sets a level (fresh_url, fresh)
+#   2. whole words (phrase_in), read from the headline without the publisher's
+#      name plus the description (match_text, headline_of)
+#   3. L3 or higher needs two different outlets at that level (outlet_of: the
+#      real publisher, so every GDELT item is no longer one "GDELT (eng)" outlet)
+#   4. volume alone stops at L2 (level_gate.py)
+#   5. a story about two OTHER parties, or one that names Lebanon only in
+#      passing, does not set Lebanon's level: an L3+ phrase counts only when the
+#      HEADLINE names Lebanon, and an L4+ phrase must sit in the headline itself.
+# WHY (Dec 18-24 2026): Lebanon swung between L2 and L5. The L5 days were the
+# days the UNIFIL/UN actor read L5 from "Four Nepalese peacekeepers killed after
+# Israeli military strikes UN position in the Golan" (UN News, Dec 16): a strike
+# in SYRIA, on UNDOF, counted as Lebanon news. Every GDELT article counted as one
+# outlet, so the level fell back to L2/L3 whenever GDELT's copy left the feed.
+import evidence_rules as _ER
+
+# Words that put a HEADLINE on Lebanon. Places are kept apart from people and
+# parties, because "Israel strikes Hezbollah in Syria" names Hizballah but is
+# not a strike in Lebanon.
+LEBANON_PLACE_WORDS = [
+    'lebanon', 'lebanese', 'beirut', 'dahiyeh', 'dahieh', 'dahiya', 'dahiyah', 'south lebanon',
+    'southern lebanon', 'bekaa', 'beqaa', 'biqa', 'nabatieh', 'nabatiyeh', 'tyre', 'sidon', 'saida',
+    'baalbek', 'hermel', 'marjayoun', 'bint jbeil', 'khiam', 'naqoura', 'litani', 'jezzine',
+    'hasbaya', 'shebaa', 'kfarchouba', 'kfar shuba', 'aitaroun', 'aita al-shaab', 'mais al-jabal',
+    'iqlim al-tuffah', 'zahle', 'akkar', 'jbeil', 'blue line', 'unifil',
+    # Beirut street names Lebanese outlets use without saying "Lebanon"
+    'airport road', 'grand serail', 'serail', 'riad al-solh', 'martyrs square', 'hamra', 'achrafieh',
+    'ashrafieh', 'tariq al-jdideh', 'khaldeh', 'ouzai', 'baabda', 'laf',
+    'لبنان', 'اللبناني', 'اللبنانية', 'بيروت', 'الضاحية', 'جنوب لبنان', 'الجنوب اللبناني', 'البقاع',
+    'النبطية', 'صيدا', 'بعلبك', 'الهرمل', 'مرجعيون', 'بنت جبيل', 'الخيام', 'الناقورة', 'الليطاني',
+    'جزين', 'حاصبيا', 'شبعا', 'اليونيفيل',
+    'לבנון', 'ביירות', 'דרום לבנון', 'הבקאע', 'בקאע', 'נבטייה', 'דאחייה', 'הדאחייה', 'ליטני', 'יוניפי"ל',
+]
+LEBANON_PARTY_WORDS = [
+    'hezbollah', 'hizballah', 'hizbullah', 'hezballah', 'hizbollah', 'islamic resistance',
+    'radwan', 'qassem', 'nawaf salam', 'joseph aoun', 'berri', 'amal movement',
+    'حزب الله', 'المقاومة الإسلامية', 'قاسم', 'نواف سلام', 'جوزيف عون', 'بري',
+    'חיזבאללה', 'חזבאללה', 'קאסם',
+]
+# Words that put a story somewhere else: the Golan and UNDOF are SYRIA.
+# (UNIFIL is Lebanon; UNDOF watches the Golan line between Israel and Syria.)
+ELSEWHERE_WORDS = [
+    'golan', 'undof', 'quneitra', 'in syria', 'syrian side', 'southern syria', 'south syria',
+    'الجولان', 'القنيطرة', 'في سوريا', 'جنوب سوريا', 'הגולן', 'גולן', 'קוניטרה', 'בסוריה',
+]
+# Trigger phrases about an attack ON peacekeepers. They count for Lebanon only
+# when the story places the peacekeepers in Lebanon (UNIFIL, a Lebanese place)
+# and does not name the Golan or UNDOF. "Peacekeepers killed" alone names no place.
+_PEACEKEEPER_ATTACK_RX = re.compile(r'peacekeep|unifil|un forces|un position|blue helmet')
+
+
+def _has_any(words, text):
+    return any(w in text and _ER.phrase_in(w, text) for w in words)
+
+
+def lebanon_headline(head):
+    """The headline (without the publisher, lower-cased) names Lebanon."""
+    return _has_any(LEBANON_PLACE_WORDS, head) or _has_any(LEBANON_PARTY_WORDS, head)
+
+
+def story_elsewhere(head):
+    """The headline is about the Golan / UNDOF / Syria and names no Lebanese place."""
+    return _has_any(ELSEWHERE_WORDS, head) and not _has_any(LEBANON_PLACE_WORDS, head)
+
+
+def un_mission_place(text):
+    """'golan' for an UNDOF/Golan story, 'lebanon' for a UNIFIL story or one that
+    names a Lebanese place, None when no place is named (a UN story alone)."""
+    golan = _has_any(['golan', 'undof', 'quneitra', 'الجولان', 'أندوف', 'גולן', 'הגולן'], text)
+    if _has_any(['unifil', 'interim force in lebanon', 'اليونيفيل', 'יוניפי"ל'], text):
+        return 'lebanon'
+    if golan or _has_any(ELSEWHERE_WORDS, text):
+        return 'golan'
+    if _has_any(LEBANON_PLACE_WORDS, text):
+        return 'lebanon'
+    return None
+
+
+def leb_trigger(kw, level, text, head, head_leb=True, elsewhere=False, un_place='lebanon'):
+    """Does trigger phrase `kw` at `level` fire on this story?
+      - whole words only, read from match_text (headline without publisher + description)
+      - a Golan/UNDOF/Syria story counts at L1 at most
+      - an attack-on-peacekeepers phrase needs the peacekeepers placed in Lebanon
+      - L3+: the headline must name Lebanon
+      - L4+: the headline itself must carry the phrase (the Iraq rule)"""
+    if kw not in text or not _ER.phrase_in(kw, text):
+        return False
+    if elsewhere and level >= 2:
+        return False
+    if _PEACEKEEPER_ATTACK_RX.search(kw) and level >= 2 and un_place != 'lebanon':
+        return False
+    if level >= 3 and not head_leb:
+        return False
+    if level >= 4 and not _ER.phrase_in(kw, head):
+        return False
+    return True
+
+
+# ── REAL STRIKES AND REAL ATTACKS COUNT (v2.4.0) ──
+# The rockets vector read "Israel says launched new strikes on Hezbollah's
+# 'weapons site' in east Bekaa" (Naharnet, Dec 23) as L1: its only match was the
+# word "strikes". Headlines about events are not written like the phrase lists.
+# This reads the HEADLINE for the event itself: who acted, what they did, where.
+#   Israeli strike in Lebanon .......................... L3 (confrontation)
+#   Israeli strike on Beirut / Dahiyeh, or 10+ killed .. L4
+#   Hizballah (or fire from Lebanon) attacks Israel .... L4
+#   a Hizballah barrage / salvo / dozens of rockets .... L5
+# Like every L3+ reading, it still needs two outlets.
+_ISRAEL_ACTOR = ['israel', 'israeli', 'idf', 'israeli army', 'israeli military', 'israeli jets',
+                 'israeli warplanes', 'israeli drone', 'israeli forces', 'israeli air force',
+                 'إسرائيل', 'إسرائيلي', 'إسرائيلية', 'الاحتلال', 'العدو الإسرائيلي', 'الجيش الإسرائيلي',
+                 'צה"ל', 'ישראל', 'חיל האוויר']
+_STRIKE_WORDS = ['strike', 'struck', 'airstrike', 'air strike', 'air raid', 'raids', 'drone attack',
+                 'shelling', 'shelled', 'bombed', 'bombing', 'bombard', 'pounds', 'pounded', 'warplanes hit',
+                 'غارة', 'غارات', 'قصف', 'استهدف', 'استهداف', 'مسيرة إسرائيلية',
+                 'תקיפה', 'תקיפות', 'תקף', 'הפציץ', 'הפצצה']
+_BEIRUT_WORDS = ['beirut', 'dahiyeh', 'dahieh', 'dahiya', 'dahiyah', 'southern suburbs',
+                 'بيروت', 'الضاحية', 'ביירות', 'דאחייה', 'הדאחייה']
+_HEZ_WORDS = ['hezbollah', 'hizballah', 'hizbullah', 'hezballah', 'hizbollah', 'islamic resistance',
+              'حزب الله', 'المقاومة الإسلامية', 'חיזבאללה', 'חזבאללה']
+_FIRE_WORDS = ['fires', 'fired', 'launches', 'launched', 'rocket fire', 'rockets at', 'rockets into',
+               'rockets toward', 'missile at', 'missiles at', 'drone attack', 'drones at', 'anti-tank',
+               'attacks israeli', 'attack on israeli', 'attacked israeli', 'targets israeli',
+               'targeted israeli', 'claims attack', 'claims strike', 'shells israeli',
+               'تستهدف', 'استهدفت', 'صواريخ على', 'ירי', 'שיגור', 'שיגורים', 'רקטות']
+_ISRAEL_TARGET = ['israel', 'israeli', 'northern israel', 'galilee', 'idf', 'kiryat shmona', 'metula',
+                  'nahariya', 'shlomi', 'margaliot', 'israeli troops', 'israeli forces', 'israeli position',
+                  'الاحتلال', 'إسرائيل', 'الإسرائيلي', 'ישראל', 'הגליל', 'קריית שמונה', 'מטולה', 'נהריה']
+_FROM_LEBANON = ['from lebanon', 'מלבנון', 'من لبنان']
+_BARRAGE_WORDS = ['barrage', 'salvo', 'volley', 'dozens of rockets', 'hundreds of rockets', 'rocket swarm',
+                  'رشقة صاروخية', 'מטח']
+# Not an event this week: threats, denials, history, analysis.
+_NOT_EVENT = ['will strike', 'would strike', 'could strike', 'may strike', 'threatens', 'threat to',
+              'warns', 'vows', 'denies', 'denied', 'anniversary', 'years after', 'years ago',
+              'remembering', 'explainer', 'what we know', 'analysis:', 'opinion', 'if israel', 'if hezbollah']
+_KILLED_RX = re.compile(r'(?:kill(?:s|ed|ing)?|dead|deaths?|toll)\D{0,25}?(\d{2,4})|(\d{2,4})\D{0,15}?(?:killed|dead)')
+
+
+_PLACE_KEYS = [  # (word in the headline, place key for the level line)
+    ('beirut', 'beirut'), ('dahiyeh', 'beirut'), ('southern suburbs', 'beirut'),
+    ('south lebanon', 'south lebanon'), ('southern lebanon', 'south lebanon'),
+    ('bekaa', 'bekaa'), ('beqaa', 'bekaa'), ('nabatieh', 'nabatieh'), ('tyre', 'tyre'), ('sidon', 'sidon'),
+    ('baalbek', 'baalbek'), ('hermel', 'hermel'), ('marjayoun', 'marjayoun'), ('bint jbeil', 'bint jbeil'),
+    ('khiam', 'khiam'), ('naqoura', 'naqoura'), ('jezzine', 'jezzine'), ('hasbaya', 'hasbaya'),
+    ('بيروت', 'beirut'), ('الضاحية', 'beirut'), ('جنوب لبنان', 'south lebanon'), ('الجنوب', 'south lebanon'),
+    ('البقاع', 'bekaa'), ('النبطية', 'nabatieh'), ('صيدا', 'sidon'), ('بعلبك', 'baalbek'), ('الهرمل', 'hermel'),
+    ('مرجعيون', 'marjayoun'), ('بنت جبيل', 'bint jbeil'),
+    ('ביירות', 'beirut'), ('דאחייה', 'beirut'), ('דרום לבנון', 'south lebanon'), ('בקאע', 'bekaa'),
+    ('נבטי', 'nabatieh'),
+]
+
+
+def _first_pos(words, text):
+    """Where the first of `words` (whole words) appears in `text`, or -1."""
+    best = -1
+    for w in words:
+        if w not in text or not _ER.phrase_in(w, text):
+            continue
+        i = text.find(w)
+        if i >= 0 and (best < 0 or i < best):
+            best = i
+    return best
+
+
+def kinetic_event(head):
+    """(level, kind, places) for a headline that reports a real strike or attack
+    this week, or (0, None, []). `head` is the lower-cased headline without the
+    publisher's name. Who acted is read from the headline's order: "Israel says
+    it struck Hezbollah..." is an Israeli strike; "Hezbollah fires rockets at
+    Israel" is a Hizballah attack; "rockets fired from Lebanon" is an attack."""
+    if not head or _has_any(_NOT_EVENT, head):
+        return 0, None, []
+    places = []
+    for w, key in _PLACE_KEYS:
+        if key not in places and w in head and _ER.phrase_in(w, head):
+            places.append(key)
+    leb_place = _has_any(LEBANON_PLACE_WORDS, head)
+    hez_at = _first_pos(_HEZ_WORDS, head)
+    isr_at = _first_pos(_ISRAEL_ACTOR, head)
+    from_leb = _has_any(_FROM_LEBANON, head)
+    elsewhere = story_elsewhere(head)
+    # Hizballah, or fire from Lebanon, attacking Israel: Hizballah is named
+    # before Israel, or the fire comes "from Lebanon".
+    attack = ((from_leb or (hez_at >= 0 and (isr_at < 0 or hez_at < isr_at)))
+              and _has_any(_FIRE_WORDS, head) and _has_any(_ISRAEL_TARGET, head) and not elsewhere)
+    if attack:
+        return (5 if _has_any(_BARRAGE_WORDS, head) else 4), 'hizballah_attack', places
+    # An Israeli strike in Lebanon: Israel acts, on a Lebanese place, or on a
+    # Hizballah target with no other country named.
+    if isr_at >= 0 and _has_any(_STRIKE_WORDS, head) and not elsewhere:
+        if leb_place or (hez_at >= 0 and not _has_any(['syria', 'iraq', 'yemen', 'iran', 'gaza',
+                                                       'سوريا', 'סוריה'], head)):
+            m = _KILLED_RX.search(head)
+            many = bool(m and int(m.group(1) or m.group(2)) >= 10) or _has_any(
+                ['dozens killed', 'kills dozens', 'massacre', 'مجزرة', 'טבח'], head)
+            if 'beirut' in places or many:
+                return 4, 'israeli_strike', places
+            return 3, 'israeli_strike', places
+    return 0, None, []
+
+
+# ── STEADINESS: THIS WEEK'S OUTLET EVIDENCE IS KEPT BETWEEN SCANS (v2.4.0) ──
+# On Dec 24 the level read L5 at 11:01 UTC and L3 at 15:10 UTC with no new rule
+# and no new news: one of two outlets had left the feed (GDELT returned 316
+# articles, then 177). A level is about this week's news, not about which copies
+# one fetch happened to return. Every L3+ reading that passed all the rules above
+# is kept here, by thread, level and outlet, until its story is 7 days old.
+# Each scan judges the two-outlet rule on this week's evidence: this scan's plus
+# the kept. A story that leaves the feed still counts until it is a week old; a
+# level still falls when the stories age out. Stored with the rule version, so a
+# rule change never inherits evidence read under the old rule.
+WEEK_EVIDENCE_KEY = 'rhetoric:lebanon:evidence:week'
+WEEK_EVIDENCE_RULE = 'lebanon-2.4.0'
+WEEK_EVIDENCE_DAYS = 7
+
+
+def _ev_when(item, now):
+    for f in ('pub', 'seen'):
+        dt = _parse_pub_date(item.get(f)) if item.get(f) else None
+        if dt:
+            return dt
+    return now
+
+
+def _outlet_display(article, outlet):
+    """The outlet's name as people write it ("Naharnet", "L'Orient Today"): the
+    headline's " - Outlet" ending, else the feed's own name, else the web host.
+    A feed label ("GDELT (eng)") is never shown as an outlet."""
+    title = str(article.get('title') or '')
+    if ' - ' in title:
+        tail = title.rsplit(' - ', 1)[1].strip()
+        if 0 < len(tail) <= 60 and len(tail.split()) <= 6:
+            return tail
+    src = article.get('source')
+    if isinstance(src, dict):
+        src = src.get('name')
+    src = str(src or '').strip()
+    if src and not src.lower().startswith(('gdelt', 'gnews', 'googlenews', 'newsapi')):
+        return src
+    return outlet
+
+
+def _evidence_item(article, outlet, kind=None, places=None):
+    return {'title': _ER.headline_of(article)[:160], 'url': article.get('url', ''),
+            'pub': str(article.get('publishedAt') or article.get('published') or ''),
+            'seen': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+            'outlet_name': _outlet_display(article, outlet), 'kind': kind, 'places': list(places or [])}
+
+
+def put_evidence(scan_ev, thread, level, outlet, item):
+    """Keep one item per thread, level and outlet: the newest report, with the
+    places of all that outlet's reports at that level (for the level line)."""
+    by_outlet = scan_ev.setdefault(thread, {}).setdefault(str(level), {})
+    old = by_outlet.get(outlet)
+    if old:
+        places = list(old.get('places') or [])
+        places += [p for p in (item.get('places') or []) if p not in places]
+        newest = item if str(item.get('pub') or '') >= str(old.get('pub') or '') else old
+        item = dict(newest, places=places, kind=newest.get('kind') or old.get('kind') or item.get('kind'))
+    by_outlet[outlet] = item
+
+
+def corroborated_evidence(week_ev, final_levels):
+    """Only the readings that stand: for each thread whose level (after the
+    two-outlet rule) is L3+, its evidence at or above that level."""
+    out = {}
+    for thread, lv in (final_levels or {}).items():
+        if (lv or 0) < 3:
+            continue
+        for l, by_outlet in (week_ev.get(thread) or {}).items():
+            if int(l) >= lv:
+                out.setdefault(thread, {})[l] = by_outlet
+    return out
+
+
+def merge_week_evidence(scan_ev, stored, now=None):
+    """scan_ev / stored: {thread: {level(str): {outlet: item}}}; item has 'pub',
+    'seen', 'title', 'url', 'kind'. Returns the merged map with stories older than
+    7 days dropped. For the same outlet and level the newest report is kept."""
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=WEEK_EVIDENCE_DAYS)
+    out = {}
+    for src in (stored or {}, scan_ev or {}):
+        for thread, by_level in (src or {}).items():
+            if not isinstance(by_level, dict):
+                continue
+            for lvl, by_outlet in by_level.items():
+                if not isinstance(by_outlet, dict):
+                    continue
+                for outlet, item in by_outlet.items():
+                    if not isinstance(item, dict) or _ev_when(item, now) < cutoff:
+                        continue
+                    put_evidence(out, thread, lvl, outlet, item)
+    return out
+
+
+def week_sources(merged, thread):
+    """{level(int): set(outlets)} for one thread, the shape _two_outlet_level reads."""
+    return {int(l): set(o) for l, o in (merged.get(thread) or {}).items() if o}
+
+
+def load_week_evidence():
+    try:
+        got = _redis_get(WEEK_EVIDENCE_KEY) or {}
+        if isinstance(got, dict) and got.get('rule') == WEEK_EVIDENCE_RULE:
+            return got.get('threads') or {}
+    except Exception as e:
+        print(f"[Lebanon Rhetoric] week evidence read failed (non-fatal): {str(e)[:80]}")
+    return {}
+
+
+def save_week_evidence(merged):
+    try:
+        _redis_set(WEEK_EVIDENCE_KEY, {'rule': WEEK_EVIDENCE_RULE, 'threads': merged,
+                                       'saved_at': datetime.now(timezone.utc).isoformat()},
+                   ttl=WEEK_EVIDENCE_DAYS * 24 * 3600)
+    except Exception as e:
+        print(f"[Lebanon Rhetoric] week evidence write failed (non-fatal): {str(e)[:80]}")
+
+
+# ── THE REASON SHOWN FOR THE LEVEL (v2.4.0) ──
+# The level line quoted "Iran Army Commander: War Not Over, Any New Aggression
+# Will Draw More Devastating Response" (Telegram @ManarNewsEN) as the reason for
+# Lebanon's L3: a story about Iran. The line now names the news that sets the
+# level, in Minto order (the answer, then the reason) and in ASD-STE100 Simplified
+# Technical English: short sentences, one idea each, active voice, common words.
+_PLACE_NAMES = {'south lebanon': 'south Lebanon', 'bekaa': 'the Bekaa', 'beirut': 'Beirut', 'nabatieh': 'Nabatieh',
+                'tyre': 'Tyre', 'sidon': 'Sidon', 'baalbek': 'Baalbek', 'hermel': 'Hermel',
+                'marjayoun': 'Marjayoun', 'bint jbeil': 'Bint Jbeil', 'khiam': 'Khiam', 'naqoura': 'Naqoura',
+                'jezzine': 'Jezzine', 'hasbaya': 'Hasbaya'}
+_THREAD_WORDS = {
+    'ground_ops': 'Reports describe Israeli ground activity in Lebanon this week.',
+    'crossborder': 'Leaders in the Lebanon conflict made direct threats this week.',
+    'internal_fracture': 'Reports describe street confrontation inside Lebanon this week.',
+    'rockets': 'Reports describe rocket or missile activity this week.',
+}
+
+
+def _join(names, most=3):
+    names = [n for i, n in enumerate(names) if n and n not in names[:i]][:most]
+    if len(names) <= 1:
+        return ''.join(names)
+    return ', '.join(names[:-1]) + ' and ' + names[-1]
+
+
+def _outlet_label(item):
+    return str(item.get('outlet_name') or item.get('outlet') or '').strip()
+
+
+def lebanon_reason(level, merged, held_from=None):
+    """{'sentence', 'headline', 'outlet', 'thread'} for the level shown.
+    merged: this week's evidence map. Only what the headlines say is used."""
+    lv = max(0, min(6, int(level or 0)))
+    try:
+        from level_gate import PLATFORM_LADDER
+        label = PLATFORM_LADDER[lv][0]
+    except Exception:
+        label = ESCALATION_LEVELS.get(min(lv, 5), {}).get('label', '')
+    first = 'Lebanon is at L%d, a %s posture.' % (lv, label.lower())
+    # The evidence at or above the level shown, strongest kind first:
+    # Hizballah attacks, Israeli strikes, then the other threads.
+    items = []
+    for thread, by_level in (merged or {}).items():
+        for l, by_outlet in by_level.items():
+            if int(l) >= lv:
+                for outlet, it in by_outlet.items():
+                    items.append(dict(it, thread=thread, level=int(l), outlet=outlet))
+    order = {'hizballah_attack': 0, 'israeli_strike': 1}
+    items.sort(key=lambda it: str(it.get('pub') or ''), reverse=True)          # newest first ...
+    items.sort(key=lambda it: (order.get(it.get('kind'), 2 if it['thread'].startswith('v:') else 3),
+                               -it['level']))                                 # ... within kind and level
+    if not items:
+        if lv <= 0:
+            second = ' Nothing in this week\u2019s reporting rises above normal.'
+        elif lv <= 2:
+            second = (' Reports this week name Lebanon, but no two outlets report the same strike, '
+                      'attack or direct threat.')
+        else:
+            second = ' Two or more outlets carry this week\u2019s reporting at this level.'
+        tail = ''
+        if held_from is not None and held_from > lv:
+            tail = ' The tracker read L%d. The shared level rule holds it at L%d.' % (held_from, lv)
+        return {'sentence': first + second + tail, 'headline': '', 'outlet': '', 'thread': ''}
+    top = items[0]
+    kind = top.get('kind')
+    same = [it for it in items if it.get('kind') == kind and (kind or it['thread'] == top['thread'])]
+    outlets = _join([_outlet_label(it) for it in same])
+    if kind == 'israeli_strike':
+        places = _join([_PLACE_NAMES.get(p, '') for it in same for p in (it.get('places') or [])])
+        second = ' Israel struck targets in %s this week.' % (places or 'Lebanon')
+        third = (' %s reported the strikes.' % outlets) if outlets else ''
+    elif kind == 'hizballah_attack':
+        second = ' Hizballah attacked Israel this week.'
+        third = (' %s reported the attacks.' % outlets) if outlets else ''
+    else:
+        second = ' ' + _THREAD_WORDS.get(top['thread'].split(':', 1)[-1],
+                                         'Two or more outlets report direct threats this week.')
+        title = str(top.get('title') or '').strip()
+        third = (' The main report is "%s" (%s).' % (title[:140], _outlet_label(top))) if title else ''
+    tail = ''
+    if held_from is not None and held_from > lv:
+        tail = ' The tracker read L%d. The shared level rule holds it at L%d.' % (held_from, lv)
+    return {'sentence': first + second + third + tail, 'headline': str(top.get('title') or ''),
+            'outlet': _outlet_label(top), 'thread': top['thread'], 'url': top.get('url', ''),
+            'published': top.get('pub', '')}
+
+
+def score_vectors(text, skip_peacekeeping=False, head=None, elsewhere=False, un_place='lebanon'):
     """
     Score article against all 4 vectors.
     Returns dict of {vector: (level, trigger_phrase)}.
     skip_peacekeeping (v2.3.6): the article is a peacekeeping/verifier story, so
     deployment-only phrases do not count on the escalation vectors.
+    v2.4.0: `text` is match_text (headline without publisher + description),
+    phrases match as whole words, and leb_trigger() applies the place rule.
+    `head` is the lower-cased headline without the publisher; None keeps the
+    old behaviour (no headline checks). A real strike or attack named in the
+    headline (kinetic_event) scores the rockets vector.
     """
+    head_leb = True if head is None else lebanon_headline(head)
+    _head = text if head is None else head
     results = {}
     for vector, triggers in [
         ('ground_ops',   GROUND_OPS_TRIGGERS),
@@ -2287,7 +2753,7 @@ def score_vectors(text, skip_peacekeeping=False):
             for kw in triggers.get(level, []):
                 if skip_peacekeeping and vector != 'ceasefire' and _peacekeeping_phrase(kw):
                     continue
-                if kw in text:
+                if leb_trigger(kw, level, text, _head, head_leb, elsewhere, un_place):
                     results[vector] = (level, kw)
                     found = True
                     break
@@ -2295,6 +2761,11 @@ def score_vectors(text, skip_peacekeeping=False):
                 break
         if vector not in results:
             results[vector] = (0, None)
+    # v2.4.0: real strikes and attacks, read from the headline
+    if head is not None:
+        k_lvl, k_kind, _places = kinetic_event(head)
+        if k_lvl > results['rockets'][0]:
+            results['rockets'] = (k_lvl, k_kind.replace('_', ' '))
     return results
 
 
@@ -2343,7 +2814,7 @@ REPORTING_LANGUAGE = [
 ]
 
 
-def score_escalation(article, actor_id=None, skip_peacekeeping=False):
+def score_escalation(article, actor_id=None, skip_peacekeeping=False, rules=True):
     """
     Single-score escalation for per-actor escalation_level field.
     v2.1: Reporting actors (GOL, UNIFIL, France, Cyprus) get capped
@@ -2352,10 +2823,18 @@ def score_escalation(article, actor_id=None, skip_peacekeeping=False):
     on Kiryat Shmona. Cap does NOT apply if they use their own
     genuinely threatening language without reporting context.
     """
-    title   = (article.get('title') or '').lower()
-    desc    = (article.get('description') or '').lower()
-    content = (article.get('content') or '').lower()
-    text    = f"{title} {desc} {content}"
+    if rules:
+        # v2.4.0: the shared rule -- headline without publisher + description,
+        # whole words, the place rule (leb_trigger) and real events (kinetic_event)
+        text = _ER.match_text(article).lower()
+        head = _ER.headline_of(article).lower()
+        head_leb, elsewhere, un_place = lebanon_headline(head), story_elsewhere(head), un_mission_place(text)
+    else:
+        title   = (article.get('title') or '').lower()
+        desc    = (article.get('description') or '').lower()
+        content = (article.get('content') or '').lower()
+        text    = f"{title} {desc} {content}"
+        head, head_leb, elsewhere, un_place = text, True, False, 'lebanon'
 
     # Score normally first
     raw_level = 1
@@ -2365,7 +2844,8 @@ def score_escalation(article, actor_id=None, skip_peacekeeping=False):
             for kw in kw_dict.get(level, []):
                 if skip_peacekeeping and _peacekeeping_phrase(kw):
                     continue
-                if kw in text:
+                if (leb_trigger(kw, level, text, head, head_leb, elsewhere, un_place) if rules
+                        else kw in text):
                     raw_level = level
                     trigger = kw
                     break
@@ -2373,6 +2853,12 @@ def score_escalation(article, actor_id=None, skip_peacekeeping=False):
                 break
         if trigger:
             break
+    if rules:
+        k_lvl, k_kind, _places = kinetic_event(head)
+        if k_lvl > raw_level:
+            raw_level, trigger = k_lvl, k_kind.replace('_', ' ')
+        if elsewhere:                      # a Golan / UNDOF / Syria story
+            raw_level = min(raw_level, 1)
 
     # Reporting language downgrade — only for reporting actors at level 3+
     if actor_id in REPORTING_ACTORS and raw_level >= 3:
@@ -3085,6 +3571,13 @@ def run_rhetoric_scan(days=3):
     recency_dropped = _n_before - len(articles)
     print(f"[Rhetoric Scan] Recency gate: kept {len(articles)}/{_n_before} "
           f"(dropped {recency_dropped} older than {RECENCY_ZERO_DAYS}d; {_undated} undated kept)")
+    # v2.4.0: ONLY THIS WEEK'S NEWS SETS A LEVEL (evidence_rules.fresh, the shared
+    # recency_gate rule: older than 7 days plus one is out, undated is kept).
+    # Older stories stay for the collection-only reads (framework pool, internal
+    # layers, actor counts) but score zero on every vector and actor.
+    _fresh_list, fresh_stats = _ER.fresh(list(articles), 'Lebanon Rhetoric')
+    _fresh_ids = {id(a) for a in _fresh_list}
+    scan_ev = {}          # this scan's L3+ evidence: {thread: {level: {outlet: item}}}
     # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
     try:
         import us_spoke_countries
@@ -3184,6 +3677,13 @@ def run_rhetoric_scan(days=3):
             })
 
         actors = classify_actor(article)
+        # v2.4.0: a real strike or attack belongs to the side that acted, even
+        # when the headline does not use that actor's set phrases.
+        _kl, _kk, _kp = kinetic_event(_ER.headline_of(article).lower())
+        if _kk == 'israeli_strike' and 'israel_lebanon' not in actors:
+            actors.append('israel_lebanon')
+        elif _kk == 'hizballah_attack' and 'hezbollah_military' not in actors:
+            actors.append('hezbollah_military')
         if not actors:
             continue
         total_classified += 1
@@ -3192,11 +3692,24 @@ def run_rhetoric_scan(days=3):
         desc    = (article.get('description') or '').lower()
         content = (article.get('content') or '').lower()
         text    = f"{title} {desc} {content}"
+        # v2.4.0: a level is set from the headline without the publisher plus
+        # the description, in whole words (evidence_rules.match_text, phrase_in)
+        _mtext  = _ER.match_text(article).lower()
+        _head   = _ER.headline_of(article).lower()
+        _outlet = _ER.outlet_of(article)
+        _elsewhere = story_elsewhere(_head)
+        _is_fresh = id(article) in _fresh_ids
 
         # Score vectors (v2.3.6: a peacekeeping/verifier story's deployment
         # words are not escalation)
         _pk_story = _is_peacekeeping_story(article.get('title'), article.get('description'))
-        vectors = score_vectors(text, skip_peacekeeping=_pk_story)
+        vectors = score_vectors(_mtext, skip_peacekeeping=_pk_story, head=_head,
+                                elsewhere=_elsewhere, un_place=un_mission_place(_mtext))
+        if not _is_fresh:                  # v2.4.0: last week's news sets no level
+            vectors = {_vk: (0, None) for _vk in vectors}
+        elif _elsewhere:                   # v2.4.0: a Golan / UNDOF / Syria story
+            vectors = {_vk: (min(_l, 1), _k) for _vk, (_l, _k) in vectors.items()}
+        _k_lvl, _k_kind, _k_places = kinetic_event(_head) if _is_fresh and not _elsewhere else (0, None, [])
 
         # Recency decay -- old articles fade as live signals (stale != current)
         _rec_w = _recency_weight(article.get('publishedAt'))
@@ -3205,11 +3718,19 @@ def run_rhetoric_scan(days=3):
                 _lvl, _kw = vectors[_vk]
                 vectors[_vk] = (_decay_level(_lvl, _rec_w), _kw)
 
-        # v2.1.0: remember which outlets stand behind each L3+ vector reading
+        # v2.1.0: remember which outlets stand behind each L3+ vector reading.
+        # v2.4.0: the outlet is the real publisher (evidence_rules.outlet_of), and
+        # the reading is kept for the week (merge_week_evidence) -- see below.
+        _ev_item = None
         for _vk in _vec_src:
             _lv = vectors[_vk][0]
             if _lv >= 3:
-                _vec_src[_vk].setdefault(_lv, set()).add(_src_key)
+                _vec_src[_vk].setdefault(_lv, set()).add(_outlet)
+                _ev_item = _ev_item or _evidence_item(article, _outlet, _k_kind if _vk == 'rockets' else None,
+                                                      _k_places)
+                _it = dict(_ev_item, kw=vectors[_vk][1],
+                           kind=(_k_kind if _vk == 'rockets' and _k_kind and _lv == _k_lvl else None))
+                put_evidence(scan_ev, 'v:' + _vk, _lv, _outlet, _it)
 
         # Update theatre vector maxes
         if vectors['ground_ops'][0] > theatre_vectors['ground_ops_max']:
@@ -3256,8 +3777,14 @@ def run_rhetoric_scan(days=3):
             escalation_level, trigger_phrase = score_escalation(article, actor_id,
                                                                 skip_peacekeeping=_pk_story)
             escalation_level = _decay_level(escalation_level, _rec_w)  # recency decay
+            if not _is_fresh:                  # v2.4.0: last week's news sets no level
+                escalation_level = min(escalation_level, 1)
             if escalation_level >= 3:
-                _actor_src[actor_id].setdefault(escalation_level, set()).add(_src_key)
+                _actor_src[actor_id].setdefault(escalation_level, set()).add(_outlet)
+                _ev_item = _ev_item or _evidence_item(article, _outlet, None, _k_places)
+                _ak = _k_kind if (_k_kind and trigger_phrase == _k_kind.replace('_', ' ')) else None
+                put_evidence(scan_ev, 'a:' + actor_id, escalation_level, _outlet,
+                             dict(_ev_item, kw=trigger_phrase, kind=_ak))
 
             if escalation_level > ar['max_escalation_level']:
                 ar['max_escalation_level'] = escalation_level
@@ -3310,16 +3837,30 @@ def run_rhetoric_scan(days=3):
     print(f"[Rhetoric] Classification: {total_classified}/{len(articles)} articles matched")
 
     # v2.1.0: two-outlet rule -- vectors and actors at L3+ need 2 distinct outlets
+    # v2.4.0: judged on THIS WEEK'S evidence (this scan's plus the readings kept
+    # from earlier scans until their stories are 7 days old), so one outlet
+    # leaving the feed between two scans no longer moves the level.
+    week_ev = merge_week_evidence(scan_ev, load_week_evidence())
+    save_week_evidence(week_ev)
     two_outlet = {'vectors': {}, 'actors': {}}
     for _vk in _vec_src:
-        _raw = theatre_vectors[_vk + '_max']
-        _lvl, _held = _two_outlet_level(_raw, _vec_src[_vk])
+        _src = week_sources(week_ev, 'v:' + _vk)
+        _raw = max([theatre_vectors[_vk + '_max']] + list(_src))
+        _lvl, _held = _two_outlet_level(_raw, _src)
         theatre_vectors[_vk + '_max'] = _lvl
         if _held:
             two_outlet['vectors'][_vk] = {'raw': _raw, 'held_at': _lvl}
     for _aid, _ar in actor_results.items():
-        _raw = _ar['max_escalation_level']
-        _lvl, _held = _two_outlet_level(_raw, _actor_src.get(_aid, {}))
+        _src = week_sources(week_ev, 'a:' + _aid)
+        _raw = max([_ar['max_escalation_level']] + list(_src))
+        _lvl, _held = _two_outlet_level(_raw, _src)
+        if _lvl > _ar['max_escalation_level']:          # kept from an earlier scan this week
+            _ar['max_escalation_level'] = _lvl
+            _ar['max_escalation_phrase'] = next((it.get('kw') for it in
+                                                 (week_ev.get('a:' + _aid, {}).get(str(_lvl)) or {}).values()
+                                                 if it.get('kw')), _ar['max_escalation_phrase'])
+            _ar['escalation_label'] = ESCALATION_LEVELS[_lvl]['label']
+            _ar['escalation_color'] = ESCALATION_LEVELS[_lvl]['color']
         if _held:
             two_outlet['actors'][_aid] = {'raw': _raw, 'held_at': _lvl,
                                           'phrase': _ar['max_escalation_phrase']}
@@ -3493,7 +4034,8 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.3.6',   # Dec 24 2026: peacekeeping/verifier stories are not escalation; Greece verifier line
+        'version': '2.4.0',   # Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 
     # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
@@ -3501,6 +4043,40 @@ def run_rhetoric_scan(days=3):
     # trackers: volume reaches L2; L3 needs changing rhetoric or converging
     # threads; L4+ needs two kinds of support. The raw level stays in
     # result['level_gate'].
+    # v2.4.0: the evidence that stands behind the level (this week, two outlets),
+    # so the level line and the daily record quote it -- not the hottest actor's
+    # first article (on Dec 24 that was an Iranian commander's quote).
+    _final_threads = {'v:' + _vk: theatre_vectors[_vk + '_max'] for _vk in _vec_src}
+    _final_threads.update({'a:' + _aid: _ar['max_escalation_level'] for _aid, _ar in actor_results.items()})
+    _standing = corroborated_evidence(week_ev, _final_threads)
+    _lead = lebanon_reason(theatre_level, _standing)
+    level_evidence = []
+    for _th, _by_l in _standing.items():
+        for _l, _by_o in _by_l.items():
+            for _o, _it in _by_o.items():
+                level_evidence.append({'title': _it.get('title', ''), 'url': _it.get('url', ''),
+                                       'source': _it.get('outlet_name') or _o, 'published': _it.get('pub', ''),
+                                       'level': int(_l), 'thread': _th, 'kind': _it.get('kind')})
+    level_evidence.sort(key=lambda e: (-e['level'], 0 if e['title'] == _lead.get('headline') else 1))
+    _seen_titles = set()
+    level_evidence = [e for e in level_evidence
+                      if not (e['title'] in _seen_titles or _seen_titles.add(e['title']))][:8]
+    result['level_evidence'] = level_evidence
+    if level_evidence:
+        result['top_headlines'] = level_evidence[:3]
+    result['week_evidence'] = {
+        'rule': WEEK_EVIDENCE_RULE, 'days': WEEK_EVIDENCE_DAYS,
+        'threads': {th: {l: sorted(o) for l, o in by_l.items()} for th, by_l in week_ev.items()},
+        'note': ('L3+ readings that passed the rules, kept by outlet until the story is 7 days old. '
+                 'The two-outlet rule is judged on this week, not on one fetch.'),
+    }
+    result['fresh_news'] = fresh_stats
+    result['scoring_rule'] = {
+        'evidence_rules': getattr(_ER, '__version__', ''), 'only_this_week': True, 'whole_words': True,
+        'two_outlets_for_l3': True, 'headline_must_name_lebanon_for_l3': True,
+        'golan_undof_is_syria': True,
+    }
+
     try:
         import level_gate
         result = level_gate.apply(result, 'lebanon', ladder=ESCALATION_LEVELS)
@@ -3508,6 +4084,20 @@ def run_rhetoric_scan(days=3):
         theatre_info = ESCALATION_LEVELS.get(theatre_level, theatre_info)
     except Exception as _lg_err:
         print(f"[Lebanon Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
+    # v2.4.0: the level line names the news that sets the level (Minto, ASD-STE100).
+    try:
+        _lg = result.get('level_gate') or {}
+        _raw_lv = _lg.get('raw_level')
+        _why = lebanon_reason(theatre_level, _standing,
+                              held_from=_raw_lv if (_raw_lv or 0) > theatre_level else None)
+        _old = result.get('level_explainer') if isinstance(result.get('level_explainer'), dict) else {}
+        result['level_explainer'] = dict(_old, level=theatre_level, sentence=_why['sentence'],
+                                         headline=_why.get('headline', ''), outlet=_why.get('outlet', ''),
+                                         thread=_why.get('thread', ''), tracker='lebanon',
+                                         written='lebanon_reason v2.4.0')
+    except Exception as _le_err:
+        print(f"[Lebanon Rhetoric] level line kept from level_gate: {str(_le_err)[:80]}")
 
     # ── Save to Redis cache ──
     _redis_set(RHETORIC_CACHE_KEY, result, ttl=24 * 3600)
