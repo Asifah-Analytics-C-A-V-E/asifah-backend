@@ -41,6 +41,7 @@ import os
 import time
 import re
 import xml.etree.ElementTree as ET
+from urllib.parse import urlparse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 
@@ -1718,6 +1719,35 @@ BACKWARD_MIN_HITS = 2
 # A brand-new government is not "in crisis" because a profile piece says the
 # word. Regression out of 'formed' waits at least this long.
 MIN_DAYS_FORMED_BEFORE_REGRESSION = 14
+# v2.5.1 (Dec 24 2026) -- WHAT IT TAKES TO SAY A SITTING GOVERNMENT HAS FALLEN.
+# On day 14 the wait above ran out, and two stories that mentioned in passing
+# how the last Knesset was dissolved moved the page from 'formed' to
+# 'dissolution', then to 'formation' day 0. The decision freeze came back on
+# with a government in office. Background sentences stay in the news for
+# months, so more waiting does not fix it. Once a government has been sworn in,
+# leaving 'formed' (or 'coalition_crisis') needs HEADLINES that say so from at
+# least this many different outlets, and the next stage can only be a crisis or
+# a dissolution: a campaign, a vote or coalition talks come after those.
+GOVERNMENT_FALL_MIN_OUTLETS = 3
+
+
+def _headline_outlets(articles, state):
+    """How many different outlets carry this stage's words in the HEADLINE."""
+    trigs = [t.lower() for t in ELECTION_STATE_TRIGGERS.get(state, [])]
+    outlets = set()
+    for a in (articles or []):
+        if not any(t in (a.get('title') or '').lower() for t in trigs):
+            continue
+        host = re.sub(r'^www\.', '', (urlparse(a.get('url') or a.get('link') or '').netloc or '').lower())
+        src = a.get('source')
+        name = str((src.get('name') if isinstance(src, dict) else src) or '').strip().lower()
+        # Aggregator links all share one host, so the outlet's name counts there.
+        if name and (not host or host.endswith('google.com') or host.endswith('reddit.com')
+                     or host in ('t.me', 'bsky.app')):
+            host = name
+        if host:
+            outlets.add(host)
+    return len(outlets)
 # v2.4.3 (Oct 28 2026) -- RETROSPECTIVE DISSOLUTION. Post-election coverage is
 # full of "the Knesset dissolved in June, triggering this vote" and every Hebrew
 # explainer says פיזור הכנסת. Two such articles were enough to drag the machine
@@ -1868,17 +1898,45 @@ def _detect_election_state(articles):
     except Exception as _rep_err:
         print('[Israel Election] repair check skipped: %s' % str(_rep_err)[:120])
 
+    # v2.5.1 REPAIR -- the government in GOVERNMENT was already anchored as
+    # 'formed', and the machine then left 'formed' under the old rule (no
+    # 'basis' on the history entry). Put it back, dated from the swearing-in.
+    # Self-retiring: every exit written from here on carries a 'basis'.
+    try:
+        _hist = list(prior.get('history') or [])
+        _exit = next((i for i in range(len(_hist) - 1, -1, -1)
+                      if _hist[i].get('from') == 'formed'), None)
+        if (prior_state != 'formed' and _exit is not None and not _hist[_exit].get('basis')
+                and prior.get('anchored_government') == GOVERNMENT['sworn_in']
+                and str(_hist[_exit].get('at'))[:10] > GOVERNMENT['sworn_in']):
+            _back = datetime.fromisoformat(GOVERNMENT['sworn_in']).replace(tzinfo=timezone.utc).isoformat()
+            print('[Israel Election] REPAIR: %s was reached from background mentions of the last '
+                  'dissolution; restoring formed since %s' % (prior_state, _back[:10]))
+            prior_state, prior_since = 'formed', _back
+            prior = dict(prior, state='formed', since=_back, formed_at=_back, history=_hist[:_exit])
+    except Exception as _rep_err:
+        print('[Israel Election] government repair skipped: %s' % str(_rep_err)[:120])
+
     try:
         prior_days = (now - datetime.fromisoformat(prior_since)).days if prior_since else 0
     except Exception:
         prior_days = 0
 
+    in_office = bool(prior.get('formed_at')) and prior_state in ('formed', 'coalition_crisis')
     accepted, blocked = None, []
     for cand in reversed(ELECTION_STATES):
         if cand == 'stable' or cand not in hits or cand == prior_state:
             continue
         ok, why = _transition_allowed(prior_state, cand, hits, prior_days,
                                       days_since_election=days_since_election)
+        if ok and in_office:
+            if cand not in ('coalition_crisis', 'dissolution'):
+                ok, why = False, 'a government is in office: %s needs a dissolution first' % cand
+            else:
+                _outlets = _headline_outlets(articles, cand)
+                if _outlets < GOVERNMENT_FALL_MIN_OUTLETS:
+                    ok, why = False, ('a government is in office: %s needs headlines from %d outlets, saw %d'
+                                      % (cand, GOVERNMENT_FALL_MIN_OUTLETS, _outlets))
         if ok:
             accepted = cand
             break
@@ -1933,7 +1991,8 @@ def _detect_election_state(articles):
     if accepted and accepted != prior_state:
         state, changed = accepted, True
         since = gov_anchor_since or anchored_since or now.isoformat()
-        history.append({'from': prior_state, 'to': state, 'at': since})
+        history.append({'from': prior_state, 'to': state, 'at': since,
+                        'basis': 'headlines' if in_office else 'coverage'})
         history = history[-12:]
         if state == 'formed':
             formed_at = since

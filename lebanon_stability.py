@@ -1034,7 +1034,7 @@ HEZBOLLAH_LEADERSHIP = {
         'name': 'Hashem Safieddine',
         'title': 'Former Head of Executive Council',
         'title_ar': 'رئيس المجلس التنفيذي',
-        'since': '2000-01-01',
+        'since': None,
         'confirmed_status': 'killed',
         'note': 'Killed in an Israeli strike in Beirut in early October 2024; Hezbollah confirmed it on Oct 23, 2024. Was the expected successor to Nasrallah.',
         'keywords_alive': ['safieddine alive', 'safieddine speech', 'safieddine statement',
@@ -1403,6 +1403,13 @@ def scan_security_situation(days=7):
                             matched_indicator = {'phrase': kw, 'title': a['title'][:120], 'url': a['url']}
                             break
                     break
+
+        # A checked 'alive' stands when no headline speaks either way, so the
+        # badge does not contradict the note under it.
+        if status == 'unknown' and leader.get('confirmed_status') == 'alive':
+            status = 'alive'
+            status_label = 'ACTIVE'
+            status_color = '#10b981'
 
         leadership_results[key] = {
             'name': leader['name'],
