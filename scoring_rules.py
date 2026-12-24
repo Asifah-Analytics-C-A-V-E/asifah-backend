@@ -79,7 +79,7 @@ RULES += [
      'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'wheels', 'world'], 'countries': ['iran'],
      'what': ('Iran\u2019s tracker reads the opening text of more articles. '
               'Sites that show no text had been taking every reading slot.')},
-    {'id': '2026-12-24j', 'at': '2026-12-24T21:00:00+00:00',
+    {'id': '2026-12-24k', 'at': '2026-12-24T21:00:00+00:00',
      'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['israel', 'syria', 'libya', 'uae', 'us', 'qatar', 'saudi_arabia', 'egypt', 'yemen',
                    'ukraine', 'moldova', 'armenia', 'kazakhstan', 'hungary', 'poland', 'azerbaijan',
