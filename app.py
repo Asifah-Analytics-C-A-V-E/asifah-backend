@@ -908,7 +908,7 @@ def _refresh_target(target):
         # Build recent_headlines
         recent_headlines = []
         seen_urls = set()
-        for contributor in scoring_result.get('top_contributors', [])[:10]:
+        for contributor in news_items(scoring_result.get('top_contributors', []))[:10]:
             for article in all_articles:
                 if (article.get('source', {}).get('name', '') == contributor.get('source', '')
                         and article.get('url') not in seen_urls):
@@ -1121,7 +1121,7 @@ def _refresh_target(target):
         # Build recent_headlines for Israel
         recent_headlines = []
         seen_urls = set()
-        for contributor in scoring_result.get('top_contributors', [])[:10]:
+        for contributor in news_items(scoring_result.get('top_contributors', []))[:10]:
             for article in all_articles:
                 if (article.get('source', {}).get('name', '') == contributor.get('source', '')
                         and article.get('url') not in seen_urls):
@@ -1234,7 +1234,7 @@ def _refresh_target(target):
         # Build recent_headlines for Iraq
         recent_headlines = []
         seen_urls = set()
-        for contributor in scoring_result.get('top_contributors', [])[:10]:
+        for contributor in news_items(scoring_result.get('top_contributors', []))[:10]:
             for article in all_articles:
                 if (article.get('source', {}).get('name', '') == contributor.get('source', '')
                         and article.get('url') not in seen_urls):
@@ -1441,6 +1441,17 @@ def _save_scan(target, result, days):
     update_cache(_window_cache_key(target, days), result)
 
 
+# The headline lists of a threat read. Dec 24 2026: news outlets only.
+HEADLINE_LISTS = ('recent_headlines', 'top_scoring_articles', 'articles_en', 'articles_ar',
+                  'articles_he', 'articles_fa')
+
+
+def _threat_reply(read):
+    """Send a stored or fresh read with social posts taken out of its headline
+    lists. The stored read itself, its score and its counts are not touched."""
+    return jsonify(news_only(read, HEADLINE_LISTS))
+
+
 def _check_cache_or_placeholder(label, cache_key, target=None, extended=False):
     """
     Standard cache-check logic. Call at the top of each endpoint.
@@ -1463,11 +1474,11 @@ def _check_cache_or_placeholder(label, cache_key, target=None, extended=False):
                 _mark_refused(cached, days)
             if is_cache_fresh(cached, max_age_hours=12):
                 print(f"[{label}] Returning fresh cached data")
-                return jsonify(cached)
+                return _threat_reply(cached)
             else:
                 print(f"[{label}] Returning stale cached data (background refresh will update)")
                 cached['stale_cache'] = True
-                return jsonify(cached)
+                return _threat_reply(cached)
 
         print(f"[{label}] No cache available, returning empty placeholder")
         placeholder = _empty_placeholder(target=target, extended=extended)
@@ -1986,7 +1997,7 @@ GDELT_BASE_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 # Reddit User Agent
 # v3.2.0 (Sep 21 2026) — honest UA. The spoofed Chrome string that lived here
 # was the only disguise on the platform and the only UA Reddit refused.
-ME_BACKEND_VERSION = '3.9.4'   # Dec 24 2026: Jordan the country, not the name; Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
+ME_BACKEND_VERSION = '3.9.5'   # Dec 24 2026 (b): headline lists show news outlets only (saved reads too); 3.9.4 Dec 24 2026: Jordan the country, not the name; Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
 
 # v3.3.0 -- cross-instance job ownership (Render runs 2 instances of this
 # backend; background threads must not run twice). Optional import so the
@@ -3037,7 +3048,7 @@ def _jordan_headlines(scoring_result, articles, limit=15):
     relevant, _, _ = _relevant_articles(articles, 'jordan')
     by_url = {a.get('url'): a for a in relevant if a.get('url')}
     headlines, seen = [], set()
-    for c in (scoring_result or {}).get('top_contributors', []) or []:
+    for c in news_items((scoring_result or {}).get('top_contributors', []) or []):
         article = by_url.get(c.get('url'))
         title = ' '.join(str((article or {}).get('title') or '').split())
         if not title or title.lower() in seen:
@@ -3055,10 +3066,30 @@ def _jordan_headlines(scoring_result, articles, limit=15):
             'color': 'blue'
         })
     headlines.sort(key=lambda h: h['weight'], reverse=True)
+    # Dec 24 2026: with social posts out, the scored stories can be few. Fill up
+    # with the other news stories about Jordan, newest first.
+    now = datetime.now(timezone.utc)
+    rest = sorted(news_items(relevant), key=lambda a: calculate_time_decay(a.get('publishedAt', ''), now),
+                  reverse=True)
+    for article in rest:
+        title = ' '.join(str(article.get('title') or '').split())
+        if len(headlines) >= limit:
+            break
+        if not title or title.lower() in seen:
+            continue
+        seen.add(title.lower())
+        source = article.get('source')
+        headlines.append({
+            'title': title[:120], 'url': article.get('url', ''),
+            'source': (source.get('name') if isinstance(source, dict) else source) or 'Unknown',
+            'published': article.get('publishedAt', ''), 'threat_type': 'General Intelligence',
+            'weight': 0, 'phrase': '', 'why_included': 'Other news about Jordan', 'color': 'blue'
+        })
     return headlines[:limit]
 
 
 import pressure_index  # Dec 23 2026: shared Pressure Index rules
+from headline_sources import is_social_item, news_items, news_only  # Dec 24 2026: headline lists show news outlets only
 
 
 def _soft_ceiling(points, knee=60.0, top=95.0, scale=40.0):
@@ -3594,6 +3625,8 @@ def build_recent_headlines(israel_contributors, us_indicators, reverse_israel_in
     
     headlines = []
     seen_urls = set()
+    all_articles = news_items(all_articles)                 # Dec 24 2026: news outlets only
+    israel_contributors = news_items(israel_contributors)
     
     # ========================================
     # 1. ISRAEL STRIKE CONTRIBUTORS
@@ -4517,7 +4550,8 @@ def build_israel_headlines(incoming_threats, outgoing_ops, all_articles):
     """Build unified headlines list for Israel threat display"""
     
     headlines = []
-    seen_urls = set()
+    # Dec 24 2026: social posts count as already seen, so none is listed
+    seen_urls = {a.get('url') for a in all_articles if is_social_item(a)}
     
     # Incoming threat indicators
     incoming_labels = {
@@ -5352,7 +5386,8 @@ def build_jordan_headlines(incoming_threats, defensive_posture, all_articles):
     """Build unified headlines list for Jordan threat display"""
     
     headlines = []
-    seen_urls = set()
+    # Dec 24 2026: social posts count as already seen, so none is listed
+    seen_urls = {a.get('url') for a in all_articles if is_social_item(a)}
     
     # Collect all indicators from incoming threats
     for threat_key in ['iran_militia', 'syria_isis', 'palestinian_unrest', 'us_base']:
@@ -6528,14 +6563,14 @@ def api_threat(target):
                 cached['cached'] = True
                 if refused:
                     _mark_refused(cached, days)
-                return jsonify(cached)
+                return _threat_reply(cached)
         
         if not check_rate_limit():
             # Try to return stale cache on rate limit
             cached = _rate_limited_read(target, days)
             if cached:
                 cached['stale_cache'] = True
-                return jsonify(cached)
+                return _threat_reply(cached)
             return jsonify({
                 'success': False,
                 'error': 'Rate limit reached',
@@ -6735,14 +6770,14 @@ def api_threat(target):
         _save_scan(target, result, days)
         print(f"[{target}] Fresh scan complete: {probability}% — cached")
         
-        return jsonify(result)
+        return _threat_reply(result)
         
     except Exception as e:
         # Try to return cached data on error
         cached = get_cached_result(target)
         if cached:
             cached['error_fallback'] = True
-            return jsonify(cached)
+            return _threat_reply(cached)
         return jsonify({
             'success': False,
             'error': str(e),
@@ -7012,7 +7047,7 @@ def api_iran_strike_probability():
             cached = _rate_limited_read('iran', days)
             if cached:
                 cached['stale_cache'] = True
-                return jsonify(cached)
+                return _threat_reply(cached)
             return jsonify({
                 'success': False, 'error': 'Rate limit exceeded',
                 'probability': 0, 'rate_limited': True
@@ -7126,7 +7161,7 @@ def api_iran_strike_probability():
         _save_scan('iran', result, days)
         
         print(f"[Iran] Fresh scan complete: {probability}%")
-        return jsonify(result)
+        return _threat_reply(result)
         
     except Exception as e:
         print(f"Error in /api/iran-strike-probability: {e}")
@@ -7138,7 +7173,7 @@ def api_iran_strike_probability():
         if cached:
             print("[Iran] Error occurred, returning cached data")
             cached['error_fallback'] = True
-            return jsonify(cached)
+            return _threat_reply(cached)
         
         return jsonify({
             'success': False,
@@ -7166,7 +7201,7 @@ def api_hezbollah_activity():
             if cached:
                 print("[Hezbollah] Rate limited, returning stale cache")
                 cached['stale_cache'] = True
-                return jsonify(cached)
+                return _threat_reply(cached)
             
             return jsonify({
                 'success': False,
@@ -7267,7 +7302,7 @@ def api_hezbollah_activity():
         _save_scan('hezbollah', result, days)
         
         print(f"[Hezbollah] Fresh scan complete: {probability}%")
-        return jsonify(result)
+        return _threat_reply(result)
         
     except Exception as e:
         print(f"Error in /api/hezbollah-activity: {e}")
@@ -7278,7 +7313,7 @@ def api_hezbollah_activity():
         if cached:
             print("[Hezbollah] Error occurred, returning cached data")
             cached['error_fallback'] = True
-            return jsonify(cached)
+            return _threat_reply(cached)
         
         return jsonify({
             'success': False,
@@ -7305,7 +7340,7 @@ def api_houthis_threat():
             if cached:
                 print("[Houthis] Rate limited, returning stale cache")
                 cached['stale_cache'] = True
-                return jsonify(cached)
+                return _threat_reply(cached)
             
             return jsonify({
                 'success': False,
@@ -7409,7 +7444,7 @@ def api_houthis_threat():
         _save_scan('houthis', result, days)
         
         print(f"[Houthis] Fresh scan complete: {probability}%")
-        return jsonify(result)
+        return _threat_reply(result)
         
     except Exception as e:
         print(f"Error in /api/houthis-threat: {e}")
@@ -7420,7 +7455,7 @@ def api_houthis_threat():
         if cached:
             print("[Houthis] Error occurred, returning cached data")
             cached['error_fallback'] = True
-            return jsonify(cached)
+            return _threat_reply(cached)
         
         return jsonify({
             'success': False,
@@ -7447,7 +7482,7 @@ def api_syria_conflict():
             if cached:
                 print("[Syria] Rate limited, returning stale cache")
                 cached['stale_cache'] = True
-                return jsonify(cached)
+                return _threat_reply(cached)
             
             return jsonify({
                 'success': False,
@@ -7567,7 +7602,7 @@ def api_syria_conflict():
         _save_scan('syria', result, days)
         
         print(f"[Syria] Fresh scan complete: {probability}%")
-        return jsonify(result)
+        return _threat_reply(result)
         
     except Exception as e:
         print(f"Error in /api/syria-conflict: {e}")
@@ -7578,7 +7613,7 @@ def api_syria_conflict():
         if cached:
             print("[Syria] Error occurred, returning cached data")
             cached['error_fallback'] = True
-            return jsonify(cached)
+            return _threat_reply(cached)
         
         return jsonify({
             'success': False,
@@ -7734,7 +7769,7 @@ def api_israel_threat():
             cached = _rate_limited_read('israel', days)
             if cached:
                 cached['stale_cache'] = True
-                return jsonify(cached)
+                return _threat_reply(cached)
             return jsonify({
                 'success': False, 'error': 'Rate limit exceeded',
                 'probability': 0, 'rate_limited': True
@@ -7821,7 +7856,7 @@ def api_israel_threat():
         # Fallback headlines if specific matching found nothing
         if not recent_headlines and scoring_result.get('top_contributors'):
             seen_urls = set()
-            for contributor in scoring_result['top_contributors'][:10]:
+            for contributor in news_items(scoring_result['top_contributors'])[:10]:
                 for article in all_articles:
                     if (article.get('source', {}).get('name', '') == contributor.get('source', '')
                         and article.get('url') not in seen_urls):
@@ -7890,7 +7925,7 @@ def api_israel_threat():
         _save_scan('israel', result, days)
         
         print(f"[Israel] Fresh scan complete: {probability}%")
-        return jsonify(result)
+        return _threat_reply(result)
         
     except Exception as e:
         print(f"Error in /api/israel-threat: {e}")
@@ -7900,7 +7935,7 @@ def api_israel_threat():
         cached = get_cached_result('israel')
         if cached:
             cached['error_fallback'] = True
-            return jsonify(cached)
+            return _threat_reply(cached)
         
         return jsonify({
             'success': False, 'error': str(e),
@@ -7927,7 +7962,7 @@ def api_jordan_threat():
             cached = _rate_limited_read('jordan', days)
             if cached:
                 cached['stale_cache'] = True
-                return jsonify(cached)
+                return _threat_reply(cached)
             return jsonify({
                 'success': False, 'error': 'Rate limit exceeded',
                 'probability': 0, 'rate_limited': True
@@ -7994,8 +8029,11 @@ def api_jordan_threat():
         _on_topic_urls = {a.get('url') for a in _relevant_articles(all_articles, 'jordan')[0]}
         recent_headlines = [h for h in recent_headlines if h.get('url') in _on_topic_urls]
 
-        if not recent_headlines:
-            recent_headlines = _jordan_headlines(scoring_result, all_articles)
+        if len(recent_headlines) < 5:
+            listed = {h.get('url') for h in recent_headlines}
+            recent_headlines += [h for h in _jordan_headlines(scoring_result, all_articles)
+                                 if h.get('url') not in listed]
+            recent_headlines = recent_headlines[:15]
         
         # Timeline
         if probability < 30:
@@ -8087,7 +8125,7 @@ def api_jordan_threat():
         _save_scan('jordan', result, days)
         
         print(f"[Jordan] Fresh scan complete: {probability}%")
-        return jsonify(result)
+        return _threat_reply(result)
         
     except Exception as e:
         print(f"Error in /api/jordan-threat: {e}")
@@ -8097,7 +8135,7 @@ def api_jordan_threat():
         cached = get_cached_result('jordan')
         if cached:
             cached['error_fallback'] = True
-            return jsonify(cached)
+            return _threat_reply(cached)
         
         return jsonify({
             'success': False, 'error': str(e),
@@ -8271,11 +8309,12 @@ def api_syria_conflicts():
             # EXISTING: Article feeds by language
             'articles_syria_direct': syria_direct_articles[:20],
             'articles_sohr': sohr_articles[:20],
-            'articles_en': [a for a in all_articles if a.get('language') == 'en'][:20],
-            'articles_he': [a for a in all_articles if a.get('language') == 'he'][:20],
-            'articles_ar': [a for a in all_articles if a.get('language') == 'ar'][:20],
-            'articles_fa': [a for a in all_articles if a.get('language') == 'fa'][:20],
-            'articles_reddit': reddit_posts[:20],
+            'articles_en': [a for a in news_items(all_articles) if a.get('language') == 'en'][:20],
+            'articles_he': [a for a in news_items(all_articles) if a.get('language') == 'he'][:20],
+            'articles_ar': [a for a in news_items(all_articles) if a.get('language') == 'ar'][:20],
+            'articles_fa': [a for a in news_items(all_articles) if a.get('language') == 'fa'][:20],
+            # this tab is labelled Reddit: no posts from the open Bluesky / Lemmy search
+            'articles_reddit': [a for a in reddit_posts if a.get('source', {}).get('name', '').startswith('r/')][:20],
             
             'version': '3.0.0'
         })
@@ -8316,7 +8355,7 @@ def scan_iraq():
             cached = _rate_limited_read('iraq', days)
             if cached:
                 cached['stale_cache'] = True
-                return jsonify(cached)
+                return _threat_reply(cached)
             return jsonify({
                 'success': False, 'error': 'Rate limit exceeded',
                 'probability': 0, 'rate_limited': True
@@ -8537,7 +8576,7 @@ def scan_iraq():
         # ---- Build recent_headlines for frontend ----
         recent_headlines = []
         seen_urls = set()
-        for contributor in scoring_result.get('top_contributors', [])[:10]:
+        for contributor in news_items(scoring_result.get('top_contributors', []))[:10]:
             for article in all_articles:
                 if (article.get('source', {}).get('name', '') == contributor.get('source', '')
                         and article.get('url') not in seen_urls):
@@ -8599,10 +8638,10 @@ def scan_iraq():
                 'detail_url': '/military.html'
             },
 
-            'articles_en': [a for a in all_articles if a.get('language') == 'en'][:20],
-            'articles_ar': [a for a in all_articles if a.get('language') == 'ar'][:20],
-            'articles_he': [a for a in all_articles if a.get('language') == 'he'][:20],
-            'articles_fa': [a for a in all_articles if a.get('language') == 'fa'][:20],
+            'articles_en': [a for a in news_items(all_articles) if a.get('language') == 'en'][:20],
+            'articles_ar': [a for a in news_items(all_articles) if a.get('language') == 'ar'][:20],
+            'articles_he': [a for a in news_items(all_articles) if a.get('language') == 'he'][:20],
+            'articles_fa': [a for a in news_items(all_articles) if a.get('language') == 'fa'][:20],
             'articles_reddit': [a for a in all_articles
                                if a.get('source', {}).get('name', '').startswith('r/')][:20],
 
@@ -8611,7 +8650,7 @@ def scan_iraq():
             'version': '2.3.0-IRAQ'
         }
         _save_scan('iraq', result, days)
-        return jsonify(result)
+        return _threat_reply(result)
 
     except Exception as e:
         print(f"Error in /scan-iraq: {e}")
@@ -8707,7 +8746,7 @@ def api_dashboard():
         else:
             cached = get_cached_result(target)
         if cached:
-            bundle[target] = cached
+            bundle[target] = news_only(cached, HEADLINE_LISTS)
         else:
             bundle[target] = _empty_placeholder(target=target)
 

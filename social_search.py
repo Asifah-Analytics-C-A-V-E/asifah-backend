@@ -54,7 +54,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-MODULE_VERSION = '1.1.0'
+MODULE_VERSION = '1.2.0'
 USER_AGENT = 'AsifahAnalytics/social-search-' + MODULE_VERSION + ' (open-source geopolitical analysis)'
 TIMEOUT = 10
 
@@ -107,6 +107,44 @@ def _mentions(keyword, text):
         return False
     pattern = r'(?<![\w])' + r'\s+'.join(words) + r'(?![\w])'
     return re.search(pattern, text or '', flags=re.IGNORECASE) is not None
+
+
+# v1.2.0 -- Dec 24, 2026. Adult and spam posts are dropped here, before any scan
+# reads them, so they can reach neither a page nor a score. A place name is
+# enough for a keyword match, and "live from Colombia" adverts use place names.
+# 'graphic-media' is NOT in this list: war footage carries that label.
+_BLOCKED_LABELS = {'porn', 'sexual', 'nudity', 'spam'}
+# Words of an advert, not of a news report: a post on sexual violence or on a
+# trafficking arrest must still get through.
+_AD_TERMS = re.compile(
+    r'#(?:porn\w*|nsfw\w*|xxx|onlyfans\w*|camgirl\w*|milf\w*|bigass|bigtits|smalltits|'
+    r'fuckmachine|squirt\w*|anal|sexcam\w*|nudes?)\b'
+    r'|\b(?:chaturbate|stripchat|livejasmin|onlyfans\.com|fansly\.com)\b'
+    r'|\[\d+ tokens? left\]',
+    re.IGNORECASE)
+
+
+def _is_spam(text, labels=()):
+    """True for a post its network labels adult or spam, or that reads as a cam advert."""
+    for label in labels or ():
+        if isinstance(label, dict) and not label.get('neg') and label.get('val') in _BLOCKED_LABELS:
+            return True
+    return bool(_AD_TERMS.search(text or ''))
+
+
+def _spam_dropped():
+    with _lock:
+        SOCIAL_SEARCH_HEALTH['spam_dropped'] += 1
+
+
+def _bsky_labels(p):
+    """Labels on the post, on its author, and the ones the author put on it."""
+    own = (p.get('record') or {}).get('labels') or {}
+    own = own.get('values') if isinstance(own, dict) else own
+    return [x for group in (p.get('labels'), (p.get('author') or {}).get('labels'), own)
+            if isinstance(group, list) for x in group]
+
+
 # v1.0.1: a keyword that failed on every Lemmy server is not asked again for
 # FAIL_TTL_SEC. "Red Sea" timed out on both servers every scan on Dec 19,
 # costing ~20s per cycle and returning nothing.
@@ -123,6 +161,7 @@ SOCIAL_SEARCH_HEALTH = {
     'lemmy': {'state': 'not_attempted', 'instance': None, 'calls': 0, 'posts': 0,
               'http_statuses': {}, 'last_error': None, 'last_run': None,
               'instances': LEMMY_INSTANCES},
+    'spam_dropped': 0,
     'targets': {},
 }
 
@@ -304,6 +343,9 @@ def search_bluesky(keyword, days=7, limit=PER_QUERY_LIMIT):
         t = _parse_time(a['publishedAt'])
         if t is not None and t < cutoff:
             continue
+        if _is_spam(a['content'], _bsky_labels(p)):
+            _spam_dropped()
+            continue
         if a['url'] and _mentions(keyword, a['content']):
             out.append(a)
     _note('bluesky', state='ok' if out else 'empty', http_status=200, posts=len(out), mode=mode)
@@ -400,6 +442,10 @@ def search_lemmy(keyword, days=7, limit=PER_QUERY_LIMIT):
             if (item.get('post') or {}).get('removed') or (item.get('post') or {}).get('deleted'):
                 continue
             a = _lemmy_to_article(item, instance)
+            if ((item.get('post') or {}).get('nsfw') or (item.get('community') or {}).get('nsfw')
+                    or _is_spam(a['content'])):
+                _spam_dropped()
+                continue
             t = _parse_time(a['publishedAt'])
             if t is not None and t < cutoff:
                 continue
@@ -592,5 +638,28 @@ if __name__ == '__main__':
     search_commentary('t1', ['k1', 'k2', 'k3'], days=7)
     assert len(logins) == 1, logins
     assert SOCIAL_SEARCH_HEALTH['bluesky']['state'] == 'auth_failed'
+    # 7. v1.2.0: adult and spam posts are dropped; news about crime or war is kept
+    for ad in ('Maya, 44 · Colombia is live [0 tokens left] 112 watching', 'Colombia #anal #bigass',
+               'Lima girls on chaturbate tonight'):
+        assert _is_spam(ad), ad
+    for news in ('Colombia police free 12 victims of sexual exploitation', '#analysis of the Colombia vote',
+                 'Israel strike kills 4; graphic video', 'Live from Bogota: 2,000 watching the march',
+                 'Peru debates a ban on pornography', 'Haiti: rape used as a weapon, UN says'):
+        assert not _is_spam(news), news
+    assert _is_spam('Colombia', [{'val': 'porn'}]) and not _is_spam('Gaza', [{'val': 'graphic-media'}])
+    assert not _is_spam('Colombia', [{'val': 'porn', 'neg': True}])
+    def label_get(url, params=None, headers=None, timeout=None):
+        if 'bsky' in url:
+            mk = lambda k, **x: {'uri': f'at://d/app.bsky.feed.post/{k}', 'author': dict({'handle': 'a.b'}, **x.pop('author', {})),
+                                 'record': dict({'text': f'Colombia news {k}', 'createdAt': recent}, **x.pop('record', {})), **x}
+            return _R(200, {'posts': [mk('good'), mk('l1', labels=[{'val': 'sexual'}]),
+                                      mk('l2', author={'labels': [{'val': 'spam'}]}),
+                                      mk('l3', record={'labels': {'values': [{'val': 'nudity'}]}})]})
+        return _R(200, {'posts': [{'post': {'id': i, 'name': f'Colombia post {i}', 'ap_id': f'https://l/{i}',
+                                            'published': recent, 'nsfw': i == 2}, 'community': {}} for i in (1, 2)]})
+    requests.get = label_get; _cache.clear(); _fail_until.clear(); _public_search_refused_until = 0.0
+    res = search_commentary('colombia', ['Colombia'], days=7)
+    assert [a['title'] for a in res] == ['Colombia news good', 'Colombia post 1'], res
+    assert SOCIAL_SEARCH_HEALTH['spam_dropped'] == 4, SOCIAL_SEARCH_HEALTH['spam_dropped']
     print('social_search self-test ok:', get_status()['bluesky']['state'],
           get_status()['lemmy']['state'])
