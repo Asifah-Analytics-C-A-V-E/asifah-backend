@@ -143,3 +143,17 @@ def changed_between(start, end, scope=None, country=None, direction=None):
             continue
         out.append({k: rule[k] for k in ('id', 'at', 'scope', 'countries', 'what')})
     return out
+
+
+# Dec 24 2026 (q): neighbor news counts only when it is aimed at the country
+# (SCORING_NOTES.md, rhetoric_pattern.py; tracker changes ride on PRs #85 and #88).
+# Kept at the end of the file so it never touches the other pull requests' lines;
+# version_at() and changed_between() read RULES when they run.
+RULES += [
+    {'id': '2026-12-24q', 'at': '2026-12-24T22:30:00+00:00',
+     'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['israel'], 'moves': 'down',
+     'what': ('A neighbor\u2019s level no longer lifts Israel: Yemen at L5 is Yemen\u2019s news. Israel\u2019s level comes '
+              'from its own news, and threats aimed at it can lift it to L3 at most. Saudi Arabia, Egypt and Oman '
+              'follow the same rule; their levels do not move today.')},
+]
