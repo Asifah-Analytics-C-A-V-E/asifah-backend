@@ -53,6 +53,9 @@ RULES = [
      'countries': ['china', 'taiwan', 'japan', 'vietnam', 'india', 'pakistan', 'philippines', 'dprk', 'afghanistan'],
      'what': ('Asia levels come only from this week\u2019s news, matched on whole words, and L3 or higher needs two outlets. '
               'China\u2019s level counts only what China does.')},
+    {'id': '2026-12-24f', 'at': '2026-12-24T19:31:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['iraq', 'oman', 'russia', 'belarus', 'greece', 'turkey'],
+     'what': 'Iraq, Oman, Russia, Belarus, Greece and Turkey levels come only from this week\u2019s news, matched on whole words, and L3 or higher needs two outlets.'},
 ]
 
 
