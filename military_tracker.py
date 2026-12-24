@@ -2040,6 +2040,10 @@ MILITARY_ACTORS = {
             'grønland', 'grønlands selvstyre', 'grønland forsvar',
             'grønland suverænitet', 'grønland nato',
             'grønland militær', 'pituffik', 'thule',
+            # -- Subsurface / GIUK watch (Jul 2026; sat in Cyprus's list until Dec 24 2026) --
+            'submarine near greenland', 'submarine greenland waters',
+            'thule submarine', 'denmark strait submarine', 'greenland sea submarine',
+            'russian sub denmark strait', 'sosus', 'undersea cable arctic',
             'arktisk forsvar', 'arktisk sikkerhed',
             'forsvaret grønland',
             # Greenlandic
@@ -2327,10 +2331,7 @@ MILITARY_ACTORS = {
         'feeds_into': ['regional_tension'],
         'keywords': [
             'cyprus military',
-            # -- Subsurface / GIUK watch (Jul 2026) --
-            'submarine near greenland', 'submarine greenland waters', 'pituffik',
-            'thule submarine', 'denmark strait submarine', 'greenland sea submarine',
-            'russian sub denmark strait', 'sosus', 'undersea cable arctic', 'cyprus defense', 'cyprus defence',
+            'cyprus defense', 'cyprus defence',
             'cyprus base', 'cyprus british base',
             'akrotiri base', 'raf akrotiri', 'akrotiri attack',
             'akrotiri drone', 'akrotiri strike',
@@ -5600,7 +5601,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.19.3'   # Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.20.0'   # Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -5642,6 +5643,7 @@ MILITARY_TRACKER_FEATURES = {
     'telegram_promo_strip':    True,   # v3.16 - gambling / referral tails cut before matching
     'belarus_moldova_actors':  True,   # v3.16 - Belarus + Moldova join the Europe theatre
     'wha_southern_cone':       True,   # v3.17 - Argentina, Paraguay, Chile, Peru, Canada actors (WHA landing cards read them)
+    'country_name_guard':      True,   # v3.20 - words that name no country need the country beside them
     'wha_watched_chokepoints': True,   # v3.17 - Panama Canal + Caribbean always listed; 'colon' no longer matches medicine
 }
 
@@ -9136,6 +9138,253 @@ def kw_match(keyword, text):
     return keyword in text
 
 
+# ---- Words that do not name a country (v3.20) -------------------------
+# Most actor keywords name their country ("rok navy", "irgc navy"). Some do
+# not. "Ship-to-ship transfer" is in North Korea's list because of its
+# sanctions evasion, so on Dec 23 2026 a post about tankers and mines at
+# Hormuz was the only signal on North Korea's card. "Trident" put a tanker
+# hit off Basra on the UK's card, and "carrier strike group" put a Chinese
+# carrier on the American card.
+#
+# These words now count for a country only when the same text also names that
+# country (or shows its flag). An article that names it still counts exactly
+# as before, and every other keyword is untouched.
+#   'names'    regex for the country's own names, on the cleaned text
+#   'keywords' the words that need one of those names beside them
+#   'not_ours' phrases taken out before matching: another country's service
+#              with the same name, or a body that is not the armed forces
+_US_NAMES = (r"\bu\.s\.|\bunited states\b|\bamericans?\b|\bpentagon\b|\buss [a-z]|\bcentcom\b|"
+             r"\bindo-?pacom\b|\beucom\b|\bafricom\b|\bsouthcom\b|\bnorthcom\b|"
+             r"\bus[ -](?:navy|naval|air|army|marines?|military|forces?|troops|soldiers|sailors|"
+             r"carriers?|aircraft|warships?|destroyers?|submarines?|bombers?|fighters?|jets?|tankers?|"
+             r"strikes?|warplanes?|bases?|drones?|coast guard|space force|special|central command|"
+             r"hospital|medical|army's|navy's|president|defen[cs]e|department|officials?|embassy|"
+             r"fleet|led|flagged|cdc|deploys?|sends?|moves?|orders?|(?:[a-z]+ )?(?:fleet|command))\b|"
+             r"\bmarine corps\b|\bhegseth\b|\bnorfolk\b|\bsan diego\b|\bmayport\b|\beverett\b|"
+             r"\bbremerton\b|\bkitsap\b|\bpearl harbor\b|\byokosuka\b|\bsasebo\b|\bgroton\b|\bguam\b|"
+             r"\b(?:nimitz|eisenhower|carl vinson|theodore roosevelt|abraham lincoln|george washington|"
+             r"stennis|harry s\.? truman|ronald reagan|gerald r?\.? ?ford|w\.? bush)\b")
+
+NEEDS_COUNTRY_NAME = {
+    'north_korea': {
+        'names': r"\bnorth korean?s?\b|\bn\.? ?korean?\b|\bdprk\b|\bpyongyang\b|\bkim jong|\bkim yo[ -]jong|"
+                 r"북한|조선|김정은|평양|北朝鮮|朝鲜",
+        'keywords': ('ship-to-ship transfer', 'central military commission', 'workers party plenum',
+                     'seventh nuclear test', '7th nuclear test', 'lofted trajectory', 'dmz incident',
+                     'yalu river', 'tumen river', '탄도미사일'),
+    },
+    'us': {
+        'names': _US_NAMES,
+        'keywords': (
+            'carrier strike group', 'csg deployment', 'csg departs', 'csg returns',
+            'carrier strike group deploys', 'carrier strike group returns', 'strike group sails',
+            'giuk gap', 'ice exercise', 'bomber task force', 'marine expeditionary',
+            'pre-positioned stocks', 'massive fleet', 'armada', 'combat power', 'defcon',
+            'force protection elevated', 'shelter in place embassy', 'drug interdiction caribbean',
+            'panama canal security', 'canal zone military', 'homeported in', 'homeported at',
+            'returns to port', 'underway from', 'underway departure', 'sailed from',
+            'commissioning ceremony', 'decommissioning ceremony', 'change of command',
+            'change of homeport', 'pier-side', 'pierside', 'tied up at', 'open ship',
+            'ship tours public', 'troop deployment iran', 'troop deployment middle east',
+            'aerial refueling track', 'tanker squadron deploys', 'tanker squadron forward deploys',
+            'awacs deployment', 'pre-strike posture', 'pre-strike positioning',
+            'hospital ship deployment', 'hospital ship deploys', 'hospital ship arrives',
+            'hospital ship sails', 'mercy deployed', 'comfort deployed', 'mercy sails',
+            'comfort sails', 'mercy departs', 'comfort departs', 'mercy returns', 'comfort returns',
+            'ha/dr deployment', 'humanitarian assistance disaster response',
+            'medical mission deployment', 'medical relief ship', 'medical treatment facility ship',
+            'ebola outbreak', 'ebola surge', 'ebola cases rising', 'ebola response military',
+            'ebola drc', 'ebola uganda', 'marburg outbreak', 'marburg cases', 'lassa fever outbreak',
+            'mpox outbreak', 'mpox cases surge', 'cholera outbreak africa', 'cholera surge',
+            'who declares emergency', 'who pheic', 'public health emergency international concern',
+            'biosurveillance africa', 'biosurveillance deployment', 'medical evacuation mass casualty'),
+    },
+    'uk': {
+        'names': r"\buk\b|\bu\.k\.|\bunited kingdom\b|\bbritish\b|\bbritain\b|\broyal navy\b|\bhms\b|"
+                 r"\braf\b|\bfaslane\b|\bvanguard[- ]class\b",
+        'keywords': ('trident', 'yantar', 'strategic defence review', 'russian ship english channel'),
+        # UKMTO is the Royal Navy's shipping desk. It reports every incident at
+        # sea in the Gulf, so its name says nothing about British forces.
+        'not_ours': r"\b(?:ukmto|(?:uk|u\.k\.|united kingdom|british) maritime trade operations)\b|"
+                    r"\b(?:oman|saudi|saudi arabia|jordan|bahrain|morocco|thailand|denmark|norway|"
+                    r"netherlands|sweden|belgium|canada|australia|new zealand|malaysia|brunei|"
+                    r"cambodia|tonga)[\u2019']?s? royal (?:navy|air force|marines|army)\b|"
+                    r"\b(?:omani|jordanian|bahraini|moroccan|thai|danish|norwegian|dutch|swedish|"
+                    r"belgian|canadian|australian|malaysian|cambodian) royal (?:navy|air force|marines|army)\b|"
+                    r"\broyal (?:navy|air force|marines|army) of (?!the united kingdom|the uk|britain)",
+    },
+    'israel': {
+        'names': r"\bisraelis?\b|\bisrael\b|\bidf\b|\biaf\b|\btel aviv\b|\bjerusalem\b|\bhaifa\b|\beilat\b|"
+                 r"\bbe[e']er ?she|\bashdod\b|\bnahariya\b|\bhezbollah\b|\bgalilee\b|\bnegev\b|\bgolan\b|\bashkelon\b|\bsderot\b|\bmetula\b|\bkiryat shmona\b",
+        'keywords': ('rocket alert', 'rocket siren', 'incoming rocket', 'shelter instructions',
+                     'multiple alerts', 'multi-layer defense', 'arrow battery', 'arrow intercept',
+                     'iran retaliatory strike', 'iran launches missiles',
+                     'iran fires missiles', 'iranian missile attack', 'regional war middle east',
+                     'seven front war'),
+    },
+    'iraq': {
+        'names': r"\biraqi?s?\b|\bbaghdad\b|\bpmf\b|\berbil\b|\bbasra|\bmosul\b|\bkirkuk\b|العراق|بغداد",
+        'keywords': ('popular mobilization', 'green zone attack', 'counter isis operation', 'المنطقة الخضراء'),
+    },
+    'philippines': {
+        'names': r"\bphilippines?\b|\bfilipinos?\b|\bmanila\b|\bafp\b|\bbrp\b",
+        'keywords': ('rotation and resupply', 'maritime cooperative activity'),
+    },
+    'south_korea': {
+        'names': r"\bsouth korean?s?\b|\bs\.? ?korean?\b|\brok\b|\bseoul\b|\bkorean?\b",
+        'keywords': ('combined forces command', 'military demarcation line',
+                     'wartime operational control', 'freedom edge'),
+    },
+    'japan': {
+        'names': r"\bjapan(?:ese)?\b|\btokyo\b|\bjsdf\b|\bjmsdf\b|\btakaichi\b|\bhokkaido\b|\bkuril",
+        'keywords': ('northern territories', 'potentially critical situation',
+                     'quad military exercise', 'self-defense force exercise'),
+    },
+    'pakistan': {
+        'names': r"\bpakistan(?:i|is)?\b|\bislamabad\b|\brawalpindi\b|\bbalochistan\b",
+        'keywords': ('iran fires missiles',),
+    },
+    'russia': {
+        'names': r"\brussian?s?\b|\bmoscow\b|\bkremlin\b|\bputin\b|\bmurmansk\b|\bkola\b",
+        'keywords': ('arctic underwater', 'submarine exercise barents', 'barents sea exercise',
+                     'bear island exercise'),
+    },
+    'bahrain': {
+        'names': r"\bbahrain(?:i|is)?\b|\bmanama\b",
+        'keywords': ('bdf',),          # Botswana's and Barbados's forces are the BDF too
+    },
+    'turkey': {
+        'names': r"\bturkey\b|\bturkish\b|\bt[uü]rk|\bankara\b|\btsk\b|\bmsb\b|\berdo[gğ]an\b",
+        'keywords': ('hava kuvvetleri', 'askeri operasyon', 'hava savunma', 'füze saldırısı', 'savaş'),
+    },
+    'greenland': {
+        'names': r"\bgreenland|\bgr[øo]nland|\bdenmark\b|\bdanish\b|\bnuuk\b|\bpituffik\b|\bthule\b",
+        'keywords': ('arctic military exercise', 'arctic sovereignty', 'arctic nato', 'arctic icebreaker',
+                     'arctic military buildup', 'us arctic strategy', 'sosus', 'undersea cable arctic'),
+    },
+    'finland': {
+        'names': r"\bfinland\b|\bfinnish\b|\bfinns?\b|\bhelsinki\b|\bsuomi|\bsuomen\b|\blapland\b",
+        'keywords': ('kola peninsula',),
+    },
+    'poland': {
+        'names': r"\bpoland\b|\bpolish\b|\bpolsk|\bpolsce\b|\bpolską\b|\bwarsaw\b|\bwarszaw|\bmon\b",
+        'keywords': ('drone from belarus', 'belarus hybrid attack', 'naruszenie przestrzeni powietrznej',
+                     'obrona powietrzna', 'modernizacja armii', 'zakupy wojskowe', 'flanka wschodnia',
+                     'incydent graniczny', 'obiekt w przestrzeni powietrznej', 'dron zwiadowczy',
+                     'siły zbrojne', 'ćwiczenia wojskowe', 'bezzałogowiec'),
+    },
+    'azerbaijan': {
+        'names': r"\bazerbaijan(?:i|is)?\b|\bazeri\b|\bbaku\b|\baliyev\b",
+        'keywords': ('caspian flotilla',),
+    },
+    'kazakhstan': {
+        'names': r"\bkazakh|\bastana\b|\balmaty\b|\btokayev\b",
+        'keywords': ('caspian flotilla', 'csto exercise'),
+    },
+    'mexico': {
+        'names': r"\bmexic|\bméxico\b|\bsinaloa\b|\bjalisco\b|\bcjng\b|\bsheinbaum\b",
+        'keywords': ('cartel ambush military', 'cartel territorial control', 'cartel drone attack',
+                     'narco roadblock military', 'narco convoy', 'border patrol military',
+                     'designate cartel terrorist', 'cartel terrorist designation'),
+    },
+    'argentina': {
+        'names': r"\bargentin|\bbuenos aires\b|\bmilei\b|\bneuqu[eé]n\b",
+        'keywords': ('espacio lejano', 'south atlantic military'),
+    },
+    'nigeria': {
+        'names': r"\bnigerian?s?\b|\babuja\b|\btinubu\b|\bjos\b",
+        'keywords': ('bandit kingpin', 'plateau attack', 'plateau massacre'),
+    },
+    'mali': {
+        'names': r"\bmali(?:an|ans)?\b|\bbamako\b|\btuareg|\bazawad\b",
+        'keywords': ('permanent strategic framework',),
+    },
+    'kenya': {
+        'names': r"\bkenyan?s?\b|\bnairobi\b|\bruto\b",
+        'keywords': ('gen-z protests military', 'mss mission haiti'),
+    },
+}
+
+# "Car" stands for the Central African Republic in that country's list, and
+# long keywords match inside words: "Madagascar military" held "car military".
+NEEDS_COUNTRY_NAME['central_african_republic'] = {
+    'names': r"\bcentral african\b|\bcentrafri|\bbangui\b|\btouad[eé]ra\b|\bminusca\b|\bndassima\b|\bseleka\b",
+    'keywords': tuple(k for k in MILITARY_ACTORS['central_african_republic']['keywords']
+                      if 'car' in k.split()),
+}
+
+# Words that name a company, a pipeline, a region or a movement, and not a
+# force. They count only when the text also speaks of force. SOCAR opening a
+# solar plant and an old remark about Karabakh were on Azerbaijan's card; a
+# ban on women's work was on Afghanistan's.
+_FORCE_WORDS = _re.compile(
+    r"\b(?:troops?|soldiers?|army|armies|military|militar(?:y|ies)|armed|militants?|"
+    r"(?:security|special|government|taliban|border|russian|iranian|pakistani|afghan|azerbaijani|armenian) forces|"
+    r"fighters?|insurgents?|"
+    r"insurgency|gunm[ae]n|missiles?|drones?|uavs?|rockets?|air ?strikes?|strikes?|struck|attack(?:s|ed|ing)?|"
+    r"fighting|clash(?:es|ed)?|shell(?:s|ed|ing)|artillery|weapons?|arms|munitions?|offensive|ambush(?:ed)?|"
+    r"bomb(?:s|ed|ing|ings)?|explosions?|blasts?|killed|kills?|raids?|warplanes?|jets?|air defen[cs]es?|"
+    r"warships?|navy|naval|sabotage|mobili[sz](?:e|ed|ation)|cease-?fire|truce)\b|"
+    r"نظامی|حمله|انفجار|کشته|مسلح|войск|арми|воен|атак")
+
+NEEDS_FORCE_WORD = {
+    'azerbaijan': ('baku tbilisi ceyhan', 'btc pipeline', 'shah deniz', 'socar', 'azerbaijan oil',
+                   'sangachal terminal', 'karabakh', 'nagorno-karabakh', 'lachin corridor',
+                   'zangezur corridor'),
+    'armenia': ('lachin', 'zangezur corridor', 'crossroads of peace'),
+    'afghanistan': ('taliban', 'islamic emirate', 'islamic emirate of afghanistan',
+                    'طالبان', 'د افغانستان'),
+}
+
+# A headline about another navy's carrier is not an American one, whatever the
+# body says about the US Navy for comparison.
+_US_CARRIER_WORDS = ('carrier strike group', 'carrier strike group deploys',
+                     'carrier strike group returns', 'csg deployment', 'csg departs',
+                     'csg returns', 'strike group sails')
+_OTHER_NAVY = _re.compile(
+    r"\b(?:chinese|china['\u2019]s|pla navy|french|british|uk|royal navy|indian|japanese|italian|russian|"
+    r"spanish|turkish|south korean) (?:[\w\u2019'-]+ ){0,2}(?:carrier|strike group|csg)\b|"
+    r"\b(?:liaoning|shandong|fujian|charles de gaulle|prince of wales|queen elizabeth|vikrant|"
+    r"vikramaditya|izumo|kaga|cavour|kuznetsov)\b")
+_FLAG_RUN = _re.compile('[\U0001F1E6-\U0001F1FF]+')
+
+
+def _shows_flag(flag, text):
+    """True if the text shows this flag. Flags are letter pairs, so a run is
+    read two letters at a time: Russia then Syria holds the letters U and S."""
+    return bool(flag) and any(run[i:i + 2] == flag
+                              for run in _FLAG_RUN.findall(text)
+                              for i in range(0, len(run), 2))
+
+
+_NAME_RX = {a: _re.compile(d['names']) for a, d in NEEDS_COUNTRY_NAME.items()}
+_NOT_OURS_RX = {a: _re.compile(d['not_ours'])
+                for a, d in NEEDS_COUNTRY_NAME.items() if d.get('not_ours')}
+_NAME_WORDS = {a: frozenset(d['keywords']) for a, d in NEEDS_COUNTRY_NAME.items()}
+_FORCE_ONLY = {a: frozenset(k) for a, k in NEEDS_FORCE_WORD.items()}
+
+
+def actor_kw_match(actor_id, keyword, text, title=''):
+    """True if this keyword, in this text, is about this actor."""
+    if not kw_match(keyword, text):
+        return False
+    not_ours = _NOT_OURS_RX.get(actor_id)
+    if not_ours is not None:
+        text = not_ours.sub(' ', text)
+        if not kw_match(keyword, text):
+            return False
+    if keyword in _FORCE_ONLY.get(actor_id, ()) and not _FORCE_WORDS.search(text):
+        return False
+    if keyword in _NAME_WORDS.get(actor_id, ()):
+        names = _NAME_RX[actor_id]
+        if not names.search(text) and not _shows_flag(MILITARY_ACTORS[actor_id].get('flag'), text):
+            return False
+        if (actor_id == 'us' and keyword in _US_CARRIER_WORDS
+                and _OTHER_NAVY.search(title) and not names.search(title)):
+            return False
+    return True
+
+
 # ════════════════════════════════════════════════════════════════════════
 # SIGNAL DIRECTION (v3.5) - the tracker learns to subtract
 # ════════════════════════════════════════════════════════════════════════
@@ -10364,7 +10613,7 @@ def analyze_article_military(article):
 
     for actor_id, actor_data in MILITARY_ACTORS.items():
         for keyword in actor_data['keywords']:
-            if kw_match(keyword, text):
+            if actor_kw_match(actor_id, keyword, text, title):
                 result['actors'].add(actor_id)
                 actor_weight = actor_data['weight']
 
