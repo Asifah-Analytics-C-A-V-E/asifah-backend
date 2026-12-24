@@ -75,6 +75,10 @@ RULES += [
      'countries': ['pakistan', 'india', 'japan'], 'moves': 'down',
      'what': ('Pakistan\u2019s strikes in Afghanistan stopped counting as an India-Pakistan clash, and a break-in at '
               'an embassy in Tokyo stopped counting as a Chinese military move.')},
+    {'id': '2026-12-24i', 'at': '2026-12-24T20:05:00+00:00',
+     'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'wheels', 'world'], 'countries': ['iran'],
+     'what': ('Iran\u2019s tracker reads the opening text of more articles. '
+              'Sites that show no text had been taking every reading slot.')},
 ]
 
 
