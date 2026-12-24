@@ -542,6 +542,38 @@ ACTOR_KEYWORDS = {
                    'داعش العراق', 'تنظيم الدولة'],
 }
 
+# Dec 24 2026 (correction, the Asia #37 lesson): what puts a story on Iraq at
+# L3 or higher. A trigger phrase at L3+ counts only when the HEADLINE (without
+# the publisher's name) names Iraq, an Iraqi place or an Iraqi armed group.
+# Iran-Israel strikes, an ISIS attack in Syria or "Turkey threatens the SDF"
+# carry the same phrases and name Iraq only in passing, if at all.
+IRAQ_HEADLINE_ANCHORS = [
+    'iraq', 'iraqi', 'baghdad', 'erbil', 'irbil', 'basra', 'mosul', 'kirkuk', 'anbar',
+    'diyala', 'nineveh', 'ninawa', 'sulaymaniyah', 'sulaimani', 'duhok', 'dohuk', 'zakho',
+    'najaf', 'karbala', 'fallujah', 'ramadi', 'tikrit', 'samarra', 'sinjar', 'al asad',
+    'ain al-asad', 'al-asad', 'harir', 'victoria base', 'kurdistan region', 'krg',
+    'peshmerga', 'pmf', 'hashd', 'popular mobilization', 'kataib', "kata'ib", 'asaib',
+    'nujaba', 'sadr', 'sadrist', 'muqtada', 'al-sudani', 'sudani',
+    'العراق', 'العراقي', 'العراقية', 'بغداد', 'أربيل', 'اربيل', 'البصرة', 'الموصل',
+    'كركوك', 'الأنبار', 'ديالى', 'السليمانية', 'الحشد', 'كتائب', 'عين الأسد',
+    'البيشمركة', 'كردستان العراق', 'السوداني', 'الصدر',
+]
+
+
+def _iraq_trigger(kw, level, text, head, head_iraq):
+    """Does trigger phrase `kw` at `level` fire on this story? Below L3, as
+    before. L3+: the headline must name Iraq (head_iraq). L4+: the headline
+    itself must also carry the phrase, because a story's body often uses the
+    same words about another story (asia_signal_matcher title=True)."""
+    if not _ER.phrase_in(kw, text):
+        return False
+    if level >= 3 and not head_iraq:
+        return False
+    if level >= 4 and not _ER.phrase_in(kw, head):
+        return False
+    return True
+
+
 COORDINATION_PAIRS = [
     ('pmf_hashd', 'iran_iraq',  'Iran + PMF coordinated escalation — proxy axis activation'),
     ('pmf_hashd', 'kataib',     'PMF + Kata\'ib joint mobilization — most dangerous combination'),
@@ -1184,7 +1216,11 @@ def classify_articles(articles):
         seen[outlet] = max(seen.get(outlet, 0), level)
 
     for article in articles:
-        text = f"{article.get('title', '')} {article.get('description', '')}".lower()
+        # Dec 24 2026 (correction): the headline without the publisher's name,
+        # plus the description, so "... - Iraqi News" never puts a story on Iraq.
+        text = _ER.match_text(article).lower()
+        head = _ER.headline_of(article).lower()
+        head_iraq = any(_ER.phrase_in(k, head) for k in IRAQ_HEADLINE_ANCHORS)
         pub_date = article.get('published', '')
         outlet = _ER.outlet_of(article)
 
@@ -1219,7 +1255,7 @@ def classify_articles(articles):
 
             # PMF mobilization
             for kw in PMF_MOBILIZATION_TRIGGERS.get(level, []):
-                if _ER.phrase_in(kw, text):
+                if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
@@ -1236,7 +1272,7 @@ def classify_articles(articles):
 
             # Iran direct strikes
             for kw in IRAN_STRIKE_TRIGGERS.get(level, []):
-                if _ER.phrase_in(kw, text):
+                if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
@@ -1251,7 +1287,7 @@ def classify_articles(articles):
 
             # US base strikes
             for kw in US_BASE_STRIKE_TRIGGERS.get(level, []):
-                if _ER.phrase_in(kw, text):
+                if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
@@ -1266,7 +1302,7 @@ def classify_articles(articles):
 
             # Kurdish tensions
             for kw in KURDISH_TENSION_TRIGGERS.get(level, []):
-                if _ER.phrase_in(kw, text):
+                if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
@@ -1281,7 +1317,7 @@ def classify_articles(articles):
 
             # ISIS resurgence
             for kw in ISIS_RESURGENCE_TRIGGERS.get(level, []):
-                if _ER.phrase_in(kw, text):
+                if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
@@ -1418,6 +1454,19 @@ TURKEY_IRAQ_MODE_BY_TAG = {
 }
 
 
+# Dec 24 2026 (correction): L3+ on the Turkey-in-Iraq ladder needs the HEADLINE
+# to name Turkey and a place in Iraq. 'pkk' alone is not Iraq (the PKK is in
+# Turkey and Syria too), and Ceyhan is a Turkish port.
+_IRAQ_PLACE_TOKENS = ('iraq', 'iraqi', 'kurdistan region', 'iraqi kurdistan', 'krg', 'peshmerga',
+                      'erbil', 'duhok', 'dohuk', 'zakho', 'amedi', 'sinjar', 'shingal', 'kirkuk',
+                      'bashiqa', 'qandil', 'metina', 'avashin', 'zilkan', 'sulaymaniyah', 'baghdad')
+
+
+def _turkey_iraq_in_headline(head):
+    return (any(_ER.phrase_in(tk, head) for tk in _TK_TOKENS)
+            and any(_ER.phrase_in(k, head) for k in _IRAQ_PLACE_TOKENS))
+
+
 def _is_turkey_iraq(text):
     return (any(_ER.phrase_in(tk, text) for tk in _TK_TOKENS)
             and any(_ER.phrase_in(k, text) for k in _IRAQ_THEATER_TOKENS))
@@ -1434,13 +1483,16 @@ def _write_turkey_footprint(result, articles):
     try:
         tk_texts = []
         tk_outlets = []
+        tk_heads = []
         top_phrases = []
         for art in articles:
-            text = ("%s %s" % (art.get('title', ''), art.get('description', ''))).lower()
+            # Dec 24 2026 (correction): no publisher name ("... - Turkish Minute").
+            text = _ER.match_text(art).lower()
             if not _is_turkey_iraq(text):
                 continue
             tk_texts.append(text)
             tk_outlets.append(_ER.outlet_of(art))
+            tk_heads.append(_turkey_iraq_in_headline(_ER.headline_of(art).lower()))
             if len(top_phrases) < 3:
                 ttl = str(art.get('title', ''))
                 if ttl:
@@ -1449,8 +1501,10 @@ def _write_turkey_footprint(result, articles):
         # Dec 24 2026, the shared evidence rule: whole words, and L3 or higher
         # needs two different outlets at that level.
         by_outlet = {}
-        for text, outlet in zip(tk_texts, tk_outlets):
+        for text, outlet, in_head in zip(tk_texts, tk_outlets, tk_heads):
             for lvl in (5, 4, 3, 2, 1):
+                if lvl >= 3 and not in_head:
+                    continue
                 if any(_ER.phrase_in(p, text) for p in TURKEY_IRAQ_LADDER[lvl]):
                     by_outlet[outlet] = max(by_outlet.get(outlet, 0), lvl)
                     break

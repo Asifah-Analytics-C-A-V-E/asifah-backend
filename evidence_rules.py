@@ -1,5 +1,5 @@
 """
-evidence_rules.py -- Asifah Analytics -- v1.0.0 (24 December 2026)
+evidence_rules.py -- Asifah Analytics -- v1.1.0 (24 December 2026)
 The same file on the Middle East and Europe backends.
 
 ONLY FRESH NEWS SETS A LEVEL, AND L3 OR HIGHER NEEDS TWO OUTLETS
@@ -14,6 +14,13 @@ Europe trackers measure the same way:
                      and last year's event does not count as this year's
   hold_to_evidence() volume tops out at L2; L3+ needs two outlets at that level
   corroborated_level() the same rule for a {outlet: level} map
+  headline_of()      v1.1.0: the headline without the publisher's name, so an
+                     outlet's name never puts a story on a country (Asia #37,
+                     asia_signal_matcher.py v1.2.0, copied word for word)
+  match_text()       v1.1.0: the text a level is set from -- headline without
+                     the publisher, plus the description with the publisher's
+                     name taken out of it too. Outlets are still counted by
+                     outlet_of(), which reads the publisher's name.
 
 No network calls, no Redis, no cost.
 """
@@ -21,7 +28,7 @@ No network calls, no Redis, no cost.
 import re
 from urllib.parse import urlparse
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 SCAN_WINDOW_DAYS = 7
 _ASCII_ONLY = re.compile(r'^[\x00-\x7f]+$')
@@ -99,11 +106,12 @@ def _past_event(phrase, text, now=None):
 
 def tripwire_outlets(phrase, articles, fold=None):
     """The outlets carrying a tripwire phrase as this week's news. The phrase
-    may force a level only when there are two or more of them."""
+    may force a level only when there are two or more of them. v1.1.0: read
+    from match_text(), so the publisher's name is not part of the story."""
     fold = fold or (lambda t: (t or '').lower())
     want, out = fold(phrase), set()
     for a in articles:
-        text = fold('%s %s' % (a.get('title') or '', a.get('description') or ''))
+        text = fold(match_text(a))
         if phrase_in(want, text) and not _past_event(want, text):
             out.add(outlet_of(a))
     out.discard('unknown')
@@ -136,6 +144,29 @@ def outlet_of(a):
         return src.lower()
     host = urlparse(str(a.get('url') or '')).netloc.lower().replace('www.', '')
     return host or 'unknown'
+
+
+def headline_of(a):
+    """The headline without the publisher's name: "US, China extend trade truce -
+    Pajhwok Afghan News" says nothing about Afghanistan."""
+    title = str(a.get('title') or '')
+    if ' - ' in title:
+        head, tail = title.rsplit(' - ', 1)
+        if head.strip() and 0 < len(tail.strip()) <= 60:
+            return head
+    return title
+
+
+def match_text(a, fields=('description',)):
+    """The text a level is set from: headline_of(a) plus the description (or the
+    other `fields` named). Feeds repeat the publisher after the headline in the
+    body, so the publisher's name is taken out of the body too. Tags and links
+    are dropped. Not lower-cased: callers fold it as they already do."""
+    head, full = headline_of(a), str(a.get('title') or '')
+    body = re.sub(r'<[^>]+>|https?://\S+', ' ', ' '.join(str(a.get(f) or '') for f in fields))
+    if head != full:
+        body = body.replace(full.rsplit(' - ', 1)[1].strip(), ' ')
+    return re.sub(r'<[^>]+>|https?://\S+', ' ', head) + ' ' + body
 
 
 def corroborated_level(levels_by_outlet):

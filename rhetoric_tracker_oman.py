@@ -1091,11 +1091,25 @@ def _fetch_all_articles():
 # ============================================
 # ARTICLE CLASSIFICATION
 # ============================================
+# Dec 24 2026 (correction, the Asia #37 lesson): a tripwire (L4) counts only
+# when the HEADLINE, without the publisher's name, carries the tripwire AND
+# names Oman or an Omani place. A tanker struck off Yemen, or another
+# country's sultan, can share the words; the body often names Oman in passing.
+# Bare Arabic 'عمان' is left out on purpose: it is also Amman, Jordan.
+OMAN_HEADLINE_ANCHORS = [
+    'oman', 'omani', 'muscat', 'salalah', 'duqm', 'sohar', 'musandam', 'khasab', 'dhofar',
+    'haitham', 'theyazin', 'busaidi', 'sayyid badr', 'mina al fahal', 'qalhat', 'hormuz',
+    'سلطنة عمان', 'سلطان عمان', 'خليج عمان', 'العماني', 'العمانية', 'عماني', 'عمانية',
+    'مسقط', 'صلالة', 'الدقم', 'صحار', 'مسندم', 'خصب', 'ظفار', 'هيثم', 'هرمز',
+]
+
+
 def _score_article_for_actor(article, actor_key, actor_def):
     """Score an article for a specific actor. Returns (level, trigger_phrase)."""
-    title = (article.get('title') or '').lower()
-    desc  = (article.get('description') or '').lower()
-    text  = f"{title} {desc}"
+    # Dec 24 2026 (correction): the headline without the publisher's name plus
+    # the description, so "... - Oman Observer" never puts a story on Oman.
+    text = _ER.match_text(article).lower()
+    head = _ER.headline_of(article).lower()
 
     ctx = actor_def.get('context_required')
     if ctx and not any(c in text for c in ctx):
@@ -1103,7 +1117,8 @@ def _score_article_for_actor(article, actor_key, actor_def):
     for kw in actor_def.get('keywords', []):
         if _ER.phrase_in(kw.lower(), text):     # Dec 24 2026: whole words
             for tw in actor_def.get('tripwires', []):
-                if _ER.phrase_in(tw.lower(), text):
+                if (_ER.phrase_in(tw.lower(), text) and _ER.phrase_in(tw.lower(), head)
+                        and any(_ER.phrase_in(k, head) for k in OMAN_HEADLINE_ANCHORS)):
                     return 4, tw
             return 1, kw
     return 0, None
