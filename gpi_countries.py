@@ -95,7 +95,9 @@ _ROSTER = {
                'uganda south_sudan kenya tanzania ethiopia nigeria south_africa chad equatorial_guinea '
                'guinea madagascar'),
 }
-_NO_CARD = {'baltics'}                      # one tracker for three countries' cards
+# One tracker for three countries' cards; and the landing page's cards for
+# Lebanon and Yemen are Hezbollah's and the Houthis', saved under those names.
+_NO_CARD = {'baltics', 'lebanon', 'yemen'}
 _CARD_NAME = {'dprk': 'north_korea'}        # the card and the advisory use another name
 
 COUNTRIES = {}
