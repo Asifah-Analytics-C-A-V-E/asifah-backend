@@ -1761,6 +1761,12 @@ def run_syria_rhetoric_scan(days=3):
     start = datetime.now(timezone.utc)
 
     articles = fetch_rhetoric_articles(days)
+    # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('syria', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] syria skipped: {str(_us_err)[:80]}")
     actor_results, theatre_summary = classify_articles(articles)
 
     # ── TRAJECTORY (Jul 25 2026) ──────────────────────────────────────

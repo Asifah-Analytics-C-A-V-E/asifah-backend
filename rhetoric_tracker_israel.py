@@ -4622,6 +4622,12 @@ def run_israel_rhetoric_scan(days=3):
 
     # Step 2: Fetch articles + Telegram (Telegram also used for alert parsing)
     articles, tg_messages = fetch_rhetoric_articles(days)
+    # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('israel', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] israel skipped: {str(_us_err)[:80]}")
 
     # Step 3: Fetch Pikud HaOref alerts (3-layer)
     print("[Israel Rhetoric] 🚨 Fetching Pikud HaOref alerts...")

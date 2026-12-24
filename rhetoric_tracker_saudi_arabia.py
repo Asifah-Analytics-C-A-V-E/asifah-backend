@@ -2235,6 +2235,12 @@ def scan_saudi_rhetoric(force=False, days=7):
             deduped.append(a)
     all_articles = deduped
     print(f"[KSA Rhetoric] Articles after dedup: {len(all_articles)}")
+    # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('saudi_arabia', all_articles)
+    except Exception as _us_err:
+        print(f"[US spokes] saudi_arabia skipped: {str(_us_err)[:80]}")
 
     # ── Classify articles by actor ──
     articles_by_actor = {actor_id: [] for actor_id in ACTORS.keys()}

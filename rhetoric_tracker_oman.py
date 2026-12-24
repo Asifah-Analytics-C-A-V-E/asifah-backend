@@ -1390,6 +1390,12 @@ def run_oman_rhetoric_scan(force=False):
     try:
         scan_start = time.time()
         articles = _fetch_all_articles()
+        # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
+        try:
+            import us_spoke_countries
+            us_spoke_countries.run('oman', articles)
+        except Exception as _us_err:
+            print(f"[US spokes] oman skipped: {str(_us_err)[:80]}")
         articles_classified = _classify_articles(articles)
 
         cross_signals = _read_cross_theater_signals()
