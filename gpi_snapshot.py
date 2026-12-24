@@ -1,6 +1,10 @@
 """
 Asifah Analytics -- GPI Snapshot Writer  (Newsletter Slice 1)
-v1.0.0 -- July 23 2026  |  ME backend (lives beside global_pressure_index.py)
+v1.1.0 -- Dec 24 2026  |  ME backend (lives beside global_pressure_index.py)
+  (v1.0.0 Jul 23 2026; v1.1.0 stamps the scoring rules in force, never adds a
+   second entry for a day when the archive cannot be read, keeps a fuller
+   reading over a thinner one, and saves the per-country record after it,
+   see gpi_countries.py)
 
 WHY THIS EXISTS
 ═══════════════════════════════════════════════════════════════════════
@@ -52,7 +56,7 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 SNAPSHOT_SCHEMA_VERSION = 2
 
 
@@ -246,6 +250,14 @@ def _extract_wheels(g):
     return out
 
 
+def _rules_version(when):
+    try:
+        import scoring_rules
+        return scoring_rules.version_at(when)
+    except Exception:
+        return None
+
+
 def build_snapshot(gpi_data, captured_at=None):
     """
     Distill a full GPI payload into the lean, schema-stable snapshot record.
@@ -379,6 +391,8 @@ def build_snapshot(gpi_data, captured_at=None):
         'v':            SNAPSHOT_SCHEMA_VERSION,
         'date':         now.strftime('%Y-%m-%d'),
         'captured_at':  now.isoformat(),
+        # Which scoring rules were in force (scoring_rules.py, Dec 24 2026).
+        'rules':        _rules_version(now),
         'global': {
             'level': _i(g.get('global_level')),
             'label': _s(g.get('global_label')),
@@ -458,10 +472,25 @@ def write_snapshot(force_gpi=False):
     snap = build_snapshot(gpi)
     payload = json.dumps(snap, default=str)
 
-    # Is today already banked?
-    head = read_history(limit=1)
+    # Is today already banked? A failed read is NOT an empty archive: treating
+    # it as one added a second entry for the same day (Dec 24 2026: four days in
+    # the archive have two). If the head cannot be read, nothing is written.
+    ok, newest = _redis_cmd(['LINDEX', HISTORY_KEY, '0'])
+    if not ok:
+        return {'success': False, 'error': 'archive unreadable, nothing written', 'written': False}
+    try:
+        head = _d(json.loads(newest)) if newest else {}
+    except Exception:
+        head = {}
     replaced = False
-    if head and _d(head[0]).get('date') == snap['date']:
+    if head.get('date') == snap['date']:
+        # A re-run while a region is asleep must not replace a fuller reading.
+        had = _i(_d(head.get('completeness')).get('regions_live'))
+        if had > snap['completeness']['regions_live']:
+            print('[GPI Snapshot] kept the earlier %s snapshot (%d regions read then, %d now)'
+                  % (snap['date'], had, snap['completeness']['regions_live']))
+            return {'success': True, 'written': False, 'kept_earlier': True, 'date': snap['date'],
+                    'global_level': _d(head.get('global')).get('level')}
         ok, _ = _redis_cmd(['LSET', HISTORY_KEY, '0', payload])
         replaced = True
         if not ok:
@@ -494,6 +523,36 @@ def write_snapshot(force_gpi=False):
 # ============================================================
 # SCHEDULER
 # ============================================================
+COUNTRY_RETRY_SECONDS = 3 * 3600
+
+
+def _country_record(budget_seconds):
+    """Save the day's per-country record (gpi_countries.py) after the world one.
+
+    Kept apart on purpose: whatever happens here, the world record above is
+    already saved. If some countries had no reading yet (a scan still running,
+    a saved read that had just expired), it looks again after 3 and 6 hours and
+    fills only those. Returns the seconds left until the next daily run."""
+    try:
+        import gpi_countries
+    except Exception as e:
+        print('[GPI Snapshot] gpi_countries not available: %s' % str(e)[:120])
+        return budget_seconds
+    for attempt in range(3):
+        try:
+            res = gpi_countries.write_day()
+            if attempt == 0:
+                gpi_countries.backfill_levels()
+        except Exception as e:
+            print('[Country Record] failed: %s: %s' % (type(e).__name__, str(e)[:160]))
+            res = {'gaps': ['?']}
+        if attempt == 2 or not (res.get('gaps') or not res.get('success')):
+            break
+        time.sleep(COUNTRY_RETRY_SECONDS)
+        budget_seconds -= COUNTRY_RETRY_SECONDS
+    return max(3600, budget_seconds)
+
+
 def _snapshot_loop(interval_hours=SNAPSHOT_INTERVAL_HOURS):
     def loop():
         time.sleep(SNAPSHOT_BOOT_DELAY_SEC)
@@ -519,7 +578,7 @@ def _snapshot_loop(interval_hours=SNAPSHOT_INTERVAL_HOURS):
             finally:
                 with _snapshot_lock:
                     _snapshot_running = False
-            time.sleep(interval_hours * 3600)
+            time.sleep(_country_record(interval_hours * 3600))
 
     t = threading.Thread(target=loop, daemon=True)
     t.start()
@@ -583,6 +642,12 @@ def register_gpi_snapshot_routes(app, start_scheduler=True):
                           else 'No snapshots banked yet -- hit /api/gpi/snapshot to seed'
                           if ok_set else 'Redis write failing -- see logs')
         return jsonify(out)
+
+    try:
+        from gpi_countries import register_gpi_countries_routes
+        register_gpi_countries_routes(app)
+    except Exception as e:                 # never cost the world record its routes
+        print('[GPI Snapshot] country record routes not registered: %s' % str(e)[:120])
 
     if start_scheduler:
         _snapshot_loop()

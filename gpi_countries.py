@@ -1,0 +1,638 @@
+"""
+Asifah Analytics -- DAILY COUNTRY RECORD  (Newsletter Slice 3)
+v1.0.0 -- 24 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+
+WHY THIS EXISTS
+gpi_snapshot.py saves the world once a day, but nothing per country beyond its
+wheel lines. So a newsletter could say that something moved and not say why:
+the headline, its link and the Pressure Index were overwritten by the next scan
+and are gone for good. This file keeps them, one record a day.
+
+WHAT ONE COUNTRY'S LINE HOLDS
+  level, raw      the level shown, and what the tracker read before the shared
+                  level rule (raw only where the tracker reports it)
+  score, at       the tracker's score, and when it scanned
+  headline        {title, outlet, link, date, thread, role}
+                  role 'driver' = it sits in the hottest thread of a country at
+                  L2 or higher; 'latest' = the newest on-topic report, with no
+                  claim that it set the level
+  no_headline     said in words when there is no dated, on-topic report
+  pressure        the Pressure Index, and pressure_at
+  advisory        the State Department level
+
+A HEADLINE IS KEPT ONLY IF it names the country, carries a date no more than
+seven days old, and has a link or an outlet. Otherwise the record says there
+was none. One is never borrowed from another country or from an earlier day.
+
+WHERE IT READS FROM
+Only what is already saved: each tracker's latest read, each landing card's
+latest read, the five regional summaries, and the State Department list in
+memory. It starts no scan and calls no news source.
+
+STORAGE
+  gpi:countries:day:<YYYY-MM-DD>   one JSON record per UTC day, no expiry
+  Its own keys, not inside gpi:history:daily, because pages load that list.
+  * A second run on the same day fills gaps, or refreshes a record older than
+    six hours. A field that the new read lacks keeps the earlier value.
+  * If the day's record cannot be read first, nothing is written.
+  * Past days are never rewritten.
+
+ONE-TIME RECOVERY
+The trackers keep their own short lists of past levels (about two to eight
+weeks). backfill_levels() copies the last reading of each past day into the
+same keys, only where a day has no record yet, marked 'recovered'. It brings
+back levels and scores from before the Dec 23 2026 rule change. It cannot bring
+back headlines or the Pressure Index, which were never saved.
+
+ENDPOINT
+  GET /api/gpi/countries?days=1&country=iran&date=2026-12-24
+"""
+
+import json
+import re
+from datetime import datetime, timezone, timedelta
+
+import scoring_rules
+
+__version__ = '1.0.0'
+RECORD_VERSION = 1
+
+DAY_KEY = 'gpi:countries:day:%s'
+BACKFILL_KEY = 'gpi:countries:recovered:v1'
+REFRESH_AFTER_HOURS = 6
+HEADLINE_MAX_AGE_DAYS = 7
+MAX_DAYS_PER_REQUEST = 31
+LINK_MAX = 1200
+
+BLUF_KEYS = {r: 'rhetoric:%s:regional_bluf' % r for r in ('me', 'europe', 'asia', 'wha', 'africa')}
+CARD_KEYS = {
+    'me': 'threat:%s', 'europe': 'europe_threat_%s_7d', 'asia': 'asia_threat_%s_7d',
+    'wha': 'wha:threat:%s', 'africa': 'africa_country:%s',
+}
+
+# region: (countries with a rhetoric tracker, countries with a landing card only)
+_ROSTER = {
+    'me': ('lebanon iran iraq israel syria yemen libya egypt oman qatar saudi_arabia uae',
+           'jordan kuwait bahrain algeria morocco tunisia hezbollah houthis'),
+    'europe': ('armenia azerbaijan baltics belarus bulgaria cyprus finland greece greenland hungary '
+               'kazakhstan moldova poland romania russia turkey uk ukraine',
+               'albania belgium lithuania latvia estonia turkmenistan'),
+    'asia': ('afghanistan china dprk india japan pakistan philippines taiwan vietnam', 'south_korea'),
+    'wha': ('argentina bolivia canada chile cuba honduras mexico panama paraguay peru us venezuela',
+            'brazil colombia haiti'),
+    'africa': ('burkina_faso car cote_d_ivoire drc ghana mali mozambique niger rwanda somalia sudan',
+               'uganda south_sudan kenya tanzania ethiopia nigeria south_africa chad equatorial_guinea '
+               'guinea madagascar'),
+}
+_NO_CARD = {'baltics'}                      # one tracker for three countries' cards
+_CARD_NAME = {'dprk': 'north_korea'}        # the card and the advisory use another name
+
+COUNTRIES = {}
+for _region, (_tracked, _cards) in _ROSTER.items():
+    for _c in _tracked.split():
+        COUNTRIES[_c] = {'region': _region, 'tracker': True, 'card': _c not in _NO_CARD}
+    for _c in _cards.split():
+        COUNTRIES[_c] = {'region': _region, 'tracker': False, 'card': True}
+
+# Words that mark a headline as about a country, beyond its own name. Single
+# words first, separated by spaces; then phrases, each after a '|'.
+_WORDS = {
+    'lebanon': 'lebanese beirut hezbollah|south lebanon',
+    'iran': 'iranian tehran irgc khamenei hormuz pezeshkian araghchi', 'iraq': 'iraqi baghdad erbil',
+    'israel': 'israeli idf netanyahu eisenkot knesset|tel aviv', 'syria': 'syrian damascus aleppo',
+    'yemen': 'yemeni houthi houthis sanaa aden', 'libya': 'libyan tripoli benghazi haftar',
+    'egypt': 'egyptian cairo sisi suez', 'oman': 'omani muscat', 'qatar': 'qatari doha',
+    'saudi_arabia': 'saudi riyadh', 'uae': 'emirati emirates dubai|abu dhabi',
+    'jordan': 'jordanian amman', 'kuwait': 'kuwaiti', 'bahrain': 'bahraini manama',
+    'algeria': 'algerian algiers', 'morocco': 'moroccan rabat', 'tunisia': 'tunisian tunis',
+    'hezbollah': 'hizballah hizbullah hizbollah', 'houthis': 'houthi ansarallah|ansar allah',
+    'armenia': 'armenian yerevan pashinyan', 'azerbaijan': 'azerbaijani azeri baku aliyev',
+    'baltics': 'baltic estonia estonian latvia latvian lithuania lithuanian tallinn riga vilnius',
+    'belarus': 'belarusian minsk lukashenko', 'bulgaria': 'bulgarian sofia', 'cyprus': 'cypriot nicosia',
+    'finland': 'finnish helsinki stubb', 'greece': 'greek athens mitsotakis',
+    'greenland': 'greenlandic nuuk', 'hungary': 'hungarian budapest orban magyar',
+    'kazakhstan': 'kazakh astana tokayev', 'moldova': 'moldovan chisinau transnistria sandu',
+    'poland': 'polish warsaw tusk', 'romania': 'romanian bucharest',
+    'russia': 'russian moscow kremlin putin', 'turkey': 'turkish turkiye ankara erdogan',
+    'uk': 'britain british|united kingdom|downing street', 'ukraine': 'ukrainian kyiv zelensky zelenskyy',
+    'albania': 'albanian tirana', 'belgium': 'belgian', 'lithuania': 'lithuanian vilnius',
+    'latvia': 'latvian riga', 'estonia': 'estonian tallinn', 'turkmenistan': 'turkmen ashgabat',
+    'afghanistan': 'afghan kabul taliban', 'china': 'chinese beijing pla|xi jinping',
+    'dprk': 'pyongyang|north korea|north korean|kim jong un', 'india': 'indian|new delhi|modi',
+    'japan': 'japanese tokyo', 'pakistan': 'pakistani islamabad',
+    'philippines': 'philippine filipino manila marcos', 'taiwan': 'taiwanese taipei',
+    'vietnam': 'vietnamese hanoi', 'south_korea': 'seoul|south korea|south korean|korean',
+    'argentina': 'argentine argentinian milei|buenos aires', 'bolivia': 'bolivian|la paz',
+    'canada': 'canadian ottawa carney', 'chile': 'chilean', 'cuba': 'cuban havana',
+    'honduras': 'honduran tegucigalpa', 'mexico': 'mexican sheinbaum', 'panama': 'panamanian',
+    'paraguay': 'paraguayan asuncion', 'peru': 'peruvian', 'venezuela': 'venezuelan caracas maduro',
+    'brazil': 'brazilian brasilia lula', 'colombia': 'colombian bogota', 'haiti': 'haitian|port-au-prince',
+    'burkina_faso': 'burkinabe ouagadougou|burkina', 'car': 'bangui|central african',
+    'cote_d_ivoire': 'ivorian abidjan|ivory coast', 'drc': 'congo congolese kinshasa goma m23',
+    'ghana': 'ghanaian accra', 'mali': 'malian bamako', 'mozambique': 'mozambican maputo|cabo delgado',
+    'niger': 'nigerien niamey', 'rwanda': 'rwandan kigali kagame', 'somalia': 'somali mogadishu shabaab',
+    'sudan': 'sudanese khartoum rsf darfur', 'uganda': 'ugandan kampala museveni',
+    'south_sudan': 'juba', 'kenya': 'kenyan nairobi', 'tanzania': 'tanzanian',
+    'ethiopia': 'ethiopian tigray|addis ababa', 'nigeria': 'nigerian abuja', 'south_africa': 'pretoria|south african',
+    'chad': 'chadian ndjamena|n\'djamena', 'equatorial_guinea': 'malabo', 'guinea': 'conakry',
+    'madagascar': 'malagasy antananarivo',
+}
+# Phrases that contain a country's name but mean somewhere or something else.
+_NOT_THIS = {
+    'sudan': ('south sudan',), 'guinea': ('equatorial guinea', 'papua new guinea', 'guinea-bissau', 'guinea bissau'),
+    'jordan': ('michael jordan', 'air jordan', 'jordan brand', 'jordan peterson'),
+    'india': ('indian ocean', 'american indian'), 'mexico': ('new mexico', 'gulf of mexico'),
+    'turkey': ('thanksgiving turkey',), 'oman': (), 'south_korea': ('north korean',),
+    'panama': ('panama city beach', 'panama-linked', 'panama-flagged', 'panama flagged', 'panamanian-flagged'), 'hungary': ('magyar telekom',), 'chile': ('chile pepper',),
+}
+_SOCIAL = ('t.me', 'telegram', 'reddit', 'bsky', 'bluesky', 'lemmy', 'twitter.com', 'x.com')
+_WORD_LEVELS = {'normal': 0, 'elevated': 1, 'high': 2, 'critical': 4}   # as europe_regional_bluf reads them
+
+_LEVEL_FIELDS = ('theatre_level_platform', 'theatre_level', 'theatre_escalation_level', 'overall_level',
+                 'escalation_level', 'theater_level')
+_SCORE_FIELDS = ('theatre_score', 'pressure_score', 'rhetoric_score', 'overall_score', 'composite_score', 'score')
+_TIME_FIELDS = ('scanned_at', 'cached_at', 'timestamp', 'last_updated', 'scan_completed_at', 'ts', 'date')
+_THREAD_BOXES = ('vectors', 'actors', 'actor_results', 'actor_summaries', 'fronts', 'spokes', 'axes', 'lanes')
+_THREAD_LEVELS = ('level', 'escalation_level', 'max_level', 'current_level', 'alert_level')
+_THREAD_WORDS = {'low': 1, 'watch': 1, 'elevated': 2, 'medium': 2, 'moderate': 2, 'warning': 2, 'high': 3,
+                 'severe': 3, 'surge': 4, 'critical': 4}
+
+
+# ── small helpers ───────────────────────────────────────────────────────
+def _num(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    return v
+
+
+def _fold(text):
+    try:
+        from pressure_index import _fold as fold
+        return fold(text)
+    except Exception:
+        return str(text or '').lower()
+
+
+def _date(value):
+    """A timezone-aware datetime from the date shapes the trackers store."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 1e9:
+        return datetime.fromtimestamp(value / 1000 if value > 1e12 else value, timezone.utc)
+    text = str(value or '').strip()
+    if len(text) < 8:
+        return None
+    dt = None
+    try:
+        dt = datetime.fromisoformat(text.replace('Z', '+00:00'))
+    except ValueError:
+        for fmt in ('%Y%m%dT%H%M%S', '%Y%m%d%H%M%S', '%Y-%m-%d %H:%M:%S'):
+            try:
+                dt = datetime.strptime(text.rstrip('Z').split('+')[0], fmt)
+                break
+            except ValueError:
+                continue
+        if dt is None:
+            try:
+                from email.utils import parsedate_to_datetime
+                dt = parsedate_to_datetime(text)
+            except Exception:
+                return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _unwrap(raw):
+    """A saved JSON object, also when an old writer wrapped it as {"value": "..."}."""
+    try:
+        obj = json.loads(raw) if isinstance(raw, (str, bytes)) else raw
+        if isinstance(obj, dict) and set(obj) == {'value'}:
+            obj = json.loads(obj['value']) if isinstance(obj['value'], str) else obj['value']
+        return obj
+    except Exception:
+        return None
+
+
+_rx_cache = {}
+
+
+def names_country(country, text):
+    """True when the text names this country (accents ignored, whole words)."""
+    raw = str(text or '')
+    low = _fold(raw)
+    for phrase in _NOT_THIS.get(country, ()):
+        low = low.replace(phrase, ' ')
+    if country == 'us':
+        return bool(re.search(r'(?<![A-Za-z])U\.?S\.?A?\.?(?![A-Za-z])', raw)
+                    or re.search(r'(?<![a-z])(?:united states|american|americans|washington|trump|pentagon|'
+                                 r'white house|congress)(?![a-z])', low))
+    rx = _rx_cache.get(country)
+    if rx is None:
+        words = {country.replace('_', ' ')}
+        for i, part in enumerate(_WORDS.get(country, '').split('|')):
+            words.update([part] if i else part.split())     # after a '|' the part is one phrase
+        words.discard('car')                # the vehicle, not the country code
+        alts = sorted({_fold(w).strip() for w in words if w.strip()}, key=len, reverse=True)
+        rx = _rx_cache[country] = re.compile(r'(?<![a-z])(?:%s)(?![a-z])' % '|'.join(re.escape(a) for a in alts))
+    return bool(rx.search(low))
+
+
+# ── one tracker's level ─────────────────────────────────────────────────
+def level_block(tracker, summary):
+    """{'level','raw','score','at'} from a tracker's latest read, falling back
+    to the regional summary (which is what word-level trackers show)."""
+    t = tracker if isinstance(tracker, dict) else {}
+    s = summary if isinstance(summary, dict) else {}
+    gate = t.get('level_gate') if isinstance(t.get('level_gate'), dict) else {}
+    level = _num(t.get('theatre_level_platform'))
+    if level is None:
+        level = _num(gate.get('level'))
+    if level is None:
+        for f in _LEVEL_FIELDS:
+            level = _num(t.get(f))
+            if level is not None:
+                break
+    if level is None:
+        level = _num(s.get('threat_level', s.get('level')))
+    if level is None:
+        level = _WORD_LEVELS.get(str(t.get('alert_level') or '').lower())
+    if level is None:
+        return {}
+    out = {'level': int(level)}
+    raw = _num(gate.get('raw_level'))
+    if raw is not None:
+        out['raw'] = int(raw)
+    for src, fields in ((t, _SCORE_FIELDS), (s, ('score',))):
+        score = next((_num(src.get(f)) for f in fields if _num(src.get(f)) is not None), None)
+        if score is not None:
+            out['score'] = round(score, 1)
+            break
+    at = next((_date(t.get(f)) for f in _TIME_FIELDS if _date(t.get(f))), None) or _date(s.get('timestamp'))
+    if at:
+        out['at'] = at.isoformat(timespec='seconds')
+    return out
+
+
+# ── the headline ────────────────────────────────────────────────────────
+def _thread_level(item):
+    for f in _THREAD_LEVELS:
+        v = item.get(f)
+        n = _num(v)
+        if n is None and isinstance(v, str):
+            n = _THREAD_WORDS.get(v.strip().lower())
+        if n is not None:
+            return int(n)
+    return None
+
+
+def _articles(node, thread=None, level=None, depth=0, out=None):
+    """Every dated-or-not article in a payload, with the thread it sits in."""
+    out = [] if out is None else out
+    if depth > 6 or len(out) > 600:
+        return out
+    if isinstance(node, dict):
+        title = node.get('title') or node.get('headline') or node.get('article_title')
+        link = node.get('url') or node.get('link') or node.get('article_url')
+        if isinstance(title, str) and title.strip() and isinstance(link, str):
+            when = next((_date(node.get(f)) for f in ('published', 'publishedAt', 'published_at', 'pubDate',
+                                                      'date', 'seendate', 'feed_date', 'timestamp')
+                         if _date(node.get(f))), None)
+            out.append({'node': node, 'title': title, 'link': link, 'when': when, 'thread': thread, 'level': level})
+            return out
+        for key, val in node.items():
+            if key in _THREAD_BOXES and isinstance(val, dict):
+                for name, item in val.items():
+                    if isinstance(item, dict):
+                        _articles(item, str(name), _thread_level(item), depth + 1, out)
+            elif isinstance(val, (dict, list)):
+                _articles(val, thread, level, depth + 1, out)
+    elif isinstance(node, list):
+        for item in node[:60]:
+            if isinstance(item, (dict, list)):
+                _articles(item, thread, level, depth + 1, out)
+    return out
+
+
+def _title_outlet(node):
+    try:
+        from level_gate import _headline_of
+        got = _headline_of(node)
+        if got:
+            return got
+    except Exception:
+        pass
+    return ' '.join(str(node.get('title') or node.get('headline') or '').split())[:140], ''
+
+
+def pick_headline(country, payload, level, now, stated=''):
+    """The report behind the level, or the newest on-topic one, or None.
+
+    `stated` is the headline the tracker's own level line quotes. It wins when
+    it passes the same checks as any other."""
+    stated = _fold(stated)[:60].strip()
+    rows = []
+    for a in _articles(payload):
+        when = a['when']
+        if when is None or not (timedelta(days=-1) <= now - when <= timedelta(days=HEADLINE_MAX_AGE_DAYS)):
+            continue
+        if not names_country(country, a['title']):
+            continue
+        rows.append(a)
+    if not rows:
+        return None
+    # A copy of an article outside the threads takes the level of the copy inside.
+    best_level = {}
+    for a in rows:
+        k = _fold(a['title'])[:80]
+        if a['level'] is not None and a['level'] > best_level.get(k, (-1, None))[0]:
+            best_level[k] = (a['level'], a['thread'])
+    hottest = max([lv for lv, _ in best_level.values()] or [0])
+
+    def rank(a):
+        k = _fold(a['title'])[:80]
+        lv = best_level.get(k, (0, None))[0]
+        try:
+            from pressure_index import looks_non_english
+            foreign = looks_non_english(a['title'])
+        except Exception:
+            foreign = False
+        social = any(s in (a['link'] + ' ' + str(a['node'].get('source') or '')).lower() for s in _SOCIAL)
+        return (bool(stated) and k.startswith(stated), lv, not social, not foreign,
+                _num(a['node'].get('specificity_score')) or 0, a['when'])
+
+    a = max(rows, key=rank)
+    title, outlet = _title_outlet(a['node'])
+    lv, thread = best_level.get(_fold(a['title'])[:80], (0, None))
+    is_stated = rank(a)[0]
+    driver = (level or 0) >= 2 and lv >= 2 and (lv >= hottest or is_stated)
+    out = {'title': title, 'date': a['when'].isoformat(timespec='seconds'), 'role': 'driver' if driver else 'latest'}
+    if outlet:
+        out['outlet'] = outlet
+    if a['link'].startswith(('http://', 'https://')) and len(a['link']) <= LINK_MAX:
+        out['link'] = a['link']
+    if driver and thread:
+        out['thread'] = thread
+    return out if (out.get('link') or out.get('outlet')) else None
+
+
+# ── reading what is already saved ───────────────────────────────────────
+def _cmd(cmd, timeout=15):
+    from gpi_snapshot import _redis_cmd
+    return _redis_cmd(cmd, timeout=timeout)
+
+
+def _read_many(keys, group=4):
+    """{key: object}. Reads a few keys at a time to keep memory small, and one
+    at a time if a group fails. A missing key is simply absent."""
+    for i in range(0, len(keys), group):
+        part = keys[i:i + group]
+        ok, res = _cmd(['MGET'] + part)
+        if not ok or not isinstance(res, list):
+            res = [_cmd(['GET', k])[1] for k in part]
+        for k, raw in zip(part, res):
+            obj = _unwrap(raw) if raw else None
+            if isinstance(obj, dict):
+                yield k, obj
+
+
+def _advisories(names):
+    try:
+        import travel_advisories
+        got = travel_advisories.payload(names).get('advisories') or {}
+        return {k: v.get('level') for k, v in got.items() if _num(v.get('level')) and not v.get('stale')}
+    except Exception as e:
+        print('[Country Record] advisories not read: %s' % str(e)[:80])
+        return {}
+
+
+def build_countries(ids=None, now=None, read=_read_many, advisories=_advisories):
+    """{country: line} for the given ids (default: all)."""
+    now = now or datetime.now(timezone.utc)
+    ids = [c for c in (ids or COUNTRIES) if c in COUNTRIES]
+    out = {c: {} for c in ids}
+    summaries = {}
+    regions = {COUNTRIES[c]['region'] for c in ids}
+    for _, bluf in read([BLUF_KEYS[r] for r in sorted(regions)]):
+        for c, s in (bluf.get('theatre_summary') or {}).items():
+            summaries[{'saudi': 'saudi_arabia', 'north_korea': 'dprk'}.get(c, c)] = s
+
+    tracker_keys = {'rhetoric:%s:latest' % c: c for c in ids if COUNTRIES[c]['tracker']}
+    for key, obj in read(list(tracker_keys)):
+        c = tracker_keys[key]
+        line = out[c]
+        line.update(level_block(obj, summaries.get(c)))
+        explainer = obj.get('level_explainer') if isinstance(obj.get('level_explainer'), dict) else {}
+        head = pick_headline(c, obj, line.get('level'), now, stated=explainer.get('headline') or '')
+        if head:
+            line['headline'] = head
+    for c in tracker_keys.values():         # the tracker's own read has expired
+        if 'level' not in out[c]:
+            out[c].update(level_block(None, summaries.get(c)))
+
+    card_keys = {CARD_KEYS[COUNTRIES[c]['region']] % _CARD_NAME.get(c, c): c for c in ids if COUNTRIES[c]['card']}
+    for key, obj in read(list(card_keys)):
+        c = card_keys[key]
+        value = _num(obj.get('probability'))
+        if value is None:
+            value = _num(obj.get('conflict_probability'))
+        if value:
+            out[c]['pressure'] = int(round(value))
+            at = next((_date(obj.get(f)) for f in ('cached_at', 'last_updated') if _date(obj.get(f))), None)
+            if at:
+                out[c]['pressure_at'] = at.isoformat(timespec='seconds')
+        if 'headline' not in out[c]:
+            head = pick_headline(c, obj, 0, now)
+            if head:
+                out[c]['headline'] = head
+
+    levels = advisories([_CARD_NAME.get(c, c) for c in ids])
+    for c in ids:
+        adv = levels.get(_CARD_NAME.get(c, c))
+        if adv:
+            out[c]['advisory'] = int(adv)
+        if 'headline' not in out[c]:
+            out[c]['no_headline'] = 'No dated report naming the country in the last %d days.' % HEADLINE_MAX_AGE_DAYS
+    return out
+
+
+# ── the day's record ────────────────────────────────────────────────────
+_UNITS = (('level', 'raw', 'score', 'at'), ('headline',), ('pressure', 'pressure_at'), ('advisory',))
+
+
+def merge(old, new):
+    """New values win. Where the new read lacks one, the earlier one stays.
+    Fields read together move together, so a level never sits beside another
+    scan's score."""
+    out = {}
+    for c in set(old) | set(new):
+        a, b = old.get(c) or {}, new.get(c) or {}
+        line = {}
+        for unit in _UNITS:
+            src = b if unit[0] in b else a
+            line.update({f: src[f] for f in unit if f in src})
+        if 'headline' not in line:
+            line['no_headline'] = b.get('no_headline') or a.get('no_headline') or 'No report saved.'
+        out[c] = line
+    return out
+
+
+def gaps(countries):
+    """Countries still missing a level (where one is tracked) or a Pressure Index."""
+    return sorted(c for c, meta in COUNTRIES.items()
+                  if (meta['tracker'] and 'level' not in (countries.get(c) or {}))
+                  or (meta['card'] and 'pressure' not in (countries.get(c) or {})))
+
+
+def write_day(now=None, cmd=None, build=None):
+    """Save today's country record. Safe to call again the same day."""
+    cmd, build = cmd or _cmd, build or build_countries
+    now = now or datetime.now(timezone.utc)
+    date = now.strftime('%Y-%m-%d')
+    key = DAY_KEY % date
+    ok, raw = cmd(['GET', key])
+    if not ok:
+        print('[Country Record] could not read %s first -- nothing written' % date)
+        return {'success': False, 'error': 'read failed', 'date': date}
+    held = _unwrap(raw) if raw else None
+    if raw and not isinstance(held, dict):
+        return {'success': False, 'error': 'saved record unreadable, left alone', 'date': date}
+    old = (held or {}).get('countries') or {}
+    ids = None
+    if old:
+        at = _date(held.get('captured_at'))
+        if at and now - at < timedelta(hours=REFRESH_AFTER_HOURS):
+            ids = gaps(old)
+            if not ids:
+                return {'success': True, 'written': False, 'date': date, 'gaps': []}
+    fresh = build(ids=ids, now=now)
+    if not any('level' in v or 'pressure' in v for v in fresh.values()):
+        print('[Country Record] nothing readable for %s -- the saved record stays' % date)
+        return {'success': False, 'error': 'nothing readable', 'date': date}
+    countries = merge(old, fresh)
+    left = gaps(countries)
+    record = {
+        'v': RECORD_VERSION, 'date': date,
+        'captured_at': (held['captured_at'] if ids is not None else now.isoformat(timespec='seconds')),
+        'rules': scoring_rules.version_at(now),
+        'countries': dict(sorted(countries.items())),
+        'gaps': left,
+    }
+    payload = json.dumps(record, ensure_ascii=False, separators=(',', ':'))
+    ok, _ = cmd(['SET', key, payload])
+    print('[Country Record] %s %s: %d countries, %d with a level, %d with a headline, %d with a Pressure Index, '
+          '%d gaps, %d KB' % ('SAVED' if ok else 'FAILED', date, len(countries),
+                              sum('level' in v for v in countries.values()),
+                              sum('headline' in v for v in countries.values()),
+                              sum('pressure' in v for v in countries.values()), len(left), len(payload) // 1024))
+    return {'success': bool(ok), 'written': bool(ok), 'date': date, 'gaps': left, 'bytes': len(payload)}
+
+
+# ── one-time recovery of past levels ────────────────────────────────────
+def _past_line(entry):
+    e = _unwrap(entry)
+    if not isinstance(e, dict):
+        return None
+    at = next((_date(e.get(f)) for f in _TIME_FIELDS if _date(e.get(f))), None)
+    if at is None:
+        return None
+    level = next((_num(e.get(f)) for f in ('theatre_level', 'overall_level', 'theatre_escalation_level', 'level')
+                  if _num(e.get(f)) is not None), None)
+    line = {'at': at.isoformat(timespec='seconds')}
+    if level is None:
+        word = str(e.get('alert_level') or '').lower()
+        level = _WORD_LEVELS.get(word)
+        if level is not None:
+            line['word'] = word
+    if level is not None:
+        line['level'] = int(level)
+    score = next((_num(e.get(f)) for f in _SCORE_FIELDS if _num(e.get(f)) is not None), None)
+    if score is not None:
+        line['score'] = round(score, 1)
+    return (at, line) if ('level' in line or 'score' in line) else None
+
+
+def backfill_levels(now=None, cmd=None):
+    """Once: copy past daily levels out of the trackers' own short lists."""
+    cmd = cmd or _cmd
+    now = now or datetime.now(timezone.utc)
+    ok, done = cmd(['GET', BACKFILL_KEY])
+    if not ok or done:
+        return {'success': bool(ok), 'written': 0, 'already_done': bool(done)}
+    today = now.strftime('%Y-%m-%d')
+    days = {}
+    for c, meta in COUNTRIES.items():
+        if not meta['tracker']:
+            continue
+        key = 'rhetoric:%s:history' % c
+        if c == 'hungary':                      # saved as one value, not a list
+            ok, raw = cmd(['GET', key])
+            rows = _unwrap(raw) if raw else []
+            rows = rows if isinstance(rows, list) else []
+        else:
+            ok, rows = cmd(['LRANGE', key, '0', '-1'])
+        if not ok:
+            print('[Country Record] recovery stopped at %s (read failed); it will try again' % c)
+            return {'success': False, 'error': 'read failed', 'at': c}
+        for entry in rows or []:
+            got = _past_line(entry)
+            if not got:
+                continue
+            at, line = got
+            date = at.astimezone(timezone.utc).strftime('%Y-%m-%d')
+            if date >= today:
+                continue
+            slot = days.setdefault(date, {})
+            if c not in slot or at > slot[c][0]:
+                slot[c] = (at, line)
+    written = 0
+    for date, slot in sorted(days.items()):
+        countries = {c: line for c, (_, line) in slot.items()}
+        last = max(at for at, _ in slot.values())
+        record = {'v': RECORD_VERSION, 'date': date, 'recovered': True,
+                  'captured_at': last.isoformat(timespec='seconds'),
+                  'rules': scoring_rules.version_at(last),
+                  'note': ('Recovered on %s from the trackers\' own lists: levels and scores only. Headlines and '
+                           'the Pressure Index were not saved on this day.' % today),
+                  'countries': dict(sorted(countries.items()))}
+        ok, res = cmd(['SET', DAY_KEY % date, json.dumps(record, ensure_ascii=False, separators=(',', ':')), 'NX'])
+        if not ok:
+            return {'success': False, 'error': 'write failed', 'written': written}
+        written += 1 if res else 0
+    cmd(['SET', BACKFILL_KEY, json.dumps({'done': now.isoformat(timespec='seconds'), 'days': written})])
+    print('[Country Record] recovered %d past days (%s to %s)'
+          % (written, min(days) if days else '-', max(days) if days else '-'))
+    return {'success': True, 'written': written}
+
+
+# ── reading back ────────────────────────────────────────────────────────
+def read_days(dates, cmd=None):
+    """{date: record} for the dates that have one."""
+    dates = list(dates)
+    if not dates:
+        return {}
+    ok, res = (cmd or _cmd)(['MGET'] + [DAY_KEY % d for d in dates])
+    if not ok or not isinstance(res, list):
+        return {}
+    return {d: rec for d, rec in ((d, _unwrap(r)) for d, r in zip(dates, res) if r) if isinstance(rec, dict)}
+
+
+def register_gpi_countries_routes(app):
+    from flask import jsonify, request
+
+    @app.route('/api/gpi/countries', methods=['GET'])
+    def gpi_countries():
+        try:
+            days = max(1, min(int(request.args.get('days', 1)), MAX_DAYS_PER_REQUEST))
+        except (TypeError, ValueError):
+            days = 1
+        end = _date(request.args.get('date')) or datetime.now(timezone.utc)
+        dates = [(end - timedelta(days=i)).strftime('%Y-%m-%d') for i in range(days)]
+        country = str(request.args.get('country') or '').strip().lower()
+        if country and country not in COUNTRIES:
+            return jsonify({'success': False, 'error': 'unknown country', 'countries': sorted(COUNTRIES)}), 404
+        found = read_days(dates)
+        records = [found[d] for d in dates if d in found]
+        if country:
+            records = [dict({k: v for k, v in r.items() if k not in ('countries', 'gaps')},
+                            reading=(r.get('countries') or {}).get(country)) for r in records]
+        return jsonify({'success': True, 'count': len(records), 'missing_days': [d for d in dates if d not in found],
+                        'country': country or None, 'days': records})
+
+    print('[Country Record] \u2705 Route registered: /api/gpi/countries')
