@@ -4287,6 +4287,13 @@ def run_iran_rhetoric_scan(days=3):
     # shifts in the international system. Output feeds (a) score modifier,
     # (b) cross-theater fingerprint, (c) result dict for frontend.
     regime_signals = _score_iran_regime_signals(articles)
+
+    # Dec 24 2026: Iran's place on China's wheel, from the articles above (hub_spokes.py, shared).
+    try:
+        import hub_spoke_countries
+        hub_spoke_countries.run('china', 'iran', articles)
+    except Exception as _hub_err:
+        print(f"[Hub spokes] iran skipped: {str(_hub_err)[:80]}")
     if regime_signals.get('active_count', 0) > 0:
         active_dims = [d for d in
                        ['gold_for_oil', 'dedollarization', 'yuan_settlement',
