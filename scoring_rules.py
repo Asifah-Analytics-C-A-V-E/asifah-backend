@@ -84,7 +84,7 @@ RULES += [
 # Dec 24 2026: Lebanon (PR #83). The rule is live on this backend when that pull
 # request is merged, so the window runs to 'until'.
 RULES += [
-    {'id': '2026-12-24l', 'at': '2026-12-24T21:15:00+00:00',
+    {'id': '2026-12-24m', 'at': '2026-12-24T21:15:00+00:00',
      'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['lebanon'],
      'what': ('Lebanon\u2019s level comes only from this week\u2019s news about Lebanon, with two outlets for L3 or higher, '
