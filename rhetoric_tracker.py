@@ -2227,10 +2227,52 @@ def _decay_level(level, weight):
     return int(round((level or 0) * weight))
 
 
-def score_vectors(text):
+# ── PEACEKEEPING AND VERIFIER STORIES ARE NOT ESCALATION (v2.3.6, Dec 24 2026) ──
+# A story about verifiers, monitors or a peacekeeping force (Greece offering
+# verifiers under the framework, UNIFIL leaving, a new international force) is
+# diplomacy. Its "troops", "deploy", "force", "mission" and "contingent" must not
+# read as an Israeli incursion: "verifier troops remain in Lebanon" is not
+# 'troops remain in lebanon' (L5). In such a story, trigger phrases built only
+# from those words are skipped on the escalation vectors. Phrases that name
+# Israel, the IDF, Hezbollah, Syria or the Lebanese army still count, and a story
+# that reports an attack on, or harassment of, peacekeepers is not skipped at all.
+PEACEKEEPING_STORY_WORDS = [
+    'verifier', 'verifiers', 'verification', 'peacekeep', 'unifil', 'international force',
+    'multinational force', 'stabilisation force', 'stabilization force', 'third-party', 'third party',
+    'monitoring mission', 'observer mission', 'observers', 'monitors', 'help enforce',
+    'enforce the agreement', 'enforce agreement', 'monitoring mechanism', 'verification mechanism',
+    'قوات حفظ السلام', 'اليونيفيل', 'التحقق', 'مراقبين', 'כוח בינלאומי', 'יוניפי"ל', 'משקיפים',
+]
+PEACEKEEPING_ATTACK_WORDS = [
+    'attacked', 'attack on', 'attacks on', 'under fire', 'fired on', 'fired at', 'shot at', 'shot dead',
+    'killed', 'wounded', 'injured', 'ambush', 'harass', 'blocked', 'obstruct', 'struck', 'targeted',
+    'shelled', 'shelling', 'explosion', 'blast', 'kidnapped', 'abducted', 'hostage',
+    'استهداف', 'اعتداء', 'إصابة', 'مقتل', 'הותקף', 'נפצע', 'נהרג',
+]
+_PK_PHRASE_WORDS = ('troop', 'deploy', 'force', 'mission', 'contingent', 'unifil', 'peacekeep',
+                    'un forces', 'monitor', 'observer', 'verif')
+_PK_STATE_WORDS = ('israel', 'idf', 'hezbollah', 'syria', 'hts', 'lebanese', 'laf', 'army')
+
+
+def _is_peacekeeping_story(title, desc=''):
+    """A verifier / monitor / peacekeeping-force story that reports no attack."""
+    text = f"{title or ''} {desc or ''}".lower()
+    return (any(w in text for w in PEACEKEEPING_STORY_WORDS)
+            and not any(w in text for w in PEACEKEEPING_ATTACK_WORDS))
+
+
+def _peacekeeping_phrase(kw):
+    """A trigger phrase made only of deployment / peacekeeping words."""
+    k = kw.lower()
+    return any(w in k for w in _PK_PHRASE_WORDS) and not any(w in k for w in _PK_STATE_WORDS)
+
+
+def score_vectors(text, skip_peacekeeping=False):
     """
     Score article against all 4 vectors.
     Returns dict of {vector: (level, trigger_phrase)}.
+    skip_peacekeeping (v2.3.6): the article is a peacekeeping/verifier story, so
+    deployment-only phrases do not count on the escalation vectors.
     """
     results = {}
     for vector, triggers in [
@@ -2243,6 +2285,8 @@ def score_vectors(text):
         for level in range(5, 0, -1):
             found = False
             for kw in triggers.get(level, []):
+                if skip_peacekeeping and vector != 'ceasefire' and _peacekeeping_phrase(kw):
+                    continue
                 if kw in text:
                     results[vector] = (level, kw)
                     found = True
@@ -2299,7 +2343,7 @@ REPORTING_LANGUAGE = [
 ]
 
 
-def score_escalation(article, actor_id=None):
+def score_escalation(article, actor_id=None, skip_peacekeeping=False):
     """
     Single-score escalation for per-actor escalation_level field.
     v2.1: Reporting actors (GOL, UNIFIL, France, Cyprus) get capped
@@ -2319,6 +2363,8 @@ def score_escalation(article, actor_id=None):
     for level in range(5, 0, -1):
         for kw_dict in [ROCKETS_TRIGGERS, GROUND_OPS_TRIGGERS, CROSSBORDER_TRIGGERS]:
             for kw in kw_dict.get(level, []):
+                if skip_peacekeeping and _peacekeeping_phrase(kw):
+                    continue
                 if kw in text:
                     raw_level = level
                     trigger = kw
@@ -2967,6 +3013,52 @@ def _detect_framework_gates(articles):
     }
 
 
+# ── GREECE AS A VERIFIER (v2.3.6, Dec 24 2026) ──
+# Lebanon asked Greece to help enforce its agreement with Israel (Al Jazeera,
+# 31 Aug 2026). Greek troops or civilians serving as third-party verifiers is a
+# diplomatic, de-escalatory step under the framework's verification gate. This
+# line shows it; it never raises a level, and stays hidden until there is news.
+GREECE_ANCHOR = ['greece', 'greek', 'athens', 'hellenic', 'اليونان', 'يوناني', 'יוון', 'יווני']
+GREECE_VERIFY_WORDS = PEACEKEEPING_STORY_WORDS + ['monitor', 'monitoring', 'observer', 'verify', 'enforce']
+
+
+def _detect_greece_verifier_line(articles):
+    stories, outlets, seen = [], set(), set()
+    for a in articles or []:
+        if _recency_weight(a.get('publishedAt')) < 1.0:   # this week only
+            continue
+        t, d = a.get('title') or '', a.get('description') or ''
+        text = f"{t} {d}".lower()
+        if not any(g in text for g in GREECE_ANCHOR):
+            continue
+        if not any(w in text for w in GREECE_VERIFY_WORDS):
+            continue
+        if any(w in text for w in PEACEKEEPING_ATTACK_WORDS):
+            continue   # an attack is not the diplomatic line
+        key = a.get('url') or t
+        if key in seen:
+            continue
+        seen.add(key)
+        src = a.get('source') or 'Unknown'
+        if isinstance(src, dict):
+            src = src.get('name') or 'Unknown'
+        outlets.add(str(src).strip().lower())
+        stories.append({'title': t[:160], 'url': a.get('url', ''), 'source': str(src),
+                        'published': a.get('publishedAt', '')})
+    n = len(outlets)
+    return {
+        'active': bool(stories),
+        'headline': ('Greece as a verifier: reported by %d outlets this week' % n if n >= 2 else
+                     'Greece as a verifier: one report this week' if stories else ''),
+        'outlets': n,
+        'stories': stories[:3],
+        'direction': 'de-escalation',
+        'level_effect': 'none',
+        'note': ('Greek verifiers under the framework would serve its third-party verification '
+                 'gate. A diplomatic step; it does not raise a level.') if stories else '',
+    }
+
+
 def run_rhetoric_scan(days=3):
     """
     Execute full Lebanon rhetoric scan.
@@ -3101,8 +3193,10 @@ def run_rhetoric_scan(days=3):
         content = (article.get('content') or '').lower()
         text    = f"{title} {desc} {content}"
 
-        # Score vectors
-        vectors = score_vectors(text)
+        # Score vectors (v2.3.6: a peacekeeping/verifier story's deployment
+        # words are not escalation)
+        _pk_story = _is_peacekeeping_story(article.get('title'), article.get('description'))
+        vectors = score_vectors(text, skip_peacekeeping=_pk_story)
 
         # Recency decay -- old articles fade as live signals (stale != current)
         _rec_w = _recency_weight(article.get('publishedAt'))
@@ -3159,7 +3253,8 @@ def run_rhetoric_scan(days=3):
             ar['statement_count'] += 1
 
             # Score with actor context (v2.1 reporting downgrade)
-            escalation_level, trigger_phrase = score_escalation(article, actor_id)
+            escalation_level, trigger_phrase = score_escalation(article, actor_id,
+                                                                skip_peacekeeping=_pk_story)
             escalation_level = _decay_level(escalation_level, _rec_w)  # recency decay
             if escalation_level >= 3:
                 _actor_src[actor_id].setdefault(escalation_level, set()).add(_src_key)
@@ -3398,7 +3493,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.3.5',
+        'version': '2.3.6',   # Dec 24 2026: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 
     # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
@@ -3519,6 +3614,13 @@ def run_rhetoric_scan(days=3):
     except Exception as _e:
         print(f"[Lebanon Rhetoric] Framework implementation read failed: {str(_e)[:120]}")
         result['framework_gates'] = {'state': 'error', 'note': str(_e)[:200]}
+
+    # ── Greece as a verifier (v2.3.6): diplomatic line, never a level ──
+    try:
+        result['greece_verifier_line'] = _detect_greece_verifier_line(articles)
+    except Exception as _e:
+        print(f"[Lebanon Rhetoric] Greece verifier line failed (non-fatal): {str(_e)[:100]}")
+        result['greece_verifier_line'] = {'active': False}
 
     # ── US envoy voice signals (Slice 4.5) ──
     # Issa, Barrack and Ortagus all carry the Lebanon file. The finding is
