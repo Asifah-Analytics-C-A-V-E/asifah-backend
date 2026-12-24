@@ -1,0 +1,94 @@
+"""
+scoring_rules.py -- Asifah Analytics -- the dated list of scoring-rule changes
+v1.0.0 -- 24 December 2026  |  ME backend (read by gpi_countries, gpi_delta)
+
+WHY THIS EXISTS
+When a scoring rule changes, levels move without anything happening in the
+world. On Dec 23 2026 Iran read L5 at 1:42 PM ET and L3 at 2:53 PM ET with the
+same score of 65: a new rule, not news. Saved history that does not say which
+rule was in force will report that as a de-escalation months from now.
+
+HOW TO USE IT
+Changed how a level, score, wheel or Pressure Index is worked out? Add one line
+to RULES in the same pull request: when it went live (UTC), what it touches,
+and one plain sentence. Never edit or remove an old line.
+
+  scope    'levels'   country levels and everything built from them
+           'pressure' the Pressure Index
+           'wheels'   Spoke & Wheel lines
+           'world'    which signals the world page keeps and ranks
+  countries  None means every country; otherwise the ones it touches
+"""
+
+from datetime import datetime, timezone
+
+__version__ = '1.0.0'
+
+RULES = [
+    {'id': '2026-12-17a', 'at': '2026-12-17T14:54:00+00:00', 'scope': ['world'], 'countries': None,
+     'what': 'Humanitarian signals stopped crowding conflicts off the world list.'},
+    {'id': '2026-12-21a', 'at': '2026-12-21T22:21:00+00:00', 'scope': ['wheels', 'world'], 'countries': None,
+     'what': 'A wheel counts as converged only when two or more of its spoke countries are lit.'},
+    {'id': '2026-12-22a', 'at': '2026-12-22T14:45:00+00:00', 'scope': ['world'], 'countries': None,
+     'what': 'Old readings stopped leading the world summary and signal list.'},
+    {'id': '2026-12-23a', 'at': '2026-12-23T18:32:00+00:00', 'scope': ['wheels'], 'countries': None,
+     'what': 'A spoke headline must name both sides, and a link with no evidence is drawn quiet.'},
+    {'id': '2026-12-23b', 'at': '2026-12-23T19:42:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': None,
+     'what': ('One level rule for every tracker: volume alone tops out at L2, L3 needs rising rhetoric or '
+              'converging threads, and L4 needs two kinds of support. One Pressure Index method everywhere.')},
+    {'id': '2026-12-23c', 'at': '2026-12-23T20:10:00+00:00', 'scope': ['levels', 'world'],
+     'countries': ['armenia', 'dprk', 'kazakhstan', 'moldova', 'turkey', 'ukraine'],
+     'what': 'Word levels became L0 to L6, and Ukraine is held at L4 or above while the war is hot.'},
+    {'id': '2026-12-24a', 'at': '2026-12-24T15:40:00+00:00', 'scope': ['levels', 'world'], 'countries': ['iran'],
+     'what': 'Iran counts US and Israeli pressure on it, and a false word match was removed.'},
+    {'id': '2026-12-24b', 'at': '2026-12-24T16:57:00+00:00', 'scope': ['levels', 'world'], 'countries': ['iran'],
+     'what': 'IRGC coordination of Hezbollah, the Houthis and Kataib Hezbollah became the standing assumption.'},
+]
+
+
+def _when(value):
+    if isinstance(value, datetime):
+        dt = value
+    else:
+        text = str(value or '').strip().replace('Z', '+00:00')
+        if not text:
+            return None
+        try:
+            dt = datetime.fromisoformat(text)
+        except ValueError:
+            return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def version_at(when=None):
+    """The id of the newest rule in force at `when` (default: now)."""
+    at = _when(when) if when is not None else datetime.now(timezone.utc)
+    if at is None:
+        return None
+    current = 'before-2026-12-17'
+    for rule in RULES:
+        if _when(rule['at']) <= at:
+            current = rule['id']
+    return current
+
+
+def changed_between(start, end, scope=None, country=None):
+    """Rules that went live after `start` and up to `end`, oldest first.
+    Narrow with scope ('levels', ...) and country ('iran')."""
+    a, b = _when(start), _when(end)
+    if a is None or b is None:
+        return []
+    if a > b:
+        a, b = b, a
+    wanted = {scope} if isinstance(scope, str) else set(scope or ())
+    out = []
+    for rule in RULES:
+        if not (a < _when(rule['at']) <= b):
+            continue
+        if wanted and not wanted & set(rule['scope']):
+            continue
+        if country and rule['countries'] is not None and country not in rule['countries']:
+            continue
+        out.append({k: rule[k] for k in ('id', 'at', 'scope', 'countries', 'what')})
+    return out
