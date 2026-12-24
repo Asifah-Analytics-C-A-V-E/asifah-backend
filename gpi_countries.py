@@ -1,6 +1,9 @@
 """
 Asifah Analytics -- DAILY COUNTRY RECORD  (Newsletter Slice 3)
-v1.2.0 -- 24 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+v1.3.0 -- 24 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+  (v1.3.0: when a scoring rule goes live during the day, today's record is read
+   again for the countries it touches, so the day does not keep a level that the
+   rule has already corrected)
   (v1.2.0, after reading the first live record: no social posts, namesakes,
    reference pages or outlet names taken for the country; 'driver' only for a
    report from the thread that set the level; two scales are never compared)
@@ -43,6 +46,8 @@ STORAGE
   Its own keys, not inside gpi:history:daily, because pages load that list.
   * A second run on the same day fills gaps, or refreshes a record older than
     six hours. A field that the new read lacks keeps the earlier value.
+  * It also reads a country again when a scoring rule has changed for it since
+    its saved reading and its tracker has scanned again.
   * If the day's record cannot be read first, nothing is written.
   * Past days are never rewritten.
 
@@ -64,7 +69,7 @@ from datetime import datetime, timezone, timedelta
 
 import scoring_rules
 
-__version__ = '1.1.0'
+__version__ = '1.3.0'
 RECORD_VERSION = 1
 PICK_VERSION = 2             # raise it when the headline test changes: today's picks are then made again, past days stay
 
@@ -558,6 +563,16 @@ def gaps(countries):
                   or (meta['card'] and 'pressure' not in (countries.get(c) or {})))
 
 
+def behind_rules(countries, now):
+    """Countries whose saved reading is older than a scoring rule that has since
+    gone live for them. Dec 24 2026: three Asian levels were saved a few minutes
+    before the fix that corrected them, and the day would have kept them."""
+    def old(line, stamp, scope, c):
+        return bool(line.get(stamp) and scoring_rules.changed_between(line[stamp], now, scope, c))
+    return sorted(c for c, line in countries.items() if c in COUNTRIES
+                  and (old(line, 'at', 'levels', c) or old(line, 'pressure_at', 'pressure', c)))
+
+
 def write_day(now=None, cmd=None, build=None):
     """Save today's country record. Safe to call again the same day."""
     cmd, build = cmd or _cmd, build or build_countries
@@ -572,39 +587,51 @@ def write_day(now=None, cmd=None, build=None):
     if raw and not isinstance(held, dict):
         return {'success': False, 'error': 'saved record unreadable, left alone', 'date': date}
     old = (held or {}).get('countries') or {}
-    ids = None
+    ids, late = None, []
     repick = bool(old) and (held.get('picks') or 1) < PICK_VERSION     # today's headlines came from an older test
     if old and not repick:
         at = _date(held.get('captured_at'))
         if at and now - at < timedelta(hours=REFRESH_AFTER_HOURS):
-            ids = gaps(old)
+            late = behind_rules(old, now)
+            ids = sorted(set(gaps(old)) | set(late))
             if not ids:
                 return {'success': True, 'written': False, 'date': date, 'gaps': []}
     fresh = build(ids=ids, now=now)
     if not any('level' in v or 'pressure' in v for v in fresh.values()):
         print('[Country Record] nothing readable for %s -- the saved record stays' % date)
         return {'success': False, 'error': 'nothing readable', 'date': date}
-    if repick:      # a country that was read again answers for itself; one that was not keeps its headline
+    # nothing new since the rule: the tracker has not scanned again, so its line stays as it was
+    waiting = {c for c in late if (fresh.get(c) or {}).get('at') == (old.get(c) or {}).get('at')
+               and (fresh.get(c) or {}).get('pressure_at') == (old.get(c) or {}).get('pressure_at')}
+    if late:
+        fresh = {c: v for c, v in fresh.items() if c not in waiting}
+        if not fresh:
+            return {'success': True, 'written': False, 'date': date, 'gaps': gaps(old), 'waiting': sorted(waiting)}
+    if repick or late:      # a country that was read again answers for itself; one that was not keeps its headline
         old = {c: ({k: v for k, v in line.items() if k not in ('headline', 'driver_from')}
-                   if 'level' in (fresh.get(c) or {}) or 'pressure' in (fresh.get(c) or {}) else line)
+                   if (repick or c in late) and ('level' in (fresh.get(c) or {}) or 'pressure' in (fresh.get(c) or {}))
+                   else line)
                for c, line in old.items()}
     countries = merge(old, fresh)
-    left = gaps(countries)
+    left, behind = gaps(countries), behind_rules(countries, now)
     record = {
         'v': RECORD_VERSION, 'date': date,
         'captured_at': (held['captured_at'] if ids is not None else now.isoformat(timespec='seconds')),
-        'rules': scoring_rules.version_at(now), 'picks': PICK_VERSION,
+        'rules': (held.get('rules') if ids is not None and behind else scoring_rules.version_at(now)),
+        'picks': PICK_VERSION,
         'countries': dict(sorted(countries.items())),
         'gaps': left,
     }
     payload = json.dumps(record, ensure_ascii=False, separators=(',', ':'))
     ok, _ = cmd(['SET', key, payload])
     print('[Country Record] %s %s: %d countries, %d with a level, %d with a headline, %d with a Pressure Index, '
-          '%d gaps, %d KB' % ('SAVED' if ok else 'FAILED', date, len(countries),
+          '%d gaps, %d behind a new rule, %d KB' % ('SAVED' if ok else 'FAILED', date, len(countries),
                               sum('level' in v for v in countries.values()),
                               sum('headline' in v for v in countries.values()),
-                              sum('pressure' in v for v in countries.values()), len(left), len(payload) // 1024))
-    return {'success': bool(ok), 'written': bool(ok), 'date': date, 'gaps': left, 'bytes': len(payload)}
+                              sum('pressure' in v for v in countries.values()), len(left), len(behind),
+                              len(payload) // 1024))
+    return {'success': bool(ok), 'written': bool(ok), 'date': date, 'gaps': left, 'behind': behind,
+            'bytes': len(payload)}
 
 
 # ── one-time recovery of past levels ────────────────────────────────────
