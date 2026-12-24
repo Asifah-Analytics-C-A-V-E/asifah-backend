@@ -7249,6 +7249,42 @@ def _group_signals_by_theatre(top_signals):
 
 
 GPI_REFRESH_EVERY_SEC = 6 * 3600    # v3.22.0: scheduled rebuild cadence
+WHEELS_REFRESH_EVERY_SEC = 2 * 3600  # Dec 24 2026: same cadence as the regional BLUFs
+
+
+def _refresh_wheels_only():
+    """Re-read the spokes into the cached GPI, without rebuilding the GPI.
+
+    Dec 24 2026 (Rachel: "make sure our Regional Hub pages are properly reading
+    to light up with all these updates"). The regional pages, the country pages
+    and the GPI all draw their wheels from the cached GPI, which is rebuilt
+    every 6h, while the regional BLUFs re-read the same spokes every 2h. One
+    page could show a line lit in its list and quiet on its graph.
+
+    Reads only what the trackers already saved: no scan, no feed, no Claude.
+    generated_at is left alone, so the 6h rebuild keeps its own clock. An
+    incomplete read (Redis trouble) never replaces a good one.
+    """
+    before = _redis_get(GPI_CACHE_KEY)
+    if not before or not before.get('generated_at'):
+        return False
+    panel = _get_convergence_panel()
+    new = (panel or {}).get('resident_wheels') or []
+    old = (before.get('convergence_panel') or {}).get('resident_wheels') or []
+    readable = [w for w in new if w.get('readable', True)]
+    if not readable or len(readable) < len([w for w in old if w.get('readable', True)]):
+        print('[GPI] wheel refresh skipped: %d of %d wheels read' % (len(readable), len(old)))
+        return False
+    # a full rebuild may have landed while the spokes were being read
+    cached = _redis_get(GPI_CACHE_KEY)
+    if not cached or cached.get('generated_at') != before.get('generated_at'):
+        return False
+    cached['convergence_panel'] = _normalize_payload_terms(panel)
+    cached['wheels_read_at'] = datetime.now(timezone.utc).isoformat()
+    ok = _redis_set(GPI_CACHE_KEY, cached)
+    print('[GPI] wheels re-read into the cached GPI: %d hubs, %s lit (saved=%s)'
+          % (len(readable), (panel or {}).get('total_lit'), ok))
+    return ok
 
 
 def build_gpi(force=False, refresh=False):
@@ -7608,6 +7644,15 @@ def _start_scheduled_rebuild():
                     if age is None or age >= GPI_REFRESH_EVERY_SEC:
                         print('[GPI] scheduled rebuild (cache age %s)' % (int(age) if age is not None else 'n/a'))
                         build_gpi(refresh=True)
+                    else:
+                        # Dec 24 2026: between rebuilds, keep the wheels current
+                        try:
+                            wheel_age = (datetime.now(timezone.utc) - datetime.fromisoformat(
+                                cached.get('wheels_read_at') or cached['generated_at'])).total_seconds()
+                        except Exception:
+                            wheel_age = WHEELS_REFRESH_EVERY_SEC
+                        if wheel_age >= WHEELS_REFRESH_EVERY_SEC:
+                            _refresh_wheels_only()
             except Exception as e:
                 print('[GPI] scheduled rebuild error (non-fatal): %s' % str(e)[:160])
             time.sleep(1800)
