@@ -79,6 +79,11 @@ RULES += [
      'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'wheels', 'world'], 'countries': ['iran'],
      'what': ('Iran\u2019s tracker reads the opening text of more articles. '
               'Sites that show no text had been taking every reading slot.')},
+    {'id': '2026-12-24j', 'at': '2026-12-24T20:50:00+00:00',
+     'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['iran', 'china', 'taiwan'],
+     'what': ('The Jerusalem Post is read again for Iran, China and Taiwan. '
+              'The old feed had stopped in June 2025.')},
 ]
 
 

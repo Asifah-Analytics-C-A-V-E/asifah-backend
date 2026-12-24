@@ -2777,7 +2777,8 @@ RHETORIC_RSS_FEEDS = [
     # investigative outlets surface first.
     # ============================================
     # Israeli press — breaks China/Russia-Iran cooperation stories first
-    ("https://rss.jpost.com/rss/rssfeedsheadlines.aspx", 0.95),
+    # Dec 24 2026: rss.jpost.com's headlines feed stopped in June 2025; this one is current.
+    ("https://www.jpost.com/rss/rssfeedsfrontpage.aspx", 0.95),
     ("https://news.google.com/rss/search?q=site:timesofisrael.com&hl=en&gl=US&ceid=US:en", 0.95),
     # ME regional analysis — China/Russia engagement in Gulf & Levant
     ("https://www.al-monitor.com/rss", 0.90),
@@ -3071,6 +3072,10 @@ def fetch_rhetoric_articles(days=3):
                 url   = item.findtext('link', '')
                 pub   = item.findtext('pubDate', '')
                 desc  = item.findtext('description', '')
+                # Dec 24 2026: some feeds (Jerusalem Post) open the summary with a picture
+                # tag whose caption fills the 300 characters kept below. Drop the picture,
+                # so the summary itself is read and an old photo's caption is not.
+                desc  = re.sub(r'<img\b[^>]*>', ' ', desc or '').strip()
                 try:
                     pub_dt = parsedate_to_datetime(pub)
                     if pub_dt.tzinfo is None:
