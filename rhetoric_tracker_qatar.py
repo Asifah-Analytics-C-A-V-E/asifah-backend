@@ -248,6 +248,11 @@ VECTOR_GROUPS = {
 # ============================================
 # TRIPWIRES — high-severity events that escalate alert level regardless of volume
 # ============================================
+# Dec 24 2026: the tripwires that are ACTS aimed at Qatar (not words). Carried
+# by two outlets this week, an act can hold L4 (volume_hold.hold). doha_strike
+# and al_udeid_attack are already 'surge' (L4).
+QATAR_ACT_TRIPWIRES = ('qatari_vessel_attack',)
+
 TRIPWIRES = {
     'mediation_breakthrough': {
         'patterns': ['ceasefire agreement doha','deal reached qatar mediation','breakthrough doha talks',
@@ -310,8 +315,11 @@ TRIPWIRES = {
     # Dec 24 2026: an attack on a Qatari ship (Nakilat / QatarEnergy LNG
     # carriers, Dec 2026) was firing doha_strike through the substring
     # "attack on qatar(i ...)". It is a real event, but not a strike on Qatari
-    # soil: it gets its own tripwire one step lower ('high' = L3), and like
-    # every tripwire it holds Qatar at L3 only when two outlets carry it.
+    # soil: it gets its own tripwire. Every pattern names Qatar, a Qatari
+    # ship or Nakilat (Qatar's state LNG shipper), so a tanker attack with no
+    # Qatari link never fires it. It is an ACT aimed at Qatar
+    # (QATAR_ACT_TRIPWIRES): carried by two outlets this week it can hold L4;
+    # its severity word stays 'high' for the composite floor.
     'qatari_vessel_attack': {
         'patterns': ['qatari lng tanker attack', 'qatari lng carrier attack', 'qatari tanker attacked',
                      'attack qatari lng', 'qatar lng carrier hit', 'qatar lng tanker hit',
@@ -1577,7 +1585,7 @@ def scan_qatar_rhetoric(force=False, days=7):
     # only when a pressure tripwire of that severity is carried by two
     # different outlets this week.
     held_level, _ev_level, confirmed_tripwires, evidence_note = _VH.hold(
-        raw_theatre_level, tw_map, exclude=DEESCALATORY_TRIPWIRES)
+        raw_theatre_level, tw_map, exclude=DEESCALATORY_TRIPWIRES, acts=QATAR_ACT_TRIPWIRES)
     if held_level != raw_theatre_level:
         print(f"[QAT Rhetoric] evidence hold: L{raw_theatre_level} -> L{held_level} ({evidence_note[:90]})")
 
@@ -1662,6 +1670,8 @@ def scan_qatar_rhetoric(force=False, days=7):
     try:
         import level_gate
         result = level_gate.apply(result, 'qatar', ladder=None)
+        # Dec 24 2026: when an act holds the level, the reason cites the act.
+        result = _VH.explain_act(result, 'qatar', tw_map, confirmed_tripwires, QATAR_ACT_TRIPWIRES)
         if result.get('theatre_level', theatre_level) != theatre_level:
             theatre_level = result['theatre_level']
             result['theatre_label'] = label_map_qatar.get(theatre_level, 'Monitoring')

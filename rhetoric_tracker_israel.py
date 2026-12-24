@@ -90,6 +90,7 @@ import time
 import requests
 import xml.etree.ElementTree as ET
 import urllib.parse
+import re
 from datetime import datetime, timezone, timedelta
 try:
     from zoneinfo import ZoneInfo
@@ -4342,6 +4343,58 @@ def _israel_trigger(kw, level, text, head, head_israel):
     return True
 
 
+# Dec 24 2026 (the user's rhetoric rule: acts aimed at the country, and the
+# country's own acts, are its news). Two ACTS the phrase lists missed, read
+# from the HEADLINE without the publisher's name, words in any order:
+#   * Israel's own strikes in Lebanon ("Israeli strikes hit Kfar Tebnit",
+#     "IDF says it struck Hezbollah sites in east Lebanon") -- an act, so
+#     strike posture L3 (the phrase list rated an executed strike L2, below
+#     "IDF warns" at L3). Two outlets are still needed for L3.
+#   * Houthi missiles or drones fired at Israel ("Israel intercepts missile
+#     launched from Yemen") -- an act aimed at Israel, ballistic L4, which
+#     feeds Israel's own inbound level. Two outlets are still needed.
+# Talk ("Israel warns it will strike", "Houthis threaten Israel") never fires
+# either; a Houthi claim with no interception, siren or impact does not either.
+_IL_ACTOR_RX = re.compile(r"(?<![a-z0-9])(?:israel|israeli|israelis|idf|iaf)(?![a-z0-9])")
+_IL_STRIKE_RX = re.compile(r"(?<![a-z0-9])(?:strikes?|struck|air ?strikes?|drone strikes?|bomb(?:s|ed|ing)?|"
+                           r"pound(?:s|ed|ing)?|hits?|raids?|shell(?:s|ed|ing)?)(?![a-z0-9])")
+_LEBANON_TARGET_RX = re.compile(r"(?<![a-z0-9])(?:lebanon|lebanese|hezbollah|hizballah|hizbullah|nabatieh|tyre|"
+                                r"sidon|bekaa|baalbek|dahiyeh|dahieh|litani|bint jbeil|marjayoun|khiam|"
+                                r"kfar tebnit|qantara|jezzine|radwan)(?![a-z0-9])")
+_IL_PASSIVE_RX = re.compile(r"(?<![a-z0-9])(?:hit|struck|attacked|targeted) by(?![a-z0-9])")
+_YEMEN_RX = re.compile(r"(?<![a-z0-9])(?:yemen|yemeni|houthis?|ansar ?allah|ansarullah)(?![a-z0-9])")
+_PROJECTILE_RX = re.compile(r"(?<![a-z0-9])(?:missiles?|drones?|projectiles?|rockets?|uavs?)(?![a-z0-9])")
+_IL_TARGET_RX = re.compile(r"(?<![a-z0-9])(?:israel|israeli|idf|eilat|tel aviv|ben gurion|jerusalem|negev|"
+                           r"haifa|sirens?)(?![a-z0-9])")
+_FIRE_ACT_RX = re.compile(r"(?<![a-z0-9])(?:fired|fires|launch(?:ed|es)?|intercept(?:s|ed|ion)?|downs|downed|"
+                          r"shot down|shoots down|hits?|struck|impact|lands?|landed|sirens?)(?![a-z0-9])")
+_FIRE_SEEN_RX = re.compile(r"(?<![a-z0-9])(?:intercept\w*|sirens?|impact|shot down|shoots down|downed|downs|"
+                           r"struck|landed|lands|fragments?|shrapnel|launched from yemen|fired from yemen)(?![a-z0-9])")
+_WORDS_ONLY_RX = re.compile(r"(?<![a-z0-9])(?:threat\w*|warns?|warning|will|would|could|may|might|vows?|plans?|"
+                            r"weighs?|consider\w*|readies|preparing|prepares|if|ready to)(?![a-z0-9])")
+_CLAIM_RX = re.compile(r"(?<![a-z0-9])(?:claims?|claimed|says? (?:it|they) (?:fired|targeted|launched))(?![a-z0-9])")
+
+
+def _israel_lebanon_strike(head):
+    """Israel's own strike in Lebanon, read from the headline (an act)."""
+    if not head or _WORDS_ONLY_RX.search(head) or _IL_PASSIVE_RX.search(head):
+        return False
+    a, v = _IL_ACTOR_RX.search(head), _IL_STRIKE_RX.search(head)
+    return bool(a and v and a.start() < v.start() and _LEBANON_TARGET_RX.search(head))
+
+
+def _yemen_fire_at_israel(head):
+    """Houthi missiles or drones fired at Israel, read from the headline (an act)."""
+    if not head or _WORDS_ONLY_RX.search(head):
+        return False
+    if not (_YEMEN_RX.search(head) and _PROJECTILE_RX.search(head) and _IL_TARGET_RX.search(head)
+            and _FIRE_ACT_RX.search(head)):
+        return False
+    if _CLAIM_RX.search(head) and not _FIRE_SEEN_RX.search(head):
+        return False                     # a Houthi claim, with nothing seen in Israel
+    return True
+
+
 def classify_articles(articles):
     actor_results = {
         actor_id: {
@@ -4402,6 +4455,22 @@ def classify_articles(articles):
         is_reporting = any(_ER.phrase_in(p, text) for p in REPORTING_LANGUAGE)
         is_greenlight = any(_ER.phrase_in(p, text) for p in US_GREENLIGHT_PATTERNS)
         is_brake = any(_ER.phrase_in(p, text) for p in US_BRAKE_PATTERNS)
+
+        # Dec 24 2026: the two acts above. They count as Israel's own news
+        # whether or not an actor keyword matched; the two-outlet hold below
+        # keeps a single outlet at L2.
+        if _israel_lebanon_strike(head):
+            theatre_summary['strike_posture_max'] = max(theatre_summary['strike_posture_max'], 3)
+            actor_results['idf_military']['strike_posture_score'] = max(
+                actor_results['idf_military']['strike_posture_score'], 3)
+            _carried('theatre', 'strike_posture_max', 3, outlet)
+            _carried('idf_military', 'strike_posture_score', 3, outlet)
+        if _yemen_fire_at_israel(head):
+            theatre_summary['ballistic_max'] = max(theatre_summary['ballistic_max'], 4)
+            actor_results['houthi_threat']['ballistic_score'] = max(
+                actor_results['houthi_threat']['ballistic_score'], 4)
+            _carried('theatre', 'ballistic_max', 4, outlet)
+            _carried('houthi_threat', 'ballistic_score', 4, outlet)
 
         # Multi-actor matching
         matched = []

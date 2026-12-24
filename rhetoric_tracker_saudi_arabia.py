@@ -521,6 +521,11 @@ VECTOR_GROUPS = {
 # ============================================
 # TRIPWIRES — high-severity events that escalate alert level regardless of volume
 # ============================================
+# Dec 24 2026: the tripwires that are ACTS aimed at the Kingdom (not words).
+# Carried by two outlets this week, an act can hold L4 (volume_hold.hold).
+# infrastructure_strike is already 'surge' (L4).
+SAUDI_ACT_TRIPWIRES = ('houthi_salvo',)
+
 TRIPWIRES = {
     'infrastructure_strike': {
         'patterns': ['abqaiq attack','aramco facility attack','saudi pipeline attack','east-west pipeline strike',
@@ -936,6 +941,7 @@ def _check_tripwires_tiered(articles_for_actor):
     """
     hits = {}
     _confirm_outlets = {}
+    _act_outlets = {}
     for art in articles_for_actor or []:
         # Dec 24 2026: the headline without the publisher, plus the description
         # (evidence_rules.match_text) -- "... - Saudi Gazette" names no event.
@@ -967,6 +973,10 @@ def _check_tripwires_tiered(articles_for_actor):
                 _o = _ER.outlet_of(art)
                 if _o != 'unknown':
                     _confirm_outlets.setdefault(tw_id, set()).add(_o)
+                    # Dec 24 2026: talk of a strike is not a strike -- only a
+                    # sentence that reports the act counts toward an ACT.
+                    if not _VH.is_words(_sent):
+                        _act_outlets.setdefault(tw_id, set()).add(_o)
             else:
                 rec['claim_by'] += 1
                 ch = art.get('channel') or art.get('source')
@@ -982,6 +992,7 @@ def _check_tripwires_tiered(articles_for_actor):
         rec['outlet_names'] = sorted(_confirm_outlets.get(rec['id'], ()))[:6]
         rec['outlets'] = len(_confirm_outlets.get(rec['id'], ()))
         rec['corroborated'] = rec['outlets'] >= 2
+        rec['act_outlet_names'] = sorted(_act_outlets.get(rec['id'], ()))[:6]
         rec['claim_channels'] = rec['claim_channels'][:4]
         out.append(rec)
     return out
@@ -2325,7 +2336,9 @@ def scan_saudi_rhetoric(force=False, days=7):
     # (an event's outlets can be split between actors) -- which tripwires two
     # different outlets CONFIRMED this week (claims excluded).
     _tw_all = {r['id']: r for r in _check_tripwires_tiered(all_articles)}
-    tw_map = {i: {'severity': r['severity'], 'outlets': set(r.get('outlet_names') or ())}
+    tw_map = {i: {'severity': r['severity'], 'outlets': set(r.get('outlet_names') or ()),
+                  'act_outlets': set(r.get('act_outlet_names') or ()),
+                  'evidence': [e for e in (r.get('evidence') or []) if e.get('basis') != 'claim']}
               for i, r in _tw_all.items()}
     for tw in tripwires_global:
         _r = _tw_all.get(tw.get('id')) or {}
@@ -2454,7 +2467,12 @@ def scan_saudi_rhetoric(force=False, days=7):
     # tops out at L2; 'high' (L3) or 'surge' (L4) stands only when a tripwire
     # of that severity is confirmed by two different outlets this week (a
     # Houthi claim, however widely relayed, is not a confirmation).
-    held_level, _ev_level, confirmed_tripwires, evidence_note = _VH.hold(raw_theatre_level, tw_map)
+    # Acts (Dec 24 2026): Houthi missiles or drones fired at the Kingdom, or
+    # intercepted over it, are an ACT, not words. Confirmed by two different
+    # outlets this week, the salvo can hold L4 (the tripwire's own severity
+    # word stays 'high' for the actor and vector scores).
+    held_level, _ev_level, confirmed_tripwires, evidence_note = _VH.hold(
+        raw_theatre_level, tw_map, acts=SAUDI_ACT_TRIPWIRES)
     if held_level != raw_theatre_level:
         print(f"[KSA Rhetoric] evidence hold: L{raw_theatre_level} -> L{held_level} ({evidence_note[:90]})")
 
@@ -2544,6 +2562,9 @@ def scan_saudi_rhetoric(force=False, days=7):
     try:
         import level_gate
         result = level_gate.apply(result, 'saudi_arabia', ladder=None)
+        # Dec 24 2026: when an act holds the level, the reason cites the act.
+        result = _VH.explain_act(result, 'saudi_arabia', tw_map, confirmed_tripwires,
+                                 SAUDI_ACT_TRIPWIRES)
         if result.get('theatre_level', theatre_level) != theatre_level:
             theatre_level = result['theatre_level']
             result['theatre_label'] = label_map_saudi_arabia.get(theatre_level, 'Monitoring')
