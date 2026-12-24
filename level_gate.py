@@ -3,6 +3,8 @@ level_gate.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 back
 v1.1.0 -- 23 December 2026 (floors and plain-English explainer added)
 v1.1.1 -- 23 December 2026 (explainer names the real outlet, not a feed label;
           plainer sentence on why a reading was held)
+v1.2.0 -- 24 December 2026 (a scan that comes back nearly empty keeps the last
+          good level for up to 48 hours: scan_health.py)
 
 ONE LEVEL RULE FOR EVERY RHETORIC TRACKER.
 
@@ -68,9 +70,10 @@ PUBLIC API
 
 import json
 import os
+import sys
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.1.1'
+__version__ = '1.2.0'
 
 LEVEL_KEYS = ('theatre_level', 'theatre_escalation_level', 'overall_level',
               'escalation_level', 'theater_level')
@@ -233,9 +236,10 @@ def _corroborated(obj, depth=0):
 
 
 # ── History: was the level lower a week ago? ────────────────────────────
-def _changed_vs_week(tracker, raw, now):
+def _changed_vs_week(tracker, raw, now, record=True):
     """(changed: bool|None, week_ago_level). None = no reading from a week ago yet.
-    Also records today's raw reading (at most every 6 hours)."""
+    Also records today's raw reading (at most every 6 hours), unless record is
+    False: a scan that failed is not a reading."""
     key = HISTORY_PREFIX + str(tracker)
     hist = _redis_get(key)
     hist = hist if isinstance(hist, list) else []
@@ -251,7 +255,7 @@ def _changed_vs_week(tracker, raw, now):
     lo, hi = _WEEK_WINDOW
     week = [lv for ts, lv in rows if timedelta(days=lo) <= now - ts <= timedelta(days=hi)]
     changed = None if not week else raw > min(week)
-    if not rows or (now - max(ts for ts, _ in rows)) >= timedelta(hours=HISTORY_MIN_GAP_HOURS):
+    if record and (not rows or (now - max(ts for ts, _ in rows)) >= timedelta(hours=HISTORY_MIN_GAP_HOURS)):
         keep = [{'ts': ts.isoformat(), 'raw': lv} for ts, lv in rows
                 if now - ts <= timedelta(days=HISTORY_DAYS)]
         keep.append({'ts': now.isoformat(), 'raw': int(raw)})
@@ -477,7 +481,12 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
             return result
         now = now or datetime.now(timezone.utc)
         threads = _threads(result, exclude=keys)
-        changed, week_ago = _changed_vs_week(tracker, raw, now)
+        try:
+            import scan_health
+            health = scan_health.assess(result, tracker, now, code=scan_health.code_of(sys._getframe(1)))
+        except Exception:
+            scan_health, health = None, {'state': 'unknown'}
+        changed, week_ago = _changed_vs_week(tracker, raw, now, record=health['state'] not in ('thin', 'failed'))
         trend_rising = _rising(result)
         changed_any = bool(changed) or (changed is None and trend_rising)
         corroborated = _corroborated(result)
@@ -520,6 +529,8 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
             explain(tracker, level, basis, _best_headline(result), name=name,
                     held_from=raw if level < raw else None, floor_note=floor_note),
             tracker=str(tracker))
+        if scan_health is not None:
+            result = scan_health.settle(result, tracker, health, level, present, floor=floor, now=now, name=name)
     except Exception as e:
         try:
             print('[Level Gate] %s: skipped (%s)' % (tracker, str(e)[:80]))

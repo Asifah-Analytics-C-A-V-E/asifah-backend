@@ -1,0 +1,327 @@
+"""
+scan_health.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 backends)
+v1.0.0 -- 24 December 2026
+
+A FAILED SCAN IS NOT A QUIET COUNTRY.
+
+On Dec 21 2026 Google News refused the Africa backend for one scan. Niger went
+from L4 to L0 on one usable article, ten minutes after it read L4 from 74. Mali,
+Burkina Faso, Ivory Coast, Rwanda, Ghana, Mozambique and the Central African
+Republic fell with it. On Dec 19 Canada and Panama read L0 from no articles at all.
+
+WHAT THIS FILE DOES
+level_gate.apply() calls it on every tracker's final result. It compares the
+number of articles in this scan with the usual number for that tracker (the
+median of its good scans in the last 10 days):
+
+  ok      half the usual number or more.   The scan stands, up or down.
+  thin    35% to 50% of the usual number.  A lower level waits until three thin
+          scans in a row, over 12 hours or more, agree. Then it stands.
+  failed  under 35%, or no articles.       A lower level never stands.
+
+While a scan is thin or failed, the tracker keeps its last good level, and its
+level sentence says when that reading was taken.
+
+THE GUARDS
+  * A level is never kept more than 48 hours. After that the country has "no
+    reading": its sentence says so, the regional summary lists it as missing and
+    the daily record leaves its level blank.
+  * A quiet week with a healthy scan lowers the level at once. This file looks at
+    how much news came in, never at how calm it is.
+  * A higher level always stands, however few articles there are. Reports are
+    evidence; missing reports are not.
+  * A tracker with a floor (Ukraine: L4 while the war is hot, and the seven-day
+    truce rule) is left exactly as it was.
+  * A thin or failed scan is not used as the "a week ago" reading either, so a
+    false L0 can't make next week look like a rise.
+  * A tracker that changes how it picks its news gets a new usual number. When the
+    tracker's file changes and its scans get smaller, two scans an hour apart
+    settle the new size. A tracker that keeps coming back small for four days,
+    with some articles each time, also gets a new usual number.
+  * With no usual number yet (first scans, or none in 10 days) it does nothing.
+
+It starts no scan and calls no news source. It keeps one small Redis value per
+tracker (one read and one write a scan). Every function fails OPEN.
+
+PUBLIC API
+  assess(result, tracker, now)                       -> health
+  settle(result, tracker, health, level, keys, floor, now, name) -> result
+  keep_words(result, tracker, level)                 -> result (trackers with word levels)
+  no_reading(result)                                 -> bool
+  reading_time(result)                               -> ISO time of a kept level, or None
+"""
+
+import hashlib
+import os
+import re
+from datetime import datetime, timezone, timedelta
+
+__version__ = '1.0.0'
+
+FAILED_SHARE = 0.35
+THIN_SHARE = 0.50
+KEEP_HOURS = 48
+THIN_SCANS, THIN_HOURS = 3, 12
+NEW_CODE_SCANS, NEW_CODE_HOURS = 2, 1       # small scans that settle a new size after the tracker's file changed
+LONG_SCANS, LONG_HOURS = 3, 96              # and after any other lasting drop
+USUAL_DAYS, USUAL_SCANS = 10, 24
+MIN_USUAL = 20          # a tracker that reads fewer articles than this is judged only on "none at all"
+KEY = 'scan_health:%s:%s'
+KEY_TTL = 30 * 86400
+
+# The widest count a tracker reports comes first: articles fetched, then articles
+# read, then articles on the subject.
+_COUNT_FIELDS = ('articles_fetched', 'articles_scanned', 'total_articles_scanned', 'total_articles',
+                 'article_count')
+_WINDOW_FIELDS = ('days_analyzed', 'window_days')
+_WORD_KEYS = re.compile(r'(^|_)(label|color)$|^(alert_level|composite_level)$')
+_SCORE_KEYS = re.compile(r'(^|_)score$')
+
+
+def _num(v):
+    return None if isinstance(v, bool) or not isinstance(v, (int, float)) else v
+
+
+def _time(v):
+    try:
+        t = datetime.fromisoformat(str(v).replace('Z', '+00:00'))
+        return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def article_count(result):
+    """How many articles this scan read, or None when the tracker doesn't say."""
+    cov = result.get('coverage')
+    if isinstance(cov, dict) and _num(cov.get('articles_total')) is not None:
+        return int(cov['articles_total'])
+    for f in _COUNT_FIELDS:
+        if _num(result.get(f)) is not None:
+            return int(result[f])
+    # China, Taiwan, India and Vietnam pass only their actors to the level rule.
+    actors = result.get('actors')
+    if isinstance(actors, dict):
+        ns = [_num(a.get('article_count')) for a in actors.values() if isinstance(a, dict)]
+        ns = [n for n in ns if n is not None]
+        if ns:
+            return int(sum(ns))
+    return None
+
+
+_CODE = {}
+
+
+def code_of(frame):
+    """A short fingerprint of the tracker file that called the level rule, or None."""
+    try:
+        path = frame.f_code.co_filename
+        if path not in _CODE:
+            with open(path, 'rb') as f:
+                _CODE[path] = hashlib.md5(f.read()).hexdigest()[:8]
+        return _CODE[path]
+    except Exception:
+        return None
+
+
+def _usual(counts):
+    ns = sorted(c['n'] for c in counts)
+    return ns[len(ns) // 2] if len(ns) >= 2 else None
+
+
+def assess(result, tracker, now=None, read=None, code=None):
+    """Was this a healthy scan? Never raises. state: 'ok', 'thin', 'failed' or 'unknown'.
+    `code` identifies the tracker's file: a changed file may read news differently."""
+    health = {'state': 'unknown', 'articles': None, 'usual': None, 'memo': None}
+    try:
+        now = now or datetime.now(timezone.utc)
+        n = article_count(result)
+        if n is None:
+            return health
+        if read is None:
+            import level_gate
+            read = level_gate._redis_get
+        memo = read(_key(tracker))
+        memo = memo if isinstance(memo, dict) else {}
+        window = next((result.get(f) for f in _WINDOW_FIELDS if _num(result.get(f)) is not None), None)
+        counts = [c for c in memo.get('counts') or []
+                  if isinstance(c, dict) and _num(c.get('n')) is not None and _time(c.get('ts'))
+                  and now - _time(c['ts']) <= timedelta(days=USUAL_DAYS)]
+        same = [c for c in counts if c.get('w') == window]
+        usual = _usual([c for c in same if c.get('c') == code])
+        new_code = usual is None            # no usual number yet for this version of the tracker
+        if new_code:
+            usual = _usual(same)
+        state = 'unknown'
+        if usual is not None and usual >= 5 and n == 0:
+            state = 'failed'
+        elif usual is not None:
+            share = n / usual if usual >= MIN_USUAL else 1
+            state = 'failed' if share < FAILED_SHARE else 'thin' if share < THIN_SHARE else 'ok'
+        thin = list(memo.get('thin') or []) if state in ('thin', 'failed') else []
+        if state == 'thin':
+            thin = (thin + [now.isoformat()])[-12:]
+            first = _time(thin[0])
+            if len(thin) >= THIN_SCANS and first and now - first >= timedelta(hours=THIN_HOURS):
+                state = 'ok'                # it keeps coming back this size: this is the new usual
+        # Small scans in a row that did find news. The tracker may simply read less now.
+        small = None
+        if state in ('thin', 'failed') and n:
+            old = memo.get('small') if isinstance(memo.get('small'), dict) else {}
+            if old.get('c') != code or not _time(old.get('since')):
+                old = {'since': now.isoformat(), 'scans': 0, 'c': code}
+            small = dict(old, scans=int(old['scans']) + 1)
+        if small:
+            lasted = now - _time(small['since'])
+            if (new_code and small['scans'] >= NEW_CODE_SCANS and lasted >= timedelta(hours=NEW_CODE_HOURS)) or \
+                    (small['scans'] >= LONG_SCANS and lasted >= timedelta(hours=LONG_HOURS)):
+                state = 'ok'
+                print('[Scan Health] %s: %d articles is the new usual size (it was %d)' % (tracker, n, usual))
+                counts = []                 # start again from this size
+        health.update(state=state, articles=n, usual=usual, window=window, code=code,
+                      memo={'counts': counts, 'thin': thin, 'small': small if state != 'ok' else None,
+                            'good': memo.get('good')})
+    except Exception as e:
+        print('[Scan Health] %s: not checked (%s)' % (tracker, str(e)[:80]))
+        health['memo'] = None
+    return health
+
+
+def _key(tracker):
+    # The US tracker runs on two backends that read different feeds, so each keeps its own.
+    return KEY % (os.environ.get('RENDER_SERVICE_NAME') or 'local', tracker)
+
+
+def when_words(iso):
+    """'Dec 21 at 5:27 PM ET'"""
+    t = _time(iso)
+    if t is None:
+        return 'an earlier scan'
+    zone = 'UTC'
+    try:
+        from zoneinfo import ZoneInfo
+        t, zone = t.astimezone(ZoneInfo('America/New_York')), 'ET'
+    except Exception:
+        t = t.astimezone(timezone.utc)
+    return '%s %d at %d:%02d %s %s' % (t.strftime('%b'), t.day, t.hour % 12 or 12, t.minute,
+                                       'AM' if t.hour < 12 else 'PM', zone)
+
+
+def _kept_sentence(who, good, ladder):
+    lv = max(0, min(6, int(good['level'])))
+    word = ladder[lv][0].lower()
+    text = ('%s stays at L%d, %s %s posture. This reading is from %s. The newest scan found too few '
+            'articles to change it.' % (who, lv, 'an' if word[0] in 'aeiou' else 'a', word, when_words(good['at'])))
+    if good.get('headline'):
+        text += ' The main report was "%s"%s.' % (str(good['headline']).rstrip('.'),
+                                                  ' (%s)' % good['outlet'] if good.get('outlet') else '')
+    return text
+
+
+def _blank_sentence(who, good):
+    return ('%s has no current reading. Our scans have found too few articles since %s. The last good '
+            'reading was L%d. It is more than %d hours old, so we no longer show it.'
+            % (who, when_words(good['at']), int(good['level']), KEEP_HOURS))
+
+
+def settle(result, tracker, health, level, keys, floor=None, now=None, name=None, write=None):
+    """Keep the last good level when the scan was thin or failed. Changes result in place."""
+    memo = (health or {}).get('memo')
+    if not isinstance(memo, dict):
+        return result
+    try:
+        import level_gate
+        now = now or datetime.now(timezone.utc)
+        good = memo.get('good') if isinstance(memo.get('good'), dict) else None
+        state, note, reading_at = health['state'], '', None
+        weak = state in ('thin', 'failed')
+        says = result.get('level_explainer') if isinstance(result.get('level_explainer'), dict) else {}
+        who = level_gate._display_name(tracker, name)
+        shown = 'current'
+        if weak and floor is None and good and _time(good.get('at')) and int(level) <= int(good['level']):
+            if now - _time(good['at']) > timedelta(hours=KEEP_HOURS):
+                shown, note, reading_at = 'no_reading', _blank_sentence(who, good), good['at']
+                says = dict(says, label='No reading', meaning='no current reading', sentence=note, no_reading=True)
+            elif int(level) < int(good['level']):
+                shown, note, reading_at = 'kept', _kept_sentence(who, good, level_gate.PLATFORM_LADDER), good['at']
+                for k, v in (good.get('fields') or {}).items():
+                    if k in result:
+                        result[k] = v
+                gate = result.get('level_gate')
+                if isinstance(gate, dict):
+                    gate.update(level=int(good['level']), held=False, kept_from=good['at'],
+                                basis='Kept from the last good scan. This scan read %d articles; %d is usual.'
+                                      % (health['articles'], health['usual']))
+                lv = max(0, min(6, int(good['level'])))
+                label, meaning = level_gate.PLATFORM_LADDER[lv]
+                says = dict(says, level=lv, label=label, meaning=meaning, sentence=note,
+                            headline=good.get('headline') or '', outlet=good.get('outlet') or '')
+            if shown != 'current':
+                print('[Scan Health] %s: %s scan (%d articles, usual %d). %s' % (
+                    tracker, state, health['articles'], health['usual'],
+                    'Kept L%d from %s' % (good['level'], good['at']) if shown == 'kept' else 'No reading for 48 h'))
+        info = {'state': shown, 'scan': state, 'articles': health['articles'], 'usual': health['usual'],
+                'reading_at': reading_at, 'note': note, 'version': __version__}
+        # Kept inside level_explainer: the regional summaries read a tracker's other
+        # blocks for a 'state' or a 'level', and would take this one for a thread.
+        result['level_explainer'] = dict(says, scan_health=info)
+        # Learn from healthy scans, and from a weak one that found something higher.
+        if state in ('ok', 'unknown') and health['articles']:
+            memo['counts'] = (memo['counts'] + [{'ts': now.isoformat(), 'n': health['articles'],
+                                                 'w': health.get('window'),
+                                                 'c': health.get('code')}])[-USUAL_SCANS:]
+        if (state in ('ok', 'unknown') and health['articles']) or \
+                (weak and shown == 'current' and good and int(level) > int(good['level'])):
+            memo['good'] = {
+                'level': int(level), 'at': now.isoformat(),
+                'headline': says.get('headline') or '', 'outlet': says.get('outlet') or '',
+                'fields': {k: v for k, v in result.items()
+                           if k in keys or (_WORD_KEYS.search(k) and isinstance(v, (str, int)))
+                           or (_SCORE_KEYS.search(k) and _num(v) is not None)},
+            }
+        (write or level_gate._redis_set)(_key(tracker), memo, KEY_TTL)
+    except Exception as e:
+        print('[Scan Health] %s: not settled (%s)' % (tracker, str(e)[:80]))
+    return result
+
+
+def keep_words(result, tracker, level, name=None, now=None, code=None):
+    """The same guard for a tracker that reads in words ('high', 'critical') and does
+    not use the shared level rule: Belarus and Poland. `level` is the level the
+    regional summary reads from this result. A healthy scan leaves the result as it
+    was. A kept level goes in theatre_level_platform, which the summary reads first."""
+    try:
+        import sys
+        import level_gate
+        now = now or datetime.now(timezone.utc)
+        health = assess(result, tracker, now, code=code or code_of(sys._getframe(1)))
+        best = level_gate._best_headline(result) or ('', '')
+        result['level_explainer'] = {'tracker': str(tracker), 'headline': best[0], 'outlet': best[1]}
+        settle(result, tracker, health, int(level or 0), (), now=now, name=name)
+        info = _info(result)
+        if info.get('state') not in ('kept', 'no_reading'):
+            result.pop('level_explainer', None)
+        elif info['state'] == 'kept':
+            result['theatre_level_platform'] = result['level_explainer']['level']
+        else:
+            result['level_explainer']['level'] = 0
+    except Exception as e:
+        result.pop('level_explainer', None)
+        print('[Scan Health] %s: words not checked (%s)' % (tracker, str(e)[:80]))
+    return result
+
+
+def _info(result):
+    says = result.get('level_explainer') if isinstance(result, dict) else None
+    box = says.get('scan_health') if isinstance(says, dict) else None
+    return box if isinstance(box, dict) else {}
+
+
+def no_reading(result):
+    """True when the country has had no healthy scan for 48 hours."""
+    return _info(result).get('state') == 'no_reading'
+
+
+def reading_time(result):
+    """When a kept level was read (ISO time), or None for a current one."""
+    info = _info(result)
+    return info.get('reading_at') if info.get('state') == 'kept' else None

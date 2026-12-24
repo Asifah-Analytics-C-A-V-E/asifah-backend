@@ -687,7 +687,7 @@ def _region_context(region):
     return extra, sorted(set(fp))
 
 
-def _write_region(region, facts, allow_call, reason):
+def _write_region(region, facts, allow_call, reason, levels_now=None):
     extra, ctx_fp = _region_context(region)
     if ctx_fp:
         facts = dict(facts, context_flags=ctx_fp)
@@ -723,6 +723,8 @@ def _write_region(region, facts, allow_call, reason):
             'view': view, 'fingerprint': fp,
             'generated_at': datetime.now(timezone.utc).isoformat(),
             'bluf_generated_at': facts.get('as_of_utc'),
+            # Dec 24 2026: voice_levels.py compares these with the current levels
+            'levels_at_write': levels_now,
             'model': _gv.VOICE_MODEL, 'voice_version': __version__,
             'usage': usage, 'seconds': round(time.time() - t0, 1), 'reason': reason,
             'last_attempt_epoch': now, 'calls_today': n_reg + 1,
@@ -770,7 +772,8 @@ def refresh_all(blufs, allow_call=True, reason='organic', only=None):
                     ages, levels = {}, {}
                 facts = pack(region, bluf, ages, levels, now)
                 _gv._rset(FACTS_KEY % region, facts, VOICE_TTL)
-                report[region] = _write_region(region, facts, allow_call, reason)
+                report[region] = _write_region(region, facts, allow_call, reason,
+                                               {th: r['level'] for th, r in levels.items()} or None)
             except Exception as e:
                 report[region] = {'status': 'pack_failed', 'error': str(e)[:160]}
         if ok:
@@ -809,6 +812,12 @@ def latest(region=None):
             return {'region': r, 'available': False, 'last_error': rec.get('last_error')}
         out = {k: v for k, v in rec.items() if k != 'last_attempt_epoch'}
         out['available'] = True
+        # Dec 24 2026: a headline may not name a level a country has since left
+        try:
+            import voice_levels as _vl
+            out = _vl.current_region(r, out)
+        except ImportError:
+            pass
         return out
     if region:
         return one(region)

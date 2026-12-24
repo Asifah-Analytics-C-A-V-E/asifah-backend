@@ -79,13 +79,26 @@ RULES += [
      'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'wheels', 'world'], 'countries': ['iran'],
      'what': ('Iran\u2019s tracker reads the opening text of more articles. '
               'Sites that show no text had been taking every reading slot.')},
+    {'id': '2026-12-24j', 'at': '2026-12-24T20:50:00+00:00',
+     'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['iran', 'china', 'taiwan'],
+     'what': ('The Jerusalem Post is read again for Iran, China and Taiwan. '
+              'The old feed had stopped in June 2025.')},
     {'id': '2026-12-24k', 'at': '2026-12-24T21:00:00+00:00',
      'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['israel', 'syria', 'libya', 'uae', 'us', 'qatar', 'saudi_arabia', 'egypt', 'yemen',
                    'ukraine', 'moldova', 'armenia', 'kazakhstan', 'hungary', 'poland', 'azerbaijan',
                    'cyprus', 'greenland'],
-     'what': ('Israel, Syria, Libya, the UAE, the US, Qatar, Saudi Arabia, Egypt and Yemen levels come only from '
-              'this week\u2019s news about the country itself, matched on whole words, and L3 or higher needs two outlets.')},
+     'what': ('Eighteen more Middle East and Europe levels come only from this week\u2019s news about the country '
+              'itself, matched on whole words, and L3 or higher needs two outlets.')},
+]
+
+RULES += [
+    {'id': '2026-12-24l', 'at': '2026-12-24T21:20:00+00:00',
+     'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['philippines'], 'moves': 'down',
+     'what': ('Politics at home stops at L2 for the Philippines. L3 needs a confrontation from outside, such as a '
+              'clash at sea, in two outlets.')},
 ]
 
 
