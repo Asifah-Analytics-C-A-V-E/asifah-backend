@@ -875,6 +875,12 @@ def latest():
     out = {k: v for k, v in rec.items() if k not in ('last_attempt_epoch', 'evidence_keys')}
     out['available'] = True
     out['freshness'] = _freshness(rec)
+    # Dec 24 2026: say so when a country it names has changed level since
+    try:
+        import voice_levels as _vl
+        out['freshness'] = _vl.world_note(rec, out['freshness'])
+    except ImportError:
+        pass
     return out
 
 
