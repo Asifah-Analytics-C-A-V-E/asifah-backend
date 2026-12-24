@@ -16,10 +16,10 @@ common words (Minto order; ASD-STE100 style).
     The level comes from news on attacks on shipping off Sulina and the Danube mouth.
     Source: "Romania accuses Russia over Black Sea drone attacks on ships" (AFP).
 
-    Israel is at L3, a confrontation posture.
-    Yemen's level lifts it. Israel takes its neighbors' levels, up to L4.
-    Yemen is at L5 because of news on Houthi strikes on Saudi Arabia.
-    The level rule holds Israel at L3 until more reports back a higher level.
+    Saudi Arabia is at L3, a confrontation posture.
+    Houthi threats against Saudi Arabia are rising. This week, the Houthis made
+    5 separate threats. Their usual rate is about 1 a week. This pattern lifts
+    Saudi Arabia to L3. A higher level needs an attack that two outlets report.
 
 HOW IT STAYS HONEST
   * It reads only what the tracker saved with its result. No fetch, no scan.
@@ -34,9 +34,12 @@ HOW IT STAYS HONEST
   * Each reason says only what the news is about ("the level comes from news
     on ..."). It never says more than the headline it cites: the source is a
     headline from that same thread, or none.
-  * A level that rests on a neighbor's level (Israel takes Iran's, Lebanon's
-    and Yemen's; Iran takes its proxies'; Egypt and Oman take a neighbor's to
-    L2 at most) says so plainly. A floor (Ukraine's war) says so too.
+  * A neighbor's level never lifts a country (Dec 24 2026, SCORING_NOTES.md).
+    Only Iran keeps its partner logic: it takes the levels of the groups it
+    backs, and says so plainly. A floor (Ukraine's war) says so too.
+  * Threats aimed at a country (rhetoric_pattern.py, saved as
+    raw['rhetoric_pattern']): when a pattern of threats lifts the country,
+    the pattern's own line is the reason; a watch flag adds one line.
   * Talks, mediation, ceasefires, allied anchors and calendar clocks are never
     the reason for a raised level. "Fewer stories than usual" is never a reason.
   * It changes no level. It reads the level the regional summary shows.
@@ -54,7 +57,7 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 import re
 from datetime import datetime, timezone, timedelta
 
-VERSION = '1.0.1'   # Dec 24 2026: a failed scan's scan_health note replaces the reason
+VERSION = '1.1.0'   # Dec 24 2026: no neighbor-level lifts; threats aimed at a country (rhetoric_pattern) | 1.0.1: a failed scan's scan_health note replaces the reason
 
 # The site's ladder (level_gate.PLATFORM_LADDER), in lower case.
 _WORD = {0: 'monitoring', 1: 'rhetoric', 2: 'warning', 3: 'confrontation', 4: 'coercion',
@@ -79,24 +82,23 @@ def _mid(theatre, name=None):
     return _MID.get(theatre) or display_name(theatre, name)
 
 
-# ── NEIGHBOR LIFTS ─────────────────────────────────────────────────────────
-# Each tracker that takes a neighbor's level. Read from the tracker's own
-# result, never recomputed here. 'own' = the fields of the country's own news;
+# ── PARTNER LIFTS ──────────────────────────────────────────────────────────
+# Dec 24 2026 (the user's rule, SCORING_NOTES.md): a neighbor's level no longer
+# lifts any country. Iran alone keeps its partner logic (the IRGC directs the
+# groups it backs), unchanged. 'own' = the fields of the country's own news;
 # the level rests on the lift only when none of them reaches the level.
 LIFTS = {
-    'israel': {'cap': 4,
-               'from': (('yemen', 'houthi_threat_level'), ('iran', 'iran_threat_level'),
-                        ('lebanon', 'hezbollah_threat_level')),
-               'own': ('alert_level', 'ballistic_level', 'northern_front_level', 'strike_posture_level',
-                       'annexation_level')},
     'iran': {'cap': 4, 'field': 'proxy_activation_level', 'detail': ('proxy_activation_detail', 'elevated_proxies'),
              'own': ('irgc_direct_level', 'nuclear_level', 'domestic_level', 'regional_level')},
 }
 _PROXY_NAMES = {'yemen': 'Yemen', 'lebanon': 'Lebanon', 'iraq': 'Iraq', 'gaza': 'Gaza', 'west_bank': 'the West Bank',
                 'syria': 'Syria'}
-# Egypt: a front whose basis is a neighbour lens. The front names the neighbor.
-_EGYPT_LENS = {'gulf_defence': 'saudi_arabia', 'southern_flank': 'sudan', 'western_flank': 'libya',
-               'suez_red_sea': 'yemen', 'eastern_flank': 'israel'}
+# Neighbor levels a tracker keeps as context. They are never a thread and
+# never the reason for a level.
+_CONTEXT_FIELDS = {
+    'israel': {'iran_threat_level', 'hezbollah_threat_level', 'houthi_threat_level', 'syria_threat_level',
+               'iraq_threat_level', 'threat_convergence_index'},
+}
 # A standing condition that holds a level up (level_gate floor).
 _FLOORS = {'ukraine': 'Russia\u2019s war on Ukraine keeps it at L4 or higher.'}
 _PLURAL = {'baltics'}
@@ -299,7 +301,7 @@ _NOT_THREADS = {
     'levels', 'spoke_reads', 'wheel_convergence', 'patron_subtags', 'raw', 'level_gate', 'level_explainer',
     'scan_cadence', 'spoke_fingerprint', 'framework_gates', 'gaza_framework_gates', 'l5_gate', 'alerts_24h',
     'proxy_activation_detail', 'strike_window', 'extras', 'alignment_drift', 'vectors_meta', 'vector_scores',
-    'vector_levels', 'level_reason', 'greece_verifier_line', 'regime_signals', 'tempo',
+    'vector_levels', 'level_reason', 'greece_verifier_line', 'regime_signals', 'tempo', 'rhetoric_pattern',
 }
 _NOT_LEVEL_FIELDS = re.compile(
     r'^(?:theatre|theater|overall|composite|platform|peak|raw|max|display|target|baseline|previous|inbound_max|'
@@ -459,7 +461,8 @@ def threads(theatre, raw):
     out, seen = [], set()
     engine = _engine(raw)
     lift = LIFTS.get(theatre, {})
-    lift_fields = {f for _, f in lift.get('from', ())} | ({lift['field']} if lift.get('field') else set())
+    lift_fields = ({f for _, f in lift.get('from', ())} | ({lift['field']} if lift.get('field') else set())
+                   | _CONTEXT_FIELDS.get(theatre, set()))
 
     def add(tid, lv, arts, name='', kind='vector'):
         tid = str(tid)
@@ -571,26 +574,23 @@ def _lift(theatre, raw, level, others):
     """(sentences, neighbor ids) when the level rests on a neighbor's level."""
     spec = LIFTS.get(theatre)
     name = display_name(theatre)
-    if theatre == 'egypt':
-        fronts = raw.get('fronts') if isinstance(raw.get('fronts'), dict) else {}
-        own = [f for f in fronts.values() if isinstance(f, dict) and _int(f.get('level')) == level
-               and not str(f.get('basis') or '').startswith('neighbour lens')]
-        lens = [k for k, f in fronts.items() if isinstance(f, dict) and _int(f.get('level')) == level
-                and str(f.get('basis') or '').startswith('neighbour lens')]
-        if level >= 1 and lens and not own:
-            who = [_EGYPT_LENS.get(k) for k in lens if _EGYPT_LENS.get(k)]
-            return ([_lifts(who) + ' A neighbor\u2019s news can lift Egypt to L2 at most.'], who)
-        return None
     if theatre == 'oman':
-        boosts = [b for b in raw.get('cross_theater_boosts') or [] if isinstance(b, str)]
+        # Dec 24 2026: only reads aimed at Oman still lift it, to L2 at most
+        # (Iranian threats against Salalah, pressure on the Dhofar border).
+        boosts = [b for b in raw.get('cross_theater_boosts') or [] if isinstance(b, str)
+                  and not b.startswith('Context, no lift')]
         acts = raw.get('actors') if isinstance(raw.get('actors'), dict) else {}
         ext = _level_of(acts.get('external_threats_inbound') or {}) or 0
-        own = max([_level_of(v) or 0 for k, v in acts.items() if k not in ('external_threats_inbound', 'hormuz_omani_waters')
+        own = max([_level_of(v) or 0 for k, v in acts.items() if k != 'external_threats_inbound'
                    and not _calming(k)] or [0])
         if level == 2 and boosts and ext >= 2 and own < 2:
-            who = [w for w, rx in (('iran', r'\bIran'), ('yemen', r'\bYemen'), ('pakistan', r'\bPakistan'))
-                   if any(re.search(rx, b) for b in boosts)]
-            return ([_lifts(who) + ' A neighbor\u2019s news can lift Oman to L2 at most.'], who)
+            what = []
+            if any('Salalah' in b for b in boosts):
+                what.append('Iranian threats against Salalah')
+            if any('Yemen border' in b for b in boosts):
+                what.append('pressure on Oman\u2019s border with Yemen')
+            return (['The level comes from %s.' % (_join(what) or 'threats aimed at Oman'),
+                     'A read from another tracker can lift Oman to L2 at most.'], [])
         return None
     if not spec:
         return None
@@ -677,8 +677,16 @@ def _build(theatre, raw, level, name, others, now):
         if theatre in _FLOORS and (floor is None or level <= floor):
             parts.append(_FLOORS[theatre])
             basis = 'floor'
-        got = _lift(theatre, raw, level, others)
-        if got:
+        rp = raw.get('rhetoric_pattern') if isinstance(raw.get('rhetoric_pattern'), dict) else {}
+        by_pattern = bool(rp.get('lifted')) and level == _int(rp.get('lift')) and bool(_s(rp.get('page_line')))
+        got = None if by_pattern else _lift(theatre, raw, level, others)
+        if by_pattern:
+            # A pattern of threats aimed at the country set the level.
+            parts.append(_s(rp.get('page_line')))
+            basis = basis or 'rhetoric_pattern'
+            item = next((st for r in (rp.get('actors') or {}).values() if isinstance(r, dict)
+                         and r.get('flag') == 'pattern' for st in r.get('statements') or []), None)
+        elif got:
             parts += got[0]
             lifted = got[1]
             basis = basis or 'lift'
@@ -703,9 +711,11 @@ def _build(theatre, raw, level, name, others, now):
             ex = raw.get('level_explainer') if isinstance(raw.get('level_explainer'), dict) else {}
             if ex.get('headline'):
                 item = {'title': ex['headline'], 'outlet': ex.get('outlet')}
-        if held and level >= 2:
+        if held and level >= 2 and basis != 'rhetoric_pattern':
             parts.append('The level rule holds %s at L%d until more reports back a higher level.' % (
                 _mid(theatre, name), level))
+        if basis != 'rhetoric_pattern' and rp.get('flag') in ('watch', 'pattern') and _s(rp.get('short_line')):
+            parts.append(_s(rp.get('short_line')))
     head = _headline(item) if item else ''
     paper = outlet(item) if item else ''
     source = 'Source: \u201c%s\u201d%s.' % (head.rstrip('.'), ' (%s)' % paper if paper else '') if head else ''

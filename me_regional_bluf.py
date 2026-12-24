@@ -723,8 +723,18 @@ def _read_all_trackers():
 def _legacy_get_theatre_level(data, theatre):
     """Normalize theatre level across different tracker field names."""
     if theatre == 'israel':
-        # Israel uses inbound/outbound; use inbound as primary
-        return data.get('inbound_max_level', data.get('theatre_escalation_level', 0))
+        # Dec 24 2026 (the user's rule, SCORING_NOTES.md): Israel's GATED level,
+        # its own news inbound and outbound. This read inbound_max_level, which
+        # took Yemen's, Iran's and Lebanon's levels: a Houthi war on Saudi
+        # Arabia showed Israel at L4 with no fire at Israel that week.
+        lg = data.get('level_gate')
+        if isinstance(lg, dict) and isinstance(lg.get('level'), int) and not isinstance(lg.get('level'), bool):
+            return lg['level']
+        for k in ('theatre_escalation_level', 'theatre_level', 'inbound_max_level'):
+            lvl = data.get(k)
+            if isinstance(lvl, (int, float)) and not isinstance(lvl, bool):
+                return int(lvl)
+        return 0
     elif theatre == 'iran':
         return data.get('theatre_escalation_level', 0)
     elif theatre == 'yemen':
