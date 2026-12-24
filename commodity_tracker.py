@@ -2960,6 +2960,14 @@ _set('bulgaria', 'oil', {'role': 'sanctions_target', 'weight': 0.8, 'data_as_of'
      'note': "Lukoil's Burgas refinery, the largest in the Balkans, has run under a Bulgarian state administrator since US sanctions "
              "on Lukoil; US licences let it operate to 24 Apr 2027 while a US-led consortium negotiates to buy Lukoil's foreign assets "
              "(sale talks licensed to 23 Jan 2027). Watch: OFAC decisions, refinery stoppages, any move to resume Russian crude."})
+# Dec 24 2026: Finland, with the Finland stability page. One row only (Rachel,
+# Dec 24): Russia's Baltic oil route through the Gulf of Finland. No market card.
+_set('finland', 'oil', {'role': 'transit', 'weight': 0.9, 'data_as_of': '2026-12',
+     'note': "Russia's Baltic oil exports from Primorsk and Ust-Luga sail through the Gulf of Finland, past Finnish waters, much "
+             "of it on shadow-fleet tankers. Finland seized the tanker Eagle S after the Estlink 2 cable was cut in December 2024, "
+             "and in November 2026 a Russian military cargo ship hit by drones drifted into Finnish waters. A seizure, a cable cut "
+             "or a Russian naval escort here is an oil-flow and insurance signal. Watch: Gulf of Finland incidents, tanker "
+             "detentions, war-risk premiums."})
 _set('romania', 'sunflower_oil', {'role': 'transit', 'weight': 0.8, 'data_as_of': _V,
      'note': "Ukrainian sunflower oil also exits through Romanian Danube and Black Sea ports."})
 _set('yemen', 'wheat', {'role': 'consumer', 'weight': 1.5, 'data_as_of': _V,
