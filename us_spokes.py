@@ -64,7 +64,7 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 SPOKE_TTL = 30 * 3600          # scans run every ~12h; the reader's own 24h gate judges staleness
 MAX_AGE_DAYS = 10
 VOLUME_FOR_L2 = 5
@@ -164,6 +164,20 @@ WORDS = {
 }
 _RX = {k: re.compile(v, re.I) for k, v in WORDS.items()}
 
+# v1.0.1: a place that carries a country's name without being that country. On
+# the first live run a ship hit in the Gulf of Oman put US strikes on Oman.
+_ELSEWHERE = re.compile(
+    r"\b(?:gulf|sea|golfo?|golfe|mar) (?:of |de |d['’])(?:oman|om[áa]n|mexico|m[ée]xico|mexique|japan|jap[óo]n)\b"
+    r"|\b(?:new|nuevo) m[ée]xico\b|خليج ع[ُ]?مان|بحر ع[ُ]?مان|العاصمة (?:الأردنية )?عم[ّ]?ان|دریای عمان|خلیج عمان|מפרץ עומאן"
+    r"|\b(?:lebanon|peru|cuba|mexico|panama city),? (?:(?:pa|tenn|ind|ill|mo|ore|n\.?h|n\.?y|conn|ky|ohio|fla?)\b\.?"
+    r"|pennsylvania|tennessee|indiana|illinois|missouri|oregon|new hampshire|new york|connecticut|kentucky|florida)"
+    r"|\blebanon county\b", re.I)
+
+
+def _placed(text):
+    """The text with those place names blanked, for matching only."""
+    return _ELSEWHERE.sub(' there ', text)
+
 # Greenland's story runs through Copenhagen, Lebanon's and Gaza's through Israel:
 # these pairs are never treated as "somebody else is meant".
 _SAME_STORY = {'greenland': ('denmark',), 'israel': ('gaza',), 'armenia': ('azerbaijan',),
@@ -228,7 +242,8 @@ _THREAD_SRC = {
 }
 _THREADS = {k: [re.compile(p) for p in v] for k, v in _THREAD_SRC.items()}
 _OWN_STRIKE = re.compile(r"%s\s+(\w+(?:\s\w+)?)\s+%s\b" % (_USN, _HIT))
-_TRAVEL = re.compile(r"\btravel (?:advice|advisory|warning|alert)|\badvice on travel|\bsecurity alert\b|\bdo not travel\b", re.I)
+_TRAVEL = re.compile(r"\btravel (?:advice|advisory|warning|alert)|\badvice on travel|\bsecurity alert\b|\bdo not travel\b"
+                     r"|\bwarn(?:s|ed|ing)? (?:its |us |u\.s\. )?(?:americans|citizens|nationals|travell?ers)\b", re.I)
 _MAYBE = re.compile(r"\b(?:possible|potential|planning|plans?|planned|prepar\w+|threat\w*|could|would|may|might|consider\w*|mull\w*|weigh\w*|"
                     r"options?|if|rules? out|no (?:immediate )?plans?|fears?|warns? of|posible|podr[íi]a|amenaza\w*)\b", re.I)
 _TRADE = re.compile(r"\btrade (?:deal|agreement|pact|accord)|\btariffs? (?:cut|deal|relief|truce)|\b(?:slash|cut|scrap|end|reduc|eliminat|dodg)\w*\b[\w\s'’%\-]{0,25}\btariffs?\b|acuerdo comercial|accord commercial", re.I)
@@ -321,6 +336,19 @@ def _nearest(rx_list, text, pos):
     return best
 
 
+_NOT_SPEAKER = re.compile(r"^(?:n|ian|ese|ish|i)?s?(?:[\s-]*(?:war|crisis|conflict|talks?|deal|truce|ceasefire|tensions?|back|align|link|support|led)|\s*[:,|–—])", re.I)
+
+
+def _third_party_speaks(unit, here, others):
+    """True when the line opens with another country as the one acting (v1.0.1).
+    'Iran war: ...' and 'Iran-backed ...' set a scene; they do not speak."""
+    first = min((m for m in (rx.search(unit) for rx in others) if m), key=lambda m: m.start(), default=None)
+    if first is None or first.start() > 12 or _NOT_SPEAKER.match(unit[first.end():]):
+        return False
+    ours = [m.start() for m in (US_RX.search(unit), here.search(unit) if here else None) if m]
+    return bool(ours) and first.start() < min(ours)
+
+
 def _threads_in(unit, country, others):
     """Threads present in one headline or sentence that names both sides."""
     found = set()
@@ -354,6 +382,8 @@ def _threads_in(unit, country, others):
         found.add('friction')
     if 'penalties' in found and _TRADE.search(unit) and not _SANCTION.search(unit):
         found.discard('penalties')          # tariffs named inside a trade deal
+    if 'friction' in found and _third_party_speaks(unit, here, others):
+        found.discard('friction')           # "Iran warns the US over its base in the UAE" is Iran and the US
     if 'pullback' in found:
         found -= {'arms', 'money', 'forces'}
     if 'strikes' in found or 'under_fire' in found:
@@ -396,9 +426,10 @@ def read(country, items, now=None):
             continue
         seen.add(key)
         body = ' '.join(_s(it.get(k)) for k in ('description', 'summary', 'content', 'text') if it.get(k))
-        in_title = bool(US_RX.search(title) and here.search(title))
-        units = [title] if in_title else []
-        units += [u for u in _sentences(body)[:6] if US_RX.search(u) and here.search(u)]
+        said = _placed(title)
+        in_title = bool(US_RX.search(said) and here.search(said))
+        units = [said] if in_title else []
+        units += [u for u in map(_placed, _sentences(body)[:6]) if US_RX.search(u) and here.search(u)]
         if not units:
             continue
         when = _when(it)
@@ -412,7 +443,7 @@ def read(country, items, now=None):
         threads = set()
         for u in units:
             threads |= _threads_in(u, country, others)
-        head = _threads_in(title, country, others) if in_title else set()
+        head = _threads_in(said, country, others) if in_title else set()
         if threads:
             out['on_topic'] += 1
         src = (outlet or 'unnamed').lower()
