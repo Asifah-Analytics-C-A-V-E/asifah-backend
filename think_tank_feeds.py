@@ -313,6 +313,7 @@ _GLOBAL_EXTRA = {
     'japan':       ['japan', 'japanese', 'tokyo'],
     'north_korea': ['north korea', 'pyongyang', 'kim jong un', 'dprk'],
     'south_korea': ['south korea', 'seoul'],
+    'australia':   ['australia', 'australian', 'canberra', 'aukus'],
     'india':       ['india', 'indian', 'new delhi', 'modi'],
     'pakistan':    ['pakistan', 'pakistani', 'islamabad'],
     'afghanistan': ['afghanistan', 'afghan', 'kabul', 'taliban'],

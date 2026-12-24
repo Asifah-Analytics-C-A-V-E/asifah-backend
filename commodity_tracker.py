@@ -2985,6 +2985,29 @@ _set('south_korea', 'uranium', {'role': 'consumer', 'weight': 0.9, 'data_as_of':
      'note': ("26 operable reactors made 29% of its electricity in 2025 (World Nuclear Association, December 2026). It also sells reactors "
               "abroad: four at Barakah in the UAE, and two at Dukovany in the Czech Republic signed in June 2025, whose funding the "
               "European Commission is examining. Watch: the Dukovany state-aid ruling, new builds, US consent on enrichment.")})
+# Dec 24 2026: Australia, with the Australia stability page. Figures are from the Australian
+# government's Resources and Energy Quarterly (December 2026) unless a source is named.
+_set('australia', 'iron_ore', {'role': 'producer', 'weight': 1.5, 'rank': 1, 'data_as_of': '2026-12',
+     'note': ("Ships 51% of the world's traded iron ore (943 million tonnes in 2025-26), and China takes 73% of the world's imports. "
+              "One Chinese state buyer, CMRG, now bargains for most of its steel industry: BHP's deal runs to June 2027, Rio Tinto's to "
+              "May 2028, and Fortescue's, reported on 23-24 December 2026, ended a standoff that began in June (GMK Center). Earnings are "
+              "forecast to fall from A$123 billion to A$103 billion in 2026-27. "
+              "Watch: CMRG terms, yuan pricing, Chinese steel output, Pilbara cyclones, ore from Simandou in Guinea.")})
+_set('australia', 'natural_gas', {'role': 'producer', 'weight': 1.3, 'rank': 3, 'data_as_of': '2026-12',
+     'note': ("One of the three largest LNG exporters: about 78 million tonnes a year, worth a forecast A$76 billion in 2026-27, up from "
+              "A$58 billion. It supplied 39.7% of Japan's LNG in 2025 (Baird Maritime) and 28.3% of South Korea's in January to August 2026 "
+              "(ChosunBiz), so a stoppage here is a power bill there. A law passed on 27 November 2026 keeps 20% of gas for home use from "
+              "January 2028. Watch: cyclones and strikes at the plants, how the 20% rule is applied, Qatar's return.")})
+_set('australia', 'lithium', {'role': 'producer', 'weight': 1.5, 'rank': 1, 'data_as_of': '2026-12',
+     'note': ("The largest miner of lithium, dug from hard rock at Greenbushes and in the Pilbara and mostly refined in China. Prices "
+              "swing hard: lithium ore fell from about US$2,130 a tonne in September 2026 to US$1,165 in December. Exports are still "
+              "forecast to rise from A$9.9 billion to A$13 billion in 2026-27. "
+              "Watch: mine restarts and closures, battery demand, Chinese refiners' stocks.")})
+_set('australia', 'rare_earths', {'role': 'producer', 'weight': 1.2, 'rank': 3, 'data_as_of': '2026-12',
+     'note': ("Home to Lynas, the largest rare earth producer outside China: a record 2,082 tonnes of the magnet metals neodymium and "
+              "praseodymium in the September quarter of 2026, and a first 23 tonnes of the scarcer heavy ones. Iluka's government-backed "
+              "refinery at Eneabba is due to start in 2027. Canberra has set aside A$1.2 billion for a strategic reserve. When Beijing "
+              "limits exports, this is where buyers call. Watch: Chinese export rules, Eneabba's start, US and Japanese offtake deals.")})
 # Dec 24 2026: Finland, with the Finland stability page. One row only (Rachel,
 # Dec 24): Russia's Baltic oil route through the Gulf of Finland. No market card.
 _set('finland', 'oil', {'role': 'transit', 'weight': 0.9, 'data_as_of': '2026-12',

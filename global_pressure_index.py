@@ -323,7 +323,7 @@ COUNTRY_TOUCH_ALIASES = {
 # are the traps this exists to avoid -- the same class the Telegram relevance
 # gate documents.
 COUNTRY_TOUCH_TERMS = [
-    'afghanistan', 'algeria', 'argentina', 'armenia', 'azerbaijan', 'bahrain', 'belarus',
+    'afghanistan', 'algeria', 'argentina', 'armenia', 'australia', 'azerbaijan', 'bahrain', 'belarus',
     'bolivia', 'brazil', 'burkina faso', 'canada', 'central african republic', 'chad', 'chile',
     'china', 'colombia', 'cuba', 'cyprus', 'denmark', 'drc', 'egypt',
     'ethiopia', 'gaza', 'georgia', 'greece', 'greenland', 'haiti', 'hungary',
