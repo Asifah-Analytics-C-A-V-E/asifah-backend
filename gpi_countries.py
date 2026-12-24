@@ -11,6 +11,7 @@ and are gone for good. This file keeps them, one record a day.
 WHAT ONE COUNTRY'S LINE HOLDS
   level, raw      the level shown, and what the tracker read before the shared
                   level rule (raw only where the tracker reports it)
+  influence       the second axis, where a tracker has one (Oman's mediation)
   score, at       the tracker's score, and when it scanned
   headline        {title, outlet, link, date, thread, role}
                   role 'driver' = it sits in the hottest thread of a country at
@@ -242,6 +243,9 @@ def level_block(tracker, summary):
     s = summary if isinstance(summary, dict) else {}
     gate = t.get('level_gate') if isinstance(t.get('level_gate'), dict) else {}
     level = _num(t.get('theatre_level_platform'))
+    two_axes = _num(t.get('threat_level')) is not None and _num(t.get('influence_level')) is not None
+    if level is None and two_axes:
+        level = _num(t.get('threat_level'))     # Oman: busy mediation is not a threat level
     if level is None:
         level = _num(gate.get('level'))
     if level is None:
@@ -257,8 +261,10 @@ def level_block(tracker, summary):
         return {}
     out = {'level': int(level)}
     raw = _num(gate.get('raw_level'))
-    if raw is not None:
+    if raw is not None and _num(gate.get('level')) == level:
         out['raw'] = int(raw)
+    if two_axes:
+        out['influence'] = int(_num(t.get('influence_level')))
     for src, fields in ((t, _SCORE_FIELDS), (s, ('score',))):
         score = next((_num(src.get(f)) for f in fields if _num(src.get(f)) is not None), None)
         if score is not None:
@@ -453,7 +459,7 @@ def build_countries(ids=None, now=None, read=_read_many, advisories=_advisories)
 
 
 # ── the day's record ────────────────────────────────────────────────────
-_UNITS = (('level', 'raw', 'score', 'at'), ('headline',), ('pressure', 'pressure_at'), ('advisory',))
+_UNITS = (('level', 'raw', 'influence', 'score', 'at'), ('headline',), ('pressure', 'pressure_at'), ('advisory',))
 
 
 def merge(old, new):
