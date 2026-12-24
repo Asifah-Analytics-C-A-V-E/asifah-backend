@@ -351,6 +351,7 @@ _PROVOCATION_PHRASE = {
     'satellite':      'a satellite launch',
     'irbm':           'an IRBM launch',
     'srbm':           'short-range launches',
+    'ballistic':      'ballistic missile launches',
     'cruise':         'cruise-missile launches',
     'sub_threshold':  'sub-threshold provocation',
 }

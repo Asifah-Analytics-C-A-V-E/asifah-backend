@@ -49,6 +49,10 @@ RULES = [
     {'id': '2026-12-24c', 'at': '2026-12-24T19:15:00+00:00', 'scope': ['wheels'], 'countries': None,
      'what': ('US lines are read from headlines that name both the US and the country, and say whether they show '
               'support, talks, pressure or a pullback. Many countries joined the US wheel.')},
+    {'id': '2026-12-24d', 'at': '2026-12-24T19:20:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['china', 'taiwan', 'japan', 'vietnam', 'india', 'pakistan', 'philippines', 'dprk', 'afghanistan'],
+     'what': ('Asia levels come only from this week\u2019s news, matched on whole words, and L3 or higher needs two outlets. '
+              'China\u2019s level counts only what China does.')},
 ]
 
 
