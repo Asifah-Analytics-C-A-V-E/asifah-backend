@@ -113,6 +113,7 @@ import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
 
 # Signal interpreter (Red Lines + So What)
 try:
@@ -817,7 +818,7 @@ def _fetch_rss(url, source_name, weight=0.85, lang='en'):
     _t0 = time.time()
     _ms = lambda: (time.time() - _t0) * 1000
     try:
-        r = requests.get(url, timeout=(5, 10), headers={
+        r = requests.get(_ER.fresh_url(url), timeout=(5, 10), headers={
             'User-Agent': OMAN_USER_AGENT
         })
         if not r.ok:
@@ -1082,25 +1083,42 @@ def _fetch_all_articles():
             unique.append(art)
 
     print(f"[Oman Rhetoric] After dedup: {len(unique)} articles")
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, _recency = _ER.fresh(unique, 'Oman Rhetoric')
     return unique
 
 
 # ============================================
 # ARTICLE CLASSIFICATION
 # ============================================
+# Dec 24 2026 (correction, the Asia #37 lesson): a tripwire (L4) counts only
+# when the HEADLINE, without the publisher's name, carries the tripwire AND
+# names Oman or an Omani place. A tanker struck off Yemen, or another
+# country's sultan, can share the words; the body often names Oman in passing.
+# Bare Arabic 'عمان' is left out on purpose: it is also Amman, Jordan.
+OMAN_HEADLINE_ANCHORS = [
+    'oman', 'omani', 'muscat', 'salalah', 'duqm', 'sohar', 'musandam', 'khasab', 'dhofar',
+    'haitham', 'theyazin', 'busaidi', 'sayyid badr', 'mina al fahal', 'qalhat', 'hormuz',
+    'سلطنة عمان', 'سلطان عمان', 'خليج عمان', 'العماني', 'العمانية', 'عماني', 'عمانية',
+    'مسقط', 'صلالة', 'الدقم', 'صحار', 'مسندم', 'خصب', 'ظفار', 'هيثم', 'هرمز',
+]
+
+
 def _score_article_for_actor(article, actor_key, actor_def):
     """Score an article for a specific actor. Returns (level, trigger_phrase)."""
-    title = (article.get('title') or '').lower()
-    desc  = (article.get('description') or '').lower()
-    text  = f"{title} {desc}"
+    # Dec 24 2026 (correction): the headline without the publisher's name plus
+    # the description, so "... - Oman Observer" never puts a story on Oman.
+    text = _ER.match_text(article).lower()
+    head = _ER.headline_of(article).lower()
 
     ctx = actor_def.get('context_required')
     if ctx and not any(c in text for c in ctx):
         return 0, None          # v1.5.0: the place matched, the subject did not
     for kw in actor_def.get('keywords', []):
-        if kw.lower() in text:
+        if _ER.phrase_in(kw.lower(), text):     # Dec 24 2026: whole words
             for tw in actor_def.get('tripwires', []):
-                if tw.lower() in text:
+                if (_ER.phrase_in(tw.lower(), text) and _ER.phrase_in(tw.lower(), head)
+                        and any(_ER.phrase_in(k, head) for k in OMAN_HEADLINE_ANCHORS)):
                     return 4, tw
             return 1, kw
     return 0, None
@@ -1121,17 +1139,15 @@ def _classify_articles(articles):
     # v1.1: tripwire corroboration -- (actor, phrase) -> set of outlet names
     tw_outlets = {}
 
-    def _outlet(a):
-        src = a.get('source')
-        if isinstance(src, dict):
-            src = src.get('name')
-        return str(src or a.get('domain') or 'unknown').strip().lower()
-
     for article in articles:
         for actor_id, actor_def in ACTORS.items():
             level, phrase = _score_article_for_actor(article, actor_id, actor_def)
             if level >= 4:
-                tw_outlets.setdefault((actor_id, phrase), set()).add(_outlet(article))
+                # Dec 24 2026, the shared evidence rule: the outlet is the one
+                # that published the story (not the feed it came through), and
+                # last year's event does not count as this week's.
+                tw_outlets.setdefault((actor_id, phrase), set()).update(
+                    _ER.tripwire_outlets(phrase, [article]))
             if level > 0:
                 weight = article.get('source_weight_override', 0.85)
                 level = min(5, int(round(level * weight + 0.4)))

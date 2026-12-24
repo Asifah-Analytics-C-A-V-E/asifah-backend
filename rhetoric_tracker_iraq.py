@@ -52,6 +52,7 @@ import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
 
 # ============================================
 # CONFIG
@@ -541,6 +542,38 @@ ACTOR_KEYWORDS = {
                    'داعش العراق', 'تنظيم الدولة'],
 }
 
+# Dec 24 2026 (correction, the Asia #37 lesson): what puts a story on Iraq at
+# L3 or higher. A trigger phrase at L3+ counts only when the HEADLINE (without
+# the publisher's name) names Iraq, an Iraqi place or an Iraqi armed group.
+# Iran-Israel strikes, an ISIS attack in Syria or "Turkey threatens the SDF"
+# carry the same phrases and name Iraq only in passing, if at all.
+IRAQ_HEADLINE_ANCHORS = [
+    'iraq', 'iraqi', 'baghdad', 'erbil', 'irbil', 'basra', 'mosul', 'kirkuk', 'anbar',
+    'diyala', 'nineveh', 'ninawa', 'sulaymaniyah', 'sulaimani', 'duhok', 'dohuk', 'zakho',
+    'najaf', 'karbala', 'fallujah', 'ramadi', 'tikrit', 'samarra', 'sinjar', 'al asad',
+    'ain al-asad', 'al-asad', 'harir', 'victoria base', 'kurdistan region', 'krg',
+    'peshmerga', 'pmf', 'hashd', 'popular mobilization', 'kataib', "kata'ib", 'asaib',
+    'nujaba', 'sadr', 'sadrist', 'muqtada', 'al-sudani', 'sudani',
+    'العراق', 'العراقي', 'العراقية', 'بغداد', 'أربيل', 'اربيل', 'البصرة', 'الموصل',
+    'كركوك', 'الأنبار', 'ديالى', 'السليمانية', 'الحشد', 'كتائب', 'عين الأسد',
+    'البيشمركة', 'كردستان العراق', 'السوداني', 'الصدر',
+]
+
+
+def _iraq_trigger(kw, level, text, head, head_iraq):
+    """Does trigger phrase `kw` at `level` fire on this story? Below L3, as
+    before. L3+: the headline must name Iraq (head_iraq). L4+: the headline
+    itself must also carry the phrase, because a story's body often uses the
+    same words about another story (asia_signal_matcher title=True)."""
+    if not _ER.phrase_in(kw, text):
+        return False
+    if level >= 3 and not head_iraq:
+        return False
+    if level >= 4 and not _ER.phrase_in(kw, head):
+        return False
+    return True
+
+
 COORDINATION_PAIRS = [
     ('pmf_hashd', 'iran_iraq',  'Iran + PMF coordinated escalation — proxy axis activation'),
     ('pmf_hashd', 'kataib',     'PMF + Kata\'ib joint mobilization — most dangerous combination'),
@@ -952,7 +985,7 @@ def fetch_reddit_iraq(days=3):
                 pd = post.get('data', {})
                 title = pd.get('title', '')
                 text_lower = f"{title} {pd.get('selftext','')}".lower()
-                if not any(kw in text_lower for kw in IRAQ_REDDIT_KEYWORDS):
+                if not any(_ER.phrase_in(kw, text_lower) for kw in IRAQ_REDDIT_KEYWORDS):
                     continue
                 posts.append({
                     'title': title[:200],
@@ -1020,7 +1053,7 @@ def fetch_rhetoric_articles(days=3):
 
     for feed_url, weight in RHETORIC_RSS_FEEDS:
         try:
-            resp = requests.get(feed_url, timeout=12, headers={"User-Agent": "Mozilla/5.0"})
+            resp = requests.get(_ER.fresh_url(feed_url), timeout=12, headers={"User-Agent": "Mozilla/5.0"})
             if resp.status_code != 200:
                 continue
             root = ET.fromstring(resp.content)
@@ -1124,6 +1157,9 @@ def fetch_rhetoric_articles(days=3):
             seen.add(u)
             unique.append(a)
 
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, _recency = _ER.fresh(unique, 'Iraq Rhetoric')
+
     tg_c  = sum(1 for a in unique if 'Telegram' in str(a.get('source', '')))
     red_c = sum(1 for a in unique if str(a.get('source', '')).startswith('r/'))
     rss_c = len(unique) - tg_c - red_c
@@ -1171,10 +1207,22 @@ def classify_articles(articles):
     }
 
     actor_timestamps = {a: [] for a in ACTORS}
+    # Dec 24 2026, the shared evidence rule: (actor or 'theatre', vector) ->
+    # {outlet: highest level that outlet carried}. L3+ needs two outlets.
+    vector_outlets = {}
+
+    def _carried(owner, vector, level, outlet):
+        seen = vector_outlets.setdefault((owner, vector), {})
+        seen[outlet] = max(seen.get(outlet, 0), level)
 
     for article in articles:
-        text = f"{article.get('title', '')} {article.get('description', '')}".lower()
+        # Dec 24 2026 (correction): the headline without the publisher's name,
+        # plus the description, so "... - Iraqi News" never puts a story on Iraq.
+        text = _ER.match_text(article).lower()
+        head = _ER.headline_of(article).lower()
+        head_iraq = any(_ER.phrase_in(k, head) for k in IRAQ_HEADLINE_ANCHORS)
         pub_date = article.get('published', '')
+        outlet = _ER.outlet_of(article)
 
         # Specificity score
         spec_score, _ = _score_specificity(text)
@@ -1182,11 +1230,11 @@ def classify_articles(articles):
             theatre_summary['all_specificity_scores'].append(spec_score)
 
         # Check for reporting language (used for downgrade below)
-        is_reporting_context = any(phrase in text for phrase in REPORTING_LANGUAGE)
+        is_reporting_context = any(_ER.phrase_in(phrase, text) for phrase in REPORTING_LANGUAGE)
 
         matched_actors = []
         for actor_id, keywords in ACTOR_KEYWORDS.items():
-            if any(kw in text for kw in keywords):
+            if any(_ER.phrase_in(kw, text) for kw in keywords):
                 matched_actors.append(actor_id)
                 actor_results[actor_id]['statement_count'] += 1
                 if pub_date:
@@ -1207,7 +1255,7 @@ def classify_articles(articles):
 
             # PMF mobilization
             for kw in PMF_MOBILIZATION_TRIGGERS.get(level, []):
-                if kw in text:
+                if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
@@ -1215,62 +1263,81 @@ def classify_articles(articles):
                             print(f"[Iraq Rhetoric] 📰 Reporting downgrade: {actor_id} PMF L{level}→L2")
                         if effective_level > actor_results[actor_id]['pmf_score']:
                             actor_results[actor_id]['pmf_score'] = effective_level
+                        _carried(actor_id, 'pmf_score', effective_level, outlet)
                     # Theatre vector uses RAW level (not per-actor downgrade)
                     if level > theatre_summary['pmf_max_level']:
                         theatre_summary['pmf_max_level'] = level
+                    _carried('theatre', 'pmf_max_level', level, outlet)
                     break
 
             # Iran direct strikes
             for kw in IRAN_STRIKE_TRIGGERS.get(level, []):
-                if kw in text:
+                if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
                             effective_level = 2
                         if effective_level > actor_results[actor_id]['iran_strike_score']:
                             actor_results[actor_id]['iran_strike_score'] = effective_level
+                        _carried(actor_id, 'iran_strike_score', effective_level, outlet)
                     if level > theatre_summary['iran_strike_max_level']:
                         theatre_summary['iran_strike_max_level'] = level
+                    _carried('theatre', 'iran_strike_max_level', level, outlet)
                     break
 
             # US base strikes
             for kw in US_BASE_STRIKE_TRIGGERS.get(level, []):
-                if kw in text:
+                if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
                             effective_level = 2
                         if effective_level > actor_results[actor_id]['us_base_score']:
                             actor_results[actor_id]['us_base_score'] = effective_level
+                        _carried(actor_id, 'us_base_score', effective_level, outlet)
                     if level > theatre_summary['us_base_max_level']:
                         theatre_summary['us_base_max_level'] = level
+                    _carried('theatre', 'us_base_max_level', level, outlet)
                     break
 
             # Kurdish tensions
             for kw in KURDISH_TENSION_TRIGGERS.get(level, []):
-                if kw in text:
+                if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
                             effective_level = 2
                         if effective_level > actor_results[actor_id]['kurdish_score']:
                             actor_results[actor_id]['kurdish_score'] = effective_level
+                        _carried(actor_id, 'kurdish_score', effective_level, outlet)
                     if level > theatre_summary['kurdish_max_level']:
                         theatre_summary['kurdish_max_level'] = level
+                    _carried('theatre', 'kurdish_max_level', level, outlet)
                     break
 
             # ISIS resurgence
             for kw in ISIS_RESURGENCE_TRIGGERS.get(level, []):
-                if kw in text:
+                if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
                             effective_level = 2
                         if effective_level > actor_results[actor_id]['isis_score']:
                             actor_results[actor_id]['isis_score'] = effective_level
+                        _carried(actor_id, 'isis_score', effective_level, outlet)
                     if level > theatre_summary['isis_max_level']:
                         theatre_summary['isis_max_level'] = level
+                    _carried('theatre', 'isis_max_level', level, outlet)
                     break
+
+    # Dec 24 2026, the shared evidence rule: a vector reaches L3 or higher only
+    # when two different outlets carry it at that level; one outlet stops at L2.
+    for (owner, vector), by_outlet in vector_outlets.items():
+        held = _ER.corroborated_level(by_outlet)
+        if owner == 'theatre':
+            theatre_summary[vector] = min(theatre_summary[vector], held)
+        else:
+            actor_results[owner][vector] = min(actor_results[owner][vector], held)
 
     # Per-actor max level + silence detection
     for actor_id, ar in actor_results.items():
@@ -1387,8 +1454,22 @@ TURKEY_IRAQ_MODE_BY_TAG = {
 }
 
 
+# Dec 24 2026 (correction): L3+ on the Turkey-in-Iraq ladder needs the HEADLINE
+# to name Turkey and a place in Iraq. 'pkk' alone is not Iraq (the PKK is in
+# Turkey and Syria too), and Ceyhan is a Turkish port.
+_IRAQ_PLACE_TOKENS = ('iraq', 'iraqi', 'kurdistan region', 'iraqi kurdistan', 'krg', 'peshmerga',
+                      'erbil', 'duhok', 'dohuk', 'zakho', 'amedi', 'sinjar', 'shingal', 'kirkuk',
+                      'bashiqa', 'qandil', 'metina', 'avashin', 'zilkan', 'sulaymaniyah', 'baghdad')
+
+
+def _turkey_iraq_in_headline(head):
+    return (any(_ER.phrase_in(tk, head) for tk in _TK_TOKENS)
+            and any(_ER.phrase_in(k, head) for k in _IRAQ_PLACE_TOKENS))
+
+
 def _is_turkey_iraq(text):
-    return any(tk in text for tk in _TK_TOKENS) and any(k in text for k in _IRAQ_THEATER_TOKENS)
+    return (any(_ER.phrase_in(tk, text) for tk in _TK_TOKENS)
+            and any(_ER.phrase_in(k, text) for k in _IRAQ_THEATER_TOKENS))
 
 
 def _write_turkey_footprint(result, articles):
@@ -1401,27 +1482,33 @@ def _write_turkey_footprint(result, articles):
     """
     try:
         tk_texts = []
+        tk_outlets = []
+        tk_heads = []
         top_phrases = []
         for art in articles:
-            text = ("%s %s" % (art.get('title', ''), art.get('description', ''))).lower()
+            # Dec 24 2026 (correction): no publisher name ("... - Turkish Minute").
+            text = _ER.match_text(art).lower()
             if not _is_turkey_iraq(text):
                 continue
             tk_texts.append(text)
+            tk_outlets.append(_ER.outlet_of(art))
+            tk_heads.append(_turkey_iraq_in_headline(_ER.headline_of(art).lower()))
             if len(top_phrases) < 3:
                 ttl = str(art.get('title', ''))
                 if ttl:
                     top_phrases.append(ttl[:80])
 
-        level = 0
-        for text in tk_texts:
+        # Dec 24 2026, the shared evidence rule: whole words, and L3 or higher
+        # needs two different outlets at that level.
+        by_outlet = {}
+        for text, outlet, in_head in zip(tk_texts, tk_outlets, tk_heads):
             for lvl in (5, 4, 3, 2, 1):
-                if lvl <= level:
+                if lvl >= 3 and not in_head:
+                    continue
+                if any(_ER.phrase_in(p, text) for p in TURKEY_IRAQ_LADDER[lvl]):
+                    by_outlet[outlet] = max(by_outlet.get(outlet, 0), lvl)
                     break
-                if any(p in text for p in TURKEY_IRAQ_LADDER[lvl]):
-                    level = lvl
-                    break
-            if level >= 5:
-                break
+        level = _ER.corroborated_level(by_outlet)
 
         blob = ' '.join(tk_texts)
         objective_tags = [tag for tag, kws in TURKEY_IRAQ_OBJECTIVE_TAGS.items()
