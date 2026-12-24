@@ -2716,10 +2716,6 @@ COUNTRY_COMMODITY_EXPOSURE = {
                          'note': "100% NET IMPORT RELIANT on natural graphite (USGS critical mineral) while building the largest ex-China anode demand base (EV/battery plants). IRA + DOE/DFC financing anchors the alternative chain: Syrah Vidalia (LA), Anovion, Novonix -- all priced against Chinese export-permit posture and Mozambican/Malagasy mine uptime. Watch: DOE loan actions, Section 301/tariff moves on Chinese anode material, domestic synthetic-graphite capacity milestones."},
 },
     'venezuela': {
-        # Analyst note (not shown on the site): the ~303B-barrel reserve figure is
-        # contested. Quality is the limit, not size: Orinoco crude is extra-heavy
-        # (~8.5 API), so far less of it is economic to extract at current prices
-        # than Saudi or Permian light sweet. Weigh any 'largest reserves' claim by that.
         'oil':          {'role': 'sanctions_target',  'weight': 1.5, 'rank': 1,
                          'note': "🚨 CRITICAL HEADLINE: Venezuela holds world's LARGEST proven oil reserves (~303 billion barrels per OPEC) — but ~95% is extra-heavy crude from Orinoco Belt, expensive to refine, requires specialized facilities (Gulf Coast US, China CNPC Maoming). Production collapsed from ~3.2M bpd (2008 peak) to ~700-900k bpd (2024) via mismanagement + sanctions + PDVSA brain drain. POST-MADURO TRANSITION (Jan 3 2026): US captured Maduro; Delcy Rodriguez interim govt; Trump quoted Apr 2026 'the oil is beginning to flow' — signaling US oil major re-entry under transactional alignment. Chevron OFAC license expansions expected. STRATEGIC ANALYTICAL QUESTION: Was the January 2026 US raid timed to secure Venezuelan crude redundancy ahead of potential Hormuz disruption? Watch: PDVSA monthly export volumes (Reuters/Bloomberg shipping data), Chevron + Repsol + ENI license expansions, Russian Rosneft cargo continuity post-Rodriguez, Chinese CNPC Maoming refinery feedstock mix, Jose terminal tanker traffic."},
         'natural_gas':  {'role': 'producer',          'weight': 0.6,
