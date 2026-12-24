@@ -1,7 +1,11 @@
 """
 Asifah Analytics -- ARTICLE READER
-v1.0.1 -- December 24 2026  |  portable, drop into any backend (same file everywhere)
+v1.1.0 -- December 24 2026  |  portable, drop into any backend (same file everywhere)
 
+v1.1.0  A site that gives no text twice in a call (a subscriber-only outlet,
+        for example) gets no more slots in that call; they go to the next
+        stories in line. Still at most ARTICLE_READER_MAX pages per call. The
+        log names the sites that gave nothing. Found on Iran: 0 of 10 filled.
 v1.0.1  One page is parsed at a time (_PARSE_LOCK). trafilatura 2.0.0 keeps one
         lxml parser for the whole process; two threads using it at once can
         corrupt memory and kill the server (Africa, Dec 24 2026). Downloads
@@ -92,7 +96,7 @@ except Exception as _e:          # missing or broken install: module degrades to
     print('[ArticleReader] trafilatura unavailable (%s) -- enrichment off'
           % str(_e)[:80])
 
-__version__ = '1.0.1'
+__version__ = '1.1.0'
 
 # trafilatura 2.0.0 shares one lxml parser between all threads, and lxml then
 # shares one name table. Reading or editing two pages at once can corrupt it
@@ -114,6 +118,7 @@ THREADS   = _env_int('ARTICLE_READER_THREADS', 4)
 TIMEOUT   = _env_int('ARTICLE_READER_TIMEOUT', 8)
 DEADLINE  = _env_int('ARTICLE_READER_DEADLINE', 25)
 THIN_CHARS = _env_int('ARTICLE_READER_THIN', 120)
+HOST_MISSES = 2          # empty reads from one site, with none good, before moving on
 LEDE_CHARS = 600
 MAX_PAGE_BYTES = 2_000_000
 CACHE_TTL = 7 * 24 * 3600
@@ -347,11 +352,11 @@ def enrich_thin_articles(articles, label='', max_items=None):
         if url in seen:
             continue
         seen.add(url)
-        todo.append((url, a))
-        if len(todo) >= limit:
+        todo.append(url)
+        if len(todo) >= limit * 20:      # a long enough line to draw from
             break
-    _bump(thin=len(todo), skipped_host=skipped)
-    if not todo:
+    if not todo or limit <= 0:
+        _bump(skipped_host=skipped)
         return articles
 
     by_url = {}
@@ -361,10 +366,29 @@ def enrich_thin_articles(articles, label='', max_items=None):
             if u in seen:
                 by_url.setdefault(u, []).append(a)
 
-    filled = empty = 0
+    filled = empty = asked = 0
+    good, misses = {}, {}                # per site, this call only
+    line = iter(todo)
+    futures = {}
+
+    def ask_next():
+        """Open the next story in line, passing over sites that give nothing."""
+        nonlocal asked
+        if asked >= limit:
+            return False
+        for u in line:
+            h = host_of(u)
+            if misses.get(h, 0) >= HOST_MISSES and not good.get(h):
+                continue
+            futures[pool.submit(read_lede, u)] = u
+            asked += 1
+            return True
+        return False
+
     pool = ThreadPoolExecutor(max_workers=max(1, THREADS))
     try:
-        futures = {pool.submit(read_lede, u): u for u, _ in todo}
+        while len(futures) < max(1, THREADS) and ask_next():
+            pass
         pending = set(futures)
         while pending:
             left = DEADLINE - (time.time() - t0)
@@ -373,11 +397,16 @@ def enrich_thin_articles(articles, label='', max_items=None):
                 break
             done, pending = wait(pending, timeout=left, return_when=FIRST_COMPLETED)
             for f in done:
-                u = futures[f]
+                u = futures.pop(f)
+                h = host_of(u)
                 try:
                     lede, _ = f.result()
                 except Exception:
                     lede = ''
+                if lede:
+                    good[h] = good.get(h, 0) + 1
+                else:
+                    misses[h] = misses.get(h, 0) + 1
                 if lede and len(lede) > len(plain(by_url[u][0].get('description'))) + 20:
                     for a in by_url[u]:
                         a['desc_orig'] = a.get('description', '')
@@ -386,18 +415,25 @@ def enrich_thin_articles(articles, label='', max_items=None):
                     filled += 1
                 else:
                     empty += 1
+            while len(futures) < max(1, THREADS) and ask_next():
+                pass
+            pending = set(futures)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
 
-    _bump(filled=filled, empty=empty)
+    no_text = sorted((h for h in misses if not good.get(h)), key=lambda h: -misses[h])
+    _bump(thin=asked, skipped_host=skipped, filled=filled, empty=empty)
     with _stats_lock:
-        _stats['last_call'] = {'label': label, 'thin': len(todo), 'filled': filled,
+        _stats['last_call'] = {'label': label, 'thin': asked, 'filled': filled,
                                'empty': empty, 'skipped_host': skipped,
+                               'no_text_from': no_text[:5],
                                'seconds': round(time.time() - t0, 1),
                                'at': datetime.now(timezone.utc).isoformat()}
     print('[ArticleReader] %s: %d thin, %d filled from the article, %d empty, '
-          '%d links not openable (Google News etc), %.1fs'
-          % (label or '-', len(todo), filled, empty, skipped, time.time() - t0))
+          '%d links not openable (Google News etc), %.1fs%s'
+          % (label or '-', asked, filled, empty, skipped, time.time() - t0,
+             ' -- no text from: ' + ', '.join('%s (%d)' % (h, misses[h]) for h in no_text[:5])
+             if no_text else ''))
     return articles
 
 
@@ -641,10 +677,35 @@ if __name__ == '__main__':
     check('18 original kept', arts[0].get('desc_orig') == 'IRGC commander warns')
     check('19 stats recorded', reader_status()['last_call']['filled'] == 1)
 
+    # one site that never gives text must not take every slot
+    opened = []
+
+    def fake_read2(url):
+        opened.append(url)
+        time.sleep(0.01)
+        return ('' if 'wall' in url else lede), False
+    read_lede = fake_read2
+    many = [{'title': 'w%d' % i, 'description': '', 'url': 'https://wall.example.com/%d' % i}
+            for i in range(30)]
+    many += [{'title': 'g%d' % i, 'description': '', 'url': 'https://site%d.example.com/a' % i}
+             for i in range(30)]
+    enrich_thin_articles(many, label='selftest-wall', max_items=10)
+    check('20 never more pages than the limit', len(opened) == 10)
+    check('21 blocked site stops taking slots', sum(1 for u in opened if 'wall' in u) <= THREADS + 1)
+    check('22 the freed slots are filled', sum(1 for a in many if a.get('lede_source')) >= 5)
+    check('23 the log can name the site', reader_status()['last_call']['no_text_from'] == ['wall.example.com'])
+    opened.clear()
+    ok = [{'title': 'g%d' % i, 'description': '', 'url': 'https://outlet.example.com/%d' % i}
+          for i in range(30)]
+    enrich_thin_articles(ok, label='selftest-ok', max_items=10)
+    check('24 a working site keeps the first ten, as before',
+          [i for i, a in enumerate(ok) if a.get('lede_source')] == list(range(10)))
+    read_lede = _real
+
     ENABLED = False
     a2 = [{'title': 't', 'description': '', 'url': 'https://outlet.example.com/z'}]
     enrich_thin_articles(a2)
-    check('20 switch off = no change', 'lede_source' not in a2[0])
+    check('25 switch off = no change', 'lede_source' not in a2[0])
 
     print('\n%s (%d failed)' % ('ALL PASS' if not fails else 'FAILURES', fails))
     raise SystemExit(1 if fails else 0)
