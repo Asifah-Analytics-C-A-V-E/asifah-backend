@@ -68,6 +68,7 @@ VERSION = '1.0.1'
 SPOKE_TTL = 30 * 3600          # scans run every ~12h; the reader's own 24h gate judges staleness
 MAX_AGE_DAYS = 10
 VOLUME_FOR_L2 = 5
+SHOWN = 140                    # how much of a headline the page shows
 CAP = 4
 
 PRESSURE = ('strikes', 'under_fire', 'penalties', 'friction')   # plus 'forces' where hostile=True
@@ -405,6 +406,11 @@ def _english(t):
             and bool(re.search(r"\b(?:the|of|to|in|on|for|with|and|as|at|from|by|after|over|US|says|over|against)\b|U\.S\.|'s\b|’s\b", t)))
 
 
+def _shows_both(text, here):
+    seen = _placed(_cut(text, SHOWN))
+    return bool(US_RX.search(seen) and here.search(seen))
+
+
 def read(country, items, now=None):
     """Everything the articles say about the US and this country. Pure."""
     now = now or datetime.now(timezone.utc)
@@ -428,6 +434,14 @@ def read(country, items, now=None):
         body = ' '.join(_s(it.get(k)) for k in ('description', 'summary', 'content', 'text') if it.get(k))
         said = _placed(title)
         in_title = bool(US_RX.search(said) and here.search(said))
+        if in_title and len(title) > SHOWN:
+            # v1.0.1: a Telegram post arrives as one long 'title'. Read it by the
+            # sentence, and quote the sentence that names both sides, so the
+            # words on the page are the words that count.
+            lines = [x for x in _sentences(title) if US_RX.search(_placed(x)) and here.search(_placed(x))]
+            body = title + '. ' + body
+            title = next((x for x in lines if _shows_both(x, here)), lines[0] if lines else title)
+            said, in_title = _placed(title), bool(lines) and _shows_both(title, here)
         units = [said] if in_title else []
         units += [u for u in map(_placed, _sentences(body)[:6]) if US_RX.search(u) and here.search(u)]
         if not units:
@@ -552,7 +566,8 @@ _BROKERED = re.compile(r'mediat|broker|envoy|sponsor|host(?:s|ed|ing)?\b|وسا�
 
 def _headline(ev, live, lean, mediates=False):
     """The best headline that itself names both sides. None when there is none."""
-    order = {'pressure': PRESSURE, 'support': SUPPORT, 'talks': ('talks',), 'pullback': ('pullback',), 'migration': ('migration',)}.get(lean, ALL_THREADS)
+    order = {'pressure': PRESSURE, 'support': SUPPORT, 'talks': ('talks',), 'pullback': ('pullback',), 'migration': ('migration',),
+             'mixed': PRESSURE + SUPPORT}.get(lean, ALL_THREADS)
 
     def rank(it):
         th = it['head']
@@ -604,7 +619,7 @@ def build(country, items, node_class='', why='', name=None, mediates=False, alon
     if level >= 2 and not top:
         level, basis = 1, basis + '; held at L1 because no headline names both sides'
     if top:
-        signal = '%s: "%s"%s' % (label, _cut(top['title'], 140), (' (%s)' % top['outlet']) if top['outlet'] else '')
+        signal = '%s: "%s"%s' % (label, _cut(top['title'], SHOWN), (' (%s)' % top['outlet']) if top['outlet'] else '')
         confidence = 'corroborated' if any(top['head'] & {t} for t in live) else 'reported'
     elif ev['named_both']:
         signal, confidence = '%s: background mentions of the US only this cycle.' % label, 'reported'
@@ -612,12 +627,15 @@ def build(country, items, node_class='', why='', name=None, mediates=False, alon
         signal, confidence = 'No reporting this cycle named both the US and %s.' % name, 'no_evidence'
     else:
         signal, confidence = 'The %s tracker read no articles this cycle: unread, not calm.' % label, 'no_evidence'
+    plain = _plain(name, lean, ev, live, level, alongside, mediates, lines, hostile, plain_name)
+    if plain and lean == 'talks' and not mediates and not (lines or {}).get('talks') and top and _third_named(top['title'], country):
+        plain = '%s is part of US talks in the news.' % (name[:1].upper() + name[1:])
     return {
         'ts': (now or datetime.now(timezone.utc)).isoformat(),
         'hub': 'us', 'country': country, 'level': level, 'basis': basis,
         'node_class': node_class, 'relationship': node_class,
         'lean': lean if level >= 2 else '', 'track': _track(lean, live, mediates) if level >= 2 else '',
-        'plain': _plain(name, lean, ev, live, level, alongside, mediates, lines, hostile, plain_name),
+        'plain': plain,
         'top_signal': _cut(signal, 220), 'signal_url': _safe_url(top['url']) if top and level >= 1 else '',
         'why': _cut(why, 240), 'items': ev['on_topic'],
         'live_threads': live, 'thread_outlets': {k: len(v) for k, v in ev['outlets'].items() if v},
@@ -626,6 +644,12 @@ def build(country, items, node_class='', why='', name=None, mediates=False, alon
         'read': {k: ev[k] for k in ('read', 'named_both', 'on_topic', 'undated', 'old')},
         'source': source or 'us_spokes', 'builder': 'us_spokes ' + VERSION,
     }
+
+
+def _third_named(title, country):
+    skip = (country,) + tuple(_SAME_STORY.get(country, ()))
+    text = _placed(title)
+    return any(rx.search(text) for k, rx in _RX.items() if k not in skip)
 
 
 def _safe_url(u):
