@@ -70,6 +70,7 @@ PUBLIC API
 
 import json
 import os
+import sys
 from datetime import datetime, timezone, timedelta
 
 __version__ = '1.2.0'
@@ -482,7 +483,7 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
         threads = _threads(result, exclude=keys)
         try:
             import scan_health
-            health = scan_health.assess(result, tracker, now)
+            health = scan_health.assess(result, tracker, now, code=scan_health.code_of(sys._getframe(1)))
         except Exception:
             scan_health, health = None, {'state': 'unknown'}
         changed, week_ago = _changed_vs_week(tracker, raw, now, record=health['state'] not in ('thin', 'failed'))

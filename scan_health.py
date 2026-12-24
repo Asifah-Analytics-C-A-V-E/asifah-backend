@@ -34,6 +34,10 @@ THE GUARDS
     truce rule) is left exactly as it was.
   * A thin or failed scan is not used as the "a week ago" reading either, so a
     false L0 can't make next week look like a rise.
+  * A tracker that changes how it picks its news gets a new usual number. When the
+    tracker's file changes and its scans get smaller, two scans an hour apart
+    settle the new size. A tracker that keeps coming back small for four days,
+    with some articles each time, also gets a new usual number.
   * With no usual number yet (first scans, or none in 10 days) it does nothing.
 
 It starts no scan and calls no news source. It keeps one small Redis value per
@@ -46,6 +50,7 @@ PUBLIC API
   reading_time(result)                               -> ISO time of a kept level, or None
 """
 
+import hashlib
 import os
 import re
 from datetime import datetime, timezone, timedelta
@@ -56,6 +61,8 @@ FAILED_SHARE = 0.35
 THIN_SHARE = 0.50
 KEEP_HOURS = 48
 THIN_SCANS, THIN_HOURS = 3, 12
+NEW_CODE_SCANS, NEW_CODE_HOURS = 2, 1       # small scans that settle a new size after the tracker's file changed
+LONG_SCANS, LONG_HOURS = 3, 96              # and after any other lasting drop
 USUAL_DAYS, USUAL_SCANS = 10, 24
 MIN_USUAL = 20          # a tracker that reads fewer articles than this is judged only on "none at all"
 KEY = 'scan_health:%s:%s'
@@ -100,13 +107,29 @@ def article_count(result):
     return None
 
 
+_CODE = {}
+
+
+def code_of(frame):
+    """A short fingerprint of the tracker file that called the level rule, or None."""
+    try:
+        path = frame.f_code.co_filename
+        if path not in _CODE:
+            with open(path, 'rb') as f:
+                _CODE[path] = hashlib.md5(f.read()).hexdigest()[:8]
+        return _CODE[path]
+    except Exception:
+        return None
+
+
 def _usual(counts):
     ns = sorted(c['n'] for c in counts)
     return ns[len(ns) // 2] if len(ns) >= 2 else None
 
 
-def assess(result, tracker, now=None, read=None):
-    """Was this a healthy scan? Never raises. state: 'ok', 'thin', 'failed' or 'unknown'."""
+def assess(result, tracker, now=None, read=None, code=None):
+    """Was this a healthy scan? Never raises. state: 'ok', 'thin', 'failed' or 'unknown'.
+    `code` identifies the tracker's file: a changed file may read news differently."""
     health = {'state': 'unknown', 'articles': None, 'usual': None, 'memo': None}
     try:
         now = now or datetime.now(timezone.utc)
@@ -122,7 +145,11 @@ def assess(result, tracker, now=None, read=None):
         counts = [c for c in memo.get('counts') or []
                   if isinstance(c, dict) and _num(c.get('n')) is not None and _time(c.get('ts'))
                   and now - _time(c['ts']) <= timedelta(days=USUAL_DAYS)]
-        usual = _usual([c for c in counts if c.get('w') == window])
+        same = [c for c in counts if c.get('w') == window]
+        usual = _usual([c for c in same if c.get('c') == code])
+        new_code = usual is None            # no usual number yet for this version of the tracker
+        if new_code:
+            usual = _usual(same)
         state = 'unknown'
         if usual is not None and usual >= 5 and n == 0:
             state = 'failed'
@@ -135,8 +162,23 @@ def assess(result, tracker, now=None, read=None):
             first = _time(thin[0])
             if len(thin) >= THIN_SCANS and first and now - first >= timedelta(hours=THIN_HOURS):
                 state = 'ok'                # it keeps coming back this size: this is the new usual
-        health.update(state=state, articles=n, usual=usual, window=window,
-                      memo={'counts': counts, 'thin': thin, 'good': memo.get('good')})
+        # Small scans in a row that did find news. The tracker may simply read less now.
+        small = None
+        if state in ('thin', 'failed') and n:
+            old = memo.get('small') if isinstance(memo.get('small'), dict) else {}
+            if old.get('c') != code or not _time(old.get('since')):
+                old = {'since': now.isoformat(), 'scans': 0, 'c': code}
+            small = dict(old, scans=int(old['scans']) + 1)
+        if small:
+            lasted = now - _time(small['since'])
+            if (new_code and small['scans'] >= NEW_CODE_SCANS and lasted >= timedelta(hours=NEW_CODE_HOURS)) or \
+                    (small['scans'] >= LONG_SCANS and lasted >= timedelta(hours=LONG_HOURS)):
+                state = 'ok'
+                print('[Scan Health] %s: %d articles is the new usual size (it was %d)' % (tracker, n, usual))
+                counts = []                 # start again from this size
+        health.update(state=state, articles=n, usual=usual, window=window, code=code,
+                      memo={'counts': counts, 'thin': thin, 'small': small if state != 'ok' else None,
+                            'good': memo.get('good')})
     except Exception as e:
         print('[Scan Health] %s: not checked (%s)' % (tracker, str(e)[:80]))
         health['memo'] = None
@@ -224,7 +266,8 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
         # Learn from healthy scans, and from a weak one that found something higher.
         if state in ('ok', 'unknown') and health['articles']:
             memo['counts'] = (memo['counts'] + [{'ts': now.isoformat(), 'n': health['articles'],
-                                                 'w': health.get('window')}])[-USUAL_SCANS:]
+                                                 'w': health.get('window'),
+                                                 'c': health.get('code')}])[-USUAL_SCANS:]
         if (state in ('ok', 'unknown') and health['articles']) or \
                 (weak and shown == 'current' and good and int(level) > int(good['level'])):
             memo['good'] = {
