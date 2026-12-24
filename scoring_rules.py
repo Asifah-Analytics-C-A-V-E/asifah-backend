@@ -1,6 +1,6 @@
 """
 scoring_rules.py -- Asifah Analytics -- the dated list of scoring-rule changes
-v1.0.0 -- 24 December 2026  |  ME backend (read by gpi_countries, gpi_delta)
+v1.1.0 -- 24 December 2026  |  ME backend (read by gpi_countries, gpi_delta)
 
 WHY THIS EXISTS
 When a scoring rule changes, levels move without anything happening in the
@@ -18,11 +18,13 @@ and one plain sentence. Never edit or remove an old line.
            'wheels'   Spoke & Wheel lines
            'world'    which signals the world page keeps and ranks
   countries  None means every country; otherwise the ones it touches
+  moves      'down' or 'up' when the rule can only push a level that way
+             (optional). A level that moved the other way was not the rule.
 """
 
 from datetime import datetime, timezone
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 RULES = [
     {'id': '2026-12-17a', 'at': '2026-12-17T14:54:00+00:00', 'scope': ['world'], 'countries': None,
@@ -34,15 +36,15 @@ RULES = [
     {'id': '2026-12-23a', 'at': '2026-12-23T18:32:00+00:00', 'scope': ['wheels'], 'countries': None,
      'what': 'A spoke headline must name both sides, and a link with no evidence is drawn quiet.'},
     {'id': '2026-12-23b', 'at': '2026-12-23T19:42:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
-     'countries': None,
+     'countries': None, 'moves': 'down',
      'what': ('One level rule for every tracker: volume alone tops out at L2, L3 needs rising rhetoric or '
               'converging threads, and L4 needs two kinds of support. One Pressure Index method everywhere.')},
     {'id': '2026-12-23c', 'at': '2026-12-23T20:10:00+00:00', 'scope': ['levels', 'world'],
      'countries': ['armenia', 'dprk', 'kazakhstan', 'moldova', 'turkey', 'ukraine'],
      'what': 'Word levels became L0 to L6, and Ukraine is held at L4 or above while the war is hot.'},
-    {'id': '2026-12-24a', 'at': '2026-12-24T15:40:00+00:00', 'scope': ['levels', 'world'], 'countries': ['iran'],
+    {'id': '2026-12-24a', 'at': '2026-12-24T15:40:00+00:00', 'scope': ['levels', 'world'], 'countries': ['iran'], 'moves': 'up',
      'what': 'Iran counts US and Israeli pressure on it, and a false word match was removed.'},
-    {'id': '2026-12-24b', 'at': '2026-12-24T16:57:00+00:00', 'scope': ['levels', 'world'], 'countries': ['iran'],
+    {'id': '2026-12-24b', 'at': '2026-12-24T16:57:00+00:00', 'scope': ['levels', 'world'], 'countries': ['iran'], 'moves': 'up',
      'what': 'IRGC coordination of Hezbollah, the Houthis and Kataib Hezbollah became the standing assumption.'},
 ]
 
@@ -73,9 +75,10 @@ def version_at(when=None):
     return current
 
 
-def changed_between(start, end, scope=None, country=None):
+def changed_between(start, end, scope=None, country=None, direction=None):
     """Rules that went live after `start` and up to `end`, oldest first.
-    Narrow with scope ('levels', ...) and country ('iran')."""
+    Narrow with scope ('levels', ...), country ('iran') and the direction a level
+    moved ('up' or 'down')."""
     a, b = _when(start), _when(end)
     if a is None or b is None:
         return []
@@ -89,6 +92,8 @@ def changed_between(start, end, scope=None, country=None):
         if wanted and not wanted & set(rule['scope']):
             continue
         if country and rule['countries'] is not None and country not in rule['countries']:
+            continue
+        if direction and rule.get('moves', direction) != direction:
             continue
         out.append({k: rule[k] for k in ('id', 'at', 'scope', 'countries', 'what')})
     return out
