@@ -1001,27 +1001,7 @@ def _refresh_target(target):
         probability = scoring_result['probability']
 
         # Build recent_headlines for Jordan
-        recent_headlines = []
-        seen_urls = set()
-        for contributor in scoring_result.get('top_contributors', [])[:10]:
-            for article in all_articles:
-                if (article.get('source', {}).get('name', '') == contributor.get('source', '')
-                        and article.get('url') not in seen_urls):
-                    seen_urls.add(article['url'])
-                    recent_headlines.append({
-                        'title': article.get('title', '')[:120],
-                        'url': article.get('url', ''),
-                        'source': contributor.get('source', 'Unknown'),
-                        'published': article.get('publishedAt', ''),
-                        'threat_type': 'General Intelligence',
-                        'weight': abs(contributor.get('contribution', 0)),
-                        'phrase': '',
-                        'why_included': f"Top scoring (severity: {contributor.get('severity', 1.0)}x)",
-                        'color': 'blue'
-                    })
-                    break
-        recent_headlines.sort(key=lambda x: x['weight'], reverse=True)
-        recent_headlines = recent_headlines[:15]
+        recent_headlines = _jordan_headlines(scoring_result, all_articles)
 
         try:
             military_posture = get_military_posture('jordan')
@@ -2001,7 +1981,7 @@ GDELT_BASE_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 # Reddit User Agent
 # v3.2.0 (Sep 21 2026) — honest UA. The spoofed Chrome string that lived here
 # was the only disguise on the platform and the only UA Reddit refused.
-ME_BACKEND_VERSION = '3.9.3'   # Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
+ME_BACKEND_VERSION = '3.9.4'   # Dec 24 2026: Jordan the country, not the name; Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
 
 # v3.3.0 -- cross-instance job ownership (Render runs 2 instances of this
 # backend; background threads must not run twice). Optional import so the
@@ -2995,8 +2975,104 @@ def _relevant_articles(articles, target):
 
     Returns (kept, dropped_off_topic, dropped_repeats)."""
     # Dec 23 2026: the counting rules live in the shared pressure_index.py.
-    return pressure_index.relevant_articles(articles, _target_relevance_rx(target),
-                                            non_english=_NON_ENGLISH_LANGS)
+    kept, off_topic, repeats = pressure_index.relevant_articles(
+        articles, _target_relevance_rx(target), non_english=_NON_ENGLISH_LANGS)
+    if target == 'jordan':
+        # Dec 24 2026: "Jordan" is also a sneaker brand and many people's name.
+        named = [a for a in kept if _is_jordan_the_country(a)]
+        off_topic += len(kept) - len(named)
+        kept = named
+    return kept, off_topic, repeats
+
+
+# ----------------------------------------
+# Dec 24 2026: JORDAN THE COUNTRY, NOT THE NAME
+# ----------------------------------------
+# The plain word "Jordan" also marks Air Jordan sneakers, Michael Jordan, Jim
+# Jordan, Jordan Bardella and so on, and those stories were counting toward
+# Jordan's Pressure Index and filling its headline list. An article that only
+# says "Jordan" now needs a sign that it means the country.
+
+# Any of these settles it.
+_JORDAN_SURE_RX = re.compile(
+    r"(?<![a-z])(?:jordanians?|jordania|jordanie|jordanien|urdun|amman|hashemites?|"
+    r"king abdullah|queen rania|crown prince hussein|ayman safadi|jafar hassan|zarqa|irbid|"
+    r"mafraq|aqaba|rukban|tower 22|al[- ]?tanf|muwaffaq salti|"
+    r"jordan times|roya news|petra news agency|jordan valley|"
+    r"jordan'?s (?:king|queen|crown prince|army|military|air force|government|parliament|cabinet|"
+    r"economy|border|airspace|capital|foreign minist\w+|prime minister|foreign ministry|"
+    r"interior ministry|state media|refugees?|muslim brotherhood)|"
+    r"jordan (?:army|armed forces|air force|military|government|parliament|cabinet|border|airspace|"
+    r"foreign minist\w+|prime minister|interior ministry|elections?|protests?))(?![a-z])")
+# People and products called Jordan. Matched with capitals, then removed.
+_JORDAN_NAME_RX = re.compile(
+    r"\b(?:(?:Air|Michael|Jim|Barbara|Vernon|DeAndre|Cameron|Marcus|Jeffrey|Rep\.?|Congressman|"
+    r"Chairman|Coach|Team|Retro|Nike)\s+Jordan(?:'s|\u2019s)?"
+    r"|Jordan\s+(?:Brand|Retros?|Sneakers?|Shoes?|\d{1,2}s|\d{1,2}\s+(?:Retro|OG|Low|Mid|High)|(?:Low|Mid|High)\s+OG|"
+    r"Bardella|Peterson|Love|Spieth|Peele|Henderson|Pickford|Clarkson|Poole|Chiles|Belfort|"
+    r"Ayew|Addison|Davis|Rodgers|Stolz|Thompson|Hicks|Binnington|Kyrou|Hawkins|Walker|Mailata|"
+    r"Smith|Williams|Johnson|Jones|Brown|Miller|Wilson|Anderson|Taylor|Moore|Jackson|"
+    r"Lee|Harris|Clark|Lewis|Allen|Wright|Scott|Adams|Nelson|Campbell|Mitchell|Carter|Roberts|"
+    r"Phillips|Evans|Turner|Parker|Collins|Edwards|Stewart|Morris|Murphy|Rogers|Morgan|Cooper|"
+    r"Reed|Bailey|Kelly|Howard|Watson|Sanders|Bennett|Barnes|Ross|Klepper|Schultz|Goudreau)"
+    r"(?:'s|\u2019s)?)\b", re.I)
+# Company Jordan keeps when the story is about the country.
+_JORDAN_REGION_RX = re.compile(
+    r"(?<![a-z])(?:israel\w*|palestin\w*|west bank|gaza|jerusalem|syrian?s?|damascus|iraqi?s?|"
+    r"iran|iranians?|tehran|irgc|lebanon|lebanese|hezbollah|houthis?|hamas|egypt\w*|saudis?|"
+    r"saudi arabia|riyadh|qatar|uae|emirates|kuwait|bahrain|oman|yemen|turkey|turkiye|"
+    r"middle east\w*|arabs?|gulf states|levant|isis|islamic state|unrwa|unhcr|imf|captagon|"
+    r"us troops|u\.s\. troops|air ?drops?|abraham accords|muslim brotherhood)(?![a-z])")
+# "in Jordan", "across Jordan" where no surname follows.
+_JORDAN_PLACE_RX = re.compile(
+    r"\b(?:[Ii]n|[Ii]nto|[Aa]cross|[Ii]nside|[Nn]eighbou?ring|[Kk]ingdom [Oo]f)\s+Jordan(?!\s+[A-Z0-9]|[\w'\u2019-])")
+_JORDAN_WORD_RX = re.compile(r"(?<![a-z])jordan(?![a-z])", re.I)
+
+
+def _is_jordan_the_country(article):
+    """True unless the only claim on Jordan is a name or a brand."""
+    text = ' '.join(pressure_index._text(article).split())
+    folded = pressure_index._fold(text).replace('\u2019', "'")
+    if _JORDAN_SURE_RX.search(folded):
+        return True
+    if not _JORDAN_WORD_RX.search(text):
+        return True   # kept on other grounds, e.g. an Arabic or Hebrew headline
+    rest = _JORDAN_NAME_RX.sub(' ', text)
+    if not _JORDAN_WORD_RX.search(rest):
+        return False
+    if _JORDAN_PLACE_RX.search(rest):
+        return True
+    return bool(_JORDAN_REGION_RX.search(pressure_index._fold(rest)))
+
+
+def _jordan_headlines(scoring_result, articles, limit=15):
+    """The top-scoring articles themselves, for the Jordan page's list.
+
+    Dec 24 2026: this used to take the first article from the same outlet out
+    of the unfiltered pile, so the headline shown was often not the one that
+    scored."""
+    relevant, _, _ = _relevant_articles(articles, 'jordan')
+    by_url = {a.get('url'): a for a in relevant if a.get('url')}
+    headlines, seen = [], set()
+    for c in (scoring_result or {}).get('top_contributors', []) or []:
+        article = by_url.get(c.get('url'))
+        title = ' '.join(str((article or {}).get('title') or '').split())
+        if not title or title.lower() in seen:
+            continue
+        seen.add(title.lower())
+        headlines.append({
+            'title': title[:120],
+            'url': article.get('url', ''),
+            'source': c.get('source', 'Unknown'),
+            'published': article.get('publishedAt', ''),
+            'threat_type': 'General Intelligence',
+            'weight': abs(c.get('contribution', 0)),
+            'phrase': '',
+            'why_included': f"Top scoring article (severity: {c.get('severity', 1.0)}x)",
+            'color': 'blue'
+        })
+    headlines.sort(key=lambda h: h['weight'], reverse=True)
+    return headlines[:limit]
 
 
 import pressure_index  # Dec 23 2026: shared Pressure Index rules
@@ -7931,30 +8007,12 @@ def api_jordan_threat():
         
         # Build headlines - fall back to generic top contributors if Jordan-specific matching finds nothing
         recent_headlines = build_jordan_headlines(incoming, defensive, all_articles)
+        # Dec 24 2026: only stories about the country, not the name or the brand
+        _on_topic_urls = {a.get('url') for a in _relevant_articles(all_articles, 'jordan')[0]}
+        recent_headlines = [h for h in recent_headlines if h.get('url') in _on_topic_urls]
 
-        if not recent_headlines and scoring_result.get('top_contributors'):
-            # Fallback: use generic headline builder with top scoring articles
-            recent_headlines = []
-            seen_urls = set()
-            for contributor in scoring_result['top_contributors'][:10]:
-                for article in all_articles:
-                    if (article.get('source', {}).get('name', '') == contributor.get('source', '') 
-                        and article.get('url') not in seen_urls):
-                        seen_urls.add(article['url'])
-                        recent_headlines.append({
-                            'title': article.get('title', '')[:120],
-                            'url': article.get('url', ''),
-                            'source': contributor.get('source', 'Unknown'),
-                            'published': article.get('publishedAt', ''),
-                            'threat_type': 'General Intelligence',
-                            'weight': abs(contributor.get('contribution', 0)),
-                            'phrase': '',
-                            'why_included': f"Top scoring article (severity: {contributor.get('severity', 1.0)}x)",
-                            'color': 'blue'
-                        })
-                        break
-            recent_headlines.sort(key=lambda x: x['weight'], reverse=True)
-            recent_headlines = recent_headlines[:15]
+        if not recent_headlines:
+            recent_headlines = _jordan_headlines(scoring_result, all_articles)
         
         # Timeline
         if probability < 30:
