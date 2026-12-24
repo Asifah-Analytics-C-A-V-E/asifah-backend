@@ -1,7 +1,12 @@
 """
 spoke_wheel_reader.py
 Asifah Analytics -- SHARED MODULE (deploy byte-identical to ALL backends)
-v1.10.0 -- Dec 24, 2026  (v1.9.0 Dec 23 2026; v1.8.0 Dec 21 2026; v1.7.0 Dec 5 2026; v1.6.0 Nov 11 2026; v1.5.1 Nov 4 2026; v1.5.0 Oct 11 2026; v1.4.0 Oct 5 2026; v1.0.6 Jul 25 2026)
+v1.11.0 -- Dec 24, 2026  (v1.10.0 Dec 24 2026; v1.9.0 Dec 23 2026; v1.8.0 Dec 21 2026; v1.7.0 Dec 5 2026; v1.6.0 Nov 11 2026; v1.5.1 Nov 4 2026; v1.5.0 Oct 11 2026; v1.4.0 Oct 5 2026; v1.0.6 Jul 25 2026)
+
+v1.11.0: NORTH KOREA GETS A REAL WHEEL. Its lines are now written by the DPRK
+tracker (hub_spokes.py), so China is an economic lifeline on that rim and not
+a hub-to-hub 'patron', and Syria comes off: that tie ended with the Assad
+government. India and Afghanistan join Russia's rim.
 
 v1.10.0: THE US WHEEL SAYS WHAT KIND OF TIE IS LIT. A US arms sale and a US
 air strike used to draw the same line. us_spokes.py now writes, and this
@@ -176,6 +181,7 @@ HUB_REGISTRY = {
             'iran': 'peer', 'china': 'peer', 'dprk': 'peer',
             'bolivia': 'resource_client',      # v1.7.3 -- Uranium One lithium contract (unapproved), Russian diesel
             'honduras': 'reported_interest',   # v1.7.3 -- diplomatic only; no Russian mining stake found (Dec 2026)
+            'india': 'arms_client', 'afghanistan': 'recognised_government',   # v1.11.0
         },
     },
     'turkey': {
@@ -263,9 +269,9 @@ HUB_REGISTRY = {
         'icon': '\U0001F1F0\U0001F1F5',
         'node_classes': {
             'russia': 'expeditionary_supplier',   # troops to Kursk -- inverted
-            'china': 'patron', 'south_korea': 'adversary',
+            'china': 'lifeline', 'south_korea': 'adversary',   # v1.11.0 -- not 'patron': that class is never rim
             'japan': 'adversary', 'us': 'adversary',
-            'iran': 'proliferation_peer', 'syria': 'proliferation_client',
+            'iran': 'proliferation_peer',
         },
     },
     # The US wheel is the platform's LAST big build and its most awkward one.
@@ -1561,6 +1567,9 @@ _PLAIN_CLASS = {
     'unrecognised_government': 'government not recognized',
     'cold_peace': 'cold peace', 'war_economy_client': 'war-economy client',
     'aligned_partner': 'aligned partner', 'expansion_vector': 'expansion',
+    # v1.11.0 -- the North Korea wheel, and Russia's tie to the Taliban
+    'expeditionary_supplier': 'sends troops and weapons', 'proliferation_peer': 'missile ties',
+    'lifeline': 'economic lifeline', 'recognised_government': 'recognizes the Taliban government',
     'peer': 'another hub', 'unclassified': '',
 }
 

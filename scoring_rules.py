@@ -53,6 +53,9 @@ RULES = [
      'countries': ['china', 'taiwan', 'japan', 'vietnam', 'india', 'pakistan', 'philippines', 'dprk', 'afghanistan'],
      'what': ('Asia levels come only from this week\u2019s news, matched on whole words, and L3 or higher needs two outlets. '
               'China\u2019s level counts only what China does.')},
+    {'id': '2026-12-24e', 'at': '2026-12-24T19:45:00+00:00', 'scope': ['wheels', 'world'], 'countries': None,
+     'what': ('China\u2019s and North Korea\u2019s spokes are read from headlines that name both sides. '
+              'They used to borrow the other country\u2019s own level, or stay silent.')},
 ]
 
 
