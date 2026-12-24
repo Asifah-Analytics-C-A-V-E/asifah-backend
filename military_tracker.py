@@ -277,7 +277,7 @@ REGIONAL_THEATRES = {
         'label': 'European Theatre',
         'icon': '🌍',
         'order': 2,
-        'actors': ['nato', 'russia', 'denmark', 'turkey', 'greece', 'ukraine', 'greenland', 'poland', 'cyprus', 'azerbaijan', 'armenia', 'hungary', 'kazakhstan', 'belarus', 'moldova', 'uk', 'romania', 'lithuania', 'latvia', 'estonia', 'bulgaria'],
+        'actors': ['nato', 'russia', 'denmark', 'turkey', 'greece', 'ukraine', 'greenland', 'poland', 'cyprus', 'azerbaijan', 'armenia', 'hungary', 'kazakhstan', 'belarus', 'moldova', 'uk', 'romania', 'lithuania', 'latvia', 'estonia', 'bulgaria', 'finland'],
         'description': 'EUCOM area — NATO, Russia, Arctic, Black Sea, Ukraine, Poland eastern flank, Greece/Aegean, Cyprus, Caucasus'
     },
     'middle_east': {
@@ -2115,6 +2115,32 @@ MILITARY_ACTORS = {
         ],
         'rss_feeds': [
             'https://news.google.com/rss/search?q=Estonia+(drone+OR+military+OR+airspace+OR+Narva+OR+NATO)&hl=en-US&gl=US&ceid=US:en',
+        ]
+    },
+    # Dec 24 2026: Finland (Russia-front build #4). The Europe backend's
+    # finland card reads this actor (MILITARY_BOOST_TARGETS). An object from
+    # the east shot down over central Finland on Dec 23 2026; NATO's longest
+    # land border with Russia; Lapland faces the Kola Peninsula. Same tier and
+    # weight as the Baltics and Bulgaria.
+    'finland': {
+        'name': 'Finland',
+        'flag': '🇫🇮',
+        'tier': 3,
+        'theatre': 'europe',
+        'weight': 0.5,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            'finland military', 'finnish defence forces', 'finnish defense forces', 'finnish army', 'finnish air force',
+            'finnish navy', 'finnish border guard', 'finland defence spending', 'finland defense spending',
+            'finnish airspace', 'violated finnish airspace', 'drone over finland', 'drone in finland',
+            'finland shot down', 'finnish f-35', 'finnish hornet', 'forward land forces finland', 'flf finland',
+            'nato troops in finland', 'us troops in finland', 'finland russia border', 'russian troops near finland',
+            'kola peninsula', 'gulf of finland', 'finland sabotage', 'lapland military',
+            # Finnish
+            'puolustusvoimat', 'ilmavoimat', 'rajavartiolaitos', 'ilmatilaloukkaus',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=Finland+(drone+OR+military+OR+NATO+OR+airspace+OR+border)&hl=en-US&gl=US&ceid=US:en',
         ]
     },
     # Dec 23 2026: Bulgaria (Russia-front build #3). The Europe backend's
