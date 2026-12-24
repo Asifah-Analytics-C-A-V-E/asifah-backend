@@ -1253,6 +1253,149 @@ PROXY_DIRECTIVE_LANGUAGE = [
     'تنسيق المحور', 'به دستور ایران', 'با هماهنگی سپاه',
 ]
 
+# ── Iran coordination default (Dec 24 2026, Rachel's rule) ──
+# IRGC coordination of Hezbollah, the Houthis (and Kataib Hezbollah) is the
+# DEFAULT. The coordination banner falls only if (a) all proxy fronts are
+# quiet, or (b) Hezbollah or the Houthis explicitly break with Iran. A break
+# counts only when 2+ outlets report it, or the group's own outlet does --
+# one keyword match is never enough.
+_BREAK_GROUPS = {
+    'hezbollah': {
+        'name': 'Hezbollah',
+        'rx': re.compile(r"(?<!kataib )(?<!kata'ib )(?<!kata\u2019ib )\b(?:hezbollah|hizbullah|hizballah)\b|(?<!كتائب )حزب الله"),
+        'official': ('almanar', 'al-manar', 'al manar', 'المنار'),
+    },
+    'houthis': {
+        'name': 'the Houthis',
+        'rx': re.compile(r"\bhouthis?\b|\bansar ?allah\b|الحوثي|أنصار الله|انصار الله"),
+        'official': ('saba.ye', 'saba news', 'sabanew', 'almasirah', 'al-masirah', 'al masirah', 'المسيرة'),
+    },
+}
+_BREAK_RX = re.compile(
+    r"\b(?:breaks?|broke|breaking) (?:away )?(?:with|from) (?:iran|tehran)\b"
+    r"|\bsplits? (?:with|from) (?:iran|tehran)\b"
+    r"|\bdistanc(?:e|es|ed|ing) (?:itself|themselves) from (?:iran|tehran)\b"
+    r"|\b(?:cuts?|severs?|severed|cutting|severing) (?:its |their )?ties (?:with|to) (?:iran|tehran)\b"
+    r"|\bdisavows? (?:iran|tehran)\b"
+    r"|\bdef(?:ies|ied|y) (?:iran|tehran)\b"
+    r"|ينأى بنفسه عن إيران|نأى بنفسه عن إيران|فك (?:الارتباط|ارتباطه|ارتباطها) (?:مع |ب)إيران"
+    r"|قطع (?:العلاقات|علاقاته|علاقاتها) مع إيران|الانفصال عن إيران|انشقاق عن إيران"
+)
+# Denials, questions, calls and hypotheticals are not breaks.
+_BREAK_NOT_RX = re.compile(
+    r"\b(?:den(?:y|ies|ied)|refutes?|rejects? reports?|rumou?rs?|false|fake|no break|not break"
+    r"|never break|won'?t break|will not break|urges?|urged|calls? on|called on|demands?|must|should"
+    r"|could|may|might|would|pressure[sd]? (?:on )?|push(?:es|ed)? (?:for|to)|if )\b"
+    r"|ينفي|نفى|تنفي|شائعات|يطالب|تطالب|يجب|\?"
+)
+# Phrases that every proxy statement uses; sharing them is not evidence.
+_GENERIC_SYNC_PHRASES = {'in response to', 'in retaliation', 'in retaliation for', 'in solidarity',
+                         'the zionist enemy', 'the american enemy', 'resistance'}
+
+
+def _article_outlet(article):
+    title = str(article.get('title', '') or '')
+    if ' - ' in title:
+        tail = title.rsplit(' - ', 1)[1].strip().lower()
+        if 0 < len(tail) <= 40:
+            return tail
+    url = str(article.get('url', '') or article.get('link', '') or '')
+    try:
+        host = urllib.parse.urlparse(url).netloc.lower()
+        if host.startswith('www.'):
+            host = host[4:]
+        if host and 'news.google' not in host:
+            return host
+    except Exception:
+        pass
+    return str(article.get('source', '') or '').strip().lower()
+
+
+def _break_hits(article, text):
+    """[(group_id, phrase)] for an article that reports Hezbollah or the
+    Houthis breaking with Iran -- not a denial, question or call to."""
+    m = _BREAK_RX.search(text)
+    if not m:
+        return []
+    window = text[max(0, m.start() - 120): m.end() + 40]
+    if _BREAK_NOT_RX.search(window):
+        return []
+    return [(gid, m.group(0)) for gid, g in _BREAK_GROUPS.items()
+            if g['rx'].search(window)]
+
+
+def _iran_coordination_state(proxy_detail, theatre_summary, actor_results):
+    """Rachel's rule: coordination is assumed unless all fronts are quiet or
+    Hezbollah / the Houthis break with Iran. Also says whether this scan
+    shows FRESH signs, so the page can tell the default from new evidence."""
+    proxy_detail = proxy_detail or {}
+    theatre_summary = theatre_summary or {}
+    actor_results = actor_results or {}
+    try:
+        def _lv(a):
+            r = actor_results.get(a) or {}
+            return int(r.get('escalation_level') or r.get('max_level') or 0)
+
+        elevated = {k: int(v or 0) for k, v in (proxy_detail.get('elevated_proxies') or {}).items()}
+        fronts = sorted(k for k, v in elevated.items() if v >= 2)
+        proxy_actors = [a for a in IRAN_DIRECTED_PROXY_ACTORS if _lv(a) >= 2]
+        quiet = not fronts and not proxy_actors
+
+        # explicit breaks: 2+ outlets, or the group's own outlet
+        by_group = {}
+        for sig in theatre_summary.get('proxy_break_signals') or []:
+            by_group.setdefault(sig['group'], []).append(sig)
+        breaks = []
+        for gid, sigs in by_group.items():
+            outlets = sorted({s['outlet'] for s in sigs if s.get('outlet')})
+            official = [o for o in outlets
+                        if any(k in o for k in _BREAK_GROUPS[gid]['official'])]
+            if len(outlets) >= 2 or official:
+                breaks.append({'group': gid, 'name': _BREAK_GROUPS[gid]['name'],
+                               'outlets': outlets[:5], 'official': bool(official),
+                               'headline': sigs[0].get('title', '')[:140]})
+
+        fresh = []
+        directives = theatre_summary.get('proxy_directive_signals') or []
+        if directives:
+            fresh.append('directive language ("%s")' % str(directives[0].get('phrase', ''))[:50])
+        shared = [p for p in (proxy_detail.get('shared_phrases') or [])
+                  if str(p).strip().lower() not in _GENERIC_SYNC_PHRASES]
+        if proxy_detail.get('synchronized_language') and shared:
+            fresh.append('the same wording across proxy fronts ("%s")' % str(shared[0])[:40])
+        if proxy_detail.get('shared_target_convergence'):
+            fresh.append('proxies naming the same targets')
+        if len(proxy_actors) >= 2:
+            fresh.append('%d of the 3 proxy groups active in this scan' % len(proxy_actors))
+
+        names = ' and '.join(b['name'] for b in breaks)
+        if breaks:
+            status, active = 'break', False
+            text = ('%s broke with Iran publicly, so coordination is no longer assumed (%s).'
+                    % (names[0].upper() + names[1:],
+                       ', '.join(breaks[0]['outlets'][:3]) or 'reported'))
+        elif quiet:
+            status, active = 'fronts_quiet', False
+            text = 'All proxy fronts are quiet in this scan, so the coordination banner is down.'
+        elif fresh:
+            status, active = 'fresh', True
+            text = ('IRGC coordination of Hezbollah, the Houthis and Kataib Hezbollah, '
+                    'with fresh signs in this scan: %s.' % '; '.join(fresh))
+        else:
+            status, active = 'assumed', True
+            text = ('IRGC coordination of Hezbollah, the Houthis and Kataib Hezbollah is the '
+                    'standing assumption. This scan shows no new orders; it holds until all '
+                    'fronts go quiet or Hezbollah or the Houthis break with Iran.')
+        return {'status': status, 'active': active, 'text': text,
+                'fresh_evidence': fresh, 'breaks': breaks,
+                'active_fronts': fronts, 'active_proxy_actors': proxy_actors}
+    except Exception as e:
+        return {'status': 'assumed', 'active': True,
+                'text': ('IRGC coordination of Hezbollah, the Houthis and Kataib Hezbollah is the '
+                         'standing assumption.'),
+                'fresh_evidence': [], 'breaks': [], 'error': str(e)[:80]}
+
+
 SOFT_POWER_KEYWORDS = {
     4: [
         'iran lego', 'iran rap video', 'iran music video',
@@ -1825,9 +1968,12 @@ IRAN_DIRECTED_PROXY_ACTORS = ('hezbollah_iran', 'houthi_iran', 'pmf_iran')
 
 
 def _proxy_direction_evidence(theatre_summary, actor_results):
-    """(directed, reason). True when the scan shows Iran directing its proxies,
-    not just proxies being busy: directive language ('on orders from Iran'),
-    or 2+ of the Iran-directed proxy actors at L2 or higher."""
+    """(active, reason). Iran's coordination of its proxies is assumed (see
+    _iran_coordination_state). This asks a narrower question: are the proxy
+    GROUPS themselves acting in this scan -- directive language, or 2+ of the
+    Iran-directed proxy actors at L2 or higher -- rather than their theatres
+    just being busy (e.g. Israeli strikes on Lebanon)? Kept under the
+    'proxy_directed' key for older readers."""
     try:
         directives = (theatre_summary or {}).get('proxy_directive_signals') or []
         if directives:
@@ -1836,9 +1982,9 @@ def _proxy_direction_evidence(theatre_summary, actor_results):
                   if int(((actor_results or {}).get(a) or {}).get('escalation_level')
                          or ((actor_results or {}).get(a) or {}).get('max_level') or 0) >= 2]
         if len(active) >= 2:
-            return True, 'Iran-directed proxy actors active: %s' % ', '.join(active)
-        return False, ('proxy theatres are elevated, but nothing in this scan shows Iran directing '
-                       'them (no directive language; %d of 3 Iran-directed proxy actors at L2+)' % len(active))
+            return True, 'proxy groups active: %s' % ', '.join(active)
+        return False, ('proxy theatres are elevated, but the proxy groups\' own statements are quiet '
+                       '(%d of 3 at L2+, no directive language)' % len(active))
     except Exception as e:
         return False, 'direction check failed: %s' % str(e)[:60]
 
@@ -2496,13 +2642,33 @@ def _write_us_iran_spoke(result):
         print(f"[Iran Rhetoric] US-Iran spoke write error: {e}")
 
 
-def _detect_crosstheater_coordination(proxy_activation_level, proxy_detail):
+def _detect_crosstheater_coordination(proxy_activation_level, proxy_detail, coordination=None):
     """
     Iran's cross-theater view — it looks at proxy data as signals
     of its own command effectiveness, not just coordination.
+    Dec 24 2026: the first finding is the coordination default (Rachel's
+    rule): shown unless all fronts are quiet or a group breaks with Iran.
     """
     findings = []
+    coordination = coordination or {}
     try:
+        status = coordination.get('status')
+        if status in ('assumed', 'fresh'):
+            findings.append({
+                'type': 'iran_coordination',
+                'message': ('IRGC coordinating Hezbollah, the Houthis and Kataib Hezbollah'
+                            + (' — fresh signs this scan' if status == 'fresh' else ' — standing assumption')),
+                'signal': coordination.get('text', ''),
+                'confidence': 90 if status == 'fresh' else None,
+                'is_command_node': True,
+            })
+        elif status == 'break':
+            findings.append({
+                'type': 'iran_coordination_break',
+                'message': 'Coordination no longer assumed: a proxy group broke with Iran',
+                'signal': coordination.get('text', ''),
+                'is_command_node': False,
+            })
         elevated_proxies = proxy_detail.get('elevated_proxies', {})
         n_elevated = proxy_detail.get('n_elevated', 0)
 
@@ -2513,8 +2679,8 @@ def _detect_crosstheater_coordination(proxy_activation_level, proxy_detail):
                 'elevated_proxies': elevated_proxies,
                 'proxy_activation_level': proxy_activation_level,
                 'confidence': min(n_elevated * 25 + proxy_activation_level * 5, 95),
-                'signal': 'Multiple Iran-directed theaters elevated simultaneously — possible coordinated command signal',
-                'is_command_node': True,
+                'signal': 'Multiple Iran-directed theaters elevated simultaneously',
+                'is_command_node': status != 'break',
             })
 
         if proxy_detail.get('synchronized_language'):
@@ -3133,6 +3299,7 @@ def classify_articles(articles, proxy_activation_level):
         'total_articles': len(articles),
         'operation_true_promise_signals': [],
         'proxy_directive_signals': [],
+        'proxy_break_signals': [],
         'all_specificity_scores': [],
     }
 
@@ -3157,6 +3324,15 @@ def classify_articles(articles, proxy_activation_level):
             theatre_summary['proxy_directive_signals'].append({
                 'phrase': directive_hits[0],
                 'article': article.get('title', '')[:100],
+                'published': pub_date,
+            })
+
+        # Hezbollah / Houthis breaking with Iran (coordination default)
+        for _gid, _phrase in _break_hits(article, text):
+            theatre_summary['proxy_break_signals'].append({
+                'group': _gid, 'phrase': _phrase,
+                'outlet': _article_outlet(article),
+                'title': article.get('title', '')[:140],
                 'published': pub_date,
             })
 
@@ -4080,10 +4256,12 @@ def run_iran_rhetoric_scan(days=3):
 
     # Dec 24 2026: the proxy index counts how many proxy theatres are
     # elevated, for any reason (Israeli strikes on Lebanon, Houthi fronts).
-    # It reaches Iran's OWN level at L5 only when something shows Iran is
-    # directing them: directive language, or 2+ of the Iran-directed proxy
-    # actors in this tracker at L2+. Otherwise it counts at most L4.
+    # Coordination by Iran is assumed (Rachel's rule), but the theatres alone
+    # carry Iran's OWN level to L4 at most; L5 needs the proxy groups
+    # themselves acting: directive language, or 2+ of the proxy actors in
+    # this tracker at L2+.
     proxy_directed, proxy_directed_reason = _proxy_direction_evidence(theatre_summary, actor_results)
+    iran_coordination = _iran_coordination_state(proxy_detail, theatre_summary, actor_results)
     proxy_for_level = proxy_activation_level if proxy_directed else min(proxy_activation_level, 4)
 
     # Overall level = max of all vectors including proxy activation
@@ -4159,6 +4337,8 @@ def run_iran_rhetoric_scan(days=3):
         'proxy_activation_detail': proxy_detail,
         'proxy_directed':         proxy_directed,
         'proxy_directed_reason':  proxy_directed_reason,
+        'proxy_actors_active':    proxy_directed,
+        'iran_coordination':      iran_coordination,
         # ── Unity of Fronts vector (وحدة الساحات) — grievance convergence ──
         'unity_of_fronts_level':  unity_level,
         'unity_of_fronts_label':  ESCALATION_LEVELS.get(unity_level, {}).get('label', 'Baseline'),
@@ -4204,6 +4384,7 @@ def run_iran_rhetoric_scan(days=3):
         'operation_true_promise_count': otp_count,
         'operation_true_promise_signals': theatre_summary['operation_true_promise_signals'][:5],
         'proxy_directive_signals': theatre_summary['proxy_directive_signals'][:5],
+        'proxy_break_signals': theatre_summary['proxy_break_signals'][:5],
 
         # v2.0 enriched
         'specificity_score': theatre_specificity,
@@ -4323,7 +4504,7 @@ def run_iran_rhetoric_scan(days=3):
     _write_crosstheater_signal(result)
     _write_us_iran_spoke(result)
     result['crosstheater_coordination'] = _detect_crosstheater_coordination(
-        proxy_activation_level, proxy_detail
+        proxy_activation_level, proxy_detail, result.get('iran_coordination')
     )
 
     # ── Commodity pressure (Phase 2B) ──
