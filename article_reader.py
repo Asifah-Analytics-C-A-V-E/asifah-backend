@@ -1,6 +1,12 @@
 """
 Asifah Analytics -- ARTICLE READER
-v1.0.0 -- December 19 2026  |  portable, drop into any backend (same file everywhere)
+v1.0.1 -- December 24 2026  |  portable, drop into any backend (same file everywhere)
+
+v1.0.1  One page is parsed at a time (_PARSE_LOCK). trafilatura 2.0.0 keeps one
+        lxml parser for the whole process; two threads using it at once can
+        corrupt memory and kill the server (Africa, Dec 24 2026). Downloads
+        still run in parallel.
+v1.0.0  December 19 2026, first version.
 
 WHY THIS EXISTS
 ═══════════════════════════════════════════════════════════════════════
@@ -86,7 +92,13 @@ except Exception as _e:          # missing or broken install: module degrades to
     print('[ArticleReader] trafilatura unavailable (%s) -- enrichment off'
           % str(_e)[:80])
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'
+
+# trafilatura 2.0.0 shares one lxml parser between all threads, and lxml then
+# shares one name table. Reading or editing two pages at once can corrupt it
+# ("double free or corruption", exit 134). See trafilatura issue 925. So every
+# call into trafilatura that parses a page holds this lock.
+_PARSE_LOCK = threading.Lock()
 
 
 def _env_int(name, default):
@@ -248,12 +260,13 @@ def extract_lede(html, url=None):
     """Main text of an article page, reduced to its lede. '' if none."""
     if not TRAFILATURA_OK or not html:
         return ''
-    try:
-        text = trafilatura.extract(html, url=url, include_comments=False,
-                                   include_tables=False, favor_precision=True,
-                                   deduplicate=True)
-    except Exception:
-        return ''
+    with _PARSE_LOCK:
+        try:
+            text = trafilatura.extract(html, url=url, include_comments=False,
+                                       include_tables=False, favor_precision=True,
+                                       deduplicate=True)
+        except Exception:
+            return ''
     return lede_from_text(text)
 
 
@@ -417,11 +430,12 @@ def feeds_on_page(html, page_url):
             html = html.decode('utf-8', errors='replace')
     h = host_of(page_url)
     base = page_url.split('//', 1)[0] + '//' + h
-    try:
-        params = FeedParameters(base, h, page_url)
-        found = determine_feed(html, params) or []
-    except Exception:
-        found = []
+    with _PARSE_LOCK:
+        try:
+            params = FeedParameters(base, h, page_url)
+            found = determine_feed(html, params) or []
+        except Exception:
+            found = []
     out = []
     for u in found:
         if u not in out and u.lower().startswith(('http://', 'https://')):

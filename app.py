@@ -66,6 +66,11 @@ All endpoints working:
 
 - /api/syria-conflict (with caching)
 """
+
+# If a compiled library ever crashes the process, print which line of ours was
+# running, on every thread, to the log. Costs nothing until then.
+import faulthandler
+faulthandler.enable()
 # ========================================
 # IMPORTS
 # ========================================

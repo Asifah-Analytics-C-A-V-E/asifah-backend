@@ -64,10 +64,11 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 SPOKE_TTL = 30 * 3600          # scans run every ~12h; the reader's own 24h gate judges staleness
 MAX_AGE_DAYS = 10
 VOLUME_FOR_L2 = 5
+SHOWN = 140                    # how much of a headline the page shows
 CAP = 4
 
 PRESSURE = ('strikes', 'under_fire', 'penalties', 'friction')   # plus 'forces' where hostile=True
@@ -164,6 +165,20 @@ WORDS = {
 }
 _RX = {k: re.compile(v, re.I) for k, v in WORDS.items()}
 
+# v1.0.1: a place that carries a country's name without being that country. On
+# the first live run a ship hit in the Gulf of Oman put US strikes on Oman.
+_ELSEWHERE = re.compile(
+    r"\b(?:gulf|sea|golfo?|golfe|mar) (?:of |de |d['’])(?:oman|om[áa]n|mexico|m[ée]xico|mexique|japan|jap[óo]n)\b"
+    r"|\b(?:new|nuevo) m[ée]xico\b|خليج ع[ُ]?مان|بحر ع[ُ]?مان|العاصمة (?:الأردنية )?عم[ّ]?ان|دریای عمان|خلیج عمان|מפרץ עומאן"
+    r"|\b(?:lebanon|peru|cuba|mexico|panama city),? (?:(?:pa|tenn|ind|ill|mo|ore|n\.?h|n\.?y|conn|ky|ohio|fla?)\b\.?"
+    r"|pennsylvania|tennessee|indiana|illinois|missouri|oregon|new hampshire|new york|connecticut|kentucky|florida)"
+    r"|\blebanon county\b", re.I)
+
+
+def _placed(text):
+    """The text with those place names blanked, for matching only."""
+    return _ELSEWHERE.sub(' there ', text)
+
 # Greenland's story runs through Copenhagen, Lebanon's and Gaza's through Israel:
 # these pairs are never treated as "somebody else is meant".
 _SAME_STORY = {'greenland': ('denmark',), 'israel': ('gaza',), 'armenia': ('azerbaijan',),
@@ -228,7 +243,8 @@ _THREAD_SRC = {
 }
 _THREADS = {k: [re.compile(p) for p in v] for k, v in _THREAD_SRC.items()}
 _OWN_STRIKE = re.compile(r"%s\s+(\w+(?:\s\w+)?)\s+%s\b" % (_USN, _HIT))
-_TRAVEL = re.compile(r"\btravel (?:advice|advisory|warning|alert)|\badvice on travel|\bsecurity alert\b|\bdo not travel\b", re.I)
+_TRAVEL = re.compile(r"\btravel (?:advice|advisory|warning|alert)|\badvice on travel|\bsecurity alert\b|\bdo not travel\b"
+                     r"|\bwarn(?:s|ed|ing)? (?:its |us |u\.s\. )?(?:americans|citizens|nationals|travell?ers)\b", re.I)
 _MAYBE = re.compile(r"\b(?:possible|potential|planning|plans?|planned|prepar\w+|threat\w*|could|would|may|might|consider\w*|mull\w*|weigh\w*|"
                     r"options?|if|rules? out|no (?:immediate )?plans?|fears?|warns? of|posible|podr[íi]a|amenaza\w*)\b", re.I)
 _TRADE = re.compile(r"\btrade (?:deal|agreement|pact|accord)|\btariffs? (?:cut|deal|relief|truce)|\b(?:slash|cut|scrap|end|reduc|eliminat|dodg)\w*\b[\w\s'’%\-]{0,25}\btariffs?\b|acuerdo comercial|accord commercial", re.I)
@@ -321,6 +337,19 @@ def _nearest(rx_list, text, pos):
     return best
 
 
+_NOT_SPEAKER = re.compile(r"^(?:n|ian|ese|ish|i)?s?(?:[\s-]*(?:war|crisis|conflict|talks?|deal|truce|ceasefire|tensions?|back|align|link|support|led)|\s*[:,|–—])", re.I)
+
+
+def _third_party_speaks(unit, here, others):
+    """True when the line opens with another country as the one acting (v1.0.1).
+    'Iran war: ...' and 'Iran-backed ...' set a scene; they do not speak."""
+    first = min((m for m in (rx.search(unit) for rx in others) if m), key=lambda m: m.start(), default=None)
+    if first is None or first.start() > 12 or _NOT_SPEAKER.match(unit[first.end():]):
+        return False
+    ours = [m.start() for m in (US_RX.search(unit), here.search(unit) if here else None) if m]
+    return bool(ours) and first.start() < min(ours)
+
+
 def _threads_in(unit, country, others):
     """Threads present in one headline or sentence that names both sides."""
     found = set()
@@ -354,6 +383,8 @@ def _threads_in(unit, country, others):
         found.add('friction')
     if 'penalties' in found and _TRADE.search(unit) and not _SANCTION.search(unit):
         found.discard('penalties')          # tariffs named inside a trade deal
+    if 'friction' in found and _third_party_speaks(unit, here, others):
+        found.discard('friction')           # "Iran warns the US over its base in the UAE" is Iran and the US
     if 'pullback' in found:
         found -= {'arms', 'money', 'forces'}
     if 'strikes' in found or 'under_fire' in found:
@@ -373,6 +404,11 @@ def _english(t):
     """Good enough to put an English headline first when there is one."""
     return (_ascii_share(t) > 0.9 and len(_NOT_EN.findall(t)) < 2
             and bool(re.search(r"\b(?:the|of|to|in|on|for|with|and|as|at|from|by|after|over|US|says|over|against)\b|U\.S\.|'s\b|’s\b", t)))
+
+
+def _shows_both(text, here):
+    seen = _placed(_cut(text, SHOWN))
+    return bool(US_RX.search(seen) and here.search(seen))
 
 
 def read(country, items, now=None):
@@ -396,9 +432,18 @@ def read(country, items, now=None):
             continue
         seen.add(key)
         body = ' '.join(_s(it.get(k)) for k in ('description', 'summary', 'content', 'text') if it.get(k))
-        in_title = bool(US_RX.search(title) and here.search(title))
-        units = [title] if in_title else []
-        units += [u for u in _sentences(body)[:6] if US_RX.search(u) and here.search(u)]
+        said = _placed(title)
+        in_title = bool(US_RX.search(said) and here.search(said))
+        if in_title and len(title) > SHOWN:
+            # v1.0.1: a Telegram post arrives as one long 'title'. Read it by the
+            # sentence, and quote the sentence that names both sides, so the
+            # words on the page are the words that count.
+            lines = [x for x in _sentences(title) if US_RX.search(_placed(x)) and here.search(_placed(x))]
+            body = title + '. ' + body
+            title = next((x for x in lines if _shows_both(x, here)), lines[0] if lines else title)
+            said, in_title = _placed(title), bool(lines) and _shows_both(title, here)
+        units = [said] if in_title else []
+        units += [u for u in map(_placed, _sentences(body)[:6]) if US_RX.search(u) and here.search(u)]
         if not units:
             continue
         when = _when(it)
@@ -412,7 +457,7 @@ def read(country, items, now=None):
         threads = set()
         for u in units:
             threads |= _threads_in(u, country, others)
-        head = _threads_in(title, country, others) if in_title else set()
+        head = _threads_in(said, country, others) if in_title else set()
         if threads:
             out['on_topic'] += 1
         src = (outlet or 'unnamed').lower()
@@ -521,7 +566,8 @@ _BROKERED = re.compile(r'mediat|broker|envoy|sponsor|host(?:s|ed|ing)?\b|وسا�
 
 def _headline(ev, live, lean, mediates=False):
     """The best headline that itself names both sides. None when there is none."""
-    order = {'pressure': PRESSURE, 'support': SUPPORT, 'talks': ('talks',), 'pullback': ('pullback',), 'migration': ('migration',)}.get(lean, ALL_THREADS)
+    order = {'pressure': PRESSURE, 'support': SUPPORT, 'talks': ('talks',), 'pullback': ('pullback',), 'migration': ('migration',),
+             'mixed': PRESSURE + SUPPORT}.get(lean, ALL_THREADS)
 
     def rank(it):
         th = it['head']
@@ -573,7 +619,7 @@ def build(country, items, node_class='', why='', name=None, mediates=False, alon
     if level >= 2 and not top:
         level, basis = 1, basis + '; held at L1 because no headline names both sides'
     if top:
-        signal = '%s: "%s"%s' % (label, _cut(top['title'], 140), (' (%s)' % top['outlet']) if top['outlet'] else '')
+        signal = '%s: "%s"%s' % (label, _cut(top['title'], SHOWN), (' (%s)' % top['outlet']) if top['outlet'] else '')
         confidence = 'corroborated' if any(top['head'] & {t} for t in live) else 'reported'
     elif ev['named_both']:
         signal, confidence = '%s: background mentions of the US only this cycle.' % label, 'reported'
@@ -581,12 +627,15 @@ def build(country, items, node_class='', why='', name=None, mediates=False, alon
         signal, confidence = 'No reporting this cycle named both the US and %s.' % name, 'no_evidence'
     else:
         signal, confidence = 'The %s tracker read no articles this cycle: unread, not calm.' % label, 'no_evidence'
+    plain = _plain(name, lean, ev, live, level, alongside, mediates, lines, hostile, plain_name)
+    if plain and lean == 'talks' and not mediates and not (lines or {}).get('talks') and top and _third_named(top['title'], country):
+        plain = '%s is part of US talks in the news.' % (name[:1].upper() + name[1:])
     return {
         'ts': (now or datetime.now(timezone.utc)).isoformat(),
         'hub': 'us', 'country': country, 'level': level, 'basis': basis,
         'node_class': node_class, 'relationship': node_class,
         'lean': lean if level >= 2 else '', 'track': _track(lean, live, mediates) if level >= 2 else '',
-        'plain': _plain(name, lean, ev, live, level, alongside, mediates, lines, hostile, plain_name),
+        'plain': plain,
         'top_signal': _cut(signal, 220), 'signal_url': _safe_url(top['url']) if top and level >= 1 else '',
         'why': _cut(why, 240), 'items': ev['on_topic'],
         'live_threads': live, 'thread_outlets': {k: len(v) for k, v in ev['outlets'].items() if v},
@@ -595,6 +644,12 @@ def build(country, items, node_class='', why='', name=None, mediates=False, alon
         'read': {k: ev[k] for k in ('read', 'named_both', 'on_topic', 'undated', 'old')},
         'source': source or 'us_spokes', 'builder': 'us_spokes ' + VERSION,
     }
+
+
+def _third_named(title, country):
+    skip = (country,) + tuple(_SAME_STORY.get(country, ()))
+    text = _placed(title)
+    return any(rx.search(text) for k, rx in _RX.items() if k not in skip)
 
 
 def _safe_url(u):

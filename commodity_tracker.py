@@ -2960,6 +2960,30 @@ _set('bulgaria', 'oil', {'role': 'sanctions_target', 'weight': 0.8, 'data_as_of'
      'note': "Lukoil's Burgas refinery, the largest in the Balkans, has run under a Bulgarian state administrator since US sanctions "
              "on Lukoil; US licences let it operate to 24 Apr 2027 while a US-led consortium negotiates to buy Lukoil's foreign assets "
              "(sale talks licensed to 23 Jan 2027). Watch: OFAC decisions, refinery stoppages, any move to resume Russian crude."})
+# Dec 24 2026: South Korea, with its full build. The April notes gave 2024 shares
+# and had LNG coming mainly from Qatar, which has been under force majeure since
+# March 2026. Each figure below was read at its source on Dec 24 2026.
+_set('south_korea', 'semiconductors', {'role': 'producer', 'weight': 1.5, 'rank': 2, 'data_as_of': '2026-12',
+     'note': ("World #2 chip producer and the centre of the memory market. In Q3 2026 Samsung held 38% and SK hynix 29% of the world's "
+              "DRAM revenue (Counterpoint). Chips were 51.8% of all Korean exports in November 2026, so a chip downturn is a national one, "
+              "and because global chipmakers buy the same memory, a Korean stoppage or price jump reaches phones, cars and data centres "
+              "everywhere. Both firms also run large plants in China (Xi'an, Wuxi) on US licences that expire 31 December 2026. "
+              "Watch: licence renewals, the new US export-control law, memory prices, HBM orders from AI firms.")})
+_set('south_korea', 'natural_gas', {'role': 'consumer', 'weight': 1.1, 'rank': 3, 'data_as_of': '2026-12',
+     'note': ("One of the world's three largest LNG buyers: a record 46.72 million tonnes in 2025 (MEES). The Gulf war redrew where it "
+              "comes from. Qatar has been under force majeure since March 2026 and its share fell from 15.6% to 5.8% in January to August, "
+              "with Australia (28.3%), Malaysia (17%) and the US (15.1%) filling the gap (ChosunBiz), and Russian cargoes at their highest "
+              "in nearly five years in September. When Korea bids for spare cargoes, Japan, Taiwan and Europe pay more too. "
+              "Watch: Qatar repairs, winter spot buying, US supply deals, any sanctions question over Russian LNG.")})
+_set('south_korea', 'oil', {'role': 'consumer', 'weight': 1.3, 'data_as_of': '2026-12',
+     'note': ("Imports nearly all its crude. The Middle East's share was still 62.3% in the first half of 2026 (Korea Herald), even "
+              "after the Hormuz crisis pushed refiners to look elsewhere, so trouble in the Strait reaches Korean fuel, plastics and "
+              "the won quickly. It is also a large exporter of refined fuel, so a Korean refinery cut tightens diesel and jet fuel "
+              "across Asia. Watch: tanker traffic through Hormuz, refinery run cuts, fuel export limits.")})
+_set('south_korea', 'uranium', {'role': 'consumer', 'weight': 0.9, 'data_as_of': '2026-12',
+     'note': ("26 operable reactors made 29% of its electricity in 2025 (World Nuclear Association, December 2026). It also sells reactors "
+              "abroad: four at Barakah in the UAE, and two at Dukovany in the Czech Republic signed in June 2025, whose funding the "
+              "European Commission is examining. Watch: the Dukovany state-aid ruling, new builds, US consent on enrichment.")})
 # Dec 24 2026: Finland, with the Finland stability page. One row only (Rachel,
 # Dec 24): Russia's Baltic oil route through the Gulf of Finland. No market card.
 _set('finland', 'oil', {'role': 'transit', 'weight': 0.9, 'data_as_of': '2026-12',

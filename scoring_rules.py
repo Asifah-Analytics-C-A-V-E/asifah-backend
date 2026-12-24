@@ -1,6 +1,6 @@
 """
 scoring_rules.py -- Asifah Analytics -- the dated list of scoring-rule changes
-v1.1.0 -- 24 December 2026  |  ME backend (read by gpi_countries, gpi_delta)
+v1.2.0 -- 24 December 2026  |  ME backend (read by gpi_countries, gpi_delta)
 
 WHY THIS EXISTS
 When a scoring rule changes, levels move without anything happening in the
@@ -20,11 +20,13 @@ and one plain sentence. Never edit or remove an old line.
   countries  None means every country; otherwise the ones it touches
   moves      'down' or 'up' when the rule can only push a level that way
              (optional). A level that moved the other way was not the rule.
+  until      the end of the go-live window, when the exact time isn't known
+             (optional). Without it the change is taken as live at 'at'.
 """
 
 from datetime import datetime, timezone
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 RULES = [
     {'id': '2026-12-17a', 'at': '2026-12-17T14:54:00+00:00', 'scope': ['world'], 'countries': None,
@@ -56,6 +58,22 @@ RULES = [
     {'id': '2026-12-24f', 'at': '2026-12-24T19:31:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['iraq', 'oman', 'russia', 'belarus', 'greece', 'turkey'],
      'what': 'Iraq, Oman, Russia, Belarus, Greece and Turkey levels come only from this week\u2019s news, matched on whole words, and L3 or higher needs two outlets.'},
+]
+
+# 'until' is for a rule whose go-live time isn't known when it is written: each
+# backend turns it on when its own pull request is merged. Between 'at' and
+# 'until' a reading may come from either side of the change, so any comparison
+# that starts before 'until' and ends after 'at' is marked as crossing it.
+RULES += [
+    {'id': '2026-12-24g', 'at': '2026-12-24T19:46:00+00:00',
+     'until': '2026-12-25T06:00:00+00:00', 'scope': ['wheels', 'world'], 'countries': None,
+     'what': ('China\u2019s and North Korea\u2019s spokes are read from headlines that name both sides. '
+              'They used to borrow the other country\u2019s own level, or stay silent.')},
+    {'id': '2026-12-24h', 'at': '2026-12-24T19:46:00+00:00',
+     'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['pakistan', 'india', 'japan'], 'moves': 'down',
+     'what': ('Pakistan\u2019s strikes in Afghanistan stopped counting as an India-Pakistan clash, and a break-in at '
+              'an embassy in Tokyo stopped counting as a Chinese military move.')},
 ]
 
 
@@ -97,7 +115,7 @@ def changed_between(start, end, scope=None, country=None, direction=None):
     wanted = {scope} if isinstance(scope, str) else set(scope or ())
     out = []
     for rule in RULES:
-        if not (a < _when(rule['at']) <= b):
+        if not (a < _when(rule.get('until') or rule['at']) and _when(rule['at']) <= b):
             continue
         if wanted and not wanted & set(rule['scope']):
             continue
