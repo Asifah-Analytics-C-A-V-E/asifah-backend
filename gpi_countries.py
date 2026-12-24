@@ -1,6 +1,9 @@
 """
 Asifah Analytics -- DAILY COUNTRY RECORD  (Newsletter Slice 3)
-v1.3.0 -- 24 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+v1.4.0 -- 24 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+  (v1.4.0: readings listed in reading_notes.py are marked 'unreliable' when they
+   are read back, and a move that starts or ends on one is never called news.
+   The saved days are not changed)
   (v1.3.0: when a scoring rule goes live during the day, today's record is read
    again for the countries it touches, so the day does not keep a level that the
    rule has already corrected)
@@ -67,9 +70,10 @@ import json
 import re
 from datetime import datetime, timezone, timedelta
 
+import reading_notes
 import scoring_rules
 
-__version__ = '1.3.0'
+__version__ = '1.4.0'
 RECORD_VERSION = 1
 PICK_VERSION = 2             # raise it when the headline test changes: today's picks are then made again, past days stay
 
@@ -770,9 +774,14 @@ def compare(then, now_rec):
         row = {'country': c, 'region': COUNTRIES[c]['region']}
         if 'level' in was and 'level' in cur:
             if was['level'] != cur['level']:
-                cause, rules, why = _cause(c, was, cur, then.get('captured_at'), now_rec.get('captured_at'))
+                doubt = (reading_notes.note_for(c, was.get('at') or then.get('captured_at'))
+                         or reading_notes.note_for(c, cur.get('at') or now_rec.get('captured_at')))
+                cause, rules, why = (('unreliable', [], doubt['why']) if doubt else
+                                     _cause(c, was, cur, then.get('captured_at'), now_rec.get('captured_at')))
                 row['level'] = {'from': was['level'], 'to': cur['level'], 'cause': cause}
-                if rules:
+                if doubt:
+                    row['level']['note'] = why
+                elif rules:
                     row['level'].update(rules=rules, note=why)
                 elif why:
                     not_comparable.append(c)        # two scales: no move to report
@@ -801,8 +810,19 @@ def compare(then, now_rec):
         'moved_on_news': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'news'],
         'moved_on_rule_change': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'rule'],
         'moved_unclear': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'unclear'],
+        'moved_unreliable': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'unreliable'],
         'moves': moves, 'not_comparable': not_comparable,
     }
+
+
+def with_notes(record):
+    """A copy of a day record with its unreliable readings marked. The saved
+    record itself is never changed."""
+    out = {}
+    for c, line in (record.get('countries') or {}).items():
+        doubt = 'level' in line and reading_notes.note_for(c, line.get('at') or record.get('captured_at'))
+        out[c] = dict(line, unreliable=doubt) if doubt else line
+    return dict(record, countries=out)
 
 
 def changes(windows, now=None, cmd=None):
@@ -839,7 +859,7 @@ def register_gpi_countries_routes(app):
         if country and country not in COUNTRIES:
             return jsonify({'success': False, 'error': 'unknown country', 'countries': sorted(COUNTRIES)}), 404
         found = read_days(dates)
-        records = [found[d] for d in dates if d in found]
+        records = [with_notes(found[d]) for d in dates if d in found]
         if country:
             records = [dict({k: v for k, v in r.items() if k not in ('countries', 'gaps')},
                             reading=(r.get('countries') or {}).get(country)) for r in records]
