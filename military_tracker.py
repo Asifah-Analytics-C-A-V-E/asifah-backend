@@ -5139,7 +5139,8 @@ LOCATION_MULTIPLIERS = {
 
 # v3.19.3 (Dec 18 2026): WHA landing actors with no base in ASSET_TARGET_MAPPING.
 # Their own signals count toward their own posture card.
-SELF_TARGET_ACTORS = {'honduras', 'bolivia'}
+# Dec 24 2026: South Korea has bases here, but they point at North Korea and China.
+SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea'}
 
 ASSET_TARGET_MAPPING = {
     'centcom': {
