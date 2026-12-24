@@ -36,7 +36,7 @@ import requests
 import threading
 from datetime import datetime, timezone
 
-VERSION = '1.1.1'   # Dec 21 2026: Bolivia (BOL) and Honduras (HND) added for their WHA stability pages
+VERSION = '1.2.0'   # Dec 24 2026: Australia (AUS) and Nauru (NRU) for the Australia migration card | 1.1.1 Dec 21 2026: Bolivia (BOL) and Honduras (HND) added for their WHA stability pages
 CACHE_TTL_HOURS = 24
 BACKGROUND_REFRESH_HOURS = 24
 REQUEST_TIMEOUT = (5, 20)
@@ -58,6 +58,9 @@ COUNTRY_ISO = {
     'syria': 'SYR', 'lebanon': 'LBN', 'yemen': 'YEM', 'iraq': 'IRQ',
     # WHA (Dec 21 2026): read by bolivia-stability.html and honduras-stability.html
     'bolivia': 'BOL', 'honduras': 'HND',
+    # Asia-Pacific (Dec 24 2026): read by the Australia migration card. ISO codes, sent with
+    # cf_type=ISO: in UNHCR's own codes AUS is Austria.
+    'australia': 'AUS', 'nauru': 'NRU',
 }
 
 # Display-name fallback for common origins/destinations (used only if the API
@@ -79,6 +82,7 @@ ISO_NAME = {
     'MEX': 'Mexico', 'ESP': 'Spain', 'ARG': 'Argentina', 'CHL': 'Chile',
     'BRA': 'Brazil', 'PER': 'Peru', 'GTM': 'Guatemala', 'SLV': 'El Salvador',
     'NIC': 'Nicaragua', 'CRI': 'Costa Rica', 'CAN': 'Canada',
+    'AUS': 'Australia', 'NRU': 'Naoero (Nauru)', 'MYS': 'Malaysia', 'CHN': 'China', 'IND': 'India', 'VNM': 'Vietnam',
 }
 
 

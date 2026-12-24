@@ -88,7 +88,7 @@ _REGION_PAGES = {
           'saudi_arabia syria tunisia uae yemen gaza',
     'europe': 'albania armenia azerbaijan belarus belgium cyprus greece greenland hungary kazakhstan '
               'moldova poland russia turkey turkmenistan ukraine uk',
-    'asia': 'afghanistan china india japan north_korea pakistan philippines south_korea taiwan vietnam',
+    'asia': 'afghanistan australia china india japan north_korea pakistan philippines south_korea taiwan vietnam',
     'africa': 'burkina_faso car chad drc equatorial_guinea ethiopia guinea kenya madagascar mali '
               'mozambique niger nigeria rwanda somalia south_africa south_sudan sudan tanzania uganda',
     'wha': 'argentina brazil canada chile colombia cuba haiti mexico panama paraguay peru us venezuela',

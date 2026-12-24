@@ -134,6 +134,7 @@ WATCHLIST = {
     'taiwan':       [(_EN, 'Taiwan'), (_EN, 'Taiwan Strait')],
     'dprk':         [(_EN, 'North Korea')],
     'south_korea':  [(_EN, 'South Korea')],
+    'australia':    [(_EN, 'Australia')],
     'japan':        [(_EN, 'Japan')],
     'philippines':  [(_EN, 'Philippines')],
     'vietnam':      [(_EN, 'Vietnam')],

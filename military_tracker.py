@@ -270,8 +270,8 @@ REGIONAL_THEATRES = {
         'order': 1,
         # v3.15 (Nov 2 2026): japan was defined as an actor but missing here, so it
         # never counted toward the Asia theatre; philippines added with its actor.
-        'actors': ['china', 'taiwan', 'japan', 'philippines', 'vietnam', 'north_korea', 'south_korea', 'pakistan', 'afghanistan'],
-        'description': 'INDOPACOM area — China/PLAN, Taiwan Strait, South China Sea, Luzon Strait, Korean Peninsula, South/Central Asia'
+        'actors': ['china', 'taiwan', 'japan', 'philippines', 'vietnam', 'north_korea', 'south_korea', 'australia', 'pakistan', 'afghanistan'],
+        'description': 'INDOPACOM area — China/PLAN, Taiwan Strait, South China Sea, Luzon Strait, Korean Peninsula, Australia, South/Central Asia'
     },
     'europe': {
         'label': 'European Theatre',
@@ -961,6 +961,42 @@ MILITARY_ACTORS = {
         'rss_feeds': [
             'https://news.google.com/rss/search?q=%22west+philippine+sea%22+OR+%22second+thomas%22+OR+scarborough+OR+%22philippine+coast+guard%22&hl=en-PH&gl=PH&ceid=PH:en',
             'https://news.google.com/rss/search?q=balikatan+OR+edca+OR+typhon+philippines+OR+nmesis+OR+%22luzon+strait%22&hl=en&gl=US&ceid=US:en',
+        ]
+    },
+
+    # Dec 24 2026: Australia, with its full build. US Marines rotate through Darwin,
+    # US and UK submarines are due to rotate through HMAS Stirling from late 2027,
+    # and Pine Gap serves US forces worldwide. No bare 'adf', 'darwin' or 'stirling':
+    # each means something else somewhere.
+    'australia': {
+        'name': 'Australia',
+        'flag': '🇦🇺',
+        'tier': 2,
+        'theatre': 'asia_pacific',
+        'weight': 0.7,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            # Australian forces
+            'australian defence force', 'australian defense force', 'australian military', 'australian navy',
+            'royal australian navy', 'australian army', 'australian troops', 'royal australian air force',
+            'raaf', 'hmas', 'australian warship', 'australian frigate', 'australian destroyer',
+            'australian p-8', 'australian submarine', 'australian submarines', 'collins class', 'collins-class',
+            'ghost bat', 'ghost shark',
+            # The US alliance and the submarine plan
+            'aukus', 'hmas stirling', 'submarine rotational force', 'marine rotational force',
+            'marines darwin', 'marines in darwin', 'raaf base tindal', 'raaf tindal', 'pine gap',
+            'talisman sabre', 'australia virginia-class', 'virginia-class australia',
+            # Chinese forces close by
+            'chinese warships off australia', 'chinese warships near australia', 'chinese navy australia',
+            'chinese navy tasman sea', 'chinese warships tasman sea', 'chinese warships coral sea',
+            'flares australian aircraft', 'unsafe australian helicopter',
+            # Pacific neighbours
+            'australia pacific defence', 'pukpuk treaty', 'australia papua new guinea defence',
+            'australia solomon islands security', 'australia fiji defence', 'australia vanuatu security',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=%22Australian+Defence+Force%22+OR+AUKUS+OR+%22HMAS+Stirling%22+OR+%22Pine+Gap%22+OR+RAAF&hl=en-AU&gl=AU&ceid=AU:en',
+            'https://news.google.com/rss/search?q=Australia+(%22Chinese+navy%22+OR+%22Chinese+warship%22+OR+Marines+Darwin+OR+%22Talisman+Sabre%22)&hl=en-AU&gl=AU&ceid=AU:en',
         ]
     },
 
@@ -5485,6 +5521,12 @@ ASSET_TARGET_MAPPING = {
                                     'description': 'Bomber and tanker hub for the second island chain.'},
         'Camp Humphreys': {'location': 'South Korea', 'targets': ['north_korea', 'south_korea'],
                            'description': 'USFK HQ.'},
+        'HMAS Stirling': {'location': 'Garden Island, Western Australia', 'targets': ['australia'],
+                          'description': 'Submarine base; US and UK boats are due to rotate here from late 2027.'},
+        'Pine Gap': {'location': 'Alice Springs, Australia', 'targets': ['australia'],
+                     'description': 'Joint US-Australian satellite ground station.'},
+        'RAAF Base Tindal': {'location': 'Northern Territory, Australia', 'targets': ['australia'],
+                             'description': 'Air base being extended for US bombers.'},
         'Subic Bay': {'location': 'Philippines', 'targets': ['philippines', 'china'],
                       'description': 'Former US naval base; deep-water port facing Scarborough Shoal.'},
         'Basa Air Base': {'location': 'Philippines', 'targets': ['philippines'],

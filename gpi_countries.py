@@ -88,7 +88,7 @@ _ROSTER = {
     'europe': ('armenia azerbaijan baltics belarus bulgaria cyprus finland greece greenland hungary '
                'kazakhstan moldova poland romania russia turkey uk ukraine',
                'albania belgium lithuania latvia estonia turkmenistan'),
-    'asia': ('afghanistan china dprk india japan pakistan philippines south_korea taiwan vietnam', ''),
+    'asia': ('afghanistan australia china dprk india japan pakistan philippines south_korea taiwan vietnam', ''),
     'wha': ('argentina bolivia canada chile cuba honduras mexico panama paraguay peru us venezuela',
             'brazil colombia haiti'),
     'africa': ('burkina_faso car cote_d_ivoire drc ghana mali mozambique niger rwanda somalia sudan',
@@ -130,7 +130,8 @@ _WORDS = {
     'uk': 'britain british|united kingdom|downing street', 'ukraine': 'ukrainian kyiv zelensky zelenskyy',
     'albania': 'albanian tirana', 'belgium': 'belgian', 'lithuania': 'lithuanian vilnius',
     'latvia': 'latvian riga', 'estonia': 'estonian tallinn', 'turkmenistan': 'turkmen ashgabat',
-    'afghanistan': 'afghan kabul taliban', 'china': 'chinese beijing pla|xi jinping',
+    'afghanistan': 'afghan kabul taliban',
+    'australia': 'australian australians canberra aukus naoero|one nation party|pine gap|anthony albanese', 'china': 'chinese beijing pla|xi jinping',
     'dprk': 'pyongyang|north korea|north korean|kim jong un', 'india': 'indian|new delhi|modi',
     'japan': 'japanese tokyo', 'pakistan': 'pakistani islamabad',
     'philippines': 'philippine filipino manila marcos', 'taiwan': 'taiwanese taipei',
