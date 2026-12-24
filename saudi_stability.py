@@ -32,6 +32,7 @@ import xml.etree.ElementTree as ET
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from flask import jsonify, request
+from market_day_change import previous_close as _previous_close   # one-day changes (Dec 24 2026)
 
 # curl_cffi: TLS/JA3 fingerprint impersonation for RSS feeds blocked by Cloudflare
 # at the network layer. v1.5.0 (May 29 2026 — cascaded from us_stability.py).
@@ -171,9 +172,9 @@ def _fetch_tadawul_index():
             result = (data.get('chart', {}).get('result') or [{}])[0]
             meta = result.get('meta', {})
             price = meta.get('regularMarketPrice')
-            # v0.5.1 fix (May 30 2026): previousClose = yesterday's close (correct for 24h%);
-            # chartPreviousClose = first datapoint in chart range (gives MONTHLY% not 24h%)
-            prev_close = meta.get('previousClose') or meta.get('chartPreviousClose')
+            # Dec 24 2026: Yahoo leaves previousClose out of daily charts, so this fell
+            # back to a month-old close. See market_day_change.py.
+            prev_close = _previous_close(result, '^TASI.SR')
             if price is not None and prev_close not in (None, 0):
                 change_pct = ((price - prev_close) / prev_close) * 100
                 sparkline = []
@@ -258,9 +259,9 @@ def _fetch_aramco_stock():
             result = (data.get('chart', {}).get('result') or [{}])[0]
             meta = result.get('meta', {})
             price = meta.get('regularMarketPrice')
-            # v0.5.1 fix (May 30 2026): previousClose = yesterday's close (correct for 24h%);
-            # chartPreviousClose = first datapoint in chart range (gives MONTHLY% not 24h%)
-            prev_close = meta.get('previousClose') or meta.get('chartPreviousClose')
+            # Dec 24 2026: Yahoo leaves previousClose out of daily charts, so this fell
+            # back to a month-old close. See market_day_change.py.
+            prev_close = _previous_close(result, '2222.SR')
             if price is not None and prev_close not in (None, 0):
                 change_pct = ((price - prev_close) / prev_close) * 100
                 sparkline = []
@@ -344,9 +345,9 @@ def _fetch_brent_full():
             result = (data.get('chart', {}).get('result') or [{}])[0]
             meta = result.get('meta', {})
             price = meta.get('regularMarketPrice')
-            # v0.5.1 fix (May 30 2026): previousClose = yesterday's close (correct for 24h%);
-            # chartPreviousClose = first datapoint in chart range (gives MONTHLY% not 24h%)
-            prev_close = meta.get('previousClose') or meta.get('chartPreviousClose')
+            # Dec 24 2026: Yahoo leaves previousClose out of daily charts, so this fell
+            # back to a month-old close. See market_day_change.py.
+            prev_close = _previous_close(result, 'BZ=F')
             if price is not None and prev_close not in (None, 0):
                 change_pct = ((price - prev_close) / prev_close) * 100
                 sparkline = []

@@ -32,6 +32,7 @@ import xml.etree.ElementTree as ET
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from flask import jsonify, request
+from market_day_change import previous_close as _previous_close   # one-day changes (Dec 24 2026)
 
 # curl_cffi: TLS/JA3 fingerprint impersonation for RSS feeds blocked by Cloudflare
 # at the network layer. v1.5.0 (May 29 2026 — cascaded from us_stability.py).
@@ -175,9 +176,9 @@ def _fetch_qse_index():
             result = (data.get('chart', {}).get('result') or [{}])[0]
             meta = result.get('meta', {})
             price = meta.get('regularMarketPrice')
-            # v0.5.1 fix (May 30 2026): previousClose = yesterday's close (correct for 24h%);
-            # chartPreviousClose = first datapoint in chart range (gives MONTHLY% not 24h%)
-            prev_close = meta.get('previousClose') or meta.get('chartPreviousClose')
+            # Dec 24 2026: Yahoo leaves previousClose out of daily charts, so this fell
+            # back to a month-old close. See market_day_change.py.
+            prev_close = _previous_close(result, '^GNRI.QA')
             if price is not None and prev_close not in (None, 0):
                 change_pct = ((price - prev_close) / prev_close) * 100
                 sparkline = []
@@ -265,9 +266,9 @@ def _fetch_qnb_stock():
             result = (data.get('chart', {}).get('result') or [{}])[0]
             meta = result.get('meta', {})
             price = meta.get('regularMarketPrice')
-            # v0.5.1 fix (May 30 2026): previousClose = yesterday's close (correct for 24h%);
-            # chartPreviousClose = first datapoint in chart range (gives MONTHLY% not 24h%)
-            prev_close = meta.get('previousClose') or meta.get('chartPreviousClose')
+            # Dec 24 2026: Yahoo leaves previousClose out of daily charts, so this fell
+            # back to a month-old close. See market_day_change.py.
+            prev_close = _previous_close(result, 'QNBK.QA')
             if price is not None and prev_close not in (None, 0):
                 change_pct = ((price - prev_close) / prev_close) * 100
                 sparkline = []
@@ -351,9 +352,9 @@ def _fetch_brent_full():
             result = (data.get('chart', {}).get('result') or [{}])[0]
             meta = result.get('meta', {})
             price = meta.get('regularMarketPrice')
-            # v0.5.1 fix (May 30 2026): previousClose = yesterday's close (correct for 24h%);
-            # chartPreviousClose = first datapoint in chart range (gives MONTHLY% not 24h%)
-            prev_close = meta.get('previousClose') or meta.get('chartPreviousClose')
+            # Dec 24 2026: Yahoo leaves previousClose out of daily charts, so this fell
+            # back to a month-old close. See market_day_change.py.
+            prev_close = _previous_close(result, 'BZ=F')
             if price is not None and prev_close not in (None, 0):
                 change_pct = ((price - prev_close) / prev_close) * 100
                 sparkline = []
@@ -441,7 +442,7 @@ def _fetch_ttf_gas():
             closes = [c for c in result_data.get('indicators', {}).get('quote', [{}])[0].get('close', []) if c]
             meta = result_data.get('meta', {})
             price = meta.get('regularMarketPrice') or (closes[-1] if closes else None)
-            prev = meta.get('chartPreviousClose') or (closes[-25] if len(closes) > 25 else (closes[0] if closes else None))
+            prev = _previous_close(result_data, 'TTF=F')   # Dec 24 2026: was the close five days back
             if price:
                 change_pct = round(((price - prev) / prev) * 100, 2) if prev else 0
                 out = {'index': 'TTF', 'value': round(price, 2), 'change_pct_24h': change_pct,
