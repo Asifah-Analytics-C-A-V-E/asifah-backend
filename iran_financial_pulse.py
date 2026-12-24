@@ -57,6 +57,7 @@ import json
 import requests
 from datetime import datetime, timezone, timedelta
 from flask import request, jsonify
+from market_day_change import previous_close as _previous_close   # one-day changes (Dec 24 2026)
 
 VERSION = '1.0.1'
 CACHE_KEY = 'pulse:iran:financial'
@@ -273,14 +274,9 @@ def _fetch_brent():
             price = meta.get('regularMarketPrice')
             if price is None:
                 price = closes[-1]
-            if len(closes) >= 2:
-                # 0.05% relative tolerance (float-noise lesson, Jun 12)
-                if abs(price - closes[-1]) <= abs(price) * 0.0005:
-                    prev = closes[-2]
-                else:
-                    prev = closes[-1]
-            else:
-                prev = price
+            # Dec 24 2026: compare within one contract month (market_day_change.py).
+            # On the day the front month changes, the last two closes do not.
+            prev = _previous_close(res, 'BZ=F') or price
             chg = round((price - prev) / prev * 100, 2) if prev else 0.0
             return {'value': round(float(price), 2),
                     'change_pct_24h': chg,

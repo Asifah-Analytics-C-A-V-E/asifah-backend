@@ -44,6 +44,7 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
+from market_day_change import previous_close as _previous_close   # one-day changes (Dec 24 2026)
 
 try:
     from telegram_signals import fetch_telegram_signals
@@ -278,7 +279,7 @@ def fetch_nis_usd():
             result = data.get('chart', {}).get('result', [{}])[0]
             meta = result.get('meta', {})
             price = meta.get('regularMarketPrice')
-            prev  = meta.get('previousClose') or meta.get('chartPreviousClose')
+            prev  = _previous_close(result, 'ILS=X')   # Dec 24 2026: was the close a week back
             if price and price > 0:
                 change_pct = ((price - prev) / prev * 100) if prev else 0
                 trend = 'weakening' if change_pct > 0.1 else ('strengthening' if change_pct < -0.1 else 'stable')
@@ -435,7 +436,7 @@ def fetch_tase_index():
                 result = data.get('chart', {}).get('result', [{}])[0]
                 meta   = result.get('meta', {})
                 price  = meta.get('regularMarketPrice')
-                prev   = meta.get('previousClose') or meta.get('chartPreviousClose')
+                prev   = _previous_close(result, ticker)   # Dec 24 2026: was the close a week back
                 if price and price > 0:
                     change_pct = ((price - prev) / prev * 100) if prev else 0
                     print(f"[Israel Econ] ✅ Yahoo {ticker}: {price:,.2f} ({change_pct:+.2f}%)")
@@ -523,7 +524,7 @@ def fetch_eis_etf():
         result = (data.get('chart', {}).get('result') or [{}])[0]
         meta = result.get('meta', {})
         price = meta.get('regularMarketPrice')
-        prev_close = meta.get('chartPreviousClose') or meta.get('previousClose')
+        prev_close = _previous_close(result, 'EIS')   # Dec 24 2026: was the close a month back
         if price is None or prev_close in (None, 0):
             print("[Israel Econ] EIS: empty price field")
             return {

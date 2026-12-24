@@ -96,6 +96,7 @@ import json
 import time
 import os
 import threading
+from market_day_change import futures_previous_close as _futures_previous_close   # Dec 24 2026
 
 # Yahoo Finance for sparklines
 try:
@@ -3606,6 +3607,11 @@ def _fetch_yahoo_sparkline(ticker, period='1mo'):
         closes_rounded = [round(float(c), 2) for c in closes]
         latest = closes_rounded[-1]
         previous = closes_rounded[-2] if len(closes_rounded) >= 2 else latest
+        # Dec 24 2026: futures compare within one contract month. On the day Yahoo
+        # moves to the next month, the last two closes belong to different months
+        # (Brent read -2.68% on a -0.26% day).
+        if str(ticker).endswith('=F'):
+            previous = _futures_previous_close(ticker) or previous
         first = closes_rounded[0]
 
         change_1d  = round(latest - previous, 2)
