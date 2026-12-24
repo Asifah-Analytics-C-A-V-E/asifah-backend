@@ -38,7 +38,10 @@ THREE-LAYER PIKUD HAOREF ALERT SYSTEM:
   Layer 3 — Direct oref.org.il API (works if caller has Israeli IP or VPN)
   Fallback gracefully through layers, cache alert counts in Redis
 
-INBOUND VECTORS (reads cross-theater fingerprints as PRIMARY input):
+INBOUND VECTORS (Dec 24 2026: Israel's own news only -- alerts, missiles fired at
+Israel, the northern front, Gaza and the West Bank. The cross-theater
+fingerprints are context and feed the convergence index; a neighbor's level
+no longer lifts Israel. Threats aimed at Israel: rhetoric_pattern.py):
   1. BALLISTIC THREAT  — Iran missiles, OTP waves, named Israeli targets
   2. NORTHERN FRONT    — Hezbollah/Lebanon active conflict level
   3. ASYMMETRIC THREAT — Hamas/Gaza, Houthi, West Bank, Syria
@@ -101,6 +104,10 @@ from email.utils import parsedate_to_datetime
 from flask import jsonify, request
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
 import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
+try:                           # Dec 24 2026: threats aimed at Israel (shared rule, SCORING_NOTES.md)
+    import rhetoric_pattern as _RP
+except Exception:
+    _RP = None
 
 # Signal interpreter — So What, Red Lines, Historical Patterns + canonical top_signals
 try:
@@ -4707,8 +4714,14 @@ def _calculate_scores(theatre_summary, inbound_from_fingerprints,
     inbound_diplomatic_modifier = inbound_from_fingerprints.get('inbound_diplomatic_modifier', 0)
     inbound_score = max(0, inbound_score + inbound_diplomatic_modifier)
 
-    inbound_max = max(iran_lv, lebanon_lv, yemen_lv, alert_lv,
-                      ballistic_art, northern_art)
+    # Dec 24 2026 (the user's rule, SCORING_NOTES.md): a neighbor's LEVEL no
+    # longer lifts Israel. Yemen at L5 is Yemen's news, not Israel's. Israel's
+    # inbound level comes from what is aimed at Israel itself: sirens and alerts,
+    # missiles fired at it, the northern front, attacks in Gaza and the West Bank.
+    # Threats aimed at Israel are read by rhetoric_pattern (a pattern lifts to L3
+    # at most, after the level gate). The neighbor levels above stay as context:
+    # the per-source fields, the convergence index and the weighted score.
+    inbound_max = max(alert_lv, ballistic_art, northern_art, asymmetric_art)
 
     # ── OUTBOUND SCORE ──
     strike = theatre_summary['strike_posture_max']
@@ -4893,6 +4906,25 @@ def run_israel_rhetoric_scan(days=3):
         scores['outbound_max_level'] = result.get('outbound_max_level', scores['outbound_max_level'])
     except Exception as _lg_err:
         print(f"[Israel Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
+    # Dec 24 2026 (the user's rhetoric rule): threats aimed at Israel by the
+    # Houthis, Iran or Hizballah. One statement counts once, however many
+    # outlets carry it. A pattern against each actor's own baseline flags the
+    # page and can lift Israel to L3, never higher; L4+ still needs an act on
+    # two outlets. Read after the level gate: the pattern is itself the
+    # changing rhetoric the gate asks for.
+    if _RP is not None:
+        try:
+            _rp = _RP.read_target(articles, 'israel', [('houthis', 'iran'), ('iran', None), ('hizballah', 'iran')])
+            result = _RP.apply_lift(result, _rp, 'israel', ladder=ESCALATION_LEVELS,
+                                    level_keys=('theatre_level', 'theatre_escalation_level', 'inbound_max_level'))
+            if (result.get('rhetoric_pattern') or {}).get('lifted'):
+                overall_max = result.get('theatre_escalation_level', overall_max)
+                result['theatre_escalation_description'] = ESCALATION_LEVELS.get(overall_max, {}).get('description', '')
+                scores['overall_max'] = overall_max
+                scores['inbound_max_level'] = result.get('inbound_max_level', scores['inbound_max_level'])
+        except Exception as _rp_err:
+            print(f"[Israel Rhetoric] rhetoric pattern skipped: {str(_rp_err)[:80]}")
 
     # Cache
     _redis_set(RHETORIC_CACHE_KEY, result)

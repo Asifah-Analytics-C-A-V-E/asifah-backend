@@ -39,8 +39,11 @@ DOCTRINE (each one a mistake this tracker refuses to make)
     source caps one rung lower.
   * L5 is never asserted from keywords (L5 assertion rule). Ceiling here: L4.
   * Neighbour lenses (Sudan, Libya, Saudi, Yemen trackers; Egypt stability)
-    are READ, never re-scanned -- proxy, not clone. A lens can lift a front to
-    L2 at most on its own: context, not an event in Egypt.
+    are READ, never re-scanned -- proxy, not clone. Dec 24 2026 (the user's
+    rule, SCORING_NOTES.md): a lens is context on the page and never sets a
+    front's level. A neighbour's news counts only when it is aimed at Egypt:
+    threats aimed at Egypt are read by rhetoric_pattern.py (a pattern can lift
+    Egypt to L3 at most); acts aimed at Egypt are this tracker's own reports.
   * Quiet is not calm: a thin corpus reads Not Sensed; an unread lens says so.
 
 OUTPUT
@@ -67,6 +70,10 @@ from datetime import datetime, timezone, timedelta
 import requests
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
 import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
+try:                           # Dec 24 2026: threats aimed at Egypt (shared rule, SCORING_NOTES.md)
+    import rhetoric_pattern as _RP
+except Exception:
+    _RP = None
 
 MODULE_VERSION = '1.0.1'   # Nov 1 2026: Gaza aid != Egyptian bread stress; 'Study|' is commentary; Saudi lens lanes
 
@@ -852,9 +859,10 @@ def score_front(fid, data, lenses, corpus_ok):
             basis += f'; a single-source L{top} report is held at L{held} until a second outlet carries it'
     if level == 0 and topic_n >= MIN_FRONT_TOPIC:
         level, basis = 1, f'{topic_n} on-topic articles, no escalation phrase'
+    # Dec 24 2026: a neighbour lens is context only. It used to lift a front to
+    # L2 from a neighbour's own level or score (Sudan at L3, the Houthi score,
+    # a Libyan oil shutdown); a neighbour's level no longer lifts Egypt.
     lens_level = max([l.get('level', 0) for l in lenses] or [0])
-    if lens_level > level:
-        level, basis = min(2, lens_level), 'neighbour lens (context, not an event in Egypt)'
     level = min(level, L_CEILING)
     sensed = corpus_ok or any(l.get('read') for l in lenses)
     if not sensed:
@@ -870,6 +878,7 @@ def score_front(fid, data, lenses, corpus_ok):
         'topic_articles': topic_n, 'escalation_reports': len(hits), 'relief_reports': relief_n,
         'mooted_reports': len(data['mooted']), 'claims': len(claims),
         'evidence': ev, 'relief': data['relief'][:2], 'mooted': data['mooted'][:2], 'lenses': lenses,
+        'lens_context_level': lens_level,
     }
 
 
@@ -1044,6 +1053,21 @@ def scan_egypt_rhetoric(days=WINDOW_DAYS):
         payload['theatre_color'] = LEVEL_COLORS.get(theatre_level, payload['theatre_color'])
     except Exception as _lg_err:
         print(f"[Egypt Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+    # Dec 24 2026 (the user's rhetoric rule): Houthi threats aimed at Egypt
+    # ("warnings to Cairo") are words, which the front ladder holds at L1 as
+    # hedged talk. Counted as statements against the Houthis' own baseline, a
+    # pattern flags the page and can lift Egypt to L3, never higher.
+    if _RP is not None:
+        try:
+            _rp = _RP.read_target(articles, 'egypt', [('houthis', 'iran')])
+            payload = _RP.apply_lift(payload, _rp, 'egypt',
+                                     level_keys=('theatre_level', 'theatre_escalation_level'))
+            if (payload.get('rhetoric_pattern') or {}).get('lifted'):
+                theatre_level = payload['theatre_level']
+                payload['theatre_label'] = LEVEL_LABELS.get(theatre_level, payload['theatre_label'])
+                payload['theatre_color'] = LEVEL_COLORS.get(theatre_level, payload['theatre_color'])
+        except Exception as _rp_err:
+            print(f"[Egypt Rhetoric] rhetoric pattern skipped: {str(_rp_err)[:80]}")
     _persist(payload)
     print(f"[Egypt Rhetoric] scan done: {len(egypt)}/{len(articles)} Egypt articles, theatre L{theatre_level}, "
           f"fronts {payload['vector_levels']}, {payload['scan_seconds']}s")

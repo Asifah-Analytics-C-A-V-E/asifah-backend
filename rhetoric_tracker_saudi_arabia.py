@@ -44,6 +44,10 @@ import requests
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
 import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 import volume_hold as _VH      # Dec 24 2026: volume tops out at L2; L3+ needs a two-outlet event
+try:                            # Dec 24 2026: threats aimed at the Kingdom (shared rule, SCORING_NOTES.md)
+    import rhetoric_pattern as _RP
+except Exception:
+    _RP = None
 
 # Oct 18 2026: GDELT goes ONLY through the shared gateway (v2.4.x): one
 # platform-wide clock (1 request / 5.5s), a shared 15-min stand-down after
@@ -2575,6 +2579,28 @@ def scan_saudi_rhetoric(force=False, days=7):
             result['signal_text_long'] = signal_text['long']
     except Exception as _lg_err:
         print(f"[KSA Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
+    # Dec 24 2026 (the user's own example): Houthi threats aimed at Saudi
+    # Arabia, and Iran's, read as statements -- one statement counts once,
+    # however many outlets carry it; a post on the Houthis' own channel counts.
+    # A pattern against their own baseline (more, more violent, or echoing
+    # Iran) flags the page and can lift the Kingdom to L3, never higher. Acts
+    # (salvos, interceptions) keep their own rule above. After the level gate:
+    # the pattern is itself the changing rhetoric the gate asks for.
+    if _RP is not None:
+        try:
+            _rp = _RP.read_target(all_articles, 'saudi_arabia', [('houthis', 'iran'), ('iran', None)])
+            result = _RP.apply_lift(result, _rp, 'saudi_arabia', level_keys=('theatre_level',))
+            if (result.get('rhetoric_pattern') or {}).get('lifted'):
+                theatre_level = result['theatre_level']
+                result['theatre_label'] = label_map_saudi_arabia.get(theatre_level, 'Monitoring')
+                signal_text = _build_saudi_signal_text(
+                    theatre_level, theatre_score, vector_levels, actor_summaries, l5_capped,
+                )
+                result['signal_text_short'] = signal_text['short']
+                result['signal_text_long'] = signal_text['long']
+        except Exception as _rp_err:
+            print(f"[KSA Rhetoric] rhetoric pattern skipped: {str(_rp_err)[:80]}")
 
     save_cache(result)
 
