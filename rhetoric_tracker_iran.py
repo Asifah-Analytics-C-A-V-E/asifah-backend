@@ -664,7 +664,8 @@ IRGC_DIRECT_TRIGGERS = {
         'iran ballistic missile strike', 'iran drone swarm',
         'iran direct attack', 'iran strikes israel',
         'iran strikes us', 'iran strikes base',
-        'عملية الوعد الصادق', 'الموجة', 'سپاه موشک شلیک',
+        'عملية الوعد الصادق', 'الموجة الصاروخية', 'موجة صاروخية', 'موجة من الصواريخ',
+        'سپاه موشک شلیک',
         'حمله مستقیم ایران',
     ],
     4: [
@@ -1205,16 +1206,42 @@ REGIONAL_TRIGGERS = {
 }
 
 # Operation True Promise detection — numbered wave language
+# Dec 24 2026: the old list matched the Persian/Arabic word for "wave" as a
+# substring, so "موجود" (exists), "موجع" (painful), a flu wave and a
+# "spiritual wave" all counted as missile waves (28 "signals", 0 real wave
+# announcements on Dec 24). Named-operation phrases still count on their own;
+# a bare "wave" word now counts only as a whole word, next to a military term,
+# and never in a non-military context. See _otp_hits().
 OPERATION_TRUE_PROMISE_PATTERNS = [
-    'operation true promise', 'true promise', 'وعده صادق',
-    'wave 1', 'wave 2', 'wave 3', 'wave 4', 'wave 5',
-    'wave 6', 'wave 7', 'wave 8', 'wave 9', 'wave 10',
-    'wave 11', 'wave 12', 'wave 15', 'wave 20', 'wave 25',
-    'wave 30', 'wave 40', 'wave 50', 'wave 60', 'wave 70',
-    'wave 71', 'wave 72', 'wave 73', 'wave 74', 'wave 75',
-    'موجة', 'الموجة', 'عملية الوعد الصادق',
-    'موج', 'حمله موج',
+    'operation true promise', 'true promise', 'وعده صادق', 'عملیات وعده صادق',
+    'عملية الوعد الصادق', 'الوعد الصادق',
 ]
+_OTP_WAVE_RX = re.compile(
+    r'\bwave\s+(?:no\.?\s*)?\d{1,3}\b|\b(?:new|fresh|another|second|third|latest) wave of (?:missile|drone|strike|attack)s?'
+    r'|(?<![\u0600-\u06FF])(?:ال)?موجة(?![\u0600-\u06FF])'
+    r'|(?<![\u0600-\u06FF])موج(?![\u0600-\u06FF])', re.IGNORECASE)
+_OTP_MILITARY_RX = re.compile(
+    r'missile|drone|strike|attack|launch|irgc|barrage|ballistic|rocket|'
+    r'موشک|پهپاد|حمله|سپاه|شلیک|عملیات|'
+    r'صاروخ|صواريخ|مسيرة|مسيّرة|هجوم|ضربة|الحرس|إطلاق|عملية', re.IGNORECASE)
+_OTP_NOT_MILITARY_RX = re.compile(
+    r'flu|influenza|covid|corona|heat ?wave|cold ?wave|protest|price|inflation|'
+    r'آنفولانزا|کرونا|گرما|سرما|اعتراض|معنوی|گرانی|تورم|'
+    r'إنفلونزا|كورونا|موجة حر|موجة الحر|موجة برد|موجة البرد|احتجاج|غلاء', re.IGNORECASE)
+
+
+def _otp_hits(text):
+    """Operation True Promise phrases in one article's text. Named-operation
+    phrases count as is; a 'wave' word counts only as a whole word beside a
+    military term and outside a non-military context."""
+    hits = [p for p in OPERATION_TRUE_PROMISE_PATTERNS if p in text]
+    if hits:
+        return hits
+    m = _OTP_WAVE_RX.search(text)
+    if m and _OTP_MILITARY_RX.search(text) and not _OTP_NOT_MILITARY_RX.search(text):
+        return [m.group(0)]
+    return []
+
 
 # Proxy activation language — Iran directing proxies
 PROXY_DIRECTIVE_LANGUAGE = [
@@ -1794,6 +1821,28 @@ def _read_iran_commodity_pressure():
 # ============================================
 # PROXY ACTIVATION INDEX — reads cross-theater Redis live
 # ============================================
+IRAN_DIRECTED_PROXY_ACTORS = ('hezbollah_iran', 'houthi_iran', 'pmf_iran')
+
+
+def _proxy_direction_evidence(theatre_summary, actor_results):
+    """(directed, reason). True when the scan shows Iran directing its proxies,
+    not just proxies being busy: directive language ('on orders from Iran'),
+    or 2+ of the Iran-directed proxy actors at L2 or higher."""
+    try:
+        directives = (theatre_summary or {}).get('proxy_directive_signals') or []
+        if directives:
+            return True, 'directive language: "%s"' % str(directives[0].get('phrase', ''))[:60]
+        active = [a for a in IRAN_DIRECTED_PROXY_ACTORS
+                  if int(((actor_results or {}).get(a) or {}).get('escalation_level')
+                         or ((actor_results or {}).get(a) or {}).get('max_level') or 0) >= 2]
+        if len(active) >= 2:
+            return True, 'Iran-directed proxy actors active: %s' % ', '.join(active)
+        return False, ('proxy theatres are elevated, but nothing in this scan shows Iran directing '
+                       'them (no directive language; %d of 3 Iran-directed proxy actors at L2+)' % len(active))
+    except Exception as e:
+        return False, 'direction check failed: %s' % str(e)[:60]
+
+
 def _compute_proxy_activation_index():
     """
     THE CORE INNOVATION — reads shared cross-theater fingerprints
@@ -3093,7 +3142,7 @@ def classify_articles(articles, proxy_activation_level):
         _rec_w = _recency_weight(pub_date)  # recency decay weight for this article
 
         # Operation True Promise detection
-        otp_hits = [p for p in OPERATION_TRUE_PROMISE_PATTERNS if p in text]
+        otp_hits = _otp_hits(text)
         if otp_hits:
             theatre_summary['operation_true_promise_signals'].append({
                 'phrase': otp_hits[0],
@@ -4029,8 +4078,16 @@ def run_iran_rhetoric_scan(days=3):
 
     otp_count = len(theatre_summary['operation_true_promise_signals'])
 
+    # Dec 24 2026: the proxy index counts how many proxy theatres are
+    # elevated, for any reason (Israeli strikes on Lebanon, Houthi fronts).
+    # It reaches Iran's OWN level at L5 only when something shows Iran is
+    # directing them: directive language, or 2+ of the Iran-directed proxy
+    # actors in this tracker at L2+. Otherwise it counts at most L4.
+    proxy_directed, proxy_directed_reason = _proxy_direction_evidence(theatre_summary, actor_results)
+    proxy_for_level = proxy_activation_level if proxy_directed else min(proxy_activation_level, 4)
+
     # Overall level = max of all vectors including proxy activation
-    max_level = max(max_irgc, max_nuclear, max_domestic, max_regional, proxy_activation_level)
+    max_level = max(max_irgc, max_nuclear, max_domestic, max_regional, proxy_for_level)
     max_level = min(max_level, 5)
 
     # ── Regime Signals (May 7 2026) ──
@@ -4100,6 +4157,8 @@ def run_iran_rhetoric_scan(days=3):
         'proxy_activation_level': proxy_activation_level,
         'proxy_activation_label': ESCALATION_LEVELS.get(proxy_activation_level, {}).get('label', 'Baseline'),
         'proxy_activation_detail': proxy_detail,
+        'proxy_directed':         proxy_directed,
+        'proxy_directed_reason':  proxy_directed_reason,
         # ── Unity of Fronts vector (وحدة الساحات) — grievance convergence ──
         'unity_of_fronts_level':  unity_level,
         'unity_of_fronts_label':  ESCALATION_LEVELS.get(unity_level, {}).get('label', 'Baseline'),
@@ -4171,6 +4230,25 @@ def run_iran_rhetoric_scan(days=3):
     # trackers: volume reaches L2; L3 needs changing rhetoric or converging
     # threads; L4+ needs two kinds of support. The raw level stays in
     # result['level_gate'].
+    # Dec 24 2026 (Rachel: "Build the fixes"): US and Israeli pressure ON Iran
+    # counts toward Iran's level. When either reads L4+ from 3 or more
+    # different outlets, the gate gets one confirmed-by-several-outlets
+    # support. It never sets the level by itself; it only lets a reading the
+    # threads already support stand at L4.
+    try:
+        _op = {}
+        for _who in ('us', 'israel'):
+            _ip = (inbound_pressure or {}).get(_who) or {}
+            _obl = _ip.get('outlets_by_level') or {}
+            _n4 = sum(int(_obl.get(str(_k), 0) or 0) for _k in (4, 5))
+            if int(_ip.get('level') or 0) >= 4 and _n4 >= 3:
+                _op[_who] = {'level': int(_ip.get('level') or 0), 'outlets_at_l4_plus': _n4}
+        if _op:
+            result['outside_pressure'] = {'evidence': 'corroborated', 'by': _op,
+                                          'note': 'US/Israeli pressure on Iran at L4+ from 3+ outlets'}
+    except Exception as _op_err:
+        print(f"[Iran Rhetoric] outside-pressure check skipped: {str(_op_err)[:80]}")
+
     try:
         import level_gate
         result = level_gate.apply(result, 'iran', ladder=ESCALATION_LEVELS)
