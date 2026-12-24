@@ -1,7 +1,7 @@
 """
 rhetoric_pattern.py -- Asifah Analytics -- SHARED MODULE (the same file on the
 Middle East and Europe backends; Asia, Africa and the Americas may copy it as is)
-v1.0.0 -- 24 December 2026
+v1.0.1 -- 24 December 2026 (a normal scan's health note no longer blocks a lift; warnings are not called threats)
 
 NEIGHBOR NEWS COUNTS ONLY WHEN IT IS AIMED AT THE COUNTRY.
 
@@ -52,7 +52,7 @@ try:
 except Exception:          # pragma: no cover -- every backend ships evidence_rules
     _ER = None
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'
 
 WINDOW_DAYS = 7            # "this week", the house scan window
 BASELINE_DAYS = 30         # how far back the record goes
@@ -463,6 +463,7 @@ def read(articles, actor, target, ally=None, now=None, store=None, record=True):
                 print('[Rhetoric pattern] %s: history write failed (%s)' % (key, str(e)[:80]))
         n = len(merged)
         violent = sum(1 for s in merged if s['severity'] >= 3)
+        threats = sum(1 for s in merged if s['severity'] >= 2)
         coord = sum(1 for s in merged if s['coordinated'])
         tests = {}
         if base['enough']:
@@ -478,7 +479,7 @@ def read(articles, actor, target, ally=None, now=None, store=None, record=True):
         lift = MAX_LIFT if flag == 'pattern' else 0
         out = {
             'version': __version__, 'actor': a_id, 'target': t_id, 'ally': ally if isinstance(ally, str) else None,
-            'flag': flag, 'lift': lift, 'count': n, 'violent': violent, 'coordinated': coord,
+            'flag': flag, 'lift': lift, 'count': n, 'threats': threats, 'violent': violent, 'coordinated': coord,
             'copies': sum(s['copies'] for s in merged), 'history_readable': readable,
             'baseline': base, 'tests': tests,
             'statements': [{'id': s['id'], 'headline': s['headline'], 'title': s['title'], 'url': s['url'],
@@ -499,39 +500,51 @@ def _cap(t):
     return t[:1].upper() + t[1:] if t else t
 
 
-def _times(n):
-    return 'one separate threat' if n == 1 else '%d separate threats' % n
+def _times(n, threats=None):
+    """'3 separate threats', or, when some are only warnings or condemnations,
+    '4 separate statements (2 threats, 2 warnings or condemnations)'."""
+    if threats is None or threats >= n:
+        return 'one separate threat' if n == 1 else '%d separate threats' % n
+    if threats <= 0:
+        return ('one warning or condemnation' if n == 1
+                else '%d separate warnings or condemnations' % n)
+    rest = n - threats
+    return '%d separate statements (%s, %s)' % (
+        n, 'one threat' if threats == 1 else '%d threats' % threats,
+        'one warning or condemnation' if rest == 1 else '%d warnings or condemnations' % rest)
 
 
 def _lines(r, a_spec, t_spec, ally):
     """(page_line, short_line). Minto order: the answer first, then the facts.
     ASD-STE100: short sentences, one idea in each, active voice, common words."""
     who, tgt, n = a_spec['name'], t_spec['name'], r['count']
+    th = r.get('threats')
+    noun = 'threats' if th is None or th >= n else 'hostile statements'
     if r['flag'] == 'none':
         return '', ''
     base = r['baseline'] or {}
     ally_adj = _spec(ally, ACTORS).get('adj', '') if ally else ''
     if r['flag'] == 'pattern':
-        parts = ['%s threats against %s are rising.' % (_cap(a_spec.get('adj') or who), tgt),
-                 'This week, %s made %s.' % (who, _times(n)),
+        parts = ['%s %s against %s are rising.' % (_cap(a_spec.get('adj') or who), noun, tgt),
+                 'This week, %s made %s.' % (who, _times(n, th)),
                  'Their usual rate is about %s a week.' % _fmt(base.get('per_week'))]
         if r['violent']:
-            parts.append('%d of the threats are violent or name a target.' % r['violent'])
+            parts.append('%d of them are violent or name a target.' % r['violent'])
         if r['coordinated'] and ally_adj:
-            parts.append('%d of the threats repeat %s words.' % (r['coordinated'], ally_adj))
+            parts.append('%d of them repeat %s words.' % (r['coordinated'], ally_adj))
         parts.append('This pattern lifts %s to L3. A higher level needs an attack that two outlets report.' % tgt)
-        short = '%s threats against %s are rising (%s this week). This pattern lifts %s to L3.' % (
-            _cap(a_spec.get('adj') or who), tgt, _times(n), tgt)
+        short = '%s %s against %s are rising (%s this week). This pattern lifts %s to L3.' % (
+            _cap(a_spec.get('adj') or who), noun, tgt, _times(n, th), tgt)
         return ' '.join(parts), short
-    first = '%s made %s against %s this week.' % (_cap(who), _times(n), tgt)
+    first = '%s made %s against %s this week.' % (_cap(who), _times(n, th), tgt)
     if not r.get('history_readable'):
-        tail = 'We cannot read the history now, so we cannot compare. The threats do not change the level.'
+        tail = 'We cannot read the history now, so we cannot compare. These statements do not change the level.'
     elif not base.get('enough'):
-        tail = ('We do not have enough history to compare yet (%d of %d days). The threats do not change the level.'
+        tail = ('We do not have enough history to compare yet (%d of %d days). These statements do not change the level.'
                 % (base.get('days') or 0, MIN_HISTORY_DAYS))
     else:
-        tail = 'Their usual rate is about %s a week. The threats do not change the level.' % _fmt(base.get('per_week'))
-    return first + ' ' + tail, first + ' The threats do not change the level.'
+        tail = 'Their usual rate is about %s a week. These statements do not change the level.' % _fmt(base.get('per_week'))
+    return first + ' ' + tail, first + ' These statements do not change the level.'
 
 
 def _fmt(x):
@@ -570,7 +583,11 @@ def apply_lift(result, rp, tracker, level_keys=('theatre_level',), ladder=None, 
         result['rhetoric_pattern'] = keep
         lift = min(MAX_LIFT, int(rp.get('lift') or 0))
         ex = result.get('level_explainer') if isinstance(result.get('level_explainer'), dict) else {}
-        if lift <= 0 or ex.get('scan_health'):
+        # scan_health.py leaves a note on EVERY scan (state 'current' on a normal
+        # one). Stop only when it kept an older level or has no reading: a thin
+        # scan must not lift on top of a level it did not measure.
+        health = ex.get('scan_health') if isinstance(ex.get('scan_health'), dict) else {}
+        if lift <= 0 or health.get('state') in ('kept', 'no_reading'):
             return result
         present = [k for k in level_keys if isinstance(result.get(k), (int, float)) and not isinstance(result.get(k), bool)]
         if not present:
