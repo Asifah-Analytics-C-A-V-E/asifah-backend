@@ -243,6 +243,24 @@ TICKERS = {
 }
 
 
+def _bar_month(ts, meta):
+    """'YYYY-MM' of a monthly bar, in the exchange's own calendar.
+
+    Dec 24 2026: a monthly bar is stamped at local midnight on the 1st. East of
+    Greenwich that is still the previous month in UTC, so Tokyo's, Frankfurt's
+    and Mumbai's December bar was filed under November, and the "month over
+    month" change compared today with yesterday (Nikkei +0.70%, its one-day
+    move). `gmtoffset` is today's offset, so bars from the other half of the
+    year can miss midnight by an hour: two hours of slack cover that. The live
+    bar carries the last trade time and gets no slack."""
+    meta = meta or {}
+    shift = int(meta.get('gmtoffset') or 0)
+    if ts != meta.get('regularMarketTime'):
+        shift += 7200
+    d = datetime.fromtimestamp(ts + shift, tz=timezone.utc)
+    return f'{d.year:04d}-{d.month:02d}'
+
+
 def _fetch_yahoo_monthly(ticker):
     """Returns {'YYYY-MM': close} or None.
     v1.0.1: fetched in THREE bounded period1/period2 chunks. range=max on
@@ -274,8 +292,7 @@ def _fetch_yahoo_monthly(ticker):
                 for ts, c in zip(stamps, closes):
                     if c is None:
                         continue
-                    d = datetime.fromtimestamp(ts, tz=timezone.utc)
-                    merged[f'{d.year:04d}-{d.month:02d}'] = float(c)
+                    merged[_bar_month(ts, res.get('meta'))] = float(c)
                 break  # chunk done; next chunk
             except Exception as e:
                 print(f'[Market BlackSwan] Yahoo {host} {ticker} failed: {e}')
@@ -332,8 +349,7 @@ def _fetch_yahoo_monthly_recent(ticker):
                              ((res.get('indicators') or {}).get('quote') or [{}])[0].get('close') or []):
                 if c is None:
                     continue
-                d = datetime.fromtimestamp(ts, tz=timezone.utc)
-                out[f'{d.year:04d}-{d.month:02d}'] = float(c)
+                out[_bar_month(ts, res.get('meta'))] = float(c)
             if out:
                 return out
         except Exception as e:
