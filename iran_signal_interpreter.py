@@ -447,11 +447,26 @@ def _score_red_lines(scan_data):
         })
 
     # ── Full proxy axis simultaneous activation ──
+    # Dec 24 2026: BREACHED needs a sign that Iran is DIRECTING the proxies
+    # (directive language, or 2+ Iran-directed proxy actors at L2+), as the
+    # red line's own wording says. Proxy theatres that are busy for their
+    # own reasons read APPROACHING, with the reason shown.
     if proxy_level >= 4:
+        directed = fp.get('proxy_directed')
+        if directed is None:   # older cached result: check the actors here
+            directed = (bool(fp.get('proxy_directive_signals')) or
+                        sum(1 for a in ('hezbollah_iran', 'houthi_iran', 'pmf_iran')
+                            if int(actors.get(a, {}).get('escalation_level', 0) or 0) >= 2) >= 2)
+        breached = proxy_level >= 5 and bool(directed)
+        if breached:
+            trig = f'Proxy activation level L{proxy_level} -- {fp.get("proxy_directed_reason") or "Iran directing proxies"}'
+        else:
+            trig = (f'Proxy activation level L{proxy_level}: proxy theatres elevated, '
+                    f'but no sign yet that Iran is directing them')
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'proxy_simultaneous_activation'),
-            'status':  'BREACHED' if proxy_level >= 5 else 'APPROACHING',
-            'trigger': f'Proxy activation level L{proxy_level} -- multiple theater coordination detected',
+            'status':  'BREACHED' if breached else 'APPROACHING',
+            'trigger': trig,
         })
 
     # ── Unity of Fronts: grievance convergence (وحدة الساحات) ──
