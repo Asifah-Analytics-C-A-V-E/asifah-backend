@@ -53,9 +53,16 @@ RULES = [
      'countries': ['china', 'taiwan', 'japan', 'vietnam', 'india', 'pakistan', 'philippines', 'dprk', 'afghanistan'],
      'what': ('Asia levels come only from this week\u2019s news, matched on whole words, and L3 or higher needs two outlets. '
               'China\u2019s level counts only what China does.')},
-    {'id': '2026-12-24e', 'at': '2026-12-24T19:45:00+00:00', 'scope': ['wheels', 'world'], 'countries': None,
+]
+
+RULES += [
+    {'id': '2026-12-24g', 'at': '2026-12-24T20:15:00+00:00', 'scope': ['wheels', 'world'], 'countries': None,
      'what': ('China\u2019s and North Korea\u2019s spokes are read from headlines that name both sides. '
               'They used to borrow the other country\u2019s own level, or stay silent.')},
+    {'id': '2026-12-24h', 'at': '2026-12-24T20:15:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['pakistan', 'india', 'japan'], 'moves': 'down',
+     'what': ('Pakistan\u2019s strikes in Afghanistan stopped counting as an India-Pakistan clash, and a break-in at '
+              'an embassy in Tokyo stopped counting as a Chinese military move.')},
 ]
 
 
