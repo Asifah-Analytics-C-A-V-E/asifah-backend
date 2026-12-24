@@ -490,8 +490,12 @@ def build_top_signals(result):
     # CATEGORY 1: RED LINES BREACHED (highest priority)
     # ============================================
     interp = result.get('interpretation', {}) or {}
-    rl_obj = interp.get('red_lines', {}) or result.get('red_lines', {}) or {}
-    for rl in rl_obj.get('triggered', []):
+    # check_red_lines() returns a plain list; {'triggered': [...]} is the older
+    # shape. Reading the list as a dict raised here whenever a red line fired,
+    # and the tracker then blanked Oman's red lines, So What and top signals.
+    rl_obj = interp.get('red_lines') or result.get('red_lines') or []
+    rl_list = rl_obj.get('triggered', []) if isinstance(rl_obj, dict) else rl_obj
+    for rl in rl_list:
         if rl.get('status') == 'BREACHED':
             signals.append({
                 'priority':   12,
@@ -500,8 +504,8 @@ def build_top_signals(result):
                 'level':      max(threat_level, influence_level),
                 'icon':       rl.get('icon', '🚨'),
                 'color':      '#dc2626',
-                'short_text': f'{OMAN_FLAG} OMAN: {rl.get("label", "Red line breached")[:60]}',
-                'long_text':  f'OMAN red line breached — {rl.get("label", "")}: {rl.get("trigger", "")[:140]}',
+                'short_text': f'{OMAN_FLAG} OMAN: {(rl.get("label") or rl.get("name") or "Red line breached")[:60]}',
+                'long_text':  f'OMAN red line breached — {rl.get("label") or rl.get("name") or ""}: {(rl.get("trigger") or rl.get("description") or "")[:140]}',
             })
 
     # ============================================

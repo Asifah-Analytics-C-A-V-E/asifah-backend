@@ -1,6 +1,9 @@
 """
 Asifah Analytics -- DAILY COUNTRY RECORD  (Newsletter Slice 3)
-v1.1.0 -- 24 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+v1.2.0 -- 24 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+  (v1.2.0, after reading the first live record: no social posts, namesakes,
+   reference pages or outlet names taken for the country; 'driver' only for a
+   report from the thread that set the level; two scales are never compared)
   (v1.1.0 adds compare(): what moved between two days, and whether a scoring
    rule changed in between)
 
@@ -19,12 +22,15 @@ WHAT ONE COUNTRY'S LINE HOLDS
                   role 'driver' = it sits in the hottest thread of a country at
                   L2 or higher; 'latest' = the newest on-topic report, with no
                   claim that it set the level
+  driver_from     the date of the newest report in the hottest thread, when that
+                  is more than seven days ago: the level rests on older news
   no_headline     said in words when there is no dated, on-topic report
   pressure        the Pressure Index, and pressure_at
   advisory        the State Department level
 
-A HEADLINE IS KEPT ONLY IF it names the country, carries a date no more than
-seven days old, and has a link or an outlet. Otherwise the record says there
+A HEADLINE IS KEPT ONLY IF it names the country itself (its outlet's name does
+not count), carries a date no more than seven days old, has a link or an
+outlet, and is a news report: no social posts and no reference pages. Otherwise the record says there
 was none. One is never borrowed from another country or from an earlier day.
 
 WHERE IT READS FROM
@@ -60,6 +66,7 @@ import scoring_rules
 
 __version__ = '1.1.0'
 RECORD_VERSION = 1
+PICK_VERSION = 2             # raise it when the headline test changes: today's picks are then made again, past days stay
 
 DAY_KEY = 'gpi:countries:day:%s'
 BACKFILL_KEY = 'gpi:countries:recovered:v1'
@@ -88,7 +95,9 @@ _ROSTER = {
                'uganda south_sudan kenya tanzania ethiopia nigeria south_africa chad equatorial_guinea '
                'guinea madagascar'),
 }
-_NO_CARD = {'baltics'}                      # one tracker for three countries' cards
+# One tracker for three countries' cards; and the landing page's cards for
+# Lebanon and Yemen are Hezbollah's and the Houthis', saved under those names.
+_NO_CARD = {'baltics', 'lebanon', 'yemen'}
 _CARD_NAME = {'dprk': 'north_korea'}        # the card and the advisory use another name
 
 COUNTRIES = {}
@@ -147,8 +156,20 @@ _NOT_THIS = {
     'jordan': ('michael jordan', 'air jordan', 'jordan brand', 'jordan peterson'),
     'india': ('indian ocean', 'american indian'), 'mexico': ('new mexico', 'gulf of mexico'),
     'turkey': ('thanksgiving turkey',), 'oman': (), 'south_korea': ('north korean',),
-    'panama': ('panama city beach', 'panama-linked', 'panama-flagged', 'panama flagged', 'panamanian-flagged'), 'hungary': ('magyar telekom',), 'chile': ('chile pepper',),
+    'panama': ('panama city beach', 'panama-linked', 'panama-flagged', 'panama flagged', 'panamanian-flagged'), 'hungary': ('magyar telekom',), 'cuba': ('mark cuban', 'cuban sandwich'),
+    'bulgaria': ('sofia vergara', 'sofia coppola'), 'chile': ('chile pepper',),
 }
+# Names that are also first names. The bare word counts only beside a word that
+# makes it the country ("to Jordan", "Jordan's king", "Jordan intercepts").
+_FIRST_NAMES = {'jordan', 'chad'}
+_PLACE_BEFORE = re.compile(r"(?<![A-Za-z])(?:[Ii]n|[Ii]nto|[Tt]o|[Ff]rom|[Aa]cross|[Bb]etween|[Ii]nside|[Nn]ear) (?:Jordan|Chad)(?![A-Za-z'\u2019-])(?! [A-Z0-9])")
+_PLACE_CUES = re.compile(
+    r"(?<![a-z])(?:jordan|chad)(?:'s|\u2019s)? (?:king|queen|crown|army|military|armed|border|government|minister|"
+    r"foreign|prime|parliament|valley|river|times|refugees?|airspace|embassy|president|junta|economy|police|"
+    r"intercepts?|shoots down|downs|condemns?|summons|denies|deploys|expels)(?![a-z])"
+    r"|(?<![a-z])(?:king abdullah|west bank|israeli?|syrian?|iraqi?|iranian?|egypt|egyptian|saudi|gaza|palestin[a-z]*|"
+    r"sudan|sudanese|darfur|libyan?|sahel|cameroon|nigerian?|boko haram|deby|refugees?|airspace|missiles?|unhcr)(?![a-z])")
+_REFERENCE = re.compile(r'^(?:map of|where is|history of|geography of|flag of|list of|.{0,40}\bfacts\b.{0,20}$)|\bbritannica\b|\bwikipedia\b')
 _SOCIAL = ('t.me', 'telegram', 'reddit', 'bsky', 'bluesky', 'lemmy', 'twitter.com', 'x.com')
 _WORD_LEVELS = {'normal': 0, 'elevated': 1, 'high': 2, 'critical': 4}   # as europe_regional_bluf reads them
 
@@ -223,6 +244,8 @@ def names_country(country, text):
     low = _fold(raw)
     for phrase in _NOT_THIS.get(country, ()):
         low = low.replace(phrase, ' ')
+    if country in _FIRST_NAMES and not (_PLACE_CUES.search(low) or _PLACE_BEFORE.search(raw)):
+        low = re.sub(r'(?<![a-z])%s(?![a-z])' % country, ' ', low)
     if country == 'us':
         return bool(re.search(r'(?<![A-Za-z])U\.?S\.?A?\.?(?![A-Za-z])', raw)
                     or re.search(r'(?<![a-z])(?:united states|american|americans|washington|trump|pentagon|'
@@ -291,7 +314,26 @@ def _thread_level(item):
     return None
 
 
-def _articles(node, thread=None, level=None, depth=0, out=None):
+def _own_level(node):
+    """The level the tracker gave this one article, where it says."""
+    n = next((_num(node.get(f)) for f in ('escalation_level', 'article_level') if _num(node.get(f)) is not None), None)
+    return None if n is None else int(n)
+
+
+def _published(value):
+    """The article's own date. Fractions of a second mean the scan's clock was
+    stored in place of a missing date, so that is no date."""
+    if isinstance(value, str) and re.search(r':\d\d\.\d*[1-9]', value):
+        return None
+    return _date(value)
+
+
+def _bare_title(title):
+    """The title without its ' - Outlet' or ' | Outlet' ending."""
+    return re.sub(r'\s+[-|\u2013\u2014]\s+[^-|\u2013\u2014]{2,60}$', '', ' '.join(str(title or '').split())) or str(title or '')
+
+
+def _articles(node, thread=None, level=None, depth=0, out=None, place=0):
     """Every dated-or-not article in a payload, with the thread it sits in."""
     out = [] if out is None else out
     if depth > 6 or len(out) > 600:
@@ -300,10 +342,11 @@ def _articles(node, thread=None, level=None, depth=0, out=None):
         title = node.get('title') or node.get('headline') or node.get('article_title')
         link = node.get('url') or node.get('link') or node.get('article_url')
         if isinstance(title, str) and title.strip() and isinstance(link, str):
-            when = next((_date(node.get(f)) for f in ('published', 'publishedAt', 'published_at', 'pubDate',
+            when = next((_published(node.get(f)) for f in ('published', 'publishedAt', 'published_at', 'pubDate',
                                                       'date', 'seendate', 'feed_date', 'timestamp')
-                         if _date(node.get(f))), None)
-            out.append({'node': node, 'title': title, 'link': link, 'when': when, 'thread': thread, 'level': level})
+                         if _published(node.get(f))), None)
+            out.append({'node': node, 'title': title, 'link': link, 'when': when, 'thread': thread, 'level': level,
+                        'own': _own_level(node), 'place': place})
             return out
         for key, val in node.items():
             if key in _THREAD_BOXES and isinstance(val, dict):
@@ -313,9 +356,9 @@ def _articles(node, thread=None, level=None, depth=0, out=None):
             elif isinstance(val, (dict, list)):
                 _articles(val, thread, level, depth + 1, out)
     elif isinstance(node, list):
-        for item in node[:60]:
+        for i, item in enumerate(node[:60]):
             if isinstance(item, (dict, list)):
-                _articles(item, thread, level, depth + 1, out)
+                _articles(item, thread, level, depth + 1, out, i)
     return out
 
 
@@ -336,12 +379,14 @@ def pick_headline(country, payload, level, now, stated=''):
     `stated` is the headline the tracker's own level line quotes. It wins when
     it passes the same checks as any other."""
     stated = _fold(stated)[:60].strip()
-    rows = []
-    for a in _articles(payload):
+    rows, everything = [], _articles(payload)
+    for a in everything:
         when = a['when']
         if when is None or not (timedelta(days=-1) <= now - when <= timedelta(days=HEADLINE_MAX_AGE_DAYS)):
             continue
-        if not names_country(country, a['title']):
+        if not names_country(country, _bare_title(a['title'])) or _REFERENCE.search(_fold(a['title'])):
+            continue
+        if any(s in (a['link'] + ' ' + str(a['node'].get('source') or '')).lower() for s in _SOCIAL):
             continue
         rows.append(a)
     if not rows:
@@ -352,7 +397,14 @@ def pick_headline(country, payload, level, now, stated=''):
         k = _fold(a['title'])[:80]
         if a['level'] is not None and a['level'] > best_level.get(k, (-1, None))[0]:
             best_level[k] = (a['level'], a['thread'])
-    hottest = max([lv for lv, _ in best_level.values()] or [0])
+    # The hottest thread counts even when its own reports are too old to quote:
+    # a milder thread's headline must not stand in as the reason for the level.
+    hottest = max([a['level'] for a in everything if a['level'] is not None] or [0])
+    own = {}
+    for a in rows:
+        if a['own'] is not None:
+            k = _fold(a['title'])[:80]
+            own[k] = max(own.get(k, 0), a['own'])
 
     def rank(a):
         k = _fold(a['title'])[:80]
@@ -362,15 +414,17 @@ def pick_headline(country, payload, level, now, stated=''):
             foreign = looks_non_english(a['title'])
         except Exception:
             foreign = False
-        social = any(s in (a['link'] + ' ' + str(a['node'].get('source') or '')).lower() for s in _SOCIAL)
-        return (bool(stated) and k.startswith(stated), lv, not social, not foreign,
-                _num(a['node'].get('specificity_score')) or 0, a['when'])
+        foreign = foreign or len(re.findall(r'[^\x00-\u024f\u2000-\u206f]', a['title'])) > len(a['title']) / 4
+        # Within a thread the tracker lists the report that weighed most first.
+        return (bool(stated) and k.startswith(stated), lv, own.get(k, 1), not foreign,
+                _num(a['node'].get('specificity_score')) or 0, -min(a['place'], 9) if lv else 0, a['when'])
 
     a = max(rows, key=rank)
     title, outlet = _title_outlet(a['node'])
     lv, thread = best_level.get(_fold(a['title'])[:80], (0, None))
     is_stated = rank(a)[0]
-    driver = (level or 0) >= 2 and lv >= 2 and (lv >= hottest or is_stated)
+    mild = own.get(_fold(a['title'])[:80], 2) < 2     # the tracker itself read this one as routine
+    driver = (level or 0) >= 2 and lv >= 2 and (lv >= hottest or is_stated) and not mild
     out = {'title': title, 'date': a['when'].isoformat(timespec='seconds'), 'role': 'driver' if driver else 'latest'}
     if outlet:
         out['outlet'] = outlet
@@ -379,6 +433,17 @@ def pick_headline(country, payload, level, now, stated=''):
     if driver and thread:
         out['thread'] = thread
     return out if (out.get('link') or out.get('outlet')) else None
+
+
+def old_driver(payload, level, now):
+    """The date of the newest report in the hottest thread, when that is older
+    than a headline may be: the level rests on news from back then."""
+    rows = [a for a in _articles(payload) if a['level'] is not None and a['when'] and a['when'] <= now + timedelta(days=1)]
+    top = max([a['level'] for a in rows] or [0])
+    if (level or 0) < 3 or top < 3:
+        return None
+    newest = max(a['when'] for a in rows if a['level'] == top)
+    return newest.date().isoformat() if now - newest > timedelta(days=HEADLINE_MAX_AGE_DAYS) else None
 
 
 # ── reading what is already saved ───────────────────────────────────────
@@ -431,6 +496,10 @@ def build_countries(ids=None, now=None, read=_read_many, advisories=_advisories)
         head = pick_headline(c, obj, line.get('level'), now, stated=explainer.get('headline') or '')
         if head:
             line['headline'] = head
+        if (head or {}).get('role') != 'driver':
+            since = old_driver(obj, line.get('level'), now)
+            if since:
+                line['driver_from'] = since
     for c in tracker_keys.values():         # the tracker's own read has expired
         if 'level' not in out[c]:
             out[c].update(level_block(None, summaries.get(c)))
@@ -462,7 +531,7 @@ def build_countries(ids=None, now=None, read=_read_many, advisories=_advisories)
 
 
 # ── the day's record ────────────────────────────────────────────────────
-_UNITS = (('level', 'raw', 'influence', 'score', 'at'), ('headline',), ('pressure', 'pressure_at'), ('advisory',))
+_UNITS = (('level', 'raw', 'influence', 'score', 'at'), ('headline', 'driver_from'), ('pressure', 'pressure_at'), ('advisory',))
 
 
 def merge(old, new):
@@ -474,7 +543,7 @@ def merge(old, new):
         a, b = old.get(c) or {}, new.get(c) or {}
         line = {}
         for unit in _UNITS:
-            src = b if unit[0] in b else a
+            src = b if unit[0] in b or (unit[0] == 'headline' and 'driver_from' in b) else a
             line.update({f: src[f] for f in unit if f in src})
         if 'headline' not in line:
             line['no_headline'] = b.get('no_headline') or a.get('no_headline') or 'No report saved.'
@@ -504,7 +573,8 @@ def write_day(now=None, cmd=None, build=None):
         return {'success': False, 'error': 'saved record unreadable, left alone', 'date': date}
     old = (held or {}).get('countries') or {}
     ids = None
-    if old:
+    repick = bool(old) and (held.get('picks') or 1) < PICK_VERSION     # today's headlines came from an older test
+    if old and not repick:
         at = _date(held.get('captured_at'))
         if at and now - at < timedelta(hours=REFRESH_AFTER_HOURS):
             ids = gaps(old)
@@ -514,12 +584,16 @@ def write_day(now=None, cmd=None, build=None):
     if not any('level' in v or 'pressure' in v for v in fresh.values()):
         print('[Country Record] nothing readable for %s -- the saved record stays' % date)
         return {'success': False, 'error': 'nothing readable', 'date': date}
+    if repick:      # a country that was read again answers for itself; one that was not keeps its headline
+        old = {c: ({k: v for k, v in line.items() if k not in ('headline', 'driver_from')}
+                   if 'level' in (fresh.get(c) or {}) or 'pressure' in (fresh.get(c) or {}) else line)
+               for c, line in old.items()}
     countries = merge(old, fresh)
     left = gaps(countries)
     record = {
         'v': RECORD_VERSION, 'date': date,
         'captured_at': (held['captured_at'] if ids is not None else now.isoformat(timespec='seconds')),
-        'rules': scoring_rules.version_at(now),
+        'rules': scoring_rules.version_at(now), 'picks': PICK_VERSION,
         'countries': dict(sorted(countries.items())),
         'gaps': left,
     }
@@ -635,6 +709,9 @@ def _cause(country, was, now_line, then_at=None, now_at=None):
     """('news'|'rule'|'unclear', rules, plain sentence) for a level that moved."""
     rules = scoring_rules.changed_between(was.get('at') or then_at, now_line.get('at') or now_at, 'levels', country,
                                           'up' if now_line['level'] > was['level'] else 'down')
+    if not rules and ('word' in was) != ('word' in now_line):
+        return 'scale', [], ('Not comparable: that day was saved on the tracker\'s old word scale (%s), and today\'s '
+                             'level is on L0 to L6.' % (was.get('word') or now_line.get('word')))
     if not rules:
         return 'news', [], ''
     days = ' and '.join(dict.fromkeys(_day_words(r['at']) for r in rules))
@@ -669,6 +746,9 @@ def compare(then, now_rec):
                 row['level'] = {'from': was['level'], 'to': cur['level'], 'cause': cause}
                 if rules:
                     row['level'].update(rules=rules, note=why)
+                elif why:
+                    not_comparable.append(c)        # two scales: no move to report
+                    del row['level']
         elif COUNTRIES[c]['tracker']:
             not_comparable.append(c)
         if 'pressure' in was and 'pressure' in cur and abs(cur['pressure'] - was['pressure']) >= SAME_SCORE:
