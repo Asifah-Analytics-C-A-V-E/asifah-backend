@@ -713,7 +713,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     if top_match and top_match['similarity'] >= 50:
         assessment_parts.append(
             f'Current pattern shows {top_match["similarity"]}% similarity to {top_match["label"]}. '
-            f'In that case: {top_match["outcome"].lower()}'
+            f'In that case: {top_match["outcome"]}'
         )
 
     assessment_parts.append(

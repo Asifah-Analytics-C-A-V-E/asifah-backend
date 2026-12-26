@@ -1909,6 +1909,7 @@ def run_syria_rhetoric_scan(days=3):
         _ar = actor_results.get(_aid)
         if _ar and _lv > _ar['max_level']:
             _ar['max_level'] = _ar['escalation_level'] = _lv
+            _ar[{'israel': 'israeli_strike_score', 'isis': 'isis_score'}.get(_aid, 'factional_score')] = _lv   # the pill on its card
             _ar['escalation_label'] = ESCALATION_LEVELS[_lv]['label']
             _ar['escalation_color'] = ESCALATION_LEVELS[_lv]['color']
     max_level     = max(max_factional, max_strikes, max_isis)
