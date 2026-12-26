@@ -321,6 +321,10 @@ _SEEN_LIVE = {
     ('2026-12-26T15:16:00+00:00', '2026-12-26T16:10:00+00:00'): (
         '2026-12-24k 2026-12-24m 2026-12-24n 2026-12-24o 2026-12-24p 2026-12-24q 2026-12-24r 2026-12-24s '
         '2026-12-24t 2026-12-24u 2026-12-24v 2026-12-26a 2026-12-26b 2026-12-26s 2026-12-26t 2026-12-26u 2026-12-26v'),
+    # Colombia: the Americas backend restarted at 17:17 UTC and its first scan ended at 17:29 UTC.
+    ('2026-12-26T17:16:00+00:00', '2026-12-26T17:45:00+00:00'): '2026-12-26w',
+    # Year-end lists and Vietnam: the five backends restarted between 17:36 and 17:38 UTC.
+    ('2026-12-26T17:35:00+00:00', '2026-12-26T17:45:00+00:00'): '2026-12-26x 2026-12-26y',
 }
 for (_start, _end), _ids in _SEEN_LIVE.items():
     for _rule in RULES:
