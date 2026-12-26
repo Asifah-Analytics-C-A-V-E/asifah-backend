@@ -125,12 +125,12 @@ def version_at(when=None):
 # Asia, Africa and the Americas. Each rule is live when its pull request is merged.
 RULES += [
     {'id': '2026-12-24r', 'at': '2026-12-24T23:30:00+00:00',
-     'until': '2026-12-26T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['india', 'china', 'japan', 'taiwan', 'vietnam'],
      'what': ('A neighbor\u2019s level no longer lifts these countries. Each level comes from the country\u2019s own news. '
               'India\u2019s scan now looks for border news of the whole week.')},
     {'id': '2026-12-24s', 'at': '2026-12-24T23:30:00+00:00',
-     'until': '2026-12-26T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['afghanistan', 'australia', 'burkina_faso', 'canada', 'cote_d_ivoire', 'cuba', 'drc', 'ghana', 'honduras',
                    'india', 'japan', 'mali', 'mexico', 'mozambique', 'niger', 'pakistan', 'panama', 'philippines', 'rwanda',
                    'somalia', 'south_korea', 'sudan', 'taiwan', 'us', 'venezuela', 'vietnam'],
@@ -138,16 +138,16 @@ RULES += [
      'what': ('Threats aimed at a country are counted against the usual rate. First comes a flag. A clear pattern can lift '
               'the country to L3, never higher. It needs 7 days of history first.')},
     {'id': '2026-12-24t', 'at': '2026-12-24T23:30:00+00:00',
-     'until': '2026-12-26T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['niger'], 'moves': 'down',
      'what': ('A US sanctions threat and accusations against France no longer hold Niger at L3 by themselves. They must first '
               'rise above the usual rate.')},
     {'id': '2026-12-24u', 'at': '2026-12-24T23:30:00+00:00',
-     'until': '2026-12-26T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'], 'countries': ['cuba'],
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'], 'countries': ['cuba'],
      'what': ('Other countries\u2019 levels no longer lift Cuba. US forces moving to, or training near, Cuba now read L3 when two '
               'outlets report it. The scan had missed these reports.')},
     {'id': '2026-12-24v', 'at': '2026-12-24T23:30:00+00:00',
-     'until': '2026-12-26T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['ghana', 'venezuela'], 'moves': 'down',
      'what': 'World prices and an old disaster stop at L2 for these two countries. Higher needs a threat or an act.'},
 ]
