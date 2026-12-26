@@ -1,6 +1,6 @@
 """
 hub_spokes.py -- Asifah Analytics -- SHARED MODULE (byte-identical wherever it is used)
-v1.2.0 -- 26 December 2026 (Colombia's armed groups as a hub; v1.1.0 the same day: El Salvador,
+v1.3.0 -- 26 December 2026 (Portuguese words, for Brazil's lines only; v1.2.0: Colombia's armed groups as a hub; v1.1.0: El Salvador,
           the Dominican Republic and Haiti's gangs)
 
 THE US SPOKE READER, FOR OTHER HUBS (China, North Korea, Russia, El Salvador,
@@ -46,7 +46,7 @@ from datetime import datetime, timezone, timedelta
 
 import us_spokes as _us
 
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 SHOWN = 140                    # how much of a headline the page shows
 
 # ── Who is named ────────────────────────────────────────────────────────
@@ -55,7 +55,7 @@ HUBS = {
     'china': re.compile(
         r"(?<!south )(?<!east )(?<!indo-)\bchina\b(?! (?:sea|daily|morning post|airlines|steel|times|post)\b)(?!-south)|\bchina's\b|\bchinese\b(?! (?:new year|food|restaurant|taipei))"
         r"|\bbeijing\b|\bxi\b(?!['’]an)|\bpla\b(?! threat)|\bpeople's liberation army\b|\bwang yi\b|\bwang huning\b"
-        r"|\bchin[oa]s?\b|\bpek[ií]n\b|\bchine\b|\bchinois\w*|китай\w*|пекин\w*|الصين\w*|بكين|چین|چینی|चीन\w*|trung quốc|bắc kinh|\bchin(?:y|ami|ach|om|sk\w+)\b|\bpekin\w*"
+        r"|\bchin[oa]s?\b|\bchin[êe]s(?:es|as?)?\b|\bpequim\b|\bpek[ií]n\b|\bchine\b|\bchinois\w*|китай\w*|пекин\w*|الصين\w*|بكين|چین|چینی|चीन\w*|trung quốc|bắc kinh|\bchin(?:y|ami|ach|om|sk\w+)\b|\bpekin\w*"
         r"|中国(?!時報|时报|航空)|中國(?!時報|航空)|北京|習近平|习近平|中共|解放軍|解放军|중국|베이징|\bçin\b", re.I),
     'dprk': re.compile(
         r"\bnorth[ \-]korean?s?\b|\bn\.? ?korean?s?\b|\bdprk\b|\bpyongyang\b|\bkim jong[ \-]un\b|\bkim yo[ \-]jong\b|\bkcna\b"
@@ -84,6 +84,9 @@ _COUNTRY['taiwan'] = re.compile(_us.WORDS['taiwan'] + r"|\bkinmen\b|\bmatsu isla
 # v1.2.0: Colombian headlines name the region or the president, not the country.
 _COUNTRY['colombia'] = re.compile(_us.WORDS['colombia'] + r"|\barauca\b|\bcauca\b|\bnari[ñn]o\b|\bnorte de santander\b|\bc[úu]cuta\b|\btib[úu]\b|\boca[ñn]a\b|\bputumayo\b|\bcaquet[áa]\b|\bguain[íi]a\b|\bbuenaventura\b|\btumaco\b|\bmedell[íi]n\b", re.I)
 _COUNTRY['japan'] = re.compile(_us.WORDS['japan'] + r"|\btakaichi\b|\bsenkakus?\b|\bjsdf\b|尖閣|高市", re.I)
+
+for _k in _us.LOCAL:                          # v1.3.0: a country whose news is in its own language
+    _COUNTRY[_k] = _us.home_rx(_k)
 
 NAMES = {'us': 'the US', 'dprk': 'North Korea', 'south_korea': 'South Korea', 'philippines': 'the Philippines', 'china': 'China',
          'russia': 'Russia', 'iran': 'Iran', 'haiti': 'Haiti', 'el_salvador': 'El Salvador',
@@ -210,9 +213,11 @@ def _first_after(text, pos, here, others):
     return not theirs or (mine is not None and mine.start() <= min(theirs)) or (mine is None and min(theirs) > 60)
 
 
-def _threads_in(unit, hub_rx, here, others, hostile, more=None):
+def _threads_in(unit, hub_rx, here, others, hostile, more=None, local=None):
     found = set()
     words = _T if not more else dict(_T, **{k: _T.get(k, []) + v for k, v in more.items()})
+    if local:
+        words = dict(words, **{k: words.get(k, []) + v for k, v in local.items()})
     unit = _SEAS.sub('the sea', unit)
     if _us._TRAVEL.search(unit) and not re.search(r"\bban|\bflights?\b", unit, re.I) or _NOT_NEWS.search(unit):
         return found
@@ -252,7 +257,7 @@ def _threads_in(unit, hub_rx, here, others, hostile, more=None):
         found.add('friction')
     if 'strikes' in found:
         found.discard('forces')
-    if 'money' in found and _FALLING.search(unit) and not _RISING.search(unit):
+    if 'money' in found and (_FALLING.search(unit) and not _RISING.search(unit) or bool(local) and any(_us.trade_falls(c, unit) for c in _us.LOCAL if _COUNTRY[c] is here)):
         found.discard('money')                   # 'oil shipments to China halve' is not support
         found.add('pullback')
     if more and 'pullback' in found and _NOT_LEAVING.search(unit):
@@ -272,7 +277,7 @@ def read(hub, country, items, hostile=False, now=None):
     if hub_rx is None or here is None:
         return out
     others = _others(hub, country)
-    more = _HUB_T.get(hub)
+    more, local = _HUB_T.get(hub), _us._LOCAL_THREADS.get(country)
     must = _COUNTRY.get(_MUST.get((hub, country)))
     seen = set()
     for it in items or []:
@@ -309,8 +314,8 @@ def read(hub, country, items, hostile=False, now=None):
         out['named_both'] += 1
         threads = set()
         for u in units:
-            threads |= _threads_in(u, hub_rx, here, others, hostile, more)
-        head = _threads_in(title, hub_rx, here, others, hostile, more) if in_title else set()
+            threads |= _threads_in(u, hub_rx, here, others, hostile, more, local)
+        head = _threads_in(title, hub_rx, here, others, hostile, more, local) if in_title else set()
         if threads:
             out['on_topic'] += 1
         for t in threads:

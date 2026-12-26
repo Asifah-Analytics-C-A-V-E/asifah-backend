@@ -1295,6 +1295,7 @@ COMMODITY_KEYWORDS = {
         'rare earth magnets', 'permanent magnets',
         'rare earth processing', 'rare earth refining',
         'kvanefjeld', 'tanbreez',
+        'serra verde', 'usa rare earth', 'terras raras',      # Dec 26 2026: Brazil
         'gallium germanium', 'antimony export ban',
         # Chinese
         '稀土', '稀土出口', '稀土磁铁', '包头',
@@ -3008,6 +3009,14 @@ _set('australia', 'rare_earths', {'role': 'producer', 'weight': 1.2, 'rank': 3, 
               "praseodymium in the September quarter of 2026, and a first 23 tonnes of the scarcer heavy ones. Iluka's government-backed "
               "refinery at Eneabba is due to start in 2027. Canberra has set aside A$1.2 billion for a strategic reserve. When Beijing "
               "limits exports, this is where buyers call. Watch: Chinese export rules, Eneabba's start, US and Japanese offtake deals.")})
+# Dec 26 2026: Brazil, with the Brazil stability and rhetoric pages. One new row: a limit on these
+# minerals would reach both the American and the Chinese supply chain.
+_set('brazil', 'rare_earths', {'role': 'producer', 'weight': 1.0, 'data_as_of': '2026-12',
+     'note': ("Has the second-largest known reserves of rare earths: about 21 million tonnes, against 44 million in China (US Geological "
+              "Survey). It produces very little so far. The only commercial mine, Serra Verde in Goi\u00e1s, was bought by the American company "
+              "USA Rare Earth in September 2026, and its output is promised to the US for about 15 years. In December 2026 CNN Brasil "
+              "reported that Brasilia studies licences or a tax on minerals for the US, as an answer to US tariffs. Nothing is decided. "
+              "Watch: a decree on mineral exports, new refineries, Chinese and American offers.")})
 # Dec 24 2026: Finland, with the Finland stability page. One row only (Rachel,
 # Dec 24): Russia's Baltic oil route through the Gulf of Finland. No market card.
 _set('finland', 'oil', {'role': 'transit', 'weight': 0.9, 'data_as_of': '2026-12',

@@ -165,7 +165,7 @@ WATCHLIST = {
     'haiti':        [(_EN, 'Haiti')],
     'el_salvador':  [(_EN, 'El Salvador'), ('es.wikipedia', 'El Salvador')],
     'panama':       [(_EN, 'Panama'), (_EN, 'Panama Canal')],
-    'brazil':       [(_EN, 'Brazil')],
+    'brazil':       [(_EN, 'Brazil'), ('pt.wikipedia', 'Brasil')],
     'argentina':    [(_EN, 'Argentina')],
     'chile':        [(_EN, 'Chile')],
     'peru':         [(_EN, 'Peru')],

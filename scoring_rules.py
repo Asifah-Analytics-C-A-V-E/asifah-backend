@@ -368,6 +368,18 @@ RULES += [
               '"operation" alone no longer counts.')},
 ]
 
+# Dec 26 2026: Brazil joins the levels (Americas: brazil_hold.py, rhetoric_tracker_brazil.py).
+RULES += [
+    {'id': '2026-12-26zb', 'at': '2026-12-26T23:00:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['brazil'],
+     'what': ('Brazil now has a level. It rests at L2 while the extra US tariffs of July 2026 are in force. It goes to L3 when two '
+              'outlets report a new tariff or export limit with a start date, a US threat of force, an armed plot or an attack '
+              'against the federal government, or gang attacks on the state in several places. It goes to L4 when the US strikes in '
+              'Brazil without the approval of its government, or when the army moves against the elected government. Its landing card '
+              'also reads Portuguese news now, so its pressure score can move once.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were
