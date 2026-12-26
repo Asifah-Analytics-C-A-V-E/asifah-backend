@@ -338,6 +338,16 @@ RULES += [
               'line breached.')},
 ]
 
+# Dec 26 2026: site owner's call on Haiti (Americas: haiti_hold.py 1.1.0). Live when that pull request is merged.
+RULES += [
+    {'id': '2026-12-26zh', 'at': '2026-12-26T21:00:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['haiti', 'el_salvador'],
+     'what': ('A foreign force that leaves Haiti no longer sets L5 by itself. It starts a 30-day watch at L4. '
+              'L5 needs two outlets that report gangs taking back ground, or a key site with no force to hold it. '
+              'El Salvador\u2019s own level can fall below L2 once its troops are home, also when another force replaces them.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were
