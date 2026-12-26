@@ -323,6 +323,29 @@ REGIONAL_THEATRES = {
 # MILITARY ACTORS
 # ========================================
 
+# Colombia's war in the words that headlines use, English and Spanish. None names the country, so each one
+# counts only when the same text names Colombia, one of its war zones or its president (NEEDS_COUNTRY_NAME).
+# The armed groups also need a word of force (NEEDS_FORCE_WORD), because the same names
+# fill news about courts, talks and politics.
+COLOMBIA_GROUP_WORDS = ('eln', 'farc', 'disidencias', 'dissidents', 'armed groups')
+COLOMBIA_WAR_WORDS = (
+    # attacks with drones: a drone alone is not enough (police patrols, light shows, deliveries)
+    'drone attack', 'attack drone', 'explosive drone', 'drones explosivos', 'ataque con dron', 'ataques con dron',
+    'atacan con dron', 'atentado con dron', 'drones wound', 'drones kill', 'drone strike on', 'drone strikes on',
+    'drone strike kill', 'in drone strike',
+    # soldiers and police killed or hurt
+    'soldiers killed', 'soldier killed', 'soldiers dead', 'kills soldier', 'soldiers wounded', 'soldiers injured',
+    'soldier dies', 'police officers killed', 'soldado muert', 'soldados muert', 'soldado muri', 'soldados muri',
+    'mueren soldado', 'soldados heridos', 'soldado herido', 'militares heridos', 'militares muertos',
+    'policías muert', 'policías mueren',
+    # attacks, strikes and operations
+    'airstrike', 'air strike', 'bombardeo', 'rebel camp', 'car bomb', 'carro bomba', 'ambush', 'emboscada',
+    'rebel attack', 'guerrilla attack', 'armed attack', 'military offensive', 'more troops',
+    'military base', 'army base', 'base militar', 'cantón militar', 'contra batallón', 'contra el batallón',
+    'contra un batallón', 'contra estación de policía', 'contra una estación de policía',
+    'contra el ejército', 'ofensiva del ejército', 'combates entre', 'combates con el',
+) + COLOMBIA_GROUP_WORDS
+
 MILITARY_ACTORS = {
     # ------------------------------------------------
     # GLOBAL / NORTHCOM — United States (multi-theatre anchor)
@@ -2830,6 +2853,10 @@ MILITARY_ACTORS = {
             # Spanish keywords
             'colombia militares eln', 'farc disidentes colombia',
             'operación militar colombia', 'colombia fuerzas armadas',
+            # v3.24.0 (Dec 26 2026): words that real headlines use. The phrases above need an exact word
+            # order ("colombia drone attack"), so "Six soldiers killed in drone attack in Colombia" missed
+            # them. These name no country and count only beside a Colombian name (NEEDS_COUNTRY_NAME).
+            *COLOMBIA_WAR_WORDS,
         ],
         'rss_feeds': [
             'https://news.google.com/rss/search?q=colombia+eln+OR+farc+dissident+OR+drone+attack+OR+army&hl=en&gl=US&ceid=US:en',
@@ -5637,7 +5664,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.23.0'   # Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.24.0'   # Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -5806,7 +5833,10 @@ DEFENSE_RSS_FEEDS = {
     'Cuba Military (Google)': 'https://news.google.com/rss/search?q=cuba+military+OR+russia+cuba+OR+china+cuba+spy+base&hl=en&gl=US&ceid=US:en',
     'Haiti Security (Google)': 'https://news.google.com/rss/search?q=haiti+gang+OR+haiti+troops+OR+viv+ansanm+security&hl=en&gl=US&ceid=US:en',
     'Panama Canal (Google)': 'https://news.google.com/rss/search?q=panama+canal+military+OR+china+panama+canal+OR+canal+sovereignty&hl=en&gl=US&ceid=US:en',
-    'Colombia Military (Google)': 'https://news.google.com/rss/search?q=colombia+eln+military+OR+farc+dissident+OR+colombia+drone+attack+OR+colombia+army&hl=en&gl=US&ceid=US:en',
+    # v3.24.0 (Dec 26 2026): when:7d, because the scan drops older stories and the first 15 results held only
+    # two from the past week. The Spanish feed carries the attacks; the English one is mostly analysis.
+    'Colombia Military (Google)': 'https://news.google.com/rss/search?q=(colombia+eln+OR+colombia+farc+OR+colombia+drone+attack+OR+colombia+soldiers+OR+colombia+army)+when:7d&hl=en&gl=US&ceid=US:en',
+    'Colombia Military (Google ES)': 'https://news.google.com/rss/search?q=(ataque+drones+ejercito+OR+soldados+eln+OR+disidencias+ejercito+OR+bombardeo+disidencias)+colombia+when:7d&hl=es-419&gl=CO&ceid=CO:es-419',
     'Mexico Cartel Military (Google)': 'https://news.google.com/rss/search?q=mexico+cartel+military+OR+cjng+attack+OR+sinaloa+cartel+army&hl=en&gl=US&ceid=US:en',
     'Brazil Military (Google)': 'https://news.google.com/rss/search?q=brazil+military+OR+amazon+military+OR+brazil+armed+forces&hl=en&gl=US&ceid=US:en',
     'SOUTHCOM (Google)': 'https://news.google.com/rss/search?q=southcom+military+OR+us+southern+command+OR+operation+martillo&hl=en&gl=US&ceid=US:en',
@@ -9202,6 +9232,39 @@ _US_NAMES = (r"\bu\.s\.|\bunited states\b|\bamericans?\b|\bpentagon\b|\buss [a-z
              r"stennis|harry s\.? truman|ronald reagan|gerald r?\.? ?ford|w\.? bush)\b")
 
 NEEDS_COUNTRY_NAME = {
+    'colombia': {
+        'names': r"\bcolombia\b|\bcolombian(?:s|[oa]s?)?\b|\bbogot[aá]\b|\bcatatumbo\b|\bcauca\b|\barauca\b|"
+                 r"\btib[uú]\b|\bnorte de santander\b|\bantioquia\b|\bguaviare\b|\bguain[ií]a\b|\bjamund[ií]\b|"
+                 r"\bde la espriella\b|\btolemaida\b",
+        'keywords': COLOMBIA_WAR_WORDS,
+        # An outlet's name, Colombians who fight in other countries' wars, and
+        # Colombia as the country that reacts to an event somewhere else.
+        'not_ours': r"\bel colombiano\b|\bcolombia(?:n (?:president|government))? "
+                    r"(?:condemns?|evacuates?|sends? (?:help|aid)|offers? (?:help|aid)|mourns?|denounces?)\b|"
+                    r"\bcolombia (?:condena|evac[úu]a|rechaza)\b|\bcolombian (?:mercenar(?:y|ies)|volunteers?|fighters?|ex-?soldiers?|"
+                    r"former soldiers?|veterans?|contractors?|nationals?)\b|"
+                    r"\b(?:mercenarios?|combatientes|exmilitares|voluntarios) colombianos?\b|"
+                    r"\bdisidencias (?:sexuales|de g[eé]nero)\b",
+        # An event across the border: a neighbor in the headline as the place or the victim,
+        # and nothing in the headline that puts the event in Colombia.
+        'elsewhere': r"\b(?:in|en|inside|northern|southern|western|eastern) (?:the )?"
+                     r"(?:ecuador|venezuela|peru|per[uú]|panam[aá]|brazil|brasil)\b|"
+                     r"\b(?:ecuador|venezuela|peru|panama|brazil)(?:'s|’s)? (?:army|military|soldiers?|troops|police|"
+                     r"navy|base|border post)\b|"
+                     r"\b(?:ecuador(?:ean|ian)|venezuelan|peruvian|panamanian|brazilian) (?:army|military|soldiers?|troops|"
+                     r"police|navy|air force|guards?|base|state|town|village|port)\b|"
+                     r"\b(?:ej[eé]rcito|soldados?|militares|polic[ií]as?|base militar) (?:de |del )?(?:ecuador|venezuela|per[uú]|"
+                     r"panam[aá]|brasil|ecuatorian[oa]s?|venezolan[oa]s?|peruan[oa]s?|paname[nñ][oa]s?|brasile[nñ][oa]s?)\b",
+        'home': r"\b(?:in|en|inside|across|northern|southern|western|eastern|northeast|southwest) (?:the )?colombia\b|"
+                r"\bcolombian (?:army|military|soldiers?|troops|police|navy|air force|town|village|base)\b|"
+                r"\b(?:ej[eé]rcito|soldados?|militares|polic[ií]as?) (?:de colombia|colombian[oa]s?)\b|"
+                r"\bcatatumbo\b|\bcauca\b|\barauca\b|\btib[uú]\b|\bnorte de santander\b|\bantioquia\b|\bguaviare\b|"
+                r"\bguain[ií]a\b|\bjamund[ií]\b|\btolemaida\b",
+        # An old story under a new date: Colombia's earlier presidents in office. Earlier years in a
+        # headline are read by _names_past_year(). A headline with neither mark can't be told from new.
+        'past': r"(?<!former )(?<!ex )(?<!ex-)\bpresident[e]? (?:gustavo petro|petro|iv[aá]n duque|duque|"
+                r"juan manuel santos|santos|[aá]lvaro uribe|uribe)\b|\bgobierno (?:de )?(?:petro|duque|santos|uribe)\b",
+    },
     'north_korea': {
         'names': r"\bnorth korean?s?\b|\bn\.? ?korean?\b|\bdprk\b|\bpyongyang\b|\bkim jong|\bkim yo[ -]jong|"
                  r"북한|조선|김정은|평양|北朝鮮|朝鲜",
@@ -9361,6 +9424,9 @@ _FORCE_WORDS = _re.compile(
     r"fighting|clash(?:es|ed)?|shell(?:s|ed|ing)|artillery|weapons?|arms|munitions?|offensive|ambush(?:ed)?|"
     r"bomb(?:s|ed|ing|ings)?|explosions?|blasts?|killed|kills?|raids?|warplanes?|jets?|air defen[cs]es?|"
     r"warships?|navy|naval|sabotage|mobili[sz](?:e|ed|ation)|cease-?fire|truce)\b|"
+    # Spanish (Dec 26 2026), for Colombia's armed groups
+    r"\b(?:ej[eé]rcito|combates?|ataques?|atac(?:a|an|ó|aron)|atentados?|soldados?|militares|bombardeos?|explosivos|"
+    r"hostigamientos?|enfrentamientos?|emboscadas?)\b|"
     r"نظامی|حمله|انفجار|کشته|مسلح|войск|арми|воен|атак")
 
 NEEDS_FORCE_WORD = {
@@ -9370,6 +9436,7 @@ NEEDS_FORCE_WORD = {
     'armenia': ('lachin', 'zangezur corridor', 'crossroads of peace'),
     'afghanistan': ('taliban', 'islamic emirate', 'islamic emirate of afghanistan',
                     'طالبان', 'د افغانستان'),
+    'colombia': COLOMBIA_GROUP_WORDS,
 }
 
 # A headline about another navy's carrier is not an American one, whatever the
@@ -9396,13 +9463,49 @@ def _shows_flag(flag, text):
 _NAME_RX = {a: _re.compile(d['names']) for a, d in NEEDS_COUNTRY_NAME.items()}
 _NOT_OURS_RX = {a: _re.compile(d['not_ours'])
                 for a, d in NEEDS_COUNTRY_NAME.items() if d.get('not_ours')}
+_ELSEWHERE_RX = {a: (_re.compile(d['elsewhere']), _re.compile(d['home']))
+                 for a, d in NEEDS_COUNTRY_NAME.items() if d.get('elsewhere')}
+_PAST_RX = {a: _re.compile(d['past']) for a, d in NEEDS_COUNTRY_NAME.items() if d.get('past')}
+_YEAR_RX = _re.compile(r"(?<!since )(?<!desde )(?<!since the )\b(19[5-9]\d|20[0-4]\d)\b")
 _NAME_WORDS = {a: frozenset(d['keywords']) for a, d in NEEDS_COUNTRY_NAME.items()}
 _FORCE_ONLY = {a: frozenset(k) for a, k in NEEDS_FORCE_WORD.items()}
+
+
+def _names_past_year(title):
+    """True if the headline names an earlier year and not a current one ("ELN attack
+    kills nine soldiers in 2023"). "The worst attack since 2019" is news of today.
+    Last year still counts as current until the end of February."""
+    years = [int(y) for y in _YEAR_RX.findall(title)]
+    current = (datetime.now(timezone.utc) - timedelta(days=60)).year
+    return bool(years) and max(years) < current
+
+
+def _is_look_back(title):
+    """True for a year-end list or review (look_back.py). False if that file is missing."""
+    try:
+        from look_back import is_look_back
+        return bool(is_look_back({'title': title}))
+    except Exception:
+        return False
+
+
+def _headline_not_ours_now(actor_id, title):
+    """True if the headline puts the event in a neighboring country or in the past.
+    Only for actors whose NEEDS_COUNTRY_NAME entry has 'elsewhere' or 'past'."""
+    if actor_id in _ELSEWHERE_RX:
+        elsewhere, home = _ELSEWHERE_RX[actor_id]
+        if elsewhere.search(title) and not home.search(title):
+            return True
+    if actor_id in _PAST_RX:
+        return bool(_PAST_RX[actor_id].search(title)) or _names_past_year(title) or _is_look_back(title)
+    return False
 
 
 def actor_kw_match(actor_id, keyword, text, title=''):
     """True if this keyword, in this text, is about this actor."""
     if not kw_match(keyword, text):
+        return False
+    if title and _headline_not_ours_now(actor_id, title):
         return False
     not_ours = _NOT_OURS_RX.get(actor_id)
     if not_ours is not None:
