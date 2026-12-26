@@ -1,5 +1,10 @@
 """
-Lebanon Stability v4.1.0 -- served by the Middle East backend (app.py)
+Lebanon Stability v4.2.0 -- served by the Middle East backend (app.py)
+
+CHANGELOG v4.2.0 (Dec 26 2026):
+- ADDED: live, dated prices for one bond each from Venezuela, Argentina and Sri
+  Lanka (COMPARISON_BONDS). The page had 8, 35 and 50 cents typed in with no
+  date. On Dec 23 2026 they traded at 46.34, 70.20 and 93.87.
 
 CHANGELOG v4.1.0 (Dec 26 2026):
 - REMOVED: the 0-100 stability score, its risk label and its trend word. No page
@@ -238,8 +243,23 @@ EUROBOND_NAME = '7.25% due March 2037'
 EUROBOND_ISIN = 'XS1586230309'
 EUROBOND_PAGE = 'https://www.wallstreet-online.de/anleihen/a19e7p-libanon-staatsanleihe-7-25-bis-23-03-2037'
 
+# Three other countries that defaulted, one US dollar bond each, read live from the
+# same free site. Argentina and Sri Lanka already swapped their old bonds for new
+# ones, so theirs are prices of the new bonds. `history` holds past facts only.
+COMPARISON_BONDS = [
+    {'country': 'Venezuela', 'flag': '🇻🇪', 'bond_name': '9.25% due September 2027', 'isin': 'US922646AS37',
+     'history': 'defaulted in 2017',
+     'page': 'https://www.wallstreet-online.de/anleihen/195081-venezuela-staatsanleihe-9-25-bis-15-09-2027'},
+    {'country': 'Argentina', 'flag': '🇦🇷', 'bond_name': '5% due January 2038', 'isin': 'US040114HU71',
+     'history': 'defaulted in 2020, new bonds that year',
+     'page': 'https://www.wallstreet-online.de/anleihen/a282bz-argentinien-staatsanleihe-5-00-bis-09-01-2038'},
+    {'country': 'Sri Lanka', 'flag': '🇱🇰', 'bond_name': '3.35% due March 2033', 'isin': 'XS2966241445',
+     'history': 'defaulted in 2022, new bonds in 2024',
+     'page': 'https://www.wallstreet-online.de/anleihen/a3l7k7-sri-lanka-staatsanleihe-3-35-bis-15-03-2033'},
+]
 
-def _parse_eurobond_page(page, now):
+
+def _parse_eurobond_page(page, now, isin=EUROBOND_ISIN):
     """(price, 'YYYY-MM-DD', exchange) from the bond's page, or None.
 
     The page's price table reads "Börsenplatz Stuttgart, Letzter Kurs 24,68 %,
@@ -248,7 +268,7 @@ def _parse_eurobond_page(page, now):
     """
     text = html.unescape(re.sub(r'<[^>]+>', ' ', re.sub(r'(?is)<(script|style)\b.*?</\1>', ' ', page)))
     text = re.sub(r'\s+', ' ', text)
-    if EUROBOND_ISIN not in text:
+    if isin not in text:
         return None
     found = re.search(r'Börsenplatz (\w+).{0,60}?Letzter Kurs (\d{1,3},\d+) ?%.{0,80}?'
                       r'Kurszeit (\d\d\.\d\d\.\d\d(?:\d\d)?|\d\d:\d\d)\b', text)
@@ -269,26 +289,26 @@ def _parse_eurobond_page(page, now):
     return price, day.isoformat(), exchange
 
 
-def fetch_eurobond_price():
-    """The bond's last trade: {'price', 'price_date', 'exchange'}, or None.
+def fetch_eurobond_price(page=EUROBOND_PAGE, isin=EUROBOND_ISIN, who='Lebanon'):
+    """A bond's last trade: {'price', 'price_date', 'exchange'}, or None.
 
     A free public page. If the site turns this server away, that is a "no
     price", never a reason to look for a way around it.
     """
     try:
-        response = requests.get(EUROBOND_PAGE, timeout=15, headers={'User-Agent': 'Mozilla/5.0'})
+        response = requests.get(page, timeout=15, headers={'User-Agent': 'Mozilla/5.0'})
         if response.status_code != 200:
-            print(f"[Lebanon Bonds] Price page answered {response.status_code}, no price read")
+            print(f"[Lebanon Bonds] {who}: price page answered {response.status_code}, no price read")
             return None
         found = _parse_eurobond_page(response.content.decode('utf-8', 'replace'),
-                                     datetime.now(ZoneInfo('Europe/Berlin')))
+                                     datetime.now(ZoneInfo('Europe/Berlin')), isin)
     except Exception as e:
-        print(f"[Lebanon Bonds] Price not read: {str(e)[:100]}")
+        print(f"[Lebanon Bonds] {who}: price not read: {str(e)[:100]}")
         return None
     if not found:
-        print("[Lebanon Bonds] Price page read, but no usable price on it")
+        print(f"[Lebanon Bonds] {who}: price page read, but no usable price on it")
         return None
-    print(f"[Lebanon Bonds] ✅ {found[0]} cents, traded {found[1]} in {found[2]}")
+    print(f"[Lebanon Bonds] ✅ {who}: {found[0]} cents, traded {found[1]} in {found[2]}")
     return dict(zip(('price', 'price_date', 'exchange'), found))
 
 
@@ -308,9 +328,27 @@ def eurobond_price_fields():
     return fields
 
 
+def comparison_bond_fields():
+    """The other defaulters beside Lebanon. Same rules as Lebanon's own price: live and
+    dated, else the last good one marked last_good, else no price. Never typed in."""
+    saved = {b.get('isin'): b for b in
+             ((_redis_get(REDIS_CACHE_KEY) or {}).get('bonds') or {}).get('comparisons') or []}
+    out = []
+    for bond in COMPARISON_BONDS:
+        row = {k: v for k, v in bond.items() if k != 'page'}
+        live, old = fetch_eurobond_price(bond['page'], bond['isin'], bond['country']), saved.get(bond['isin']) or {}
+        if live:
+            row.update(live, last_good=False)
+        elif old.get('price') and old.get('price_date'):
+            row.update(price=old['price'], price_date=old['price_date'],
+                       exchange=old.get('exchange', ''), last_good=True)
+        out.append(row)
+    return out
+
+
 def scrape_lebanon_bonds():
     """The Eurobond price, how long the default has lasted, and debt news."""
-    price = eurobond_price_fields()
+    price = dict(eurobond_price_fields(), comparisons=comparison_bond_fields())
     try:
         print("[Lebanon Bonds] Starting scan...")
 
