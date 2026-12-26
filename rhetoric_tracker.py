@@ -1930,6 +1930,11 @@ def fetch_lebanon_articles(days=3):
         # ── Regional Arabic (NEW) ─────────────────────────────────
         'Lebanon24 (AR)':     'https://news.google.com/rss/search?q=site:lebanon24.com&hl=ar&gl=LB&ceid=LB:ar',
         'NNA Lebanon':        'https://news.google.com/rss/search?q=site:nna-leb.gov.lb&hl=en&gl=US&ceid=US:en',
+        # v2.4.2 (Dec 26 2026): two free Gulf outlets that report Israeli strikes
+        # on Hizballah, so the two-outlet rule can see a strike that only
+        # Naharnet carried before (the Dec 23 Bekaa strike).
+        'Asharq Al-Awsat':    'https://news.google.com/rss/search?q=site:english.aawsat.com+lebanon+OR+hezbollah&hl=en&gl=US&ceid=US:en',
+        'Al Arabiya':         'https://news.google.com/rss/search?q=site:english.alarabiya.net+lebanon+OR+hezbollah&hl=en&gl=US&ceid=US:en',
         # ── Existing sources ──────────────────────────────────────
         'Al-Manar (EN)':      'https://news.google.com/rss/search?q=site:english.almanar.com.lb&hl=en&gl=US&ceid=US:en',
         'Al-Manar (AR)':      'https://news.google.com/rss/search?q=site:almanar.com.lb&hl=ar&gl=LB&ceid=LB:ar',
@@ -2449,7 +2454,10 @@ _FIRE_WORDS = ['fires', 'fired', 'launches', 'launched', 'rocket fire', 'rockets
                'rockets toward', 'missile at', 'missiles at', 'drone attack', 'drones at', 'anti-tank',
                'attacks israeli', 'attack on israeli', 'attacked israeli', 'targets israeli',
                'targeted israeli', 'claims attack', 'claims strike', 'shells israeli',
-               'تستهدف', 'استهدفت', 'صواريخ على', 'ירי', 'שיגור', 'שיגורים', 'רקטות']
+               'تستهدف', 'استهدفت', 'صواريخ على',
+               # v2.4.2: Hebrew is matched as written, so a bare 'ירי' also found
+               # 'יריות' (gunshots) and 'ירידה' (a fall). Fire means fire AT something.
+               'ירי רקטות', 'ירי טילים', 'ירי לעבר', 'ירי נ"ט', 'ירי נגד', 'שיגור', 'שיגורים', 'רקטות']
 _ISRAEL_TARGET = ['israel', 'israeli', 'northern israel', 'galilee', 'idf', 'kiryat shmona', 'metula',
                   'nahariya', 'shlomi', 'margaliot', 'israeli troops', 'israeli forces', 'israeli position',
                   'الاحتلال', 'إسرائيل', 'الإسرائيلي', 'ישראל', 'הגליל', 'קריית שמונה', 'מטולה', 'נהריה']
@@ -2459,7 +2467,22 @@ _BARRAGE_WORDS = ['barrage', 'salvo', 'volley', 'dozens of rockets', 'hundreds o
 # Not an event this week: threats, denials, history, analysis.
 _NOT_EVENT = ['will strike', 'would strike', 'could strike', 'may strike', 'threatens', 'threat to',
               'warns', 'vows', 'denies', 'denied', 'anniversary', 'years after', 'years ago',
-              'remembering', 'explainer', 'what we know', 'analysis:', 'opinion', 'if israel', 'if hezbollah']
+              'remembering', 'explainer', 'what we know', 'analysis:', 'opinion', 'if israel', 'if hezbollah',
+              ]
+# v2.4.2: the same in Hebrew and Arabic. "If Hizballah takes over the state,
+# Israel will destroy it" is a threat, not an attack. These are matched as
+# WHOLE words: phrase_in reads other scripts as written, so a bare 'إذا' (if)
+# would also find 'إذاعة' (radio, as in Israeli Army Radio), 'איים' (threatened)
+# would find 'האיים' (the islands) and 'هدد' would find 'مهددة' (at risk).
+_NOT_EVENT_WHOLE = ['אם החיזבאללה', 'אם חיזבאללה', 'אם ישראל', 'תשמיד', 'ישמיד', 'נשמיד',
+                    'מאיים', 'מאיימת', 'איים', 'إذا', 'إن لم', 'يهدد', 'تهدد', 'هدد']
+_NOT_EVENT_WHOLE_RX = re.compile(
+    r'(?<!\w)(?:' + '|'.join(re.escape(w) for w in _NOT_EVENT_WHOLE) + r')(?!\w)')
+
+
+def _not_event(head):
+    """True when the headline is a threat, denial, history or analysis, not an event."""
+    return _has_any(_NOT_EVENT, head) or bool(_NOT_EVENT_WHOLE_RX.search(head))
 _KILLED_RX = re.compile(r'(?:kill(?:s|ed|ing)?|dead|deaths?|toll)\D{0,25}?(\d{2,4})|(\d{2,4})\D{0,15}?(?:killed|dead)')
 
 
@@ -2525,7 +2548,7 @@ def kinetic_event(head, desc=''):
     Israel" is a Hizballah attack; "rockets fired from Lebanon" is an attack.
     v2.4.1: an Israeli strike on Hizballah is L4. Hizballah must be the target
     (hez_targeted) in the headline or in `desc`, the article's summary."""
-    if not head or _has_any(_NOT_EVENT, head):
+    if not head or _not_event(head):
         return 0, None, []
     places = []
     for w, key in _PLACE_KEYS:
@@ -2573,7 +2596,7 @@ def kinetic_event(head, desc=''):
 # level still falls when the stories age out. Stored with the rule version, so a
 # rule change never inherits evidence read under the old rule.
 WEEK_EVIDENCE_KEY = 'rhetoric:lebanon:evidence:week'
-WEEK_EVIDENCE_RULE = 'lebanon-2.4.1'
+WEEK_EVIDENCE_RULE = 'lebanon-2.4.2'
 WEEK_EVIDENCE_DAYS = 7
 
 
@@ -4082,7 +4105,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.4.1',   # Dec 26 2026: IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.4.2',   # Dec 26 2026: threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 
