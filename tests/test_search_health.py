@@ -82,6 +82,44 @@ def main():
     out, health, memo = _run(2, 20, lost, m)
     ok &= check('small-scan run unchanged', memo['small']['scans'], 1)
 
+    # Coordinator, Dec 26: two of 30 searches failed, full article count, L4 found again,
+    # good reading 50 hours old. Not a lost scan: L4 stands and the good reading is refreshed.
+    m = _memo()
+    m['good']['at'] = (NOW - timedelta(hours=50)).isoformat()
+    few = {'searches': 30, 'failed': 2, 'scope': 'own',
+           'lost': search_health._lost(30, 2)}
+    ok &= check('two of 30 failed is not lost', few['lost'], False)
+    out, health, memo = _run(4, 100, few, m)
+    ok &= check('two of 30: shown current', out['level_explainer']['scan_health']['state'], 'current')
+    ok &= check('two of 30: level stands', out['theatre_level'], 4)
+    ok &= check('two of 30: good refreshed', memo['good']['at'], NOW.isoformat())
+
+    # A lost scan that finds the good level again: that level stands and refreshes the date.
+    m = _memo()
+    m['good']['at'] = (NOW - timedelta(hours=50)).isoformat()
+    many = {'searches': 30, 'failed': 12, 'scope': 'own', 'lost': search_health._lost(30, 12)}
+    ok &= check('12 of 30 failed is lost', many['lost'], True)
+    out, health, memo = _run(4, 100, many, m)
+    ok &= check('lost, same level again: shown current', out['level_explainer']['scan_health']['state'], 'current')
+    ok &= check('lost, same level again: good refreshed', memo['good']['at'], NOW.isoformat())
+    out, health, memo = _run(3, 100, many, _memo())
+    ok &= check('lost, lower level: still kept', out['theatre_level'], 4)
+
+    # No usual size yet (new tracker, or its code just changed): no crash, page agrees.
+    m = _memo()
+    m['counts'] = []
+    out, health, memo = _run(2, 55, lost, m)
+    ok &= check('no usual: state failed', health['state'], 'failed')
+    ok &= check('no usual: level kept', out['theatre_level'], 4)
+    ok &= check('no usual: gate agrees', out['level_gate']['level'], 4)
+    ok &= check('no usual: settled and saved', memo is not None, True)
+    ok &= check('no usual: shown kept', out['level_explainer']['scan_health']['state'], 'kept')
+    # Same, with searches that worked: unknown state, the level stands, as in v1.0.0.
+    m = _memo()
+    m['counts'] = []
+    out, health, memo = _run(2, 55, fine, m)
+    ok &= check('no usual, searches fine: level stands', out['theatre_level'], 2)
+
     # search_health: one thread's searches.
     search_health._records.clear()
     for good in (False, False, True, True):
@@ -92,6 +130,9 @@ def main():
     for good in (False, True, True, True, True, True):
         search_health._note(GN, good)
     ok &= check('own: one of six failed is not lost', search_health.check(900)['lost'], False)
+    for good in [False] * 2 + [True] * 28:
+        search_health._note(GN, good)
+    ok &= check('own: two of 30 failed is not lost', search_health.check(900)['lost'], False)
     search_health._note(GN, False)
     search_health._note(GN, True)
     ok &= check('own: one of two failed is lost', search_health.check(900)['lost'], True)

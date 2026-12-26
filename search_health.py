@@ -20,8 +20,9 @@ worked. It changes nothing the tracker gets back.
            the answer was not a news feed, or the request broke.
 
 scan_health asks it, at the end of each scan, whether this scan's searches
-failed. A scan "lost its searches" when two or more of its Google News
-searches failed, or a third or more of them did. Then scan_health treats the
+failed. A scan "lost its searches" when a third or more of its Google News
+searches failed. A few failures among many searches do not count: two of 30
+is not a lost scan. Then scan_health treats the
 scan as failed: a lower level does not stand, the last good level stays with
 its date (for 48 hours at most), and a higher level still stands.
 
@@ -143,7 +144,8 @@ def install():
 
 
 def _lost(n, bad):
-    return n > 0 and bad >= 1 and (bad >= FAILED_COUNT or bad / n >= FAILED_SHARE)
+    # Judged by share, so one or two refused searches among many do not hold a level.
+    return n > 0 and bad >= 1 and bad / n >= FAILED_SHARE
 
 
 def check(window_seconds=None, now=None):

@@ -20,9 +20,10 @@ median of its good scans in the last 10 days):
   thin    35% to 50% of the usual number.  A lower level waits until three thin
           scans in a row, over 12 hours or more, agree. Then it stands.
   failed  under 35%, or no articles.       A lower level never stands.
-          v1.1.0: also a scan that lost its Google News searches (two or more
-          failed, or a third or more of them), whatever its article count. A
-          search that worked and found nothing is not a failure.
+          v1.1.0: also a scan that lost its Google News searches (a third or
+          more of them failed), whatever its article count. A search that
+          worked and found nothing is not a failure. If such a scan finds the
+          last good level again, that level stands and its date is refreshed.
 
 While a scan is thin or failed, the tracker keeps its last good level, and its
 level sentence says when that reading was taken.
@@ -206,7 +207,7 @@ def assess(result, tracker, now=None, read=None, code=None, searches=None):
             if (new_code and small['scans'] >= NEW_CODE_SCANS and lasted >= timedelta(hours=NEW_CODE_HOURS)) or \
                     (small['scans'] >= LONG_SCANS and lasted >= timedelta(hours=LONG_HOURS)):
                 state = 'ok'
-                print('[Scan Health] %s: %d articles is the new usual size (it was %d)' % (tracker, n, usual))
+                print('[Scan Health] %s: %s articles is the new usual size (it was %s)' % (tracker, n, usual))
                 counts = []                 # start again from this size
         health.update(state=state, articles=n, usual=usual, window=window, code=code,
                       memo={'counts': counts, 'thin': thin, 'small': small if state != 'ok' else None,
@@ -271,7 +272,12 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
         says = result.get('level_explainer') if isinstance(result.get('level_explainer'), dict) else {}
         who = level_gate._display_name(tracker, name)
         shown = 'current'
-        if weak and floor is None and good and _time(good.get('at')) and int(level) <= int(good['level']):
+        # Searches failed but the scan found the good level again: the reading is still
+        # true, so it stands and refreshes the good reading's date.
+        again = bool(health.get('lost') and good and _num(good.get('level')) is not None
+                     and int(level) == int(good['level']))
+        if weak and floor is None and good and not again and _time(good.get('at')) \
+                and int(level) <= int(good['level']):
             if now - _time(good['at']) > timedelta(hours=KEEP_HOURS):
                 shown, note, reading_at = 'no_reading', _blank_sentence(who, good, health.get('lost')), good['at']
                 says = dict(says, label='No reading', meaning='no current reading', sentence=note, no_reading=True)
@@ -288,14 +294,15 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
                                 basis=('Kept from the last good scan. %d of this scan\'s %d Google News searches '
                                        'failed.' % (searches.get('failed', 0), searches.get('searches', 0)))
                                 if health.get('lost') else
-                                'Kept from the last good scan. This scan read %d articles; %d is usual.'
-                                % (health['articles'], health['usual']))
+                                'Kept from the last good scan. This scan read %s articles; %s.'
+                                % (health['articles'], '%s is usual' % health['usual']
+                                   if health.get('usual') is not None else 'no usual size is known yet'))
                 lv = max(0, min(6, int(good['level'])))
                 label, meaning = level_gate.PLATFORM_LADDER[lv]
                 says = dict(says, level=lv, label=label, meaning=meaning, sentence=note,
                             headline=good.get('headline') or '', outlet=good.get('outlet') or '')
             if shown != 'current':
-                print('[Scan Health] %s: %s scan (%d articles, usual %d%s). %s' % (
+                print('[Scan Health] %s: %s scan (%s articles, usual %s%s). %s' % (
                     tracker, state, health['articles'], health['usual'],
                     ', searches failed' if health.get('lost') else '',
                     'Kept L%d from %s' % (good['level'], good['at']) if shown == 'kept' else 'No reading for 48 h'))
@@ -312,7 +319,7 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
                                                  'w': health.get('window'),
                                                  'c': health.get('code')}])[-USUAL_SCANS:]
         if (state in ('ok', 'unknown') and health['articles']) or \
-                (weak and shown == 'current' and good and int(level) > int(good['level'])):
+                (weak and shown == 'current' and good and (int(level) > int(good['level']) or again)):
             memo['good'] = {
                 'level': int(level), 'at': now.isoformat(),
                 'headline': says.get('headline') or '', 'outlet': says.get('outlet') or '',
