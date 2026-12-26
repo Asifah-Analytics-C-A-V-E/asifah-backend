@@ -1,4 +1,4 @@
-"""Tests for flight_reasons v1.0.0 and flight_watch v1.1.0: "Here's why", and one card per disruption.
+"""Tests for flight_reasons v1.1.0 and flight_watch v1.2.0: "Here's why", and one card per disruption.
 The headlines dated Dec 26 2026 and before are the ones the Middle East page showed that day.
 No network. Run: python tests/test_flight_reasons.py"""
 import os
@@ -95,7 +95,7 @@ def one(text, trackers=None, backend='me'):
 # ---- the board of Dec 26 ---------------------------------------------------------
 def test_board_counts_real_disruptions():
     r = scan(BOARD, {'lebanon': LEBANON})
-    assert r['count'] == len(r['active']) == 19, r['count']
+    assert r['count'] == len(r['active']) == 16, r['count']
     assert len(r['resumptions']) == 4
     heads = ' '.join(x['headline'] for x in r['active'])
     for gone in ('coronavirus', 'virus strain', 'bankruptcy', 'fuel shock', 'Resumes', 'resumes'):
@@ -143,7 +143,7 @@ def test_likely_needs_two_outlets_and_one_that_is_not_telegram():
 
 
 def test_likely_needs_the_same_days():
-    late = 'Middle East Airlines cancels Beirut-Doha flight|Naharnet|12-15 13:00'
+    late = 'Middle East Airlines suspends Beirut-Doha service|Naharnet|12-15 13:00'
     assert 'why' not in one(late, {'lebanon': LEBANON})
 
 
@@ -204,7 +204,7 @@ def test_attack_named_for_a_neighbour():
     t = {'x': [story('Drone attack on Riyadh injures four', 'Reuters', '2026-12-24T06:00:00+00:00')]}
     r = scan(BOARD, {'saudi_arabia': t})
     w = next(x for x in r['active'] if 'fresh attacks' in x['headline'])['why']
-    assert w['sentence'] == 'There are attacks in or near Saudi Arabia.' and w['page'] == 'rhetoric-saudi_arabia.html'
+    assert w['sentence'] == 'There are attacks in Saudi Arabia.' and w['page'] == 'rhetoric-saudi_arabia.html'
 
 
 def test_works_on_the_other_backends():
@@ -213,6 +213,123 @@ def test_works_on_the_other_backends():
     assert one('Badr Airlines suspends Khartoum flights|Sudan Tribune|12-26 10:00', {'sudan': t}, 'africa')['why']['basis'] == 'likely'
     assert one('Badr Airlines suspends Khartoum flights after drone attack|Sudan Tribune|12-26 10:00', {'sudan': t},
                'africa')['why']['basis'] == 'stated'
+
+
+# ---- the event is where the headline puts it (live board, Dec 26, 18:00 UTC) -------------
+KYIV = {'x': [story('Russia resumes attacks on Ukraine hours after Christmas ceasefire expires', 'Philippine Canadian Inquirer',
+                    '2026-12-26T17:15:00+00:00')]}
+POLAND = {'x': [story('Poland shows ‘solidarity’ with Finland after ‘Russian missile’ incident', 'TVP World', '2026-12-25T14:21:45+00:00'),
+                story('Poland says it has foiled a planned arson attack ordered by Russia on a facility storing equipment intended '
+                      'for the Ukrainian army', 'Bluesky @notesfrompoland.bsky.social', '2026-12-21T10:22:53+00:00')]}
+RIYADH = {'x': [story('Coalition: Air defenses down Houthi cruise missile targeting Riyadh', 'Arab News', '2026-12-26T11:42:08+00:00')]}
+
+
+def test_an_attack_on_ukraine_is_not_an_attack_in_poland():
+    t = 'Poland suspends operations at two airports due to Russian missile attack on Ukraine|Ukrainska Pravda|12-26 08:00'
+    w = one(t, {'poland': POLAND, 'ukraine': KYIV}, 'europe')['why']
+    assert w['page'] == 'rhetoric-ukraine.html' and w['sentence'] == 'There are attacks in Ukraine.'
+    assert 'why' not in one(t, {'poland': POLAND}, 'europe')
+
+
+def test_an_attack_in_yemen_is_not_an_attack_in_saudi_arabia():
+    t = 'Saudi-Led coalition attacks kill civilians in Yemen, Dammam Airport flights suspended|Taghrib|12-26 08:00'
+    assert 'why' not in one(t, {'saudi_arabia': RIYADH})
+    y = {'x': [story('Coalition airstrikes on Sanaa kill nine', 'Reuters', '2026-12-26T06:00:00+00:00')]}
+    assert one(t, {'saudi_arabia': RIYADH, 'yemen': y})['why']['page'] == 'rhetoric-yemen.html'
+
+
+def test_the_sources_shown_tell_of_the_same_event():
+    t = {'x': [story('Hezbollah resumes anti-government protests in Lebanon after 48-hour Christmas truce', 'jns.org', '2026-12-26T17:20:00+00:00'),
+               story('Hezbollah Supporters Block Beirut Airport as Anti-Govt Protests Resume', 'aawsat.com', '2026-12-26T17:15:00+00:00')]}
+    w = one('Beirut airport road blocked by Hezbollah protesters as airline cancels flight|The National|12-26 16:41', {'lebanon': t})['why']
+    assert [e['source'] for e in w['examples']] == ['aawsat.com', 'jns.org']
+
+
+def test_where_the_event_is():
+    al = {e['label']: e['aliases'] for p in F.PROFILES.values() for e in p['destinations']}
+    for head, want in (('Deadly Russian attacks on Ukraine put Poland on alert and force airport closures', 'Ukraine'),
+                       ('Airlines cancel Tel Aviv flights after Israel strikes Iran', 'Iran'),
+                       ('Airlines extend suspensions as Saudi Arabia faces fresh attacks', 'Saudi Arabia'),
+                       ('Kyiv hit by missiles overnight', 'Ukraine'), ('Haiti gangs kill 20 in Artibonite', 'Haiti'),
+                       ('Israeli strike in southern Lebanon kills three', 'Lebanon'),
+                       ('Balloons from Belarus close Vilnius airport', 'Lithuania'),
+                       ("Yemen's Houthis claim strikes on Saudi refineries, power plant", 'Saudi Arabia'),
+                       ('Flights cancelled at Erbil airport after drone attack', None),
+                       (POLAND['x'][0]['title'], None), (POLAND['x'][1]['title'], None)):
+        assert R.event_country(head, al) == want, (head, R.event_country(head, al))
+
+
+def test_a_ban_over_gangs_is_linked_to_haiti():
+    t = {'x': [story('Gangs attack police station in Port-au-Prince', 'Reuters', '2026-12-25T06:00:00+00:00')]}
+    w = one('FAA Extends Ban on US Flights to Port-au-Prince Until March 2 Amid Persistent Gang Violence|Simple Flying|12-20 10:00',
+            {'haiti': t}, 'wha')['why']
+    assert w['page'] == 'rhetoric-haiti.html' and w['sentence'] == 'There is fighting in Haiti.'
+
+
+# ---- the Asia, Europe and Americas boards, same scan -------------------------------------
+ASIA = """Over 200 flights cancelled in Japan due to heavy snow|Operativ Media|12-26 16:28
+Japan cancels at least 117 flights due to heavy snow [VIDEO]|AzerNews|12-26 13:17
+Air Tahiti Nui: Tokyo Narita flight suspension in 2027|KarloBag.eu|12-26 12:08
+Kashmir snowfall: All Srinagar flights cancelled for second day, Vaishno Devi Yatra suspended|The Statesman|12-26 09:02
+Bad weather disrupts life across J&K: Vaishno Devi pilgrimage suspended, all Srinagar flights cancelled for second day|IBTimes India|12-26 08:55
+Snow disrupts Japan air travel, over 200 flights scrapped|CNA|12-26 08:49
+Heavy snow in Japan's Hokkaido forces cancellation of more than 100 flights|Zaobao|12-26 08:37
+Heavy snow cancels 68 JAL and ANA flights in Japan, with more snowfall expected|The Star|12-26 05:01
+Kashmir snowfall wreaks havoc: 20 flights cancelled, seven dead in two tragedies|WION|12-26 04:29
+All flights from Srinagar airport cancelled on Saturday due to adverse weather|The Indian Express|12-26 04:08
+All Srinagar flights cancelled, Vaishno Devi yatra halted as J&K faces weather fury|India Today|12-26 03:44
+All flights suspended at Srinagar airport for 2nd consecutive day amid snowfall|The Times of India|12-26 03:40
+Singapore envoy visits Jamtara to bless staff after missing his wedding in flight cancellation chaos a year ago|Hindustan Times|12-26 03:35
+Thailand Suspends Mahan Air Flights to Phuket and Bangkok|KarloBag.eu|12-25 13:31
+Flights to and from Srinagar airport cancelled as snow blankets Kashmir|The Indian Express|12-25 06:17
+70 flights cancelled as visibility drops to 50 metres at Delhi airport|The Tribune|12-25 00:16
+Dense fog disrupts Delhi airport operations, 70 flights cancelled|Business Standard|12-24 14:00
+Delhi airport fog disruption: 70 flights cancelled, over 450 delayed as visibility drops, say officials|Mid-Day|12-24 13:15
+Delhi fog throws air and rail traffic into disarray; 35 flights cancelled, over 67 trains delayed|The Straits Times|12-24 07:17
+Thick fog reduces Delhi airport visibility to 300 m; 70 flights cancelled, 16 delayed|The Indian Express|12-24 01:48
+Dense Fog Hits Delhi Airport: 11 Flights Cancelled, 140 Delayed, IndiGo Most Affected|NDTV Profit|12-23 16:07
+Iraqi Airways suspends India flights, citing Indian aviation authority|964media|12-23 13:25
+Two international flights cancelled as snowfall continues to disrupt Almaty airport operations|Azertac|12-22 08:14
+Qantas to suspend flights from Australia to India for seven months in 2027|VnExpress International|12-21 22:59"""
+
+
+def test_one_snowfall_is_one_card():
+    r = scan(ASIA, backend='asia')
+    got = sorted((x['airline'], x['destination']) for x in r['active'])
+    assert len(got) == 7, got
+    snow = next(x for x in r['active'] if x['country'] == 'Japan' and 'snow' in x['headline'])
+    assert snow['outlet_count'] == 5 and snow['airline'] in F.UNNAMED
+    assert ('Air Tahiti Nui', 'Tokyo') in got and ('Iraqi Airways', 'India') in got and ('Qantas', 'India') in got
+
+
+def test_snow_and_fog_stay_apart():
+    r = scan("""Dense fog disrupts Delhi airport operations, 70 flights cancelled|Business Standard|12-26 14:00
+All flights suspended at Srinagar airport amid snowfall|The Times of India|12-26 03:40""", backend='asia')
+    assert r['count'] == 2
+
+
+def test_short_stops_leave_the_board():
+    r = scan("""Poland suspends operations at two airports due to Russian missile attack on Ukraine|Ukrainska Pravda|12-05 08:00
+Air Canada plane hits Auckland-bound flight at Vancouver airport, forcing cancellation|Stuff|12-20 08:00
+Lufthansa suspends Kyiv flights amid Russian attacks|Reuters|12-05 08:00""", backend='europe')
+    assert [x['airline'] for x in r['active']] == ['Lufthansa']
+
+
+def test_not_new_disruptions():
+    for h in ('Strike at Paris airports ahead of Christmas: could flights be cancelled?',
+              'Argentina Airport Strike Suspended: 101 Flights Safe for Christmas',
+              "Flight delayed or cancelled? Here's what airlines owe you under Canada's passenger rules as winter storms hit",
+              'Argentina Threatens Legal Action Over Falklands Flight as Aviation Dispute Reopens',
+              'Haiti Airport Chief Says Passenger Flights to Port-au-Prince Could Resume in December, but FAA Ban Remains'):
+        for b in ('europe', 'wha'):
+            r = scan(h + '|X|12-26 08:00', backend=b)
+            assert not r['active'] and not r['resumptions'], h
+    assert scan('Pilots strike, 40 Paris flights cancelled|X|12-26 08:00', backend='europe')['count'] == 1
+
+
+def test_to_cuba_from_canada_is_one_card():
+    c = one('Can you still fly to Cuba from Canada? Not directly: every Canadian airline has suspended flights|X|12-20 08:00', backend='wha')
+    assert c['country'] == 'Cuba' and c['route'] == 'Canada → Cuba'
 
 
 # ---- one disruption, one card ---------------------------------------------------------
@@ -265,7 +382,7 @@ def test_scan_survives_a_bad_tracker():
         raise RuntimeError('redis down')
     feed = [items(BOARD)]
     r = F.run_scan('me', fetch=lambda q: feed.pop() if feed else [], sleep=0, now=NOW, read=boom)
-    assert r['count'] == 19 and r['reasons']['stated'] == 0
+    assert r['count'] == 16 and r['reasons']['stated'] == 0
 
 
 def test_labels_match_the_destinations():

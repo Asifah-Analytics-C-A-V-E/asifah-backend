@@ -1,6 +1,7 @@
 """
 flight_reasons.py -- Asifah Analytics -- SHARED MODULE (the same file on every backend)
-v1.0.0 -- 26 December 2026
+v1.1.0 -- 26 December 2026 (evening): the reason names the country where the event is, not the country
+          of the airport. "Coalition attacks in Yemen, Dammam flights suspended" is about Yemen.
 
 WHY WAS THE FLIGHT CANCELLED?
 
@@ -9,8 +10,9 @@ the event behind a disruption also shows on that country's Rhetoric page.
 
 TWO CASES, NEVER MIXED
   stated   The flight headline itself names the cause ("airline cancels flight as
-           protesters block the airport road"). The country's tracker must also hold
-           at least one fresh story of the same kind.
+           protesters block the airport road"). The tracker of the country where the
+           event is must also hold a fresh story that puts the same kind of event in
+           that country.
   likely   The flight headline names no cause, but the tracker holds an event that
            can stop flights in the same place on the same days. This needs all of:
              - an event at the airport, in the airspace or over flights (or a coup)
@@ -36,7 +38,7 @@ import re
 from datetime import datetime, timezone, timedelta
 from urllib.parse import urlparse
 
-FLIGHT_REASONS_VERSION = '1.0.0'
+FLIGHT_REASONS_VERSION = '1.1.0'
 
 # Destination label (flight_watch.PROFILES) -> tracker id. The page is
 # rhetoric-<id>.html and the stored result is rhetoric:<id>:latest.
@@ -93,7 +95,7 @@ _OTHER = [
                     r'(?:amid|due to|after|as|over|by|because of) (?:an? |the )?storms?(?! (?:the|airports?|parliament|embassy|runway|into))|'
                     r'storm (?:hits|batters|forces|disrupts|grounds|warning)|snow\w*|blizzard|fog|smog|typhoon|hurricane|cyclone|tornado|'
                     r'haze|heavy rains?|rainfall|flood\w*|high winds?|strong winds?|gales?|lightning|icy|ice storm|'
-                    r'monsoon|low visibility|poor visibility|heatwave)\b')),
+                    r'monsoon|low visibility|poor visibility|visibility (?:drops|falls|plunges|dips|down)|heatwave)\b')),
     ('natural event', _rx(r'\b(?:volcan\w*|ash cloud|earthquake|tsunami|wildfires?|bird strikes?)\b')),
     ('technical fault', _rx(r'\b(?:technical|cyber[- ]?attack\w*|hack(?:ed|ers|ing)|glitch\w*|outage|software|system failure|radar (?:fault|failure)|it failure|'
                             r'engine|maintenance|safety check\w*|inspections?|grounded? (?:boeing|airbus)|recall|'
@@ -163,6 +165,73 @@ def cause_kind(text):
     if _SANCTION_RX.search(t) and not _SANCTION_OFF_RX.search(t):
         return 'sanctions'
     return None
+
+
+# ========================================
+# WHERE THE EVENT IS
+# "Russian missile attack on Ukraine" is in Ukraine, whichever airport closed for it.
+# ========================================
+LOCATED = {'attack', 'fighting', 'unrest', 'coup', 'intrusion'}     # kinds that happen in one country
+_ADJ = {'Israel': ['Israeli'], 'Lebanon': ['Lebanese'], 'Syria': ['Syrian'], 'Iran': ['Iranian'], 'Iraq': ['Iraqi'],
+        'Yemen': ['Yemeni'], 'UAE': ['Emirati'], 'Qatar': ['Qatari'], 'Egypt': ['Egyptian'], 'Turkey': ['Turkish'],
+        'Ukraine': ['Ukrainian', 'Odesa', 'Kharkiv', 'Lviv'], 'Russia': ['Russian'], 'Poland': ['Polish'], 'Romania': ['Romanian'],
+        'Moldova': ['Moldovan'], 'Pakistan': ['Pakistani'], 'Afghanistan': ['Afghan'], 'India': ['Indian'],
+        'Sudan': ['Sudanese', 'Darfur', 'El Fasher'], 'Somalia': ['Somali'], 'Libya': ['Libyan'], 'Haiti': ['Haitian'],
+        'Venezuela': ['Venezuelan'], 'Colombia': ['Colombian'], 'Cuba': ['Cuban'], 'Bolivia': ['Bolivian']}
+_EVENT = (r"(?:missiles?|rockets?|drones?|balloons?|uavs?|air ?raids?|air ?strikes?|strikes?|attack(?:s|ed|ing)?|"
+          r"bomb(?:s|ed|ing|ings)?|shell(?:s|ing|ed)|explosions?|blasts?|war|fighting|clash(?:es|ed)?|offensive|hostilities|"
+          r"invasion|invades?|gunfire|gunfight|battles?|siege|militants?|jihadists?|insurgents?|rebels|gangs?|violence|"
+          r"protests?|protesters|demonstrat\w+|riot\w*|unrest|sit-ins?|roadblocks?|blockades?|coup|putsch|mutiny|military takeover)")
+_EVENT_RX = _rx(r'\b' + _EVENT + r'\b')
+_ACT_RX = _rx(r'^(?:attack(?:s|ed)|strikes|bomb(?:s|ed)|shell(?:s|ed)|invades?)$')
+_PREP_END_RX = _rx(r"(?:^|\s)(?:on|in|into|against|at|near|over|inside|across|targets?|targeting|hits?|rocks?|kills?|"
+                   r"strikes?|struck|bombs?|bombed|shells|clos(?:e|es|ed)|shuts?|halts?|reach(?:es)?|enters?|violates?)\s+(?:the\s+)?"
+                   r"(?:(?:north|south|east|west|central)\w*\s+|capital\s+|key\s+|several\s+|occupied\s+)?(?:city of\s+)?$")
+_GAP_STOP_RX = _rx(r"[,;:|]|\b(?:flights?|airlines?|airports?|routes?|by|as|after|before|says?|said|claims?|warns?|over fears)\b")
+_HIT_RX = _rx(r"^(?:'s)?\s+(?:(?:is|was|were|has been|have been|comes?|came|again|capital|airport|port|city)\s+){0,3}"
+              r"(?:hit|struck|attacked|bombed|targeted|shelled|rocked|under (?:\w+ )?(?:attack|fire)|fac(?:es|ing)|suffers?|repels?|"
+              r"intercepts?|shoots? down|downs)\b")
+_OWN_RX = _rx(r"^(?:'s)?\s+(?:\w+\s+)?(?:war|gangs?|fighting|clashes|violence|unrest|protests?|demonstrations?|riots?|coup|"
+              r"mutiny|offensive|insurgency|blockades?|roadblocks?)\b")
+# The words are there and the event is not: it was stopped, planned, feared, or it is an anniversary.
+_NOT_HERE_RX = _rx(r"\b(?:foil(?:s|ed)?|thwart(?:s|ed)?|prevent(?:s|ed)?|averted|plann(?:ed|ing)|plot(?:s|ted)?|solidarity|condemn\w*|"
+                   r"anniversary|exercises?|drills?|would|could|might|fears? of|threat(?:en\w*|s)? (?:to|of)|if)\b")
+
+
+def event_country(text, aliases=None):
+    """The country where the headline puts the event, or None where it does not say."""
+    text = text or ''
+    events = list(_EVENT_RX.finditer(text))
+    if not events:
+        return None
+    places = []
+    for label, names in (aliases or {c: [c] for c in TRACKERS}).items():
+        for n in [a.lstrip('*') for a in names] + _ADJ.get(label, []):
+            for m in re.finditer(r'(?<!\w)' + re.escape(n) + r'(?!\w)', text, 0 if n.isupper() else re.I):
+                places.append((m.start(), -len(n), m.end(), label))
+    places.sort()
+    taken, best = 0, []
+    for a, _, b, label in places:
+        if a < taken:
+            continue                            # "South Sudan" is not also "Sudan"
+        taken = b
+        after = text[b:]
+        if re.match(r'-(?:led|backed|linked|based|bound|born)', after, re.I):
+            continue
+        rank = 0
+        for e in events:
+            gap = text[e.end():a]
+            if e.end() > a or len(gap.split()) > 7 or _GAP_STOP_RX.search(gap):
+                continue
+            if _PREP_END_RX.search(gap) or (not gap.strip() and _ACT_RX.match(e.group(0))):
+                rank = max(rank, 3)
+        if _HIT_RX.match(after):
+            rank = max(rank, 2)
+        if _OWN_RX.match(after):
+            rank = max(rank, 1)
+        if rank:
+            best.append((-rank, a, label))
+    return min(best)[2] if best else None
 
 
 # Which tracker stories can stand behind which stated cause.
@@ -265,8 +334,8 @@ def sentence(kind, country, place, texts):
     return {
         'unrest': f'Hizballah supporters are holding protests in {c}.' if hez else f'There are protests in {c}.',
         'coup': f'There is a coup, or an attempt at one, in {c}.',
-        'attack': f'There are attacks in or near {c}.',
-        'fighting': f'There is fighting in or near {c}.',
+        'attack': f'There are attacks in {c}.',
+        'fighting': f'There is fighting in {c}.',
         'intrusion': f'Drones or balloons were reported in or near {c}.',
         'airspace': f'Airspace is closed in or near {c}.',
         'sanctions': f'Sanctions or a political dispute affect flights to {c}.',
@@ -297,9 +366,12 @@ def explain(record, stories_for, aliases=None, now=None):
     head = next((h for h in heads if cause_kind(h)), '')
     kind = cause_kind(head)
     if kind:
+        if kind in LOCATED:
+            where = event_country(head, aliases)
+            countries = [c for c in ([where] if where else countries[:1]) if c in TRACKERS]
         for c in countries:
             hits = [s for s in stories_for(TRACKERS[c]) if cause_kind(s['title']) in SUPPORTS[kind]
-                    and not other_cause(s['title'])
+                    and not other_cause(s['title']) and _happens_in(c, s['title'], aliases)
                     and timedelta(0) <= now - s['when'] + timedelta(hours=6) <= timedelta(days=FRESH_DAYS)
                     and _names(c, s['title'], aliases)]
             if hits:
@@ -316,7 +388,8 @@ def explain(record, stories_for, aliases=None, now=None):
     for c in countries[:1]:                    # the same place only
         near = [s for s in stories_for(TRACKERS[c])
                 if pub - timedelta(days=DAYS_BEFORE) <= s['when'] <= pub + timedelta(days=DAYS_AFTER)
-                and not other_cause(s['title']) and not _strike_unclear(s['title']) and _names(c, s['title'], aliases)]
+                and not other_cause(s['title']) and not _strike_unclear(s['title']) and _names(c, s['title'], aliases)
+                and _happens_in(c, s['title'], aliases, strict=False)]
         for k in ('airport_blockade', 'airspace', 'intrusion', 'coup', 'attack'):
             hits = [s for s in near if (cause_kind(s['title']) == k or (k == 'airspace' and _AIRSPACE_RX.search(s['title'])))
                     and (k == 'coup' or _FLIGHT_WORD_RX.search(s['title']))]
@@ -327,14 +400,24 @@ def explain(record, stories_for, aliases=None, now=None):
     return None
 
 
+def _happens_in(country, text, aliases, strict=True):
+    """The story puts the event in this country. strict: it says so; else: it does not say another."""
+    if _NOT_HERE_RX.search(text):
+        return False
+    if cause_kind(text) not in LOCATED:
+        return True
+    where = event_country(text, aliases)
+    return where == country or (where is None and not strict)
+
+
 def _names(country, text, aliases):
-    names = [a.lstrip('*') for a in (aliases or {}).get(country, [])] or [country]
+    names = [a.lstrip('*') for a in (aliases or {}).get(country, [])] + _ADJ.get(country, []) or [country]
     return any(re.search(r'(?<!\w)' + re.escape(n) + r'(?!\w)', text, 0 if n.isupper() else re.I) for n in names)
 
 
 def _block(basis, kind, country, place, texts, hits):
     tid = TRACKERS[country]
-    hits = sorted(hits, key=lambda s: (_is_telegram(s['outlet']), -s['when'].timestamp()))
+    hits = sorted(hits, key=lambda s: (_is_telegram(s['outlet']), cause_kind(s['title']) != kind, -s['when'].timestamp()))
     ex, seen = [], set()
     for s in hits:
         if s['outlet'] in seen or not s['url']:
