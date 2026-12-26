@@ -1,6 +1,11 @@
 """
-Asifah Analytics — Lebanon Rhetoric & Escalation Tracker v2.4.0
-March 2026 · v2.1.0 Dec 5 2026 · v2.4.0 Dec 24 2026
+Asifah Analytics — Lebanon Rhetoric & Escalation Tracker v2.4.1
+March 2026 · v2.1.0 Dec 5 2026 · v2.4.0 Dec 24 2026 · v2.4.1 Dec 26 2026
+
+v2.4.1 (Dec 26 2026) -- Rachel's rule: "IDF strikes on Hizballah would bring it to
+L4, but ongoing presence keeps it at L3." An Israeli strike on a Hizballah
+target is now L4 (from L3), by the usual fresh-news and two-outlet rule.
+Israeli presence stays L3. A strike that names no Hizballah target stays L3.
 
 v2.4.0 (Dec 24 2026) -- why Lebanon swung between L2 and L5 (Dec 18-24):
   - THE SHARED SCORING RULE (evidence_rules.py, as Iraq/Oman in PR #73): only
@@ -770,13 +775,14 @@ ROCKETS_TRIGGERS = {
         'launching rockets at israel', 'firing missiles at israel',
         'hezbollah fires toward', 'rockets toward israel',
         'idf strikes beirut', 'airstrikes beirut',               # v2.4.0: from L5
+        'idf strikes hezbollah', 'israel strikes hezbollah',     # v2.4.1: from L3 (Rachel, Dec 26)
         'anti-ship missile fired', 'drone attack israel',
         'precision missile', 'long-range missile',
     ],
     3: [
         # v2.4.0: Israeli strikes in the south and the Bekaa are the confrontation
         # level (from L4). kinetic_event() reads the headline for real strikes.
-        'idf strikes hezbollah', 'airstrikes southern lebanon',
+        'airstrikes southern lebanon',
         'will fire rockets', 'will launch missiles', 'will strike israel',
         'rocket threat', 'missile threat', 'threatens rocket fire',
         'resume rocket fire', 'escalate rocket attacks',
@@ -2514,7 +2520,8 @@ def kinetic_event(head):
             m = _KILLED_RX.search(head)
             many = bool(m and int(m.group(1) or m.group(2)) >= 10) or _has_any(
                 ['dozens killed', 'kills dozens', 'massacre', 'مجزرة', 'טבח'], head)
-            if 'beirut' in places or many:
+            # v2.4.1 (Rachel, Dec 26): an IDF strike on Hizballah is L4.
+            if 'beirut' in places or many or hez_at >= 0:
                 return 4, 'israeli_strike', places
             return 3, 'israeli_strike', places
     return 0, None, []
@@ -2531,7 +2538,7 @@ def kinetic_event(head):
 # level still falls when the stories age out. Stored with the rule version, so a
 # rule change never inherits evidence read under the old rule.
 WEEK_EVIDENCE_KEY = 'rhetoric:lebanon:evidence:week'
-WEEK_EVIDENCE_RULE = 'lebanon-2.4.0'
+WEEK_EVIDENCE_RULE = 'lebanon-2.4.1'
 WEEK_EVIDENCE_DAYS = 7
 
 
@@ -4034,7 +4041,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.4.0',   # Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.4.1',   # Dec 26 2026: IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 

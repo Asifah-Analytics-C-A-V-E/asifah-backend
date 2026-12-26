@@ -101,7 +101,8 @@ RULES += [
      'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['lebanon'],
      'what': ('Lebanon\u2019s level comes only from this week\u2019s news about Lebanon, with two outlets for L3 or higher, '
-              'so Golan peacekeeper stories no longer count and Israeli strikes in Lebanon do.')},
+              'so Golan peacekeeper stories no longer count and Israeli strikes in Lebanon do. '
+              'An Israeli strike on Hizballah is L4; Israeli presence alone is L3.')},
 ]
 
 
