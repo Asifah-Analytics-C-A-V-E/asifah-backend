@@ -114,6 +114,10 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+try:                           # Dec 24 2026: threats aimed at Oman (shared rule, SCORING_NOTES.md)
+    import rhetoric_pattern as _RP
+except Exception:
+    _RP = None
 
 # Signal interpreter (Red Lines + So What)
 try:
@@ -544,21 +548,25 @@ def _apply_cross_theater_boosts(actor_levels, cross_signals):
     """
     boosts = []
     # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
+    # Dec 24 2026 (the user's rule, SCORING_NOTES.md): a neighbour's own level
+    # or news no longer lifts Oman. Only what is aimed AT Oman does: Iranian
+    # threats against Salalah, or pressure on Oman's own Dhofar border. A
+    # neighbour's reading that is not aimed at Oman stays as context and
+    # moves no level (the Duqm base mention carries no threat; Pakistan's
+    # Balochistan unrest is Pakistan's news; the Hormuz band is the Strait's).
 
-    # External threats inbound — boosted by Iran targeting + Yemen + Pakistan
+    # External threats inbound -- only reads aimed at Oman
     ext_boost = 0
     if cross_signals['iran_salalah_targeted']:
         ext_boost = max(ext_boost, 2)
         boosts.append("Iran rhetoric targeting Salalah → external_threats +2")
     if cross_signals['iran_duqm_logistics_active']:
-        ext_boost = max(ext_boost, 2)
-        boosts.append("Iran rhetoric on Duqm UK base → external_threats +2")
+        boosts.append("Context, no lift: the Iran tracker mentions the UK base at Duqm (no threat aimed at Oman).")
     if cross_signals['yemen_dhofar_pressure'] >= 3:
         ext_boost = max(ext_boost, 2)
         boosts.append(f"Yemen border pressure L{cross_signals['yemen_dhofar_pressure']} → external_threats +2")
     if cross_signals['pakistan_balochistan_unrest'] >= 3:
-        ext_boost = max(ext_boost, 1)
-        boosts.append(f"Pakistan Balochistan L{cross_signals['pakistan_balochistan_unrest']} → external_threats +1")
+        boosts.append(f"Context, no lift: Pakistan's Balochistan reads L{cross_signals['pakistan_balochistan_unrest']} (Pakistan's own news).")
 
     if ext_boost > 0:
         actor_levels['external_threats_inbound'] = min(5, max(
@@ -569,12 +577,13 @@ def _apply_cross_theater_boosts(actor_levels, cross_signals):
     # v1.5.0 -- Hormuz floor for Omani waters (a floor, never a ceiling-raiser
     # past L2 (Dec 23 2026): the chokepoint band is reporting density, and L3+ needs
     # a corroborated incident in Omani waters themselves).
+    # Dec 24 2026: context only. The band describes the whole Strait, not an
+    # incident in Omani waters; an incident there is Oman's own news (the
+    # tripwires off Khasab and Musandam, two outlets).
     _band = cross_signals.get('hormuz_chokepoint', '')
-    _floor = {'disrupted': 2, 'contested': 2}.get(_band, 0)
-    if _floor and actor_levels.get('hormuz_omani_waters', 0) < _floor:
-        actor_levels['hormuz_omani_waters'] = _floor
-        boosts.append("The military tracker reads the Strait of Hormuz %s, and its shipping lanes run through Omani waters off Musandam (hormuz_omani_waters held at L%d)."
-                      % (_band.lower(), _floor))
+    if _band in ('disrupted', 'contested'):
+        boosts.append("Context, no lift: the military tracker reads the Strait of Hormuz %s; its shipping lanes run "
+                      "through Omani waters off Musandam." % _band.lower())
 
     # Mediation — boosted when Iran tracker confirms Oman channel is active
     if cross_signals['iran_oman_diplomatic_active']:
@@ -1500,6 +1509,18 @@ def run_oman_rhetoric_scan(force=False):
                                       level_keys=('threat_level', 'influence_level'))
         except Exception as _lg_err:
             print(f"[Oman Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
+        # Dec 24 2026 (the user's rhetoric rule): Iranian and Houthi threats
+        # aimed at Oman, counted as statements against each actor's own
+        # baseline. A pattern flags the page and can lift the threat level to
+        # L3, never higher. After the level gate: the pattern is itself the
+        # changing rhetoric the gate asks for.
+        if _RP is not None:
+            try:
+                _rp = _RP.read_target(articles, 'oman', [('iran', None), ('houthis', 'iran')])
+                result = _RP.apply_lift(result, _rp, 'oman', level_keys=('threat_level',))
+            except Exception as _rp_err:
+                print(f"[Oman Rhetoric] rhetoric pattern skipped: {str(_rp_err)[:80]}")
 
         # Cross-theater fingerprint write
         _write_crosstheater_signal(result)
