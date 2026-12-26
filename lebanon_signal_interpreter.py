@@ -2389,8 +2389,10 @@ def interpret_signals(scan_data):
             _l5 = scan_data.get('l5_rule') or {}
             if _l5.get('on'):
                 _ki.insert(0, 'LEVEL 5 -- %s %s' % (_l5['reason'], _l5['comes_down']))
-            elif _l5.get('waiting') or _l5.get('other_cause'):
-                _ki.insert(0, 'LEVEL 5 WATCH -- %s' % (_l5.get('waiting') or _l5['other_cause']))
+            elif _l5.get('waiting'):
+                _ki.insert(0, 'LEVEL 5 WATCH -- %s' % _l5['waiting'])
+            elif _l5.get('other_cause') or _l5.get('airport_note'):
+                _ki.insert(0, 'BEIRUT AIRPORT -- %s' % (_l5.get('other_cause') or _l5['airport_note']))
             so_what['key_indicators'] = _ki
             so_what['watch_list'] = _wl
             # v1.6.5 (Dec 6 2026): when the INTERNAL front drives the read, the

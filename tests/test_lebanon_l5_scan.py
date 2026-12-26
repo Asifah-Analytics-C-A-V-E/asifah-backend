@@ -46,10 +46,14 @@ CLOSED = [art('Beirut airport suspends all flights as Hezbollah blockade continu
           art('إغلاق مطار بيروت بالكامل', 'An-Nahar (AR)', 1)]
 
 
+AIRPORT_FEED = []
+
+
 def scan(articles, keep=False):
     if not keep:
         store.clear()
     RT.fetch_lebanon_articles = lambda days=3: [dict(a) for a in articles]
+    RT._fetch_rss = lambda url, name, n=20: [dict(a) for a in AIRPORT_FEED] if name == 'Beirut airport news' else []
     log = io.StringIO()
     with contextlib.redirect_stdout(log):
         r = RT.run_rhetoric_scan()
@@ -72,7 +76,7 @@ if __name__ == '__main__':
     says = r['level_explainer']['sentence']
     check('two outlets: L5 on every level field', {r[k] for k in ('theatre_level', 'theatre_escalation_level')} == {5} and r['level_gate']['level'] == 5, r['level_gate'])
     check('... and the level line says why, who and what brings it down',
-          'Beirut airport has stopped all flights.' in says and 'Reuters' in says and 'flights resumed' in says, says)
+          'Beirut airport has stopped all flights, because' in says and 'Reuters' in says and 'flights resumed' in says, says)
     check('... and the score is not touched', r['rhetoric_score'] == scan(STRIKES + ROADS)['rhetoric_score'])
     scan(CLOSED)
     check('nothing else going on: the shared level rule still lets L5 through', store and scan(CLOSED)['theatre_level'] == 5)
@@ -84,7 +88,20 @@ if __name__ == '__main__':
     r = scan(STRIKES + ROADS + [art('Beirut airport to suspend all flights tomorrow morning', 'Reuters', 1),
                                 art('Beirut airport suspends flights for six hours due to road closures', 'WAM', 1), art('Beirut airport closes: 36 flights cancelled', 'Naharnet', 1)])
     check('announced for tomorrow: still L4, and the page says when it starts',
-          r['theatre_level'] == 4 and 'has announced' in r['interpretation']['so_what']['key_indicators'][0], (r['theatre_level'], r['l5_rule']))
+          r['theatre_level'] == 4 and 'will stop all flights' in r['interpretation']['so_what']['key_indicators'][0], (r['theatre_level'], r['l5_rule']))
+    base = scan(STRIKES)
+    AIRPORT_FEED.extend(ROADS)
+    r = scan(STRIKES)
+    check('the airport search changes no level, score or actor count by itself',
+          all(r[k] == base[k] for k in ('theatre_level', 'rhetoric_score', 'total_articles', 'internal_fracture_level') if k in base)
+          and {k: v['statement_count'] for k, v in r['actors'].items()} == {k: v['statement_count'] for k, v in base['actors'].items()})
+    check('... and blocked roads are named on the page as what they are',
+          r['interpretation']['so_what']['key_indicators'][0].startswith('BEIRUT AIRPORT -- Protesters who back Hizballah block the roads'), r['l5_rule'])
+    AIRPORT_FEED.extend(CLOSED)
+    r = scan(STRIKES)
+    check('a closure that only the airport search finds: L5, with its cause',
+          r['theatre_level'] == 5 and 'because' in r['level_explainer']['sentence'], (r['theatre_level'], r['l5_rule']))
+    AIRPORT_FEED.clear()
     r = scan([art('Beirut airport suspends all flights as storm hits', 'Reuters', 1), art('Storm shuts Beirut airport', 'Naharnet', 1)])
     check('a storm: not L5, and the level line names the storm',
           r['theatre_level'] < 5 and 'bad weather' in r['level_explainer']['sentence'], (r['theatre_level'], r['level_explainer']['sentence']))
