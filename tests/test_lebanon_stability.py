@@ -88,6 +88,8 @@ tracker = types.SimpleNamespace(
     RHETORIC_CACHE_KEY='rhetoric:lebanon:latest', cache_get=lambda k: {'theatre_escalation_level': 4},
     register_rhetoric_endpoints=lambda app: app.route('/api/rhetoric/lebanon')(lambda: {'ok': 1}))
 sys.modules['rhetoric_tracker'] = tracker
+gold = {'spark': {'price': 3637.0, 'price_date': '2026-12-24'}}
+sys.modules['commodity_tracker'] = types.SimpleNamespace(_fetch_yahoo_sparkline=lambda t: gold['spark'])
 os.environ.update(UPSTASH_REDIS_URL='https://redis', UPSTASH_REDIS_TOKEN='t')
 os.environ.pop('RENDER_SERVICE_NAME', None)
 
@@ -176,6 +178,21 @@ m._refresh_now()
 m.update_lebanon_history({'usd_to_lbp': 1}, {}, {}, 5)
 redis_up[0] = True
 check('Redis down: history is left alone', store[m.REDIS_HISTORY_KEY] == keep)
+
+# ── gold: live and dated, then last good and dated, never a typed-in price ──
+g = m.calculate_lebanon_gold_reserves()
+check('gold: live price with its date', (g['price_per_oz'], g['price_date'], g['display_value'], g['last_good'])
+      == (3637.0, '2026-12-24', '$33.5B', False))
+gold['spark'] = None
+g = m.calculate_lebanon_gold_reserves()
+check('gold: price unreadable, last good one with its date', (g['price_per_oz'], g['price_date'], g['last_good'])
+      == (3637.0, '2026-12-24', True))
+p = json.loads(store[m.REDIS_CACHE_KEY])
+p['gold_reserves'] = {'price_per_oz': 2750, 'estimated': True}
+store[m.REDIS_CACHE_KEY] = json.dumps(p)
+g = m.calculate_lebanon_gold_reserves()
+check('gold: an old typed-in price is never reused', 'price_per_oz' not in g and 'display_value' not in g)
+check('gold: history survives a day with no price', m.update_lebanon_history({}, {}, {}, 1, g) == 90)
 
 # ── humanitarian and events: their cache works, and new figures show at once ──
 for name in ('lebanon_humanitarian', 'lebanon_events'):
