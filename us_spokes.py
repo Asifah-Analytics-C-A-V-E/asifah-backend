@@ -64,7 +64,7 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 
-VERSION = '1.0.2'
+VERSION = '1.0.3'
 SPOKE_TTL = 30 * 3600          # scans run every ~12h; the reader's own 24h gate judges staleness
 MAX_AGE_DAYS = 10
 VOLUME_FOR_L2 = 5
@@ -158,7 +158,7 @@ WORDS = {
     'cuba': r"\bcuban?s?\b|\bcubanos?\b|\bcubanas?\b|\bhavana\b|\bla habana\b|\bd[íi]az-canel\b|\bguant[áa]namo\b|куб[аеуы]\b",
     'venezuela': r"\bvenez\w+|\bcaracas\b|\bmaduro\b|\bdelcy\b|\bmachado\b|\bpdvsa\b|\bcitgo\b|венесуэл\w*",
     'mexico': r"\bmexic\w+|\bméxico\b|\bmexicanos?\b|\bsheinbaum\b", 'canada': r"\bcanad\w+|\bottawa\b|\bcarney\b",
-    'panama': r"\bpanam\w+|\bpanamá\b|\bmulino\b", 'colombia': r"\bcolombi\w+|\bbogot[áa]\b", 'brazil': r"\bbrazil\w*|\bbrasil\w*|\blula\b",
+    'panama': r"\bpanam\w+|\bpanamá\b|\bmulino\b", 'colombia': r"\bcolombi\w+|\bbogot[áa]\b|\bde la espriella\b|\bcatatumbo\b", 'brazil': r"\bbrazil\w*|\bbrasil\w*|\blula\b",
     'argentina': r"\bargentin\w+|\bmilei\b|\bbuenos aires\b", 'chile': r"\bchile\b|\bchilen\w+|\bsantiago\b|\bkast\b",
     'peru': r"\bperu\b|\bperú\b|\bperuvian\w*|\bperuan\w+|\blima\b|\bchancay\b", 'bolivia': r"\bbolivi\w+|\bla paz\b|\brodrigo paz\b",
     'paraguay': r"\bparaguay\w*|\basunci[óo]n\b|\bpeña\b", 'honduras': r"\bhondur\w+|\btegucigalpa\b|\basfura\b|\bsoto cano\b",
@@ -202,7 +202,7 @@ _THREAD_SRC = {
         r"\b%s by (?:the )?%s\b" % (_HIT, _USN),
         r"(?i:غار[ةات]+ (?:ال)?[أا]م[ير]+ك\w*|ضرب[ةات]+ (?:ال)?[أا]م[ير]+ك\w*|قصف (?:ال)?[أا]م[ير]+ك\w*|حمل[هة] آمریکا|תקיפה אמריקאית|"
         r"ataques? (?:aéreos? )?(?:de EE\.?\s?UU|estadounidenses?)|bombardeos? (?:de EE\.?\s?UU|estadounidenses?)|"
-        r"frappes? américaines?|удар\w* США|американск\w+ удар\w*|ABD(?:'nin)? (?:hava )?saldırı\w*)",
+        r"(?:EE\.?\s?UU\.?|EEUU|Estados Unidos)\s+bombarde\w+|frappes? américaines?|удар\w* США|американск\w+ удар\w*|ABD(?:'nin)? (?:hava )?saldırı\w*)",
     ],
     'under_fire': [
         r"(?i:attack|drone|rocket|missile|strike|target|hit|fire)\w*(?:[\s\-]+[\w'’]+){0,4}?[\s\-]+(?i:on|at|against|targeting|targets?|hits?)\s+(?:the |a )?(?:U\.?S\.?|American)[\s\-]+%s" % _BASE,
@@ -210,7 +210,7 @@ _THREAD_SRC = {
         r"(?i:al.?udeid|al dhafra|ain al.?asad)(?:[\s\-]+[\w'’]+){0,3}?[\s\-]+(?i:attack\w*|targeted|struck|hit)",
         r"(?i:استهداف (?:قاعدة|قوات|السفارة) ?[أا]?ل?[أا]?م[ير]+ك\w*)",
     ],
-    'penalties': [r"(?i:\bsanction(?:s|ed|ing)?\b|\bblacklist\w*|\btariffs?\b|\btrade war\b|\bvisa (?:ban|restriction)s?\b|\btravel ban\b|"
+    'penalties': [r"(?i:\bsanction(?:s|ed|ing)?\b|\bblacklist\w*|\bde-?certif(?:y|ies|ied|ication)\b|\bdescertific\w+|\btariffs?\b|\btrade war\b|\bvisa (?:ban|restriction)s?\b|\btravel ban\b|"
                   r"\bterror(?:ist)? (?:list|designation)\b|\bembargo\b|\bblockade\b|\bexport controls?\b|\bassets? (?:freeze|frozen)\b|"
                   r"\bfuel blockade\b|عقوبات|رسوم جمركية|تحریم|סנקציות|מכסים|санкци\w*|пошлин\w*|\bsanciones\b|\baranceles\b|\bbloqueo\b|"
                   r"\bdroits de douane\b|\byaptırım\w*|\bsankcj\w*|\bcła\b|κυρώσεις|制裁|関税|关税|關稅|प्रतिबंध|टैरिफ|\btarifas\b)"],

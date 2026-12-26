@@ -1,9 +1,10 @@
 """
 hub_spokes.py -- Asifah Analytics -- SHARED MODULE (byte-identical wherever it is used)
-v1.1.0 -- 26 December 2026 (El Salvador, the Dominican Republic and Haiti's gangs as hubs)
+v1.2.0 -- 26 December 2026 (Colombia's armed groups as a hub; v1.1.0 the same day: El Salvador,
+          the Dominican Republic and Haiti's gangs)
 
 THE US SPOKE READER, FOR OTHER HUBS (China, North Korea, Russia, El Salvador,
-the Dominican Republic, Haiti's gangs).
+the Dominican Republic, Haiti's gangs, Colombia's armed groups).
 
 Writes spoke:<hub>:<country> for spoke_wheel_reader (and so the GPI) from the
 articles a tracker has ALREADY fetched. No fetches of its own, no extra scans.
@@ -45,7 +46,7 @@ from datetime import datetime, timezone, timedelta
 
 import us_spokes as _us
 
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 SHOWN = 140                    # how much of a headline the page shows
 
 # ── Who is named ────────────────────────────────────────────────────────
@@ -67,6 +68,10 @@ HUBS = {
     'haiti_gangs': re.compile(
         r"\bviv ansanm\b|\bgran grif\b|\b400 mawozo\b|\b5 segond\b|\bch[ée]rizier\b|\bizo\b|\bgangs?\b|\bgangsters?\b|\bgang[- ]\w+"
         r"|\bbandits?\b|\bpandill\w+|\bbandas? (?:armadas?|criminal\w*|haitianas?)\b|\bbandas\b|\bbandes? arm[ée]es?\b", re.I),
+    # v1.2.0: the ELN, the FARC dissidents and the Clan del Golfo, by name.
+    'colombia_groups': re.compile(
+        r"\bELN\b|\bnational liberation army\b|\bej[ée]rcito de liberaci[óo]n nacional\b|\bfarc\b|\bdisiden(?:cias?|tes?)\b|\bdissidents?\b(?= (?:fighters?|rebels?|front|groups?|factions?|camp))"
+        r"|\bclan del golfo\b|\bgulf clan\b|\bsegunda marquetalia\b|\bmordisco\b|\bcalarc[áa]\b|\bguerr?ill(?:a|as|ero|eros|ero[s]?)\b|\bcolombian (?:rebels?|guerr?illas?|armed groups?)\b|\brebels?\b", re.I),
 }
 _COUNTRY = dict(_us._RX)
 _COUNTRY['us'] = _us.US_RX
@@ -76,18 +81,23 @@ _COUNTRY['south_korea'] = re.compile(
     r"\bsouth[ \-]korean?s?\b|\bs\.? ?korean?s?\b|\bseoul\b|\brok\b|\blee jae[ \-]myung\b|\bpanmunjom\b|한국|서울|이재명|韓国|韩国", re.I)
 _COUNTRY['pakistan'] = re.compile(_us.WORDS['pakistan'] + r"|\bgwadar\b|\bcpec\b", re.I)
 _COUNTRY['taiwan'] = re.compile(_us.WORDS['taiwan'] + r"|\bkinmen\b|\bmatsu islands?\b|\bpratas\b|\blai ching[ \-]te\b|台海|赖清德|賴清德", re.I)
+# v1.2.0: Colombian headlines name the region or the president, not the country.
+_COUNTRY['colombia'] = re.compile(_us.WORDS['colombia'] + r"|\barauca\b|\bcauca\b|\bnari[ñn]o\b|\bnorte de santander\b|\bc[úu]cuta\b|\btib[úu]\b|\boca[ñn]a\b|\bputumayo\b|\bcaquet[áa]\b|\bguain[íi]a\b|\bbuenaventura\b|\btumaco\b|\bmedell[íi]n\b", re.I)
 _COUNTRY['japan'] = re.compile(_us.WORDS['japan'] + r"|\btakaichi\b|\bsenkakus?\b|\bjsdf\b|尖閣|高市", re.I)
 
 NAMES = {'us': 'the US', 'dprk': 'North Korea', 'south_korea': 'South Korea', 'philippines': 'the Philippines', 'china': 'China',
          'russia': 'Russia', 'iran': 'Iran', 'haiti': 'Haiti', 'el_salvador': 'El Salvador',
-         'dominican_republic': 'the Dominican Republic', 'haiti_gangs': "Haiti's gangs"}
+         'dominican_republic': 'the Dominican Republic', 'haiti_gangs': "Haiti's gangs",
+         'colombia_groups': "Colombia's armed groups"}
 
 # Names that belong to the same story, so neither is "somebody else".
 _ALLIES = {('dprk', 'us'): ('south_korea', 'japan'), ('dprk', 'south_korea'): ('us', 'japan'), ('dprk', 'japan'): ('us', 'south_korea'),
            ('russia', 'dprk'): ('ukraine',), ('dprk', 'russia'): ('ukraine',),
            # El Salvador's soldiers fight Haiti's gangs with Dominican help.
            ('haiti_gangs', 'el_salvador'): ('haiti',), ('haiti_gangs', 'haiti'): ('el_salvador', 'dominican_republic'),
-           ('dominican_republic', 'el_salvador'): ('haiti',)}
+           ('dominican_republic', 'el_salvador'): ('haiti',),
+           # The ELN fights on both sides of one border, and the US helps against it.
+           ('colombia_groups', 'colombia'): ('venezuela', 'us'), ('colombia_groups', 'venezuela'): ('colombia', 'us')}
 
 # v1.1.0: a third name that must stand beside the two. El Salvador has gangs of
 # its own, so a gang story counts on this line only when it names Haiti too.
@@ -150,6 +160,7 @@ _TROOPS = _c(
     r"|\bsoldats?\b|\btroupes?\b|\bmilitaires?\b|\barm[ée]e\b")
 _HUB_T = {
     'haiti_gangs': {'strikes': _FIGHT},
+    'colombia_groups': {'strikes': _FIGHT + _c(r"\bbomb(?:s|ed|ing|ings)?\b|\bbombarde\w+|\bexplosi\w+|\bdrones?\b|\batentados?\b|\bmasacre\w*|\bstrikes?\b|\bairstrikes?\b")},
     'el_salvador': {'forces': _TROOPS,
                     'pullback': _c(r"\bretir(?:a|an|ar|ó|aron|ada|arán?)\b|\bretrait\b|\bretire(?:r|nt)?\b")},
     'dominican_republic': {
