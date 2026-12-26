@@ -312,6 +312,22 @@ RULES += [
 ]
 
 
+# Dec 26 2026 (z1, z2): an act on Qatar holds L4 without heavy news (volume_hold.py v1.2.0);
+# drone debris in Moldova stops at L3 (Europe backend, moldova_signal_interpreter.py v1.3.0).
+RULES += [
+    {'id': '2026-12-26z1', 'at': '2026-12-26T19:00:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['qatar', 'saudi_arabia'], 'moves': 'up',
+     'what': ('An attack on Qatar or Saudi Arabia that two outlets report this week holds L4 even when the news '
+              'volume drops. Before, the level fell to L3 on a quiet day with the same attack confirmed.')},
+    {'id': '2026-12-26z2', 'at': '2026-12-26T19:00:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['moldova'], 'moves': 'down',
+     'what': ('A Russian drone that crosses Moldova or falls there stops Moldova at L3, however many outlets report '
+              'it. L4 needs two outlets that report people hurt or property damaged in Moldova, or another '
+              'line breached.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were
