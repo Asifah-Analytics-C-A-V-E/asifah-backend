@@ -152,6 +152,20 @@ RULES += [
      'what': 'World prices and an old disaster stop at L2 for these two countries. Higher needs a threat or an act.'},
 ]
 
+# Dec 26 2026: two calls that Rachel made (Africa, the pull request after #34).
+RULES += [
+    {'id': '2026-12-26s', 'at': '2026-12-26T15:30:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['sudan'], 'moves': 'up',
+     'what': ('Sudan stays at L4 while its war goes on, like Ukraine. It can move to L3 after several outlets report a truce '
+              'and 7 quiet days follow.')},
+    {'id': '2026-12-26t', 'at': '2026-12-26T15:30:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['ghana'], 'moves': 'down',
+     'what': ('Clashes over a chieftaincy or land stop at L3 for Ghana, because they are local. An attack with no feud named '
+              'can still read L4.')},
+]
+
 
 def changed_between(start, end, scope=None, country=None, direction=None):
     """Rules that went live after `start` and up to `end`, oldest first.
