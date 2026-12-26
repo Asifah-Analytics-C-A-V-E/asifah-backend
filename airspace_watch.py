@@ -56,7 +56,7 @@ from datetime import datetime, timezone
 
 import requests
 
-AIRSPACE_VERSION = '3.2.0'
+AIRSPACE_VERSION = '3.2.1'
 # v3.0.1 (Nov 3 2026): WHA region set gains Argentina, Paraguay and Canada (bulletins only,
 # traffic=False -- no extra OpenSky credits). Other backends are unaffected; the file can be
 # copied to them at any time.
@@ -89,7 +89,7 @@ FAA_RESTRICTIONS_URL = 'https://www.faa.gov/air_traffic/publications/us_restrict
 PAPER_INTERVAL_SEC = 6 * 60 * 60      # EASA + FAA: every 6 h (shared across backends)
 HISTORY_DAYS = 8                      # traffic samples kept
 BASELINE_MIN_DAYS = 3                 # days of samples before any ratio is claimed
-THIN_COVERAGE_MEDIAN = 5              # baseline median below this = thin coverage
+THIN_COVERAGE_MEDIAN = 10             # usually fewer planes than this = too few to call a drop
 CHANGES_KEEP = 60
 RSS_FALLBACK_DAYS = 180
 K_PAPER_SHARED = 'airspace:paper:shared'
@@ -112,10 +112,24 @@ ADSBLOL_CREDIT = ('Contains information from adsb.lol, which is made available u
 # REGION SETS -- one per backend.
 #   bbox  = (lat_min, lat_max, lon_min, lon_max), approximate national airspace +
 #           approaches; boxes may overlap at borders ("over or near X").
-#   paper = lower-case substrings matched against EASA / FAA country names.
+#   paper = lower-case names looked for, as whole words, in EASA / FAA country names.
 #   traffic=False skips the aircraft count (huge or ADS-B-dark areas where a
 #           count would only ever say 'thin coverage' while spending credits).
 # ========================================
+_OTHER_PLACES = {'sudan': 'south sudan', 'china': 'south china sea'}     # longer names that are not this place
+_SAME_PLACE = {'russia': 'russian federation', 'syria': 'syrian arab republic'}
+
+
+def _names(alias, text):
+    """True when text names the place. Whole words only: 'mali' is not in Somalia, 'niger' is not
+    in Nigeria and 'oman' is not in Romania."""
+    text = text.lower()
+    if alias in _OTHER_PLACES:
+        text = text.replace(_OTHER_PLACES[alias], ' ')
+    return any(re.search(rf'(?<![^\W\d_]){re.escape(a)}(?![^\W\d_])', text)
+               for a in (alias, _SAME_PLACE.get(alias)) if a)
+
+
 def _R(name, flag, fir, bbox, paper, traffic=True):
     return {'name': name, 'flag': flag, 'fir': fir, 'bbox': bbox, 'paper': paper, 'traffic': traffic}
 
@@ -181,7 +195,7 @@ REGION_SETS = {
             'afghanistan':      _R('Afghanistan', '🇦🇫', 'OAKX', (29.4, 38.5, 60.5, 74.9), ['afghanistan']),
             'india':            _R('India (north/west)', '🇮🇳', 'VIDF', (20.0, 35.0, 68.0, 84.0), ['india']),
             'myanmar':          _R('Myanmar', '🇲🇲', 'VYYF', (9.8, 28.5, 92.2, 101.2), ['myanmar', 'burma']),
-            'central_asia':     _R('Central Asia', '🇰🇿', 'UAAA', (37.0, 55.5, 46.5, 87.0), ['kazakhstan', 'kyrgyz', 'tajikistan', 'turkmenistan', 'uzbekistan'], traffic=False),
+            'central_asia':     _R('Central Asia', '🇰🇿', 'UAAA', (37.0, 55.5, 46.5, 87.0), ['kazakhstan', 'kyrgyzstan', 'kyrgyz', 'tajikistan', 'turkmenistan', 'uzbekistan'], traffic=False),
         },
         'neighbours': {'pakistan': ['afghanistan', 'india'], 'taiwan_strait': ['japan', 'south_china_sea']},
     },
@@ -195,7 +209,7 @@ REGION_SETS = {
             'kenya':        _R('Kenya', '🇰🇪', 'HKNA', (-4.7, 5.0, 33.9, 41.9), ['kenya']),
             'uganda':       _R('Uganda', '🇺🇬', 'HUEC', (-1.5, 4.2, 29.6, 35.0), ['uganda']),
             'rwanda':       _R('Rwanda', '🇷🇼', 'HRYR', (-2.9, -1.0, 28.8, 30.9), ['rwanda']),
-            'drc':          _R('DR Congo', '🇨🇩', 'FZZA', (-13.5, 5.4, 12.2, 31.3), ['congo', 'drc']),
+            'drc':          _R('DR Congo', '🇨🇩', 'FZZA', (-13.5, 5.4, 12.2, 31.3), ['democratic republic of the congo', 'democratic republic of congo', 'dr congo', 'drc', 'congo (kinshasa)']),
             'libya':        _R('Libya', '🇱🇾', 'HLLL', (19.5, 33.2, 9.4, 25.2), ['libya']),
             'chad':         _R('Chad', '🇹🇩', 'FTTT', (7.4, 23.5, 13.5, 24.0), ['chad']),
             'niger':        _R('Niger', '🇳🇪', 'DRRR', (11.7, 23.5, 0.2, 16.0), ['niger'], traffic=False),
@@ -252,7 +266,7 @@ def configure(backend):
     TRAFFIC_INTERVAL_SEC = cfg['traffic_interval_min'] * 60
     K_LATEST = f'airspace:{backend}:latest'
     K_TRAFFIC = f'airspace:{backend}:traffic_history'
-    K_PAPER = f'airspace:{backend}:paper_snapshot'
+    K_PAPER = f'airspace:{backend}:paper_snapshot2'     # 2: names match whole words since 3.2.1
     K_CHANGES = f'airspace:{backend}:changes'
     K_LEGACY = 'mideast_notam_cache' if backend == 'me' else None   # v1.1.0 key, overwritten so nothing stale lingers
     AIRSPACE_USER_AGENT = (f"Mozilla/5.0 (compatible; AsifahAnalytics-{cfg['tag']}-Airspace/{AIRSPACE_VERSION}; "
@@ -443,7 +457,7 @@ def fetch_easa():
             src['rss_items'] = len(rss)
             for c in czibs:
                 key = (c['country'] or c['name']).lower()
-                hits = [i for i in rss if key and key.split(' (')[0] in i['title'].lower()]
+                hits = [i for i in rss if key and _names(key.split(' (')[0], i['title'])]
                 hits.sort(key=lambda i: i['pub'] or '', reverse=True)
                 if hits:
                     c['czib_id'] = hits[0]['czib_id']
@@ -912,10 +926,10 @@ TRAFFIC_WORDS = {
 def _paper_for_region(key, czibs, faa_sections):
     aliases = PAPER_ALIASES.get(key, [])
     active = [c for c in czibs if c['status'].lower() == 'active'
-              and any(a in (c['country'] + ' ' + c['name']).lower() for a in aliases)]
+              and any(_names(a, c['country'] + ' ' + c['name']) for a in aliases)]
     faa = None
     for head, sec in (faa_sections or {}).items():
-        if any(a in head for a in aliases if a != 'persian gulf'):
+        if any(_names(a, head) for a in aliases if a != 'persian gulf'):
             faa = faa or {'kicz': [], 'sfar': [], 'links': [], 'headings': []}
             faa['kicz'] = sorted(set(faa['kicz']) | set(sec['kicz']))
             faa['sfar'] = sorted(set(faa['sfar']) | set(sec['sfar']))
@@ -965,7 +979,7 @@ def diff_paper(prev, cur, now_iso):
     return events
 
 
-def build_lines(regions, changes):
+def build_lines(regions, changes, traffic_read=True):
     """So What lines: convergence and divergence between paper and behaviour."""
     lines = []
     for key, r in regions.items():
@@ -996,8 +1010,9 @@ def build_lines(regions, changes):
     if not lines:
         warned = [r['name'] for r in regions.values() if r['czib'] or r['faa']]
         if warned:
-            lines.append(f"Standing regulator warnings cover {', '.join(warned)}; no new notice and no traffic "
-                         f"anomaly detected this cycle.")
+            lines.append(f"Standing regulator warnings cover {', '.join(warned)}; no new notice"
+                         + (" and no unusual drop in traffic this time." if traffic_read else
+                            ". Air traffic was not read this time."))
     return lines
 
 
@@ -1032,7 +1047,7 @@ def assemble(czibs, easa_src, faa_sections, faa_src, history, traffic_src, chang
         'sources': {'easa': easa_src, 'faa': faa_src, 'opensky': traffic_src},   # key kept for the page
         'regions': regions,
         'changes': (changes or [])[:20],
-        'lines': build_lines(regions, changes),
+        'lines': build_lines(regions, changes, traffic_src.get('state') in ('read', 'partial')),
         'gps_line': gps_line(regions, (gps or {}).get('date')),
         'gps_source': {**{k: (gps_src or {}).get(k) for k in ('state', 'read_at', 'error')},
                        'provider': 'adsb.lol', 'credit': ADSBLOL_CREDIT,
@@ -1163,7 +1178,7 @@ def run_cycle(force_paper=False):
     changes = _rget(K_CHANGES) or []
     if pc['easa'].get('state') == 'read' and pc['faa'].get('state') == 'read':
         region_paper = {k: {'czib': [c for c in pc['czibs'] if c['status'].lower() == 'active'
-                                     and any(a in (c['country'] + ' ' + c['name']).lower()
+                                     and any(_names(a, c['country'] + ' ' + c['name'])
                                              for a in PAPER_ALIASES[k])],
                             'faa': _paper_for_region(k, [], pc['faa_sections'])[1]}
                         for k in REGIONS}
@@ -1175,7 +1190,8 @@ def run_cycle(force_paper=False):
             _rset(K_CHANGES, changes)
         _rset(K_PAPER, fp)
     payload['changes'] = changes[:20]
-    payload['lines'] = build_lines(payload['regions'], changes)
+    payload['lines'] = build_lines(payload['regions'], changes,
+                                   traffic_src.get('state') in ('read', 'partial'))
 
     _rset(K_LATEST, payload)
     if K_LEGACY:
