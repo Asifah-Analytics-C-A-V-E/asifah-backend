@@ -75,6 +75,14 @@ faulthandler.enable()
 # IMPORTS
 # ========================================
 # Standard library imports first
+# Dec 26 2026: watch Google News searches so a failed search can't lower a level.
+# Installed before any tracker loads (search_health.py, scan_health.py v1.1.0).
+try:
+    import search_health
+    search_health.install()
+except Exception as _sh_err:
+    print('[Search Health] not installed: %s' % _sh_err)
+
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 import requests

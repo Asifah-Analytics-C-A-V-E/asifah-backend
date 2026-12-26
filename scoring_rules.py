@@ -254,3 +254,14 @@ RULES += [
               'from its own news, and threats aimed at it can lift it to L3 at most. Saudi Arabia, Egypt and Oman '
               'follow the same rule; their levels do not move today.')},
 ]
+
+
+# Dec 26 2026 (b): a scan whose Google News searches failed can't lower a level
+# (search_health.py, scan_health.py v1.1.0, the same on all five backends).
+RULES += [
+    {'id': '2026-12-26b', 'at': '2026-12-26T18:00:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'world'],
+     'countries': None, 'moves': 'up',
+     'what': ('A scan whose Google News searches failed no longer lowers a level. The last good level stays, with '
+              'its date, for 48 hours at most. A search that worked and found nothing still counts as quiet.')},
+]
