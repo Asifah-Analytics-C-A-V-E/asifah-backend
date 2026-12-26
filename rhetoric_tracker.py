@@ -2468,10 +2468,21 @@ _BARRAGE_WORDS = ['barrage', 'salvo', 'volley', 'dozens of rockets', 'hundreds o
 _NOT_EVENT = ['will strike', 'would strike', 'could strike', 'may strike', 'threatens', 'threat to',
               'warns', 'vows', 'denies', 'denied', 'anniversary', 'years after', 'years ago',
               'remembering', 'explainer', 'what we know', 'analysis:', 'opinion', 'if israel', 'if hezbollah',
-              # v2.4.2: the same in Hebrew and Arabic. "If Hizballah takes over the
-              # state, Israel will destroy it" is a threat, not an attack.
-              'אם החיזבאללה', 'אם חיזבאללה', 'אם ישראל', 'תשמיד', 'ישמיד', 'נשמיד', 'מאיים', 'מאיימת', 'איים',
-              'إذا', 'إن لم', 'يهدد', 'تهدد', 'هدد']
+              ]
+# v2.4.2: the same in Hebrew and Arabic. "If Hizballah takes over the state,
+# Israel will destroy it" is a threat, not an attack. These are matched as
+# WHOLE words: phrase_in reads other scripts as written, so a bare 'إذا' (if)
+# would also find 'إذاعة' (radio, as in Israeli Army Radio), 'איים' (threatened)
+# would find 'האיים' (the islands) and 'هدد' would find 'مهددة' (at risk).
+_NOT_EVENT_WHOLE = ['אם החיזבאללה', 'אם חיזבאללה', 'אם ישראל', 'תשמיד', 'ישמיד', 'נשמיד',
+                    'מאיים', 'מאיימת', 'איים', 'إذا', 'إن لم', 'يهدد', 'تهدد', 'هدد']
+_NOT_EVENT_WHOLE_RX = re.compile(
+    r'(?<!\w)(?:' + '|'.join(re.escape(w) for w in _NOT_EVENT_WHOLE) + r')(?!\w)')
+
+
+def _not_event(head):
+    """True when the headline is a threat, denial, history or analysis, not an event."""
+    return _has_any(_NOT_EVENT, head) or bool(_NOT_EVENT_WHOLE_RX.search(head))
 _KILLED_RX = re.compile(r'(?:kill(?:s|ed|ing)?|dead|deaths?|toll)\D{0,25}?(\d{2,4})|(\d{2,4})\D{0,15}?(?:killed|dead)')
 
 
@@ -2537,7 +2548,7 @@ def kinetic_event(head, desc=''):
     Israel" is a Hizballah attack; "rockets fired from Lebanon" is an attack.
     v2.4.1: an Israeli strike on Hizballah is L4. Hizballah must be the target
     (hez_targeted) in the headline or in `desc`, the article's summary."""
-    if not head or _has_any(_NOT_EVENT, head):
+    if not head or _not_event(head):
         return 0, None, []
     places = []
     for w, key in _PLACE_KEYS:
