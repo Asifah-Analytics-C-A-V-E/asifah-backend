@@ -3,6 +3,8 @@ scan_health.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 bac
 v1.0.0 -- 24 December 2026
 v1.1.0 -- 26 December 2026: a scan whose Google News searches failed is a failed
           scan, however many articles its other feeds brought (search_health.py).
+v1.2.0 -- 26 December 2026: one log line per scan: Google News searches made,
+          refused, retried, and whether the scan's level was held.
 
 A FAILED SCAN IS NOT A QUIET COUNTRY.
 
@@ -62,7 +64,7 @@ import os
 import re
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 FAILED_SHARE = 0.35
 THIN_SHARE = 0.50
@@ -152,6 +154,19 @@ def searches_lost(result, now=None, check=None):
         return None
 
 
+def _scan_line(tracker, searches, held):
+    """One log line per scan, so the logs show how often Google refuses us. Never raises."""
+    try:
+        if not isinstance(searches, dict) or not searches.get('searches'):
+            return
+        print('[Scan Health] %s: %d Google News searches, %d refused, %d retried (%d worked on retry)%s; held: %s'
+              % (tracker, searches.get('searches', 0), searches.get('failed', 0), searches.get('retried', 0),
+                 searches.get('recovered', 0), '' if searches.get('scope') == 'own' else ' [backend, same minutes]',
+                 held))
+    except Exception:
+        pass
+
+
 def assess(result, tracker, now=None, read=None, code=None, searches=None):
     """Was this a healthy scan? Never raises. state: 'ok', 'thin', 'failed' or 'unknown'.
     `code` identifies the tracker's file: a changed file may read news differently.
@@ -164,6 +179,7 @@ def assess(result, tracker, now=None, read=None, code=None, searches=None):
         health['searches'] = lost
         lost = bool(lost and lost.get('lost'))
         if n is None:
+            _scan_line(tracker, health['searches'], 'no (no article count)')
             return health
         if read is None:
             import level_gate
@@ -306,10 +322,14 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
                     tracker, state, health['articles'], health['usual'],
                     ', searches failed' if health.get('lost') else '',
                     'Kept L%d from %s' % (good['level'], good['at']) if shown == 'kept' else 'No reading for 48 h'))
+        _scan_line(tracker, health.get('searches'),
+                   'yes, kept L%d' % int(good['level']) if shown == 'kept' else
+                   'yes, no reading' if shown == 'no_reading' else 'no')
         info = {'state': shown, 'scan': state, 'articles': health['articles'], 'usual': health['usual'],
                 'reading_at': reading_at, 'note': note, 'version': __version__}
         if health.get('searches'):
-            info['searches'] = {k: health['searches'].get(k) for k in ('searches', 'failed', 'scope', 'lost')}
+            info['searches'] = {k: health['searches'].get(k)
+                                for k in ('searches', 'failed', 'retried', 'recovered', 'scope', 'lost')}
         # Kept inside level_explainer: the regional summaries read a tracker's other
         # blocks for a 'state' or a 'level', and would take this one for a thread.
         result['level_explainer'] = dict(says, scan_health=info)
