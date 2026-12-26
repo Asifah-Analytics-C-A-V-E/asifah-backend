@@ -380,6 +380,17 @@ RULES += [
               'also reads Portuguese news now, so its pressure score can move once.')},
 ]
 
+# Dec 26 2026 (zm): Colombia's military card read no news at all (military_tracker.py 3.24.0).
+RULES += [
+    {'id': '2026-12-26zm', 'at': '2026-12-26T23:30:00+00:00',
+     'until': '2026-12-30T06:00:00+00:00', 'scope': ['pressure'],
+     'countries': ['colombia'], 'moves': 'up',
+     'what': ('Colombia\u2019s military card now reads this week\u2019s attacks and army operations, also in Spanish. Before, its '
+              'search brought mostly older stories and its words did not match the headlines, so the card said Normal '
+              'during a drone war. News of neighboring countries, headlines that name an earlier year, and civilian drones do '
+              'not count. The card adds to the pressure score, so the score can rise once with no new event.')},
+]
+
 # Dec 26 2026 (z5): Syria's six flashpoints (syria_flashpoints.py 1.1.0, Syria interpreter 1.2.0).
 # The site owner's rule for L3 and L4.
 RULES += [
