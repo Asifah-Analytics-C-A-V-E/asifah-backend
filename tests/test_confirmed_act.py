@@ -62,6 +62,20 @@ PLACE = [
     ('oman', 'Tanker attacked off Oman, crew killed', True),
     ('moldova', 'Russian troops in Transnistria fire on Moldova police', True),
     ('kazakhstan', 'Drone attack on CPC pipeline in Kazakhstan', True),
+    ('pakistan', 'At least 14 killed as militants storm police station in Peshawar', True),
+    ('colombia', 'Ataque con drones deja tres soldados muertos en Cauca, Colombia', True),
+    ('egypt', 'مقتل 5 جنود في هجوم مسلح في سيناء في مصر', True),
+    # A lone attacker tied to a named group, a terror attack and a new count still count.
+    ('uk', 'ISIS claims knife attack that killed 3 in Manchester', True),
+    ('us', 'Truck attack kills 14 in New Orleans, ISIS flag found', True),
+    ('israel', 'Terror stabbing attack kills one in Haifa, Israel', True),
+    ('chile', 'WAM claims arson attack that killed two in Araucanía, Chile', True),
+    ('mali', 'Deadliest attack in Mali since 2024 kills 60 soldiers', True),
+    ('niger', 'Worst attack in Niger this year: gunmen kill 34 soldiers in Tillaberi', True),
+    ('pakistan', 'Death toll from suicide bombing in Bannu, Pakistan rises to 22', True),
+    ('mexico', 'Gunmen kill 12 in Sinaloa, Mexico', True),
+    ('somalia', 'Gunman kills 3 soldiers at base in Mogadishu, Somalia', True),
+    ('mali', "Mali : au moins 60 soldats tués dans l'attaque la plus meurtrière depuis 2024", True),
     ('romania', 'Russian drones hit Izmail, across the river from Romania', False),
 ]
 
@@ -83,6 +97,33 @@ NOT_ACTS = [
     ('cote_d_ivoire', "Côte d'Ivoire : grève des enseignants, deux blessés"),
     ('kazakhstan', 'Kazakhstan strikes oil deal with China'),
     ('mali', 'Top 10 attacks of 2026 in Mali'),
+    # Animals and weather.
+    ('japan', 'Bear attack kills two in northern Japan'),
+    ('india', 'Leopard attack kills child in Gujarat, India'),
+    ('australia', 'Shark attack kills surfer near Perth, Australia'),
+    ('mali', 'Heat strikes kill 12 in Bamako, Mali'),
+    ('ghana', 'Lightning strike kills 5 farmers in northern Ghana'),
+    # Totals, trends and old attacks. They are not this week's event.
+    ('israel', 'Report: 1,200 killed in Israel since October 7 attack'),
+    ('israel', 'Israel marks October 7 attack that killed 1,200'),
+    ('mali', 'UN: civilian toll from drone strikes in Mali doubled in 2026'),
+    ('mali', 'Drone strikes killed 400 civilians in Mali this year, rights group says'),
+    ('mali', 'Mali : les frappes de drones ont tué 400 civils depuis janvier'),
+    ('nigeria', 'Kidnappings and attacks kill 9,000 in Nigeria in past year'),
+    ('mexico', 'Homicidios en Sinaloa: 1.900 muertos en ataques en 2026'),
+    ('pakistan', 'Militant attacks in Pakistan up 30%, 900 killed'),
+    ('nigeria', 'First half of year saw 2,000 killed in attacks in Nigeria'),
+    ('sudan', 'El Fasher massacre: what satellite images show'),
+    ('burkina_faso', 'HRW: army killed 223 civilians in Burkina Faso villages'),
+    ('lebanon', 'More than 4,000 killed in Lebanon since war began'),
+    ('turkey', 'Turkey detains 40 over ISIS attack plans in Istanbul'),
+    # Ordinary crime, with no armed group or state behind it.
+    ('japan', 'Knife attack on Tokyo train injures 8'),
+    ('japan', 'Eight hurt in knife attack on train in Tokyo, Japan'),
+    ('chile', 'Arson attack in Araucania, Chile leaves two dead'),
+    ('us', 'Gunman kills 4 in school shooting in Texas'),
+    ('uk', 'Car ramming attack injures 12 in Liverpool'),
+    ('south_korea', 'Man arrested after stabbing attack kills 2 in Seoul, South Korea'),
 ]
 
 
@@ -126,6 +167,8 @@ def main():
     check('2 dead and 12 dead are two events', find([art('2 Christians beheaded by Islamists in Mozambique', 'Christian Post'), art('Twelve Christians Beheaded by Islamists in Northern Mozambique', 'Barnabas Aid')], 'mozambique'), None)
     check('a count that grew is one event', find([art('Drone strike kills 10 in Kidal, Mali', 'Reuters'), art('Drone strike on Kidal market kills 13, Mali officials say', 'AFP')])['count'], 2)
     check('the same event, no count', find([art('Drone attack on Bamako airport in Mali', 'Reuters'), art('Mali: drones attack Bamako airport', 'AFP')])['count'], 2)
+    check('two outlets with one old total', find([art('Report: 1,200 killed in Israel since October 7 attack', 'Reuters'), art('1,200 killed in Israel in October 7 attack, new count says', 'AFP')], 'israel'), None)
+    check('two outlets on a bear', find([art('Bear attack kills two in northern Japan', 'NHK'), art('Two killed in bear attack in northern Japan', 'Kyodo News')], 'japan'), None)
     check('a post is not an outlet', find([STRIKE[0], art('Mali drone strike kills 10 civilians', '@sahelwatch', url='https://t.me/x/1')]), None)
     check('eight days apart', find([STRIKE[0], art('Mali drone strike kills 10 civilians', 'AFP', 'Sat, 19 Dec 2026 10:00:00 GMT')]), None)
     check('old news', find([art(a['title'], a['source'], 'Mon, 14 Dec 2026 10:00:00 GMT') for a in STRIKE]), None)

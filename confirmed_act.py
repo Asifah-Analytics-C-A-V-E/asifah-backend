@@ -15,7 +15,10 @@ about a second topic. This file finds that act. level_gate.py reads the answer.
 WHAT COUNTS (all four, read from the headline alone)
   1. AN ACT. A strike, shelling, a bombing, an ambush, an attack that hurts people,
      a town taken by force. Not a threat, a plan, a warning or a drill. Not an
-     accident, a labor strike, a cyberattack, a trial or a look back.
+     accident, a labor strike, a cyberattack, an animal, the heat, a trial or a look
+     back. Not a total or a trend ("400 killed this year"). Not ordinary crime (a
+     knife, arson, a lone gunman) unless the headline names an armed group, a terror
+     attack or soldiers. There the page's own rule decides (Chile has one for arson).
   2. INSIDE THE COUNTRY. "Boko Haram kills 56 Chad soldiers near Niger border" is in
      Chad. "Russian missiles hit Kyiv" is in Ukraine, not in Russia.
   3. TWO OUTLETS, ONE EVENT. Two publishers must report the same attack: the same
@@ -308,18 +311,42 @@ _NOT_ACT = re.compile(
     r"(?i)(?<!\w)(?:drills?|exercises?|war ?games?|simulat\w+|anniversar\w+|years? (?:ago|after|since|on)|ans après|años después|commemorat\w+|remember\w*|memorial|"
     r"trial|sentenc\w+|jailed|court|verdict|convict\w+|indict\w+|extradit\w+|lawsuit|documentary|film|movie|series|novel|museum|history of|"
     r"foil\w*|thwart\w*|averted|déjou\w+|frustr\w+|hoax|fake|fals\w+ (?:claim|report)s?|fact.?check|"
-    r"cyber\w*|hackers?|hacking|heart attacks?|shark|dog attack|crocodile|elephants?|"
+    r"cyber\w*|hackers?|hacking|heart attacks?|"
+    r"(?:bears?|sharks?|dogs?|crocodiles?|elephants?|leopards?|tigers?|lions?|hippos?|hyenas?|boars?|wolves|wolf|snakes?|bees|wasps|monkeys|jellyfish|bulls?|cows?|animals?|ours|requin|oso|tubar[ãa]o)(?: \w+)? (?:attack\w*|maul\w*|bites?|kill\w*)|"
+    r"(?:attack(?:ed)?|kill(?:ed)?|maul(?:ed)?) by (?:an? )?(?:\w+ )?(?:bears?|sharks?|dogs?|crocodiles?|elephants?|leopards?|tigers?|lions?|hippos?|hyenas?|boars?|bees)|attaques? d'(?:ours|animaux|éléphants?)|attaques? de requin|"
+    r"heat ?(?:strokes?|strikes?|waves?)|canicule|golpe de calor|cold wave|"
     r"hunger strike|general strike|strike action|(?:teachers?|doctors?|nurses?|workers?|transport|rail|pilots?|lecturers?|union)\W+(?:\w+\W+){0,2}strikes?|grève|huelga|greve|"
-    r"accidents?|crash\w*|collision|floods?|flooding|landslides?|earthquakes?|storms?|cyclone|hurricane|lightning|drown\w*|noyés?|"
+    r"accidents?|crash\w*|collision|floods?|flooding|landslides?|earthquakes?|(?:snow|wind|thunder|sand|hail) ?storms?|(?:winter|tropical|dust|ice) storms?|cyclone|hurricane|lightning|drown\w*|noyés?|"
     r"robber\w*|braquage|theft|football|match|league|coupe|cup|tournament|ebola|cholera|choléra|outbreak|"
     r"water cannons?|ramm?(?:s|ed|ing)?|coast ?guards? (?:ship|vessel)s? (?:block|shadow)\w*|"
-    r"analysis|opinion|explainer|explained|what (?:to know|we know)|timeline|why|how|who is|podcast|interview)(?!\w)")
+    r"analysis|opinion|explainer|explained|what (?:to know|we know)|what (?:[\w'-]+ ){1,4}shows?|timeline|hrw|human rights watch|amnesty|(?:attack|bomb\w*|terror) (?:plans?|plots?)|plot|why|how|who is|podcast|interview)(?!\w)")
+# A total, a trend or an old attack is not this week's event. "The deadliest attack since 2019" is one.
+_MONTH = r"(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre|enero|febrero|abril|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)"
+_TOTAL = re.compile(
+    r"(?i)(?<!\w)(?:(?:since|depuis|desde) (?:\w+ ){0,2}?(?:" + _MONTH + r"|(?:19|20)\d\d|war|start|beginning|outbreak|coup|invasion|guerre|début|guerra|inicio|year|month|année|año)|"
+    r"(?:in|en|em|during|for|of) 20\d\d|(?:this|last|past|previous|each|every) (?:year|month|decade|(?:\w+ ){1,2}(?:years|months))|(?:cette|l') ?année|este año|este ano|(?:a|per) (?:year|month)|so far this|(?:first|second) (?:half|quarter)|(?:half|quarter|rest|end) of (?:the )?year|year-on-year|annual\w*|"
+    r"(?:doubled?|tripled?|quadrupled?|soar\w*|surge[ds]?|spike[ds]?)(?!\w)|(?:up|down|rose|rise|fell|increase[ds]?|jump\w*) (?:by )?\d+(?:\.\d+)? ?(?:%|percent)|(?:rise|increase|surge|spike|drop|decline) in|\d+ ?(?:%|percent)|"
+    r"statistics|figures show|homicid\w+|tall(?:y|ies)|october 7(?:th)?|7 october|7 octobre|7 de octubre|9/11|anniversaire|aniversario)(?!\w)|(?<=\d)%")
+_RECORD = re.compile(r"(?i)(?<!\w)(?:(?:deadliest|worst|bloodiest|biggest|largest|heaviest|first|most \w+) (?:[\w-]+ ){0,3}?(?:attacks?|strikes?|raids?|bombings?|ambush|assault|massacres?|air ?strikes?|clashes|barrage|incursion)|"
+                     r"(?:attaque|frappe|attentat|embuscade|massacre)s? (?:\w+ ){0,3}?(?:les? |la )?plus meurtri\w+|pire (?:attaque|attentat|massacre)|(?:peor|mayor|pior|maior) (?:ataque|atentado|masacre|massacre)|ataque m[áa]s mort\w+)(?!\w)")
+# Ordinary crime. It counts only with an armed group or a terror attack behind it, or with soldiers as the target.
+_CRIME = re.compile(r"(?i)(?<!\w)(?:knife\w*|knives|stabb\w+|machetes?|hammer attack|axe attack|arson\w*|shootings?|shooters?|shot dead|gunman|drive-by|(?:car|truck|vehicle|van)[ -](?:ramm\w+|attack)|"
+                    r"couteau|poignard\w*|incendies? criminels?|fusillade|cuchill\w+|apuñal\w+|tiroteo|tirador|faca|esfaque\w+|tiroteio|serial killer|domestic)(?!\w)")
+_BEHIND = re.compile(r"(?i)(?<!\w)(?:militants?|jihad\w*|djihad\w*|yihad\w*|rebels?|rebelles?|rebeldes|insurg\w*|terror\w*|gunmen|armed (?:men|group|gang)s?|hommes armés|groupes? armés?|soldiers?|troops|soldats?|soldados|islamic state|"
+                     r"état islamique|estado islámico|isis|isil|jnim|m23|frn|adf|codeco|wagner|al-?shabaab|al-?qaeda|boko haram|iswap|rsf|houthis?|hezbollah|hizballah|hamas|taliban|ttp|pkk|eln|farc|epp|shining path|sendero luminoso|gangs?|"
+                     r"cartel\w*|paramilitar\w*|islamists?|extremists?|militi\w*|separatists?|(?-i:WAM|CAM)|resistencia mapuche)(?!\w)")
+_RAMMING = re.compile(r"(?i)(?<!\w)(car|truck|vehicle|van)[ -]ramm\w+(?: attack)?")
 _CLAUSE = re.compile(r"[;:,–—|]|\s-\s|\.\s|\b(?:as|after|while|amid|following|alors que|après|mientras|tras|enquanto|après que)\b", re.I)
 
 
 def is_act(title):
     """True when the headline reports an armed act that happened."""
     t = _fold(title)
+    if _CRIME.search(t) and not _BEHIND.search(t):
+        return False
+    if _TOTAL.search(t) and not _RECORD.search(t):
+        return False
+    t = _RAMMING.sub(r"\1 attack", t)
     if _NOT_ACT.search(t):
         return False
     try:
