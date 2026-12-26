@@ -1,6 +1,6 @@
 """
 network_patterns.py -- Asifah Analytics -- ME backend (read by the GPI)
-v1.0.0 -- 5 Dec 2026
+v1.0.1 -- 26 Dec 2026 (Syria, Iraq and Yemen are the front, not "abroad"); v1.0.0 -- 5 Dec 2026
 
 PATTERN RECOGNITION FOR ARMED NETWORKS
 The non-state wheels (spoke_wheel_reader v1.7.0: the Islamic State network,
@@ -41,12 +41,15 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 
 from datetime import date, datetime, timezone
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'
 PATTERNS_AS_OF = '2026-12-05'
 
 AFRICA_PROVINCES = ('mozambique', 'drc', 'somalia', 'niger', 'mali', 'burkina_faso', 'nigeria')
 KARRAR_TRIANGLE = ('somalia', 'mozambique', 'drc')       # the al-Karrar office's reported span
 HZ_HOME = 'lebanon'
+# v1.0.1: the 1992/1994 and rebuilding episodes are about the finance and attack
+# network far away (the Americas, West Africa). A rally in Baghdad is not that.
+HZ_NEAR = {HZ_HOME, 'syria', 'iraq', 'yemen'}
 
 # Ramadan start dates (approximate, by the astronomical calendar; local
 # sighting can shift a day). Date-stamped table, extended as years pass.
@@ -281,7 +284,7 @@ def conditions_from_panel(panel, today=None):
         if hz:
             lit = _lit(hz)
             c = set()
-            if lit - {HZ_HOME}:
+            if lit - HZ_NEAR:
                 c.add('hz_abroad_lit')
             if HZ_HOME in lit:
                 c.add('hz_home_lit')
@@ -305,6 +308,8 @@ def match_patterns(panel, today=None):
             continue
         sup = [s for s in p.get('supports', []) if s in have]
         lit = sorted(_lit(wheels.get(p['hub']) or {}))
+        if p['hub'] == 'hizballah':
+            lit = [x for x in lit if x == HZ_HOME or x not in HZ_NEAR]   # the front is not "abroad"
         out.append({
             'id': p['id'], 'hub': p['hub'], 'label': p['label'], 'when': p['when'],
             'strength': 'strong' if (not p.get('supports') or len(sup) >= 2) else 'partial',

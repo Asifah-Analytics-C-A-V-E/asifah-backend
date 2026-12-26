@@ -1551,6 +1551,12 @@ def run_iraq_rhetoric_scan(days=3):
         us_spoke_countries.run('iraq', articles)
     except Exception as _us_err:
         print(f"[US spokes] iraq skipped: {str(_us_err)[:80]}")
+    # Armed-group lines (Dec 26 2026): Islamic State, al-Qaeda, Hizballah. The same articles, no fetch.
+    try:
+        import network_spokes
+        network_spokes.run('iraq', articles)
+    except Exception as _net_err:
+        print(f"[Network spokes] iraq skipped: {str(_net_err)[:80]}")
     actor_results, theatre_summary = classify_articles(articles)
     rhetoric_score = _calculate_rhetoric_score(actor_results, theatre_summary)
 

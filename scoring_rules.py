@@ -348,6 +348,15 @@ RULES += [
               'El Salvador\u2019s own level can fall below L2 once its troops are home, also when another force replaces them.')},
 ]
 
+# Dec 26 2026 (z3): eight armed-group lines that nothing wrote to (network_spokes.py v1.0.0).
+RULES += [
+    {'id': '2026-12-26z3', 'at': '2026-12-26T21:30:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['wheels'],
+     'countries': ['iraq', 'syria', 'yemen', 'afghanistan'],
+     'what': ('Eight lines on the Islamic State, al-Qaeda and Hizballah wheels started to report. They were silent '
+              'before, so a line that lights now may show old activity, not a new event. No country level changes.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were
