@@ -1930,6 +1930,11 @@ def fetch_lebanon_articles(days=3):
         # ── Regional Arabic (NEW) ─────────────────────────────────
         'Lebanon24 (AR)':     'https://news.google.com/rss/search?q=site:lebanon24.com&hl=ar&gl=LB&ceid=LB:ar',
         'NNA Lebanon':        'https://news.google.com/rss/search?q=site:nna-leb.gov.lb&hl=en&gl=US&ceid=US:en',
+        # v2.4.2 (Dec 26 2026): two free Gulf outlets that report Israeli strikes
+        # on Hizballah, so the two-outlet rule can see a strike that only
+        # Naharnet carried before (the Dec 23 Bekaa strike).
+        'Asharq Al-Awsat':    'https://news.google.com/rss/search?q=site:english.aawsat.com+lebanon+OR+hezbollah&hl=en&gl=US&ceid=US:en',
+        'Al Arabiya':         'https://news.google.com/rss/search?q=site:english.alarabiya.net+lebanon+OR+hezbollah&hl=en&gl=US&ceid=US:en',
         # ── Existing sources ──────────────────────────────────────
         'Al-Manar (EN)':      'https://news.google.com/rss/search?q=site:english.almanar.com.lb&hl=en&gl=US&ceid=US:en',
         'Al-Manar (AR)':      'https://news.google.com/rss/search?q=site:almanar.com.lb&hl=ar&gl=LB&ceid=LB:ar',
