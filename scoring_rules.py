@@ -357,6 +357,17 @@ RULES += [
               'before, so a line that lights now may show old activity, not a new event. No country level changes.')},
 ]
 
+# Dec 26 2026: old stories that Google News re-dates (redated.py, recency_gate 1.2.0, Syria interpreter 1.1.0).
+RULES += [
+    {'id': '2026-12-26z3', 'at': '2026-12-26T22:00:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['syria'], 'moves': 'down',
+     'what': ('Old stories that Google News re-dates are left out before scoring: Yeni Safak English, and '
+              'headlines that name a past Turkish campaign by its operation name (Euphrates Shield, Operation Olive Branch). Syria\'s '
+              'Turkish-offensive red line needs a Turkish offensive in the headline from two outlets; the word '
+              '"operation" alone no longer counts.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were
