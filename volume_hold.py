@@ -25,6 +25,16 @@ hold the level at L4 even when the tripwire's own severity word is 'high'
 an outlet's name never fires a tripwire, and outlets are counted by
 evidence_rules.outlet_of() (the publisher, not the feed).
 
+v1.2.0 (26 Dec 2026), AN ACT DOES NOT NEED VOLUME: the shared rule is that L4
+needs an act, two outlets and fresh news. Volume is not part of it. Before,
+an act could only keep a level that volume had already reached ('surge'), so
+Qatar's Dec 23 gas-ship attack read L4 on a busy day and L3 when the news
+thinned, with the same two-outlet confirmation. Now a confirmed act (two
+outlets reporting the act itself this week) sets the level to at least L4
+whatever the volume. It holds while two outlets that report the act are
+inside the 7-day window, as on the other trackers. Words still reach L3 at
+most, and the shared level gate still checks the result.
+
 No network calls, no Redis, no cost.
 """
 
@@ -32,7 +42,7 @@ import re
 
 import evidence_rules as _ER
 
-__version__ = '1.1.0'   # Dec 24 2026: acts (two outlets) can hold L4
+__version__ = '1.2.0'   # Dec 26 2026: a confirmed act sets L4 without volume (1.1.0: acts can hold L4)
 
 SEVERITY_INT = {'low': 0, 'normal': 1, 'elevated': 2, 'high': 3, 'surge': 4, 'rupture': 5}
 
@@ -102,6 +112,10 @@ def hold(raw_level, tw_map, exclude=(), acts=()):
         return max(lv, ACT_LEVEL) if _is_act(i) else lv
     ev = max([_sev(i) for i in ids] + [0])
     act_ids = [i for i in ids if _is_act(i)]
+    if act_ids and raw < ACT_LEVEL:
+        # v1.2.0: an act confirmed by two outlets sets L4 whatever the volume.
+        return ACT_LEVEL, ev, ids, ('L%d: an act (%s) is carried by two or more outlets this week '
+                                    '(volume read L%d).' % (ACT_LEVEL, ', '.join(act_ids)[:120], raw))
     if raw <= 2:
         return raw, ev, ids, 'L%d needs no evidence hold (volume can reach L2).' % raw
     level = min(raw, max(2, ev))
