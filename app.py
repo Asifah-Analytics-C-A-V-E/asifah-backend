@@ -1014,7 +1014,7 @@ def _refresh_target(target):
         probability = scoring_result['probability']
 
         # Build recent_headlines for Jordan
-        recent_headlines = _jordan_headlines(scoring_result, all_articles)
+        recent_headlines = _jordan_headlines(scoring_result, all_articles, days=days)
 
         try:
             military_posture = get_military_posture('jordan')
@@ -2005,7 +2005,7 @@ GDELT_BASE_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 # Reddit User Agent
 # v3.2.0 (Sep 21 2026) — honest UA. The spoofed Chrome string that lived here
 # was the only disguise on the platform and the only UA Reddit refused.
-ME_BACKEND_VERSION = '3.9.5'   # Dec 24 2026 (b): headline lists show news outlets only (saved reads too); 3.9.4 Dec 24 2026: Jordan the country, not the name; Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
+ME_BACKEND_VERSION = '3.9.6'   # Dec 26 2026: Jordan's list holds the last 7 days only; 3.9.5 Dec 24 2026 (b): headline lists show news outlets only (saved reads too); 3.9.4 Dec 24 2026: Jordan the country, not the name; Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
 
 # v3.3.0 -- cross-instance job ownership (Render runs 2 instances of this
 # backend; background threads must not run twice). Optional import so the
@@ -3047,13 +3047,44 @@ def _is_jordan_the_country(article):
     return bool(_JORDAN_REGION_RX.search(pressure_index._fold(rest)))
 
 
-def _jordan_headlines(scoring_result, articles, limit=15):
+def _article_when(article):
+    """The article's date as an aware datetime, or None. Reads the ISO dates of
+    NewsAPI, GDELT's 20261225T010000Z and the RSS style 'Fri, 25 Dec 2026 ...'."""
+    raw = str((article or {}).get('publishedAt') or '').strip()
+    if not raw:
+        return None
+    when = None
+    try:
+        when = datetime.fromisoformat(raw.replace('Z', '+00:00'))
+    except ValueError:
+        try:
+            when = datetime.strptime(raw, '%Y%m%dT%H%M%SZ')
+        except ValueError:
+            try:
+                from email.utils import parsedate_to_datetime
+                when = parsedate_to_datetime(raw)
+            except Exception:
+                return None
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def _jordan_page_articles(articles, days=7):
+    """Articles about Jordan the country from the last `days` days. The page's
+    heading says "Last 7 Days", so older and undated ones stay off the list.
+    Display only: the Pressure Index does not read this (Dec 26 2026)."""
+    relevant, _, _ = _relevant_articles(articles, 'jordan')
+    floor = datetime.now(timezone.utc) - timedelta(days=max(int(days or 7), 1))
+    dated = [(_article_when(a), a) for a in relevant]
+    return [a for when, a in dated if when and when >= floor]
+
+
+def _jordan_headlines(scoring_result, articles, limit=15, days=7):
     """The top-scoring articles themselves, for the Jordan page's list.
 
     Dec 24 2026: this used to take the first article from the same outlet out
     of the unfiltered pile, so the headline shown was often not the one that
     scored."""
-    relevant, _, _ = _relevant_articles(articles, 'jordan')
+    relevant = _jordan_page_articles(articles, days)
     by_url = {a.get('url'): a for a in relevant if a.get('url')}
     headlines, seen = [], set()
     for c in news_items((scoring_result or {}).get('top_contributors', []) or []):
@@ -3076,9 +3107,7 @@ def _jordan_headlines(scoring_result, articles, limit=15):
     headlines.sort(key=lambda h: h['weight'], reverse=True)
     # Dec 24 2026: with social posts out, the scored stories can be few. Fill up
     # with the other news stories about Jordan, newest first.
-    now = datetime.now(timezone.utc)
-    rest = sorted(news_items(relevant), key=lambda a: calculate_time_decay(a.get('publishedAt', ''), now),
-                  reverse=True)
+    rest = sorted(news_items(relevant), key=_article_when, reverse=True)
     for article in rest:
         title = ' '.join(str(article.get('title') or '').split())
         if len(headlines) >= limit:
@@ -8034,12 +8063,13 @@ def api_jordan_threat():
         # Build headlines - fall back to generic top contributors if Jordan-specific matching finds nothing
         recent_headlines = build_jordan_headlines(incoming, defensive, all_articles)
         # Dec 24 2026: only stories about the country, not the name or the brand
-        _on_topic_urls = {a.get('url') for a in _relevant_articles(all_articles, 'jordan')[0]}
+        # Dec 26 2026: and only from the days this scan covers
+        _on_topic_urls = {a.get('url') for a in _jordan_page_articles(all_articles, days)}
         recent_headlines = [h for h in recent_headlines if h.get('url') in _on_topic_urls]
 
         if len(recent_headlines) < 5:
             listed = {h.get('url') for h in recent_headlines}
-            recent_headlines += [h for h in _jordan_headlines(scoring_result, all_articles)
+            recent_headlines += [h for h in _jordan_headlines(scoring_result, all_articles, days=days)
                                  if h.get('url') not in listed]
             recent_headlines = recent_headlines[:15]
         
@@ -8158,8 +8188,10 @@ def fetch_jordan_news_rss():
     feeds = {
         # Nov 5 2026 census: jordantimes.com 403 x454, en.royanews.tv/feed 404 x454
         # -> Google News site: queries (same outlets, a working subset).
-        'Jordan Times': 'https://news.google.com/rss/search?q=site:jordantimes.com&hl=en&gl=US&ceid=US:en',
-        'Roya News': 'https://news.google.com/rss/search?q=site:royanews.tv&hl=en&gl=US&ceid=US:en',
+        # Dec 26 2026: when:7d. Without it Google returned the outlets' best-known
+        # stories of all time, back to 2014, and only two of the 15 were current.
+        'Jordan Times': 'https://news.google.com/rss/search?q=site:jordantimes.com+when:7d&hl=en&gl=US&ceid=US:en',
+        'Roya News': 'https://news.google.com/rss/search?q=site:royanews.tv+when:7d&hl=en&gl=US&ceid=US:en',
     }
     
     for source_name, feed_url in feeds.items():
