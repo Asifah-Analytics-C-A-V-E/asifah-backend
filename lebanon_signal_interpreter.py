@@ -1165,7 +1165,10 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches,
 
     # ── Military scenario label ──
     if hezb_mil_level >= 4 or rockets >= 4:
-        scenario       = 'ACTIVE CONFLICT -- Hezbollah Resumed Operations'
+        # v1.6.6: an Israeli strike also reads L4, so say who acted.
+        scenario       = ('ACTIVE CONFLICT -- Israeli Strikes in Lebanon'
+                          if hezb_mil_level < 4 and _southern_front(scan_data)['israel_only']
+                          else 'ACTIVE CONFLICT -- Hezbollah Resumed Operations')
         scenario_color = '#dc2626'
         scenario_icon  = '🔴'
     elif hezb_mil_level >= 3 or (iran_level >= 3 and ground_ops >= 2):
@@ -1616,6 +1619,36 @@ _TWO_FRONT_DOCTRINE = (
 )
 
 
+# v1.6.6 (Dec 26 2026): the southern front is quiet only at L2 or lower. On Dec 26
+# the page said "The southern front is quiet (L4)" while Israel was striking
+# Hizballah. Every text that depends on a quiet south now asks this first.
+_SOUTH_QUIET_MAX = 2
+
+
+def _southern_front(scan_data):
+    """{'level', 'quiet', 'state', 'why', 'israel_only'} for the front with Israel.
+    `why` says what the tracker's own evidence reports, and who acted."""
+    rockets = int(scan_data.get('rockets_level', 0) or 0)
+    ground = int(scan_data.get('ground_ops_level', 0) or 0)
+    level = max(rockets, ground)
+    kinds = {e.get('kind') for e in (scan_data.get('level_evidence') or [])
+             if isinstance(e, dict) and int(e.get('level', 0) or 0) >= max(level, 3)}
+    strikes, attacks = 'israeli_strike' in kinds, 'hizballah_attack' in kinds
+    if strikes and attacks:
+        why = 'Israel struck targets in Lebanon and Hizballah attacked Israel this week'
+    elif strikes:
+        why = 'Israel struck targets in Lebanon this week'
+    elif attacks:
+        why = 'Hizballah attacked Israel this week'
+    elif ground > rockets:
+        why = 'reports describe Israeli ground activity in Lebanon this week'
+    else:
+        why = 'reports describe strikes, rockets or missiles this week'
+    return {'level': level, 'quiet': level <= _SOUTH_QUIET_MAX,
+            'state': 'active' if level >= 4 else 'tense', 'why': why,
+            'israel_only': strikes and not attacks}
+
+
 # ── v1.6.5 (Dec 6 2026): INTERNAL FRONT PROSE ──────────────────────────────
 # Answers the reader's real question when the internal track drives the read:
 # "could this become a civil war?" -- which precedent the evidence matches, what
@@ -1638,20 +1671,28 @@ def _internal_front_prose(scan_data, isc, cw, tf, berri, rs):
         restraint = int(ev.get('restraint_outlets', 0) or 0)
         iran_med = int(ev.get('iran_mediation_outlets', 0) or 0)
         split = int(ev.get('shia_split_outlets', 0) or 0)
-        south = int(ev.get('southern_front_level', 0) or 0)
+        front = _southern_front(scan_data)
+        south = front['level']
         remil = _layer_n(scan_data, 'non_hezbollah_remilitarization')
         opp = (isc.get('opponents_targeted') or {})
         opp_n, opp_news = int(opp.get('outlets', 0) or 0), int(opp.get('news_outlets', 0) or 0)
         new_shifts = [x.get('label', '') for x in (rs.get('shifts') or []) if x.get('new') and x.get('firm')]
 
-        sit = ('INTERNAL FRONT (this is what drives the read): Hizballah supporters are confronting the army and '
+        if front['quiet']:
+            sit = 'INTERNAL FRONT (this is what drives the read): '
+        else:
+            sit = ('Lebanon is under pressure on two fronts. The southern front is %s (L%d): %s. Inside Lebanon, '
+                   % (front['state'], south, front['why']))
+        sit += ('Hizballah supporters are confronting the army and '
                'the government -- %d outlets report street clashes and %d report pressure on the government seat, '
                'the airport road or the cabinet. Civil peace reads %s; civil-war pressure reads %s. '
                % (street, paral, isc.get('band', 'unread'), cw.get('band', 'unread')))
         if new_shifts:
             sit += "Hizballah's leadership has changed how it frames the fight: %s. " % '; '.join(new_shifts[:3])
-        sit += ('The southern front is quiet (L%d), so this is an inward turn, not a second front with Israel. '
-                'The Trilateral Framework read continues below as background.' % south)
+        if front['quiet']:
+            sit += ('The southern front is quiet (L%d), so this is an inward turn, not a second front with Israel. '
+                    % south)
+        sit += 'The Trilateral Framework read continues below as background.'
 
         ladder = []
         ladder.append('armed members, not supporters, acting against the army (%s)' % (
@@ -1689,6 +1730,13 @@ def _internal_front_prose(scan_data, isc, cw, tf, berri, rs):
                    'Israel and the state at once, choosing the state says it now sees disarmament through Lebanese '
                    'institutions as the nearer threat to its existence -- its own word. That makes the cabinet\'s '
                    'resolve and the army\'s cohesion, not the southern front, the variables to watch.')
+        if not front['quiet']:
+            unasked = (('Will Hizballah answer Israel\'s strikes while it confronts the Lebanese state? '
+                        if front['israel_only'] else
+                        'Can Hizballah handle pressure on two fronts at once? ')
+                       + 'The working assumption is that it cannot fight Israel and the state at the same time. '
+                       'Watch the Blue Line and the street together. The cabinet\'s resolve and the army\'s '
+                       'cohesion matter as much as events in the south.')
         return {'situation': sit, 'assessment': asm, 'unasked_question': unasked}
     except Exception as e:
         print('[Lebanon Interpreter] internal-front prose error (non-fatal): %s' % str(e)[:120])
@@ -1737,7 +1785,7 @@ def _score_two_front_test(scan_data):
         consistent.append('Amal/Berri is keeping its distance (%d outlet(s)), which limits how far Hizballah can push' % split)
     if street >= 2 and armed == 0:
         consistent.append('the pressure is supporters in the street, not fighters')
-    if south <= 2:
+    if south <= _SOUTH_QUIET_MAX:
         consistent.append('the southern front is quiet (L%d)' % south)
 
     if street < 2 and armed < 2:
@@ -2246,7 +2294,8 @@ def interpret_signals(scan_data):
             if (internal_scn['band'] in ('State paralysis', 'Armed confrontation')
                     and str(so_what.get('scenario', '')).upper().startswith('MONITORING')):
                 so_what['external_scenario'] = so_what.get('scenario')
-                so_what['scenario'] = ('INTERNAL CRISIS -- %s (Blue Line quiet)' % internal_scn['band'])
+                so_what['scenario'] = ('INTERNAL CRISIS -- %s%s' % (
+                    internal_scn['band'], ' (Blue Line quiet)' if _southern_front(scan_data)['quiet'] else ''))
                 so_what['scenario_color'] = internal_scn['color']
                 so_what['scenario_icon'] = '\U0001f3db\ufe0f'
             so_what['internal_scenario'] = internal_scn['band']
@@ -2317,7 +2366,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.6.5',
+            'interpreter_version': '1.6.6',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 

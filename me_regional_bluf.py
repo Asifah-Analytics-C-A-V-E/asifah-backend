@@ -2346,7 +2346,16 @@ def _write_bluf_prose(trackers, levels, scores, max_level,
     _leb_internal = (leb_so.get('internal_front_driving')
                      or 'internal fracture' in _leb_driver
                      or _leb_isc in ('State paralysis', 'Armed confrontation'))
-    if leb_level >= 3 and _leb_internal and _leb_isc and _leb_isc != 'Contained':
+    # Dec 26 2026: when the southern front is L3 or higher, it is a driver too.
+    _leb_south  = max(int(_leb_raw.get('rockets_level', 0) or 0), int(_leb_raw.get('ground_ops_level', 0) or 0))
+    if leb_level >= 3 and _leb_south >= 3 and _leb_internal and _leb_isc and _leb_isc != 'Contained':
+        parts.append(
+            f'Lebanon at {_ts_level(leb_level)} with pressure on two fronts: the southern front reads L{_leb_south}, '
+            f'and Hizballah\'s street campaign against the state reads {_leb_isc}'
+            f'{(" with civil-war pressure " + _leb_cw) if _leb_cw in ("Elevated", "Acute", "Critical") else ""}'
+            f' -- inside Lebanon, the shape of May 2008, not 1975.'
+        )
+    elif leb_level >= 3 and _leb_internal and _leb_isc and _leb_isc != 'Contained':
         parts.append(
             f'Lebanon at {_ts_level(leb_level)} on its INTERNAL front: Hizballah\'s street campaign against the '
             f'state reads {_leb_isc}'
