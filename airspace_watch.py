@@ -1,5 +1,5 @@
 """
-Asifah Analytics -- Airspace Watch  v3.1.0  (SHARED MODULE -- byte-identical on all five backends)
+Asifah Analytics -- Airspace Watch  v3.2.0  (SHARED MODULE -- byte-identical on all five backends)
 November 1, 2026 (v3.1.0: December 26, 2026)
 
 One file, five backends. Each backend calls
@@ -29,22 +29,17 @@ DOCTRINE
   claim (3 days). One low reading is 'below normal'; 'sharp drop' needs two.
   Descriptive states only -- no ladder level is asserted from traffic.
 
-v3.1.0 (Dec 26 2026) -- GPS WATCH, from the flight data this file already reads
-  Each plane that sends ADS-B also says how good its own GPS position is (NIC and
-  NACp). When many planes in one place report a poor position, someone is probably
-  jamming or faking GPS there. adsb.lol passes those two numbers on; OpenSky does not.
-  * No extra requests while adsb.lol is the traffic source. If OpenSky answers, one
-    adsb.lol pass is made for GPS, at most once an hour.
-  * The method follows the public GPSJam FAQ (share of planes with poor accuracy, one
-    plane subtracted, 2% and 10% steps) on our own data. GPSJam's map data is not used.
-  * Tested on adsb.lol's daily archive for Dec 22 and Dec 24 2026: strong over western
-    Russia, Belarus and the Baltics; 0 to 1% over Spain, the UK, the US Midwest, Korea.
-  * A GPS read never sets or moves an L0-L6 level.
-  Also: adsb.lol often answers "too many requests" (HTTP 429). The reader now goes slower,
-  waits once when told to, and starts the next cycle with the places it missed, so the
-  same first few regions do not take every slot.
-  LICENCE: adsb.lol data is under the Open Database License (ODbL 1.0). Credit it wherever
-  a result is shown; our per-region table is offered under the same licence.
+v3.2.0 (Dec 26 2026, later the same day) -- GPS watch reads one daily file
+  v3.1.0 took the GPS numbers from adsb.lol's live answers. On the live servers adsb.lol
+  refused most of those reads (HTTP 429), so most places would have stayed blank. The numbers
+  now come from adsb.lol's open daily archive: a GitHub job in the site repository
+  (scripts/gps_watch.py, which holds the rule and its test results) counts every plane of the
+  day before and publishes one small file. This module only reads that file. It costs no
+  memory here, and big regions (Iran, Saudi Arabia) can be judged. The price: it is a day old.
+  A GPS read never sets or moves an L0-L6 level.
+  The slower, politer adsb.lol reader for traffic counts from v3.1.0 stays.
+  LICENCE: adsb.lol data is under the Open Database License (ODbL 1.0). Credit it wherever a
+  result is shown.
 
 History of the ME module this grew from (v2.0.0 / v2.1.0) is in
 claude/ME_APP_AUDIT_2026-11-01.md.
@@ -54,7 +49,6 @@ import os
 import re
 import json
 import time
-import zlib
 import threading
 import statistics
 import html as _html
@@ -62,7 +56,7 @@ from datetime import datetime, timezone
 
 import requests
 
-AIRSPACE_VERSION = '3.1.0'
+AIRSPACE_VERSION = '3.2.0'
 # v3.0.1 (Nov 3 2026): WHA region set gains Argentina, Paraguay and Canada (bulletins only,
 # traffic=False -- no extra OpenSky credits). Other backends are unaffected; the file can be
 # copied to them at any time.
@@ -106,16 +100,11 @@ AL_WAIT_SEC = 60                      # pause after HTTP 429 when no Retry-After
 AL_WAIT_MAX_SEC = 120
 AL_MAX_WAITS = 2                      # per cycle; then stop and leave the rest for next time
 
-# GPS watch
-GPS_WINDOW_MIN = 24 * 60              # readings pooled over the last 24 h
-GPS_MIN_READINGS = 60                 # plane readings needed before anything is said
-GPS_MIN_SNAPSHOTS = 3                 # ... from at least this many separate reads
-GPS_STALE_MIN = 6 * 60                # newest read older than this = stale
-GPS_PLANE_CAP = 3                     # one plane counts as poor at most 3 times a day
-GPS_SOME_PCT, GPS_SOME_PLANES = 2.0, 3
-GPS_STRONG_PCT, GPS_STRONG_PLANES = 10.0, 5
-GPS_DAYS_KEEP = 30
-GPS_REFRESH_SEC = 60 * 60             # only used when OpenSky is the traffic source
+# GPS watch: one daily file, made by scripts/gps_watch.py in the site repository
+GPS_FILE_URL = ('https://raw.githubusercontent.com/Asifah-Analytics-C-A-V-E/asifah-analytics/'
+                'live-data/gps-watch.json')
+GPS_CHECK_SEC = 3 * 60 * 60           # look for a newer file this often
+GPS_OLD_DAYS = 3                      # a file older than this is shown as old, not as current
 ADSBLOL_CREDIT = ('Contains information from adsb.lol, which is made available under the '
                   'Open Database License (ODbL).')
 
@@ -245,14 +234,14 @@ REGIONS = {}
 NEIGHBOURS = {}
 PAPER_ALIASES = {}
 TRAFFIC_INTERVAL_SEC = 30 * 60
-K_LATEST = K_TRAFFIC = K_PAPER = K_CHANGES = K_GPS = K_GPS_DAYS = None
+K_LATEST = K_TRAFFIC = K_PAPER = K_CHANGES = None
 K_LEGACY = None
 
 
 def configure(backend):
     """Select the region set for this process. Called by register_airspace_endpoints."""
     global BACKEND, REGIONS, NEIGHBOURS, PAPER_ALIASES, TRAFFIC_INTERVAL_SEC
-    global K_LATEST, K_TRAFFIC, K_PAPER, K_CHANGES, K_GPS, K_GPS_DAYS, K_LEGACY, AIRSPACE_USER_AGENT
+    global K_LATEST, K_TRAFFIC, K_PAPER, K_CHANGES, K_LEGACY, AIRSPACE_USER_AGENT
     if backend not in REGION_SETS:
         raise ValueError(f'unknown backend {backend!r}; expected one of {sorted(REGION_SETS)}')
     cfg = REGION_SETS[backend]
@@ -265,8 +254,6 @@ def configure(backend):
     K_TRAFFIC = f'airspace:{backend}:traffic_history'
     K_PAPER = f'airspace:{backend}:paper_snapshot'
     K_CHANGES = f'airspace:{backend}:changes'
-    K_GPS = f'airspace:{backend}:gps_history'
-    K_GPS_DAYS = f'airspace:{backend}:gps_days'
     K_LEGACY = 'mideast_notam_cache' if backend == 'me' else None   # v1.1.0 key, overwritten so nothing stale lingers
     AIRSPACE_USER_AGENT = (f"Mozilla/5.0 (compatible; AsifahAnalytics-{cfg['tag']}-Airspace/{AIRSPACE_VERSION}; "
                            f"+https://asifahanalytics.com)")
@@ -676,28 +663,6 @@ def count_airborne_adsblol(ac_list):
     return n
 
 
-def read_gps_quality(ac_list):
-    """One adsb.lol response -> [planes read, [ids of planes with a poor GPS position]].
-    Only airborne planes that send their own ADS-B position with a quality number count:
-    positions worked out on the ground (MLAT), relayed ones (TIS-B, ADS-R) and the oldest
-    transponders (version 0) say nothing reliable about GPS. A plane is 'poor' only when
-    BOTH numbers are low (NIC under 7 and NACp under 8). The id is a short checksum of the
-    transponder address, kept only so that one plane is not counted again and again."""
-    n, poor = 0, []
-    for a in ac_list or []:
-        if not isinstance(a, dict) or a.get('type') != 'adsb_icao' or not a.get('version'):
-            continue
-        if a.get('lat') is None or a.get('lon') is None or a.get('alt_baro') == 'ground':
-            continue
-        nic, nacp = a.get('nic'), a.get('nac_p')
-        if not isinstance(nic, (int, float)) or not isinstance(nacp, (int, float)):
-            continue
-        n += 1
-        if nic < 7 and nacp < 8:
-            poor.append(f"{zlib.crc32(str(a.get('hex') or '').encode()) & 0xffffff:06x}")
-    return [n, poor]
-
-
 _al_first = 0          # where the next adsb.lol cycle starts (index into _traffic_keys())
 
 
@@ -711,14 +676,14 @@ def _al_wait(headers):
 
 
 def scan_adsblol():
-    """adsb.lol community ADS-B, no key. Returns ({region: count}, {region: gps read}, source)."""
+    """adsb.lol community ADS-B, no key. Returns ({region: count}, source)."""
     global _al_first
     keys = _traffic_keys()
     src = {'state': 'unread', 'read_at': None, 'error': None, 'regions_read': 0,
            'regions_total': len(keys), 'provider': 'al'}
-    counts, gps, waits = {}, {}, 0
+    counts, waits = {}, 0
     if not keys:
-        return counts, gps, src
+        return counts, src
     start = _al_first % len(keys)
     for i in range(len(keys)):
         key = keys[(start + i) % len(keys)]
@@ -742,39 +707,25 @@ def scan_adsblol():
             if r.status_code != 200:
                 src['error'] = f'{key}: HTTP {r.status_code}'
                 continue
-            ac = (r.json() or {}).get('ac')
-            counts[key] = count_airborne_adsblol(ac)
-            gps[key] = read_gps_quality(ac)
-            del ac, r                                    # free one region before the next
+            counts[key] = count_airborne_adsblol((r.json() or {}).get('ac'))
         except Exception as e:
             src['error'] = f'{key}: {type(e).__name__}'
     src['regions_read'] = len(counts)
     if counts:
         src['state'] = 'read' if len(counts) == len(keys) else 'partial'
         src['read_at'] = _iso(_now())
-    return counts, gps, src
-
-
-_gps_pass_at = 0.0
-_gps_mem = {'history': {}, 'days': {}}
+    return counts, src
 
 
 def scan_traffic():
-    """OpenSky first; adsb.lol only if OpenSky could not be read at all.
-    Returns (counts, traffic source, gps reads, gps source)."""
-    global _gps_pass_at
+    """OpenSky first; adsb.lol only if OpenSky could not be read at all."""
     counts, src = scan_opensky()
     if counts:
-        # OpenSky carries no GPS quality, so ask adsb.lol for that alone, once an hour.
-        if time.time() - _gps_pass_at < GPS_REFRESH_SEC - 60:
-            return counts, src, {}, {'state': 'skipped', 'provider': 'al'}
-        _gps_pass_at = time.time()
-        _, gps, gsrc = scan_adsblol()
-        return counts, src, gps, gsrc
+        return counts, src
     first_err = src.get('error')
-    counts, gps, src2 = scan_adsblol()
+    counts, src2 = scan_adsblol()
     src2['fallback_from'] = f'OpenSky: {first_err}'
-    return counts, src2, gps, src2
+    return counts, src2
 
 
 def append_history(history, counts, now=None, provider='os'):
@@ -846,92 +797,63 @@ def assess_region_traffic(rows, now=None):
 GPS_WORDS = {
     'strong': 'Strong signs of GPS interference', 'some': 'Some signs of GPS interference',
     'none': 'No sign of GPS interference', 'thin': 'Too few planes to tell',
-    'stale': 'Last read is old', 'unread': 'Not read yet', 'not_measured': 'Not measured',
+    'stale': 'Last read is old', 'unread': 'Not read yet',
 }
 
 
-def append_gps(history, gps, now=None):
-    """{region: [[epoch_min, planes, [poor ids]], ...]}, trimmed to the 24 h window."""
-    t = int((now or _now()).timestamp() // 60)
-    history = {k: [row for row in rows if row[0] > t - GPS_WINDOW_MIN]
-               for k, rows in (history or {}).items() if k in REGIONS}
-    for k, (n, poor) in (gps or {}).items():
-        history.setdefault(k, []).append([t, int(n), list(poor)])
-    return {k: v for k, v in history.items() if v}
+_gps_file = {'data': None, 'tried': 0.0, 'error': None}
 
 
-def assess_gps(rows, now=None):
-    """Pool the last 24 h of reads for one region. States only; no level is set from this."""
-    t = int((now or _now()).timestamp() // 60)
-    rows = [r for r in rows or [] if r[0] > t - GPS_WINDOW_MIN]
-    out = {'state': 'unread', 'pct': None, 'readings': 0, 'poor_readings': 0, 'poor_planes': 0,
-           'snapshots': len(rows), 'read_at': None}
-    if not rows:
-        return out
-    seen = {}
-    for _t, _n, poor in rows:
-        for pid in poor:
-            seen[pid] = seen.get(pid, 0) + 1
-    readings = sum(r[1] for r in rows)
-    # One broken unit must not look like a jammer: each plane counts GPS_PLANE_CAP times at most.
-    poor_n = sum(min(GPS_PLANE_CAP, c) for c in seen.values())
-    newest = max(r[0] for r in rows)
-    out.update(readings=readings, poor_readings=poor_n, poor_planes=len(seen),
-               read_at=_iso(datetime.fromtimestamp(newest * 60, tz=timezone.utc)))
-    if t - newest > GPS_STALE_MIN:
-        out['state'] = 'stale'
-        return out
-    if readings < GPS_MIN_READINGS or len(rows) < GPS_MIN_SNAPSHOTS:
-        out['state'] = 'thin'
-        return out
-    pct = 100.0 * max(0, poor_n - 1) / readings
-    out['pct'] = round(pct, 1)
-    if pct >= GPS_STRONG_PCT and len(seen) >= GPS_STRONG_PLANES:
-        out['state'] = 'strong'
-    elif pct >= GPS_SOME_PCT and len(seen) >= GPS_SOME_PLANES:
-        out['state'] = 'some'
-    else:
-        out['state'] = 'none'
-    return out
+def load_gps():
+    """The daily GPS file, looked up every few hours. A failed look keeps the last good copy."""
+    if time.time() - _gps_file['tried'] >= GPS_CHECK_SEC:
+        try:
+            r = requests.get(GPS_FILE_URL, headers={'User-Agent': AIRSPACE_USER_AGENT}, timeout=20)
+            d = r.json() if r.status_code == 200 else None
+            if isinstance(d, dict) and isinstance(d.get('regions'), dict) and d.get('date'):
+                _gps_file.update(data={'date': d['date'], 'regions': d['regions']}, error=None,
+                                 tried=time.time())
+            else:
+                _gps_file['error'] = f'HTTP {r.status_code}' if r.status_code != 200 else 'unexpected content'
+        except Exception as e:
+            _gps_file['error'] = type(e).__name__
+        # After a failure 'tried' stays old, so the next cycle looks again.
+    d = _gps_file['data']
+    src = {'state': 'read' if d else 'unread', 'read_at': d['date'] if d else None, 'error': _gps_file['error']}
+    if d:
+        try:
+            age = (_now().date() - datetime.strptime(d['date'], '%Y-%m-%d').date()).days
+        except ValueError:
+            age = 999
+        if age > GPS_OLD_DAYS:
+            src['state'] = 'stale'
+    return d, src
 
 
-def update_gps_days(days, states, now=None):
-    """{region: [[YYYY-MM-DD, state, pct], ...]} -- the last state of each day, 30 days kept.
-    Only days that could be judged are written: a gap in the list is a day not read."""
-    today = (now or _now()).strftime('%Y-%m-%d')
-    days = {k: v for k, v in (days or {}).items() if k in REGIONS}
-    for k, g in states.items():
-        if g['state'] not in ('strong', 'some', 'none'):
-            continue
-        rows = [r for r in days.get(k, []) if r[0] != today]
-        rows.append([today, g['state'], g['pct']])
-        days[k] = rows[-GPS_DAYS_KEEP:]
-    return days
+def region_gps(key, data, src):
+    """One region's line from the file, in the shape the pages and the health check use."""
+    g = {'state': 'unread', 'pct': None, 'planes': 0, 'poor_planes': 0, 'date': None, 'pattern': None}
+    row = ((data or {}).get('regions') or {}).get(f'{BACKEND}:{key}')
+    if isinstance(row, dict):
+        g.update(state=row.get('state') if row.get('state') in GPS_WORDS else 'unread', pct=row.get('pct'),
+                 planes=row.get('planes') or 0, poor_planes=row.get('poor') or 0, date=data['date'],
+                 pattern=row.get('pattern'))
+        if src.get('state') == 'stale':
+            g.update(state='stale', pattern=None)
+    g['word'] = GPS_WORDS[g['state']]
+    return g
 
 
-def gps_pattern(rows, now=None):
-    """'new' = seen today after 3+ judged days in the last week with no sign;
-    'usual' = seen on most judged days; else None. Never claimed on fewer than 3 past days."""
-    now = now or _now()
-    today = now.strftime('%Y-%m-%d')
-    past = [r for r in rows or [] if r[0] != today
-            and (now.date() - datetime.strptime(r[0], '%Y-%m-%d').date()).days <= 14]
-    if len(past) < 3:
-        return None
-    hits = sum(1 for r in past if r[1] in ('strong', 'some'))
-    if hits == 0:
-        return 'new'
-    if hits * 2 > len(past):
-        return 'usual'
-    return None
+def _gps_day(iso):
+    d = datetime.strptime(iso, '%Y-%m-%d')
+    return f"{d:%B} {d.day}"
 
 
-def gps_summary(g, pattern=None):
+def gps_summary(g):
     """Card text for one place: what planes report, what it may mean, why it matters."""
-    strong = g['state'] == 'strong'
-    pct = f"{g['pct']:.0f}" if g['pct'] >= 10 else f"{g['pct']:.1f}"
-    s = (f"{'Many' if strong else 'Some'} planes here report a poor GPS position. In the last 24 hours, "
-         f"{g['poor_planes']} planes reported this ({pct}% of readings; under {GPS_SOME_PCT:.0f}% is normal). "
+    strong, pattern = g['state'] == 'strong', g.get('pattern')
+    s = (f"{'Many' if strong else 'Some'} planes here report a poor GPS position. On {_gps_day(g['date'])}, "
+         f"{g['poor_planes']:,} of {g['planes']:,} planes did ({g['pct']:.0f}%). Quiet areas stay under 5%. "
          f"The usual cause is GPS jamming.")
     if pattern == 'new':
         s += ' This is new: earlier days showed no sign.'
@@ -951,27 +873,30 @@ def _join(names):
     return names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
 
 
-def gps_line(regions):
+def gps_line(regions, date=None):
     """The one line above the cards. It says what was found AND what could not be judged."""
     by = {}
     for r in regions.values():
         by.setdefault(r['gps']['state'], []).append(r['name'])
+    if by.get('stale'):
+        return f"GPS watch: the last data is from {_gps_day(date)}, so it is too old to use. This does not mean quiet."
+    if not (by.get('strong') or by.get('some') or by.get('none')):
+        return 'GPS watch: not enough flight data has been read to say anything. This does not mean quiet.'
     parts = []
     if by.get('strong'):
         parts.append(f"strong signs of interference over {_join(by['strong'])}")
     if by.get('some'):
-        parts.append(f"some signs over {_join(by['some'])}")
-    if parts:
-        text = f"GPS watch: {', and '.join(parts)} in the last 24 hours."
-    elif by.get('none'):
-        text = f"GPS watch: no sign of interference over {_join(by['none'])} in the last 24 hours."
-    else:
-        return 'GPS watch: not enough flight data has been read yet to say anything. This does not mean quiet.'
-    blind = by.get('thin', []) + by.get('stale', []) + by.get('unread', [])
+        parts.append(f"some signs of interference over {_join(by['some'])}")
+    text = (f"GPS watch ({_gps_day(date)}): " +
+            ('; '.join(parts) if parts else f"no sign of interference over {_short(by['none'])}") + '.')
+    blind = by.get('thin', []) + by.get('unread', [])
     if blind:
-        named = blind if len(blind) <= 5 else blind[:4] + [f'{len(blind) - 4} other places']
-        text += f" Too few planes to tell over {_join(named)}: this does not mean quiet."
+        text += f" Too few planes to tell over {_short(blind)}: this does not mean quiet."
     return text
+
+
+def _short(names):
+    return _join(names if len(names) <= 5 else names[:4] + [f'{len(names) - 4} other places'])
 
 
 TRAFFIC_WORDS = {
@@ -1076,8 +1001,7 @@ def build_lines(regions, changes):
     return lines
 
 
-def assemble(czibs, easa_src, faa_sections, faa_src, history, traffic_src, changes,
-             gps_history=None, gps_days=None, gps_src=None):
+def assemble(czibs, easa_src, faa_sections, faa_src, history, traffic_src, changes, gps=None, gps_src=None):
     regions = {}
     for key, meta in REGIONS.items():
         active, faa = _paper_for_region(key, czibs, faa_sections)
@@ -1093,11 +1017,7 @@ def assemble(czibs, easa_src, faa_sections, faa_src, history, traffic_src, chang
         }
         regions[key]['traffic']['provider'] = PROVIDER_LABELS.get(traffic_src.get('provider', 'os'))
         regions[key]['traffic']['word'] = TRAFFIC_WORDS.get(regions[key]['traffic']['state'], '')
-        g = (assess_gps((gps_history or {}).get(key)) if meta.get('traffic', True) else
-             {'state': 'not_measured', 'pct': None, 'readings': 0, 'poor_readings': 0,
-              'poor_planes': 0, 'snapshots': 0, 'read_at': None})
-        g['word'] = GPS_WORDS.get(g['state'], '')
-        g['pattern'] = gps_pattern((gps_days or {}).get(key)) if g['state'] in ('strong', 'some') else None
+        g = region_gps(key, gps, gps_src or {})
         regions[key]['gps'] = g
     fresh = [s for s in (easa_src, faa_src, traffic_src) if s.get('state') == 'read']
     some = [s for s in (easa_src, faa_src, traffic_src) if s.get('state') in ('read', 'partial', 'stale')]
@@ -1113,9 +1033,8 @@ def assemble(czibs, easa_src, faa_sections, faa_src, history, traffic_src, chang
         'regions': regions,
         'changes': (changes or [])[:20],
         'lines': build_lines(regions, changes),
-        'gps_line': gps_line(regions),
-        'gps_source': {**{k: (gps_src or {}).get(k) for k in ('state', 'read_at', 'error', 'regions_read',
-                                                              'regions_total')},
+        'gps_line': gps_line(regions, (gps or {}).get('date')),
+        'gps_source': {**{k: (gps_src or {}).get(k) for k in ('state', 'read_at', 'error')},
                        'provider': 'adsb.lol', 'credit': ADSBLOL_CREDIT,
                        'licence': 'https://opendatacommons.org/licenses/odbl/1-0/'},
         'all_czibs_active': [{k: c.get(k) for k in ('country', 'name', 'czib_id', 'valid_until', 'source_url')}
@@ -1124,8 +1043,8 @@ def assemble(czibs, easa_src, faa_sections, faa_src, history, traffic_src, chang
                    'counted per region (OpenSky Network; adsb.lol if OpenSky is unreachable -- never mixed), compared with the median for the same clock hour '
                    f'on prior days (needs {BASELINE_MIN_DAYS} days). ADS-B coverage is uneven; thin regions are '
                    'labelled, not scored. GPS watch: the share of planes that report a poor GPS position '
-                   '(NIC under 7 and NACp under 8) in the last 24 hours, one plane subtracted; '
-                   'some signs from 2%, strong signs from 10%. It is a sign, not proof, and sets no level.'),
+                   '(NIC under 7 and NACp under 8) in one day, from the adsb.lol archive of the day before; '
+                   'some signs from 5%, strong signs from 15%. It is a sign, not proof, and sets no level.'),
     }
 
 
@@ -1172,9 +1091,9 @@ def to_legacy_notams(payload):
                 'region': key, 'country': r['name'], 'flag': r['flag'], 'icao_location': r['fir'],
                 'type': 'Strong GPS Interference' if g['state'] == 'strong' else 'GPS Interference',
                 'type_color': 'orange' if g['state'] == 'strong' else 'yellow',
-                'summary': gps_summary(g, g.get('pattern')),
-                'valid_from': (g.get('read_at') or '')[:10], 'valid_to': '',
-                'valid_range': 'Last 24 hours', 'effective': 'Last 24 hours', 'effective_date': 'Last 24 hours',
+                'summary': gps_summary(g),
+                'valid_from': g['date'], 'valid_to': '', 'valid_range': _gps_day(g['date']),
+                'effective': _gps_day(g['date']), 'effective_date': _gps_day(g['date']),
                 'source': 'adsb.lol (ODbL)', 'source_url': 'https://adsb.lol/',
             })
     order = {'red': 0, 'orange': 1, 'yellow': 2}
@@ -1229,26 +1148,16 @@ def run_cycle(force_paper=False):
                         'faa': faa_src, 'at': time.time()}
     pc = _paper_cache
 
-    counts, traffic_src, gps, gps_src = scan_traffic()
+    counts, traffic_src = scan_traffic()
     now = _now()                                  # a slow adsb.lol pass can take minutes
     history = _rget(K_TRAFFIC) or {}
     if counts:
         history = append_history(history, counts, now, provider=traffic_src.get('provider', 'os'))
         _rset(K_TRAFFIC, history)
 
-    # _rget gives None for a missing key AND for a failed read. Keep this process's own last
-    # copy, so one failed read does not wipe a day of readings or a month of daily states.
-    gps_history = append_gps(_rget(K_GPS) or _gps_mem['history'], gps, now)
-    gps_days = _rget(K_GPS_DAYS) or _gps_mem['days']
-    if gps:
-        _rset(K_GPS, gps_history)
-
+    gps, gps_src = load_gps()
     payload = assemble(pc['czibs'], pc['easa'], pc['faa_sections'], pc['faa'], history, traffic_src, [],
-                       gps_history, gps_days, gps_src)
-    if gps:
-        gps_days = update_gps_days(gps_days, {k: r['gps'] for k, r in payload['regions'].items()}, now)
-        _rset(K_GPS_DAYS, gps_days)
-    _gps_mem.update(history=gps_history, days=gps_days)
+                       gps, gps_src)
 
     # Change detection only when BOTH paper sources were read (a failed fetch is not a withdrawal).
     changes = _rget(K_CHANGES) or []
@@ -1332,7 +1241,7 @@ def register_airspace_endpoints(app, backend, legacy_route=None, job_name=None):
             'traffic_interval_min': cfg['traffic_interval_min'],
             'regions': sorted(REGIONS),
             'history_samples': {k: len(v) for k, v in hist.items()},
-            'gps': {k: {f: (r.get('gps') or {}).get(f) for f in ('state', 'pct', 'readings', 'poor_planes', 'snapshots')}
+            'gps': {k: {f: (r.get('gps') or {}).get(f) for f in ('state', 'pct', 'planes', 'poor_planes', 'date', 'pattern')}
                     for k, r in (data.get('regions') or {}).items()},
             'gps_source': data.get('gps_source'),
             'baseline_needs_days': BASELINE_MIN_DAYS,
