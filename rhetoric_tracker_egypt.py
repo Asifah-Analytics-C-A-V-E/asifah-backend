@@ -1046,7 +1046,7 @@ def scan_egypt_rhetoric(days=WINDOW_DAYS):
     # payload['level_gate'].
     try:
         import level_gate
-        payload = level_gate.apply(payload, 'egypt', ladder=None)
+        payload = level_gate.apply(payload, 'egypt', ladder=None, articles=articles)
         theatre_level = payload.get('theatre_escalation_level', theatre_level)
         if sensed:
             payload['theatre_label'] = LEVEL_LABELS.get(theatre_level, payload['theatre_label'])

@@ -322,6 +322,18 @@ RULES += [
 ]
 
 
+# Dec 26 2026: one rule for a confirmed attack (level_gate.py v1.3.0 and confirmed_act.py, the same on all five backends).
+RULES += [
+    {'id': '2026-12-26zc', 'at': '2026-12-26T22:00:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['mali', 'burkina_faso'], 'moves': 'up',
+     'what': ('An attack inside a country that two outlets report this week now holds the level by itself, up to L4. '
+              'Before, a level above L2 also needed a second active topic or rising rhetoric, so Mali fell to L2 with a '
+              'confirmed drone strike. The rule covers every country except Syria, Poland and Belarus, '
+              'which have their own. It never raises a level above what the tracker reads. On its first day only Mali moves.')},
+]
+
+
 # Dec 26 2026 (z1, z2): an act on Qatar holds L4 without heavy news (volume_hold.py v1.2.0);
 # drone debris in Moldova stops at L3 (Europe backend, moldova_signal_interpreter.py v1.3.0).
 RULES += [

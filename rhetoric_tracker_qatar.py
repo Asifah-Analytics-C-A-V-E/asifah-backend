@@ -1669,7 +1669,8 @@ def scan_qatar_rhetoric(force=False, days=7):
     # result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'qatar', ladder=None)
+        result = level_gate.apply(result, 'qatar', ladder=None, articles=all_articles,
+                                  act=_VH.confirmed_act(tw_map, confirmed_tripwires, QATAR_ACT_TRIPWIRES))
         # Dec 24 2026: when an act holds the level, the reason cites the act.
         result = _VH.explain_act(result, 'qatar', tw_map, confirmed_tripwires, QATAR_ACT_TRIPWIRES)
         if result.get('theatre_level', theatre_level) != theatre_level:

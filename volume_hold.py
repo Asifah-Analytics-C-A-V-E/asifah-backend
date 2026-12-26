@@ -35,6 +35,11 @@ whatever the volume. It holds while two outlets that report the act are
 inside the 7-day window, as on the other trackers. Words still reach L3 at
 most, and the shared level gate still checks the result.
 
+v1.3.0 (26 Dec 2026), ONE RULE FOR A CONFIRMED ACT: the shared level gate still
+wanted a second topic, so it could pull a confirmed attack on Qatar back to L2.
+confirmed_act() hands the act to the gate, which now lets it stand (level_gate.py
+v1.3.0, the same rule for every country).
+
 No network calls, no Redis, no cost.
 """
 
@@ -42,7 +47,7 @@ import re
 
 import evidence_rules as _ER
 
-__version__ = '1.2.0'   # Dec 26 2026: a confirmed act sets L4 without volume (1.1.0: acts can hold L4)
+__version__ = '1.3.0'   # Dec 26 2026: hands its confirmed act to level_gate.py (1.2.0: a confirmed act sets L4 without volume)
 
 SEVERITY_INT = {'low': 0, 'normal': 1, 'elevated': 2, 'high': 3, 'surge': 4, 'rupture': 5}
 
@@ -149,6 +154,25 @@ def act_headline(tw_map, ids, acts):
                 continue
             return i, e
     return None, None
+
+
+def confirmed_act(tw_map, ids, acts):
+    """v1.3.0: the act carried by two outlets, in the form level_gate.apply(act=...)
+    reads, so that this file and confirmed_act.py go through one rule. None when no
+    act has two outlets."""
+    acts = set(acts or ())
+    best = None
+    for i in ids or ():
+        r = (tw_map or {}).get(i) or {}
+        outs = sorted(r.get('act_outlets', r.get('outlets')) or ())
+        if i in acts and len(outs) >= 2 and (best is None or len(outs) > len(best[1])):
+            best = (i, outs)
+    if not best:
+        return None
+    _, ev = act_headline(tw_map, [best[0]], acts)
+    ev = ev or {}
+    return {'level': ACT_LEVEL, 'outlets': best[1][:8], 'count': len(best[1]), 'act': best[0],
+            'title': ev.get('title') or '', 'url': ev.get('url') or '', 'source': ev.get('source') or ''}
 
 
 def explain_act(result, tracker, tw_map, ids, acts, name=None):

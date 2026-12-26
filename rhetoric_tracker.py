@@ -4197,7 +4197,7 @@ def run_rhetoric_scan(days=3):
     try:
         import level_gate
         result = level_gate.apply(result, 'lebanon', ladder=ESCALATION_LEVELS,
-                                  floor=_L5.LEVEL if l5_rule['on'] else None, floor_reason=l5_rule['reason'])
+                                  floor=_L5.LEVEL if l5_rule['on'] else None, floor_reason=l5_rule['reason'], articles=_fresh_list)
         theatre_level = result.get('theatre_escalation_level', theatre_level)
         theatre_info = ESCALATION_LEVELS.get(theatre_level, theatre_info)
     except Exception as _lg_err:

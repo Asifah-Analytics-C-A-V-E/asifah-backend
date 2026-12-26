@@ -2835,7 +2835,7 @@ def run_us_rhetoric_scan(force=False):
         # result['level_gate'].
         try:
             import level_gate
-            result = level_gate.apply(result, 'us', ladder=None)
+            result = level_gate.apply(result, 'us', ladder=None, articles=articles)
             if result.get('theatre_level', theatre_level) != theatre_level:
                 theatre_level = result['theatre_level']
                 result['theatre_label'] = us_label_map.get(theatre_level, 'Stable')

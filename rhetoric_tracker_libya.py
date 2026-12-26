@@ -2256,7 +2256,7 @@ def run_rhetoric_scan(days=3):
     # result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'libya', ladder=ESCALATION_LEVELS)
+        result = level_gate.apply(result, 'libya', ladder=ESCALATION_LEVELS, articles=articles)
         theatre_level = result.get('theatre_escalation_level', theatre_level)
         theatre_info = ESCALATION_LEVELS.get(theatre_level, theatre_info)
     except Exception as _lg_err:

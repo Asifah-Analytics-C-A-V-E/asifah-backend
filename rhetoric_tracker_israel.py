@@ -4898,7 +4898,7 @@ def run_israel_rhetoric_scan(days=3):
         import level_gate
         result = level_gate.apply(result, 'israel', ladder=ESCALATION_LEVELS,
                                   level_keys=('theatre_level', 'theatre_escalation_level',
-                                              'inbound_max_level', 'outbound_max_level'))
+                                              'inbound_max_level', 'outbound_max_level'), articles=articles)
         overall_max = result.get('theatre_escalation_level', overall_max)
         result['theatre_escalation_description'] = ESCALATION_LEVELS.get(overall_max, {}).get('description', '')
         scores['overall_max'] = overall_max

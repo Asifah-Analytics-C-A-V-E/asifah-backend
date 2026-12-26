@@ -2565,7 +2565,8 @@ def scan_saudi_rhetoric(force=False, days=7):
     # result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'saudi_arabia', ladder=None)
+        result = level_gate.apply(result, 'saudi_arabia', ladder=None, articles=all_articles,
+                                  act=_VH.confirmed_act(tw_map, confirmed_tripwires, SAUDI_ACT_TRIPWIRES))
         # Dec 24 2026: when an act holds the level, the reason cites the act.
         result = _VH.explain_act(result, 'saudi_arabia', tw_map, confirmed_tripwires,
                                  SAUDI_ACT_TRIPWIRES)
