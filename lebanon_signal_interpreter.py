@@ -94,6 +94,7 @@ CHANGELOG:
 Author: RCGG / Asifah Analytics
 """
 
+import re
 from datetime import datetime, timezone
 
 
@@ -477,12 +478,65 @@ HISTORICAL_PRECEDENTS = [
 # CORE SCORING FUNCTIONS
 # ============================================================
 
+# v1.6.7 (Dec 26 2026): the "Military Wing Re-Activation" red line and
+# the two-front alert need an ACT BY HIZBALLAH. Both had fired on Israeli strikes
+# alone, because a strike on Hizballah reads L4 in the same place as a rocket from
+# it. An act needs two outlets. One outlet, or a threat, is "approaching".
+_HIZ_FIRE_RX = re.compile(
+    r'hizballah attack|hezbollah (?:fires|fired|launched|barrage)|rockets? (?:hit|at|toward|volley|salvo)|'
+    r'dozens of rockets|galilee rockets|missiles? (?:hit|at) israel|anti-ship missile fired|drone attack israel')
+_HIZ_THREAT_RX = re.compile(
+    r'will (?:fire|launch|strike|pay|not tolerate)|rocket (?:threat|fire|attacks)|missile threat|'
+    r'aggression will be met|(?:devastating|crushing) response|playing with fire|(?:last|final) warning')
+
+
+def _hizballah_acts(scan_data):
+    """{'act', 'near', 'outlets', 'level', 'why'}: did Hizballah attack Israel this week?
+
+    Read from the tracker's `who_acted` (every report kept this week, counted by
+    outlet), or from `level_evidence` in a scan saved before that field existed.
+    The military wing's own level counts only when the phrase behind it is its
+    own fire or threat: "Israel struck Hezbollah's military wing" is not."""
+    if 'who_acted' in scan_data:
+        seen = (scan_data.get('who_acted') or {}).get('hizballah_attack') or {}
+        outlets, level = int(seen.get('outlets', 0) or 0), int(seen.get('level', 0) or 0)
+        act = outlets >= 2
+    else:
+        lv = [int(e.get('level', 0) or 0) for e in (scan_data.get('level_evidence') or [])
+              if isinstance(e, dict) and e.get('kind') == 'hizballah_attack']
+        outlets, level = len(lv), max(lv or [0])
+        act = level >= 4
+    wing = (scan_data.get('actors') or {}).get('hezbollah_military') or {}
+    wing_level = int(wing.get('escalation_level', 0) or 0)
+    phrase = str(wing.get('escalation_phrase') or '').lower()
+    fire = wing_level >= 4 and (not phrase or bool(_HIZ_FIRE_RX.search(phrase)))
+    threat = wing_level >= 3 and (not phrase or bool(_HIZ_FIRE_RX.search(phrase) or _HIZ_THREAT_RX.search(phrase)))
+    act = act or fire
+    if act:
+        why = 'Hizballah attacked Israel this week'
+    elif outlets:
+        why = 'one outlet reports a Hizballah attack on Israel, not yet confirmed by a second'
+    elif threat:
+        why = "Hizballah's military wing is threatening to attack"
+    else:
+        why = ''
+    return {'act': act, 'near': not act and bool(outlets or threat), 'outlets': outlets,
+            'level': max(level, wing_level if (fire or threat) else 0), 'why': why}
+
+
+def _wing_level(scan_data):
+    """The military wing's level, but L2 at most when what raised it was not its own act or threat."""
+    lv = int((((scan_data.get('actors') or {}).get('hezbollah_military')) or {}).get('escalation_level', 0) or 0)
+    h = _hizballah_acts(scan_data)
+    return lv if h['act'] or h['near'] else min(lv, 2)
+
+
 def _score_red_lines(scan_data):
     """Evaluate Lebanon signal state against red lines."""
     actors = scan_data.get('actors', {})
 
     hezb_pol_level  = actors.get('hezbollah_political', {}).get('escalation_level', 0)
-    hezb_mil_level  = actors.get('hezbollah_military',  {}).get('escalation_level', 0)
+    hezb_mil_level  = _wing_level(scan_data)
     iran_level      = actors.get('iran_lebanon',        {}).get('escalation_level', 0)
     israel_level    = actors.get('israel_lebanon',      {}).get('escalation_level', 0)
     laf_level       = actors.get('lebanese_government', {}).get('escalation_level', 0)
@@ -543,11 +597,12 @@ def _score_red_lines(scan_data):
 
     triggered = []
 
-    if hezb_mil_level >= 3 or rockets >= 3:
+    hizb = _hizballah_acts(scan_data)
+    if hizb['act'] or hizb['near']:
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'hezbollah_military_reactivation'),
-            'status':  'BREACHED' if (hezb_mil_level >= 4 or rockets >= 4) else 'APPROACHING',
-            'trigger': f'Hezbollah military L{hezb_mil_level}, rockets L{rockets} -- Islamic Resistance operational signals',
+            'status':  'BREACHED' if hizb['act'] else 'APPROACHING',
+            'trigger': hizb['why'][0].upper() + hizb['why'][1:] + f" (L{hizb['level']})",
         })
 
     if litani_signal or ground_ops >= 3:
@@ -971,7 +1026,7 @@ def _score_diplomatic_track(scan_data, green_lines_triggered):
       - active_count: number of ACTIVE green lines
     """
     actors = scan_data.get('actors', {})
-    hezb_mil_level = actors.get('hezbollah_military', {}).get('escalation_level', 0)
+    hezb_mil_level = _wing_level(scan_data)
     hezb_pol_level = actors.get('hezbollah_political', {}).get('escalation_level', 0)
     ceasefire = scan_data.get('ceasefire_level', 0)
     rockets    = scan_data.get('rockets_level', 0)
@@ -1063,7 +1118,7 @@ def _match_historical(scan_data):
     """Match Lebanon signal state against historical precedents."""
     actors = scan_data.get('actors', {})
 
-    hezb_mil_level = actors.get('hezbollah_military',  {}).get('escalation_level', 0)
+    hezb_mil_level = _wing_level(scan_data)
     israel_level   = actors.get('israel_lebanon',      {}).get('escalation_level', 0)
     iran_level     = actors.get('iran_lebanon',        {}).get('escalation_level', 0)
     laf_level      = actors.get('lebanese_government', {}).get('escalation_level', 0)
@@ -1140,7 +1195,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches,
     actors = scan_data.get('actors', {})
 
     hezb_pol_level  = actors.get('hezbollah_political', {}).get('escalation_level', 0)
-    hezb_mil_level  = actors.get('hezbollah_military',  {}).get('escalation_level', 0)
+    hezb_mil_level  = _wing_level(scan_data)
     iran_level      = actors.get('iran_lebanon',        {}).get('escalation_level', 0)
     israel_level    = actors.get('israel_lebanon',      {}).get('escalation_level', 0)
     laf_level       = actors.get('lebanese_government', {}).get('escalation_level', 0)
@@ -1167,7 +1222,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches,
     if hezb_mil_level >= 4 or rockets >= 4:
         # v1.6.6: an Israeli strike also reads L4, so say who acted.
         scenario       = ('ACTIVE CONFLICT -- Israeli Strikes in Lebanon'
-                          if hezb_mil_level < 4 and _southern_front(scan_data)['israel_only']
+                          if not _hizballah_acts(scan_data)['act'] and _southern_front(scan_data)['israel_only']
                           else 'ACTIVE CONFLICT -- Hezbollah Resumed Operations')
         scenario_color = '#dc2626'
         scenario_icon  = '🔴'
@@ -1631,8 +1686,11 @@ def _southern_front(scan_data):
     rockets = int(scan_data.get('rockets_level', 0) or 0)
     ground = int(scan_data.get('ground_ops_level', 0) or 0)
     level = max(rockets, ground)
-    kinds = {e.get('kind') for e in (scan_data.get('level_evidence') or [])
-             if isinstance(e, dict) and int(e.get('level', 0) or 0) >= max(level, 3)}
+    if 'who_acted' in scan_data:       # v1.6.7: every report this week, two outlets each
+        kinds = {k for k, v in (scan_data.get('who_acted') or {}).items() if int(v.get('outlets', 0) or 0) >= 2}
+    else:
+        kinds = {e.get('kind') for e in (scan_data.get('level_evidence') or [])
+                 if isinstance(e, dict) and int(e.get('level', 0) or 0) >= max(level, 3)}
     strikes, attacks = 'israeli_strike' in kinds, 'hizballah_attack' in kinds
     if strikes and attacks:
         why = 'Israel struck targets in Lebanon and Hizballah attacked Israel this week'
@@ -1748,11 +1806,13 @@ def _score_two_front_test(scan_data):
 
     States:
       quiet       no street campaign against the state this cycle
-      consistent  street pressure, restraint signals, no armed action, Blue Line quiet
-      testing     one contrary indicator (single-outlet armed report, Amal joining,
-                  or street escalation while the Blue Line heats up)
+      consistent  street pressure, restraint signals, no armed action, and Hizballah
+                  is not attacking Israel
+      testing     one contrary indicator (a single-outlet report of armed action
+                  against the state, or of an attack on Israel)
       contrary    ALERT -- armed Hizballah action against the state on 2+ outlets,
-                  or street confrontation AND an active southern front at once
+                  or street confrontation while Hizballah attacks Israel
+    v1.6.7: Israeli strikes alone are not Hizballah fighting on a second front.
     Convergence read, not prediction.
     """
     street = _layer_n(scan_data, 'state_vs_hezbollah_street')
@@ -1773,10 +1833,11 @@ def _score_two_front_test(scan_data):
     elif armed >= 1:
         contrary.append('%d Telegram/single-outlet report(s) of armed Hizballah action against the state '
                         '(unconfirmed by a news outlet)' % armed)
-    if street >= 2 and south >= 4:
-        contrary.append('street confrontation in Beirut while the southern front reads L%d' % south)
-    elif street >= 2 and south == 3:
-        contrary.append('street confrontation while southern-front rhetoric rises (L3)')
+    hizb = _hizballah_acts(scan_data)
+    if street >= 2 and hizb['act']:
+        contrary.append('street confrontation in Beirut while Hizballah attacks Israel (L%d)' % hizb['level'])
+    elif street >= 2 and hizb['outlets']:
+        contrary.append('street confrontation in Beirut while ' + hizb['why'])
     if restraint:
         consistent.append('%d outlet(s) report restraint (e.g. "won\'t clash with the army", army-Hizballah liaison)' % restraint)
     if iran_med:
@@ -1787,10 +1848,12 @@ def _score_two_front_test(scan_data):
         consistent.append('the pressure is supporters in the street, not fighters')
     if south <= _SOUTH_QUIET_MAX:
         consistent.append('the southern front is quiet (L%d)' % south)
+    elif not (hizb['act'] or hizb['near']):
+        consistent.append('Hizballah has not attacked Israel, though the southern front is active (L%d)' % south)
 
     if street < 2 and armed < 2:
         state = 'quiet'
-    elif (armed >= 2 and armed_nt >= 1) or (street >= 2 and south >= 4):
+    elif (armed >= 2 and armed_nt >= 1) or (street >= 2 and hizb['act']):
         state = 'contrary'
     elif contrary:
         state = 'testing'
@@ -1800,8 +1863,10 @@ def _score_two_front_test(scan_data):
     reading = {
         'quiet': 'No street campaign against the state this cycle; the test is not engaged.',
         'consistent': ('Consistent with the assumption: Hizballah is applying street pressure on the state '
-                       'while keeping it short of armed confrontation, and the southern front is quiet. This '
-                       'is the pattern expected if Tehran wants Hizballah\'s strength held for the Blue Line.'),
+                       'while keeping it short of armed confrontation, and %s. This '
+                       'is the pattern expected if Tehran wants Hizballah\'s strength held for the Blue Line.'
+                       % ('the southern front is quiet' if south <= _SOUTH_QUIET_MAX else
+                          'it is not attacking Israel, although the southern front is active (L%d)' % south)),
         'testing': ('One indicator now cuts against the assumption (%s). Not yet a pattern: watch whether a '
                     'second outlet or a second indicator follows.' % '; '.join(contrary)),
         'contrary': ('ALERT: the evidence contradicts the assumption that Hizballah will not fight on two fronts '
@@ -1813,7 +1878,7 @@ def _score_two_front_test(scan_data):
             'evidence': {'street_outlets': street, 'armed_outlets': armed, 'armed_news_outlets': armed_nt,
                          'restraint_outlets': restraint,
                          'iran_mediation_outlets': iran_med, 'shia_split_outlets': split,
-                         'southern_front_level': south},
+                         'southern_front_level': south, 'hizballah_attack_outlets': hizb['outlets']},
             'armed_examples': _layer_examples(scan_data, 'armed_hezbollah_vs_state', 3),
             'watch': ['Armed members (not supporters) firing on the army, or Hizballah units deployed in Beirut',
                       'Rockets or ground fire across the Blue Line while the street campaign continues',
@@ -2321,6 +2386,11 @@ def interpret_signals(scan_data):
             if berri_succ['state'] in ('health_watch', 'unconfirmed_report', 'reported'):
                 _ki.insert(0, 'BERRI SUCCESSION WATCH -- %s: %s' % (berri_succ['state'].replace('_', ' ').upper(),
                                                                     berri_succ['reading']))
+            _l5 = scan_data.get('l5_rule') or {}
+            if _l5.get('on'):
+                _ki.insert(0, 'LEVEL 5 -- %s %s' % (_l5['reason'], _l5['comes_down']))
+            elif _l5.get('waiting') or _l5.get('other_cause'):
+                _ki.insert(0, 'LEVEL 5 WATCH -- %s' % (_l5.get('waiting') or _l5['other_cause']))
             so_what['key_indicators'] = _ki
             so_what['watch_list'] = _wl
             # v1.6.5 (Dec 6 2026): when the INTERNAL front drives the read, the
@@ -2366,7 +2436,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.6.6',
+            'interpreter_version': '1.6.7',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 
@@ -2537,6 +2607,21 @@ def build_top_signals(scan_data):
                                                     isc.get('next_step_indicator', '')))[:480],
         })
 
+    # ── v1.6.7: an event inside Lebanon that sets L5 leads the civil-peace line ──
+    l5 = scan_data.get('l5_rule') or {}
+    if l5.get('on'):
+        signals = [x for x in signals if x['category'] != 'internal_scenario'] + [{
+            'priority':   14,
+            'category':   'internal_scenario',
+            'theatre':    'lebanon',
+            'level':      5,
+            'icon':       '🏛️',
+            'color':      '#dc2626',
+            'short_text': '🇱🇧 LEBANON: %s' % l5.get('reason', '').rstrip('.'),
+            'long_text':  ('%s Reported by %s. %s' % (l5.get('reason', ''), ', '.join((l5.get('outlets') or [])[:3]),
+                                                      l5.get('comes_down', '')))[:480],
+        }]
+
     # ── v1.6.0: Rhetoric shift -> BLUF (new AND firm only) ──
     rs = interp.get('rhetoric_shift') or {}
     for x in [y for y in (rs.get('shifts') or []) if y.get('new') and y.get('firm')][:1]:
@@ -2651,6 +2736,7 @@ def build_top_signals(scan_data):
             vec_name = 'ground operations'
         else:
             vec_name = 'cross-border activity'
+        israel_only = vec_name == 'rocket fire' and _southern_front(scan_data)['israel_only']
         signals.append({
             'priority':   9 + kinetic_lvl,   # L4=13, L5=14
             'category':   'kinetic_pressure',
@@ -2658,11 +2744,13 @@ def build_top_signals(scan_data):
             'level':      kinetic_lvl,
             'icon':       '🚀' if rockets_level == kinetic_lvl else '⚔️',
             'color':      lvl_color(kinetic_lvl),
-            'short_text': (f'{LEBANON_FLAG} LEBANON: Active {vec_name} '
+            'short_text': (f'{LEBANON_FLAG} LEBANON: Israeli strikes L{kinetic_lvl}' if israel_only else
+                           f'{LEBANON_FLAG} LEBANON: Active {vec_name} '
                            f'L{kinetic_lvl}'),
             'long_text':  (f'{LEBANON_FLAG} LEBANON kinetic vector at L{kinetic_lvl} '
                            f'({_LEB_ESC_LABELS.get(kinetic_lvl, "")}). '
-                           f'Rockets L{rockets_level}, ground L{ground_ops_lvl}, '
+                           + ('Israel struck targets in Lebanon this week. ' if israel_only else '') +
+                           f'Strikes and rockets L{rockets_level}, ground L{ground_ops_lvl}, '
                            f'cross-border L{crossborder_lvl}.'),
         })
 
