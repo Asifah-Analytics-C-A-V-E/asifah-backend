@@ -1,6 +1,9 @@
 """
 Asifah Analytics -- DAILY COUNTRY RECORD  (Newsletter Slice 3)
-v1.4.0 -- 24 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+v1.5.0 -- 26 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+  (v1.5.0, after the first live day-to-day comparison: no Facebook posts, no
+   Britannica pages, no tag pages, and Algiers in New Orleans is not Algeria. A
+   one-step level move on the same score is called borderline, not news)
   (v1.4.0: readings listed in reading_notes.py are marked 'unreliable' when they
    are read back, and a move that starts or ends on one is never called news.
    The saved days are not changed)
@@ -73,9 +76,9 @@ from datetime import datetime, timezone, timedelta
 import reading_notes
 import scoring_rules
 
-__version__ = '1.4.0'
+__version__ = '1.5.0'
 RECORD_VERSION = 1
-PICK_VERSION = 2             # raise it when the headline test changes: today's picks are then made again, past days stay
+PICK_VERSION = 3             # raise it when the headline test changes: today's picks are then made again, past days stay
 
 DAY_KEY = 'gpi:countries:day:%s'
 BACKFILL_KEY = 'gpi:countries:recovered:v1'
@@ -181,7 +184,14 @@ _PLACE_CUES = re.compile(
     r"|(?<![a-z])(?:king abdullah|west bank|israeli?|syrian?|iraqi?|iranian?|egypt|egyptian|saudi|gaza|palestin[a-z]*|"
     r"sudan|sudanese|darfur|libyan?|sahel|cameroon|nigerian?|boko haram|deby|refugees?|airspace|missiles?|unhcr)(?![a-z])")
 _REFERENCE = re.compile(r'^(?:map of|where is|history of|geography of|flag of|list of|.{0,40}\bfacts\b.{0,20}$)|\bbritannica\b|\bwikipedia\b')
-_SOCIAL = ('t.me', 'telegram', 'reddit', 'bsky', 'bluesky', 'lemmy', 'twitter.com', 'x.com')
+# Social sites, by the host of the link (subdomains too), and by the source's own name in
+# whole words. Never as loose text: 'x.com' is also inside vox.com.
+_SOCIAL_HOSTS = ('t.me', 'telegram.me', 'telegram.org', 'reddit.com', 'redd.it', 'bsky.app', 'bsky.social', 'twitter.com',
+                 'x.com', 'facebook.com', 'fb.com', 'fb.watch', 'instagram.com', 'tiktok.com', 'youtube.com', 'youtu.be')
+_SOCIAL_NAMES = re.compile(r'(?<![\w.-])(?:reddit|bsky|bluesky|lemmy|twitter|facebook|instagram|tiktok|youtube|%s)(?!\w)'
+                           r'|^\W*(?:telegram|x)(?:\W*$|\W*[@:/(])|^\W*telegram (?:channel|post)\b|^r/\w'
+                           % '|'.join(re.escape(h) for h in _SOCIAL_HOSTS))
+_REFERENCE_HOSTS = ('britannica.com', 'wikipedia.org')
 _WORD_LEVELS = {'normal': 0, 'elevated': 1, 'high': 2, 'critical': 4}   # as europe_regional_bluf reads them
 
 _LEVEL_FIELDS = ('theatre_level_platform', 'theatre_level', 'theatre_escalation_level', 'overall_level',
@@ -322,6 +332,37 @@ def level_block(tracker, summary):
     return out
 
 
+_TAG_PAGE = re.compile(r'https?://[^/]+/(?:[a-z-]+/)?tags?/')      # a list of stories, not a story
+# A place of the same name somewhere else, told apart by the title, the link or the outlet.
+_ELSEWHERE = {'algeria': re.compile(r'\bnola\.com|new orleans|louisiana|\bwdsu|\bwwl|\bwgno|fox8live|algiers point')}
+
+
+def _host(link):
+    """The link's own host name, without a port or a leading www."""
+    m = re.match(r'(?:https?:)?//(?:[^/?#@]*@)?([^/?#:]+)', str(link or '').strip().lower())
+    return re.sub(r'^www\.', '', m.group(1).rstrip('.')) if m else ''
+
+
+def _on(host, sites):
+    return any(host == s or host.endswith('.' + s) for s in sites)
+
+
+def _not_a_report(country, a):
+    """True for a social post, a reference page, a tag page or a namesake elsewhere."""
+    host = _host(a['link'])
+    names = [str(n).lower() for n in (a['node'].get('source'), _title_outlet(a['node'])[1]) if n]
+    if isinstance(a['node'].get('source'), dict):
+        names[0] = str(a['node']['source'].get('name') or '').lower()
+    if (_on(host, _SOCIAL_HOSTS) or host.startswith('lemmy.') or any(_SOCIAL_NAMES.search(n) for n in names)
+            or _TAG_PAGE.match(a['link'].lower())):
+        return True
+    if (_REFERENCE.search(_fold(a['title'])) or _on(host, _REFERENCE_HOSTS)
+            or any(re.search(r'\b(?:britannica|wikipedia)\b', n) for n in names)):
+        return True
+    other = _ELSEWHERE.get(country)
+    return bool(other and country not in _fold(a['title']) and other.search(' '.join([_fold(a['title']), host] + names)))
+
+
 # ── the headline ────────────────────────────────────────────────────────
 def _thread_level(item):
     for f in _THREAD_LEVELS:
@@ -404,9 +445,7 @@ def pick_headline(country, payload, level, now, stated=''):
         when = a['when']
         if when is None or not (timedelta(days=-1) <= now - when <= timedelta(days=HEADLINE_MAX_AGE_DAYS)):
             continue
-        if not names_country(country, _bare_title(a['title'])) or _REFERENCE.search(_fold(a['title'])):
-            continue
-        if any(s in (a['link'] + ' ' + str(a['node'].get('source') or '')).lower() for s in _SOCIAL):
+        if not names_country(country, _bare_title(a['title'])) or _not_a_report(country, a):
             continue
         rows.append(a)
     if not rows:
@@ -740,6 +779,7 @@ def read_days(dates, cmd=None):
 
 # ── what moved, and whether it was news ─────────────────────────────────
 SAME_SCORE = 5          # a score this close is the same reading
+BORDERLINE_SCORE = 2         # a one-step move on a score this close is not news
 
 
 def _day_words(iso):
@@ -755,6 +795,12 @@ def _cause(country, was, now_line, then_at=None, now_at=None):
         return 'scale', [], ('Not comparable: that day was saved on the tracker\'s old word scale (%s), and today\'s '
                              'level is on L0 to L6.' % (was.get('word') or now_line.get('word')))
     if not rules:
+        a, b = was.get('score'), now_line.get('score')
+        # A score of 0 or 100 can't show a move, so those are left as they are.
+        if (a is not None and b is not None and 0 < a < 100 and 0 < b < 100 and abs(b - a) <= BORDERLINE_SCORE
+                and abs(now_line['level'] - was['level']) == 1):
+            return 'borderline', [], ('L%d to L%d on about the same score (%g then, %g now): the country sits on the '
+                                      'line between two levels.' % (was['level'], now_line['level'], a, b))
         return 'news', [], ''
     days = ' and '.join(dict.fromkeys(_day_words(r['at']) for r in rules))
     a, b = was.get('score'), now_line.get('score')
@@ -793,6 +839,8 @@ def compare(then, now_rec):
                     row['level']['note'] = why
                 elif rules:
                     row['level'].update(rules=rules, note=why)
+                elif cause == 'borderline':
+                    row['level']['note'] = why
                 elif why:
                     not_comparable.append(c)        # two scales: no move to report
                     del row['level']
@@ -820,6 +868,7 @@ def compare(then, now_rec):
         'moved_on_news': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'news'],
         'moved_on_rule_change': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'rule'],
         'moved_unclear': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'unclear'],
+        'moved_borderline': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'borderline'],
         'moved_unreliable': [r['country'] for r in moves if (r.get('level') or {}).get('cause') == 'unreliable'],
         'moves': moves, 'not_comparable': not_comparable,
     }
