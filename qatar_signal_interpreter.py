@@ -29,6 +29,7 @@ MEDIATION_ACTORS = ('qatar_mofa_mediation', 'hamas_gaza_file')
 TRIPWIRE_LABELS = {
     'lng_force_majeure':         'LNG Force Majeure',
     'doha_strike':               'Strike on Qatari Soil',
+    'qatari_vessel_attack':      'Qatari LNG Carrier Attacked',   # Dec 24 2026
     'al_udeid_attack':           'Al Udeid Attack',
     'north_field_incident':      'North Field Incident',
     'mediation_breakthrough':    'Doha-Brokered Deal',
@@ -317,6 +318,11 @@ def _tripwire_prose(tw_id, actor_id):
             "September 2025 Israeli strike on Hamas negotiators in Doha is the precedent: the table "
             "itself became a target. The off-ramp axis reads this as closure pressure; watch whether "
             "Doha suspends or doubles down on its mediation role, and US posture at Al Udeid."),
+        'qatari_vessel_attack': (
+            "A Qatari LNG carrier attacked at sea, carried by two or more outlets. It is the gas-export "
+            "lane under fire rather than a strike on Qatari soil: every Qatari cargo transits Hormuz, so "
+            "TTF and JKM price the risk first, and Doha's response tests its mediator posture toward "
+            "whoever is blamed."),
         'hamas_office_expulsion': (
             "Hamas-office expulsion signals at tripwire confidence -- a mediation-posture rupture. The "
             "Gaza channel losing its Doha address removes the region's most-used negotiation venue; "

@@ -84,6 +84,13 @@ RULES += [
      'countries': ['iran', 'china', 'taiwan'],
      'what': ('The Jerusalem Post is read again for Iran, China and Taiwan. '
               'The old feed had stopped in June 2025.')},
+    {'id': '2026-12-24k', 'at': '2026-12-24T21:00:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['israel', 'syria', 'libya', 'uae', 'us', 'qatar', 'saudi_arabia', 'egypt', 'yemen',
+                   'ukraine', 'moldova', 'armenia', 'kazakhstan', 'hungary', 'poland', 'azerbaijan',
+                   'cyprus', 'greenland'],
+     'what': ('Eighteen more Middle East and Europe levels come only from this week\u2019s news about the country '
+              'itself, matched on whole words, and L3 or higher needs two outlets.')},
 ]
 
 RULES += [

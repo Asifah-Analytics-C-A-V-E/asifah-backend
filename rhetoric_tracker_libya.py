@@ -93,6 +93,8 @@ import time
 import os
 import threading
 from collections import defaultdict
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 
 # Signal interpreter -- So What, Red Lines, Historical Patterns + canonical top_signals
 try:
@@ -1193,7 +1195,7 @@ def _detect_crosstheater_coordination():
 def _fetch_rss(feed_url, source_name, max_items=20):
     articles = []
     try:
-        response = requests.get(feed_url, timeout=15, headers={
+        response = requests.get(_ER.fresh_url(feed_url), timeout=15, headers={
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36',
             'Accept': 'application/rss+xml, application/xml, text/xml, application/atom+xml, */*',
             'Accept-Language': 'en-US,en;q=0.9,ar;q=0.7,he;q=0.5,fa;q=0.3',
@@ -1224,8 +1226,11 @@ def _fetch_rss(feed_url, source_name, max_items=20):
             if pub_elem is not None and pub_elem.text:
                 try:
                     pub_date = parsedate_to_datetime(pub_elem.text).isoformat()
-                except:
-                    pub_date = datetime.now(timezone.utc).isoformat()
+                except Exception:
+                    # Dec 24 2026: an unreadable date is no longer stamped "now"
+                    # (that let any old story pass as today's). The raw text is
+                    # kept; the recency gate reads it or counts it as undated.
+                    pub_date = pub_elem.text.strip()
             desc = ''
             if desc_elem is not None and desc_elem.text:
                 desc = re.sub(r'<[^>]+>', '', desc_elem.text)[:500]
@@ -1413,6 +1418,9 @@ def fetch_libya_articles(days=3):
             seen.add(a['url'])
             unique.append(a)
 
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, _recency = _ER.fresh(unique, 'Libya Rhetoric')
+
     tg_c  = sum(1 for a in unique if 'Telegram' in str(a.get('source', '')))
     rss_c = len(unique) - tg_c
     # Oct 18 2026: label was "[Rhetoric]" (copied from Lebanon) -- unattributable in a shared log.
@@ -1424,17 +1432,61 @@ def fetch_libya_articles(days=3):
 # CLASSIFICATION ENGINE
 # ========================================
 
+def _libya_text(article):
+    """Dec 24 2026: the headline without the publisher's name, plus the
+    description and content, publisher taken out (evidence_rules.match_text),
+    so "... - Libya Observer" never puts a story on Libya."""
+    return _ER.match_text(article, fields=('description', 'content')).lower()
+
+
+# Dec 24 2026 (the Iraq/Oman rule, PR #73): what puts a story on Libya at L3
+# or higher. A trigger phrase at L3+ counts only when the HEADLINE names Libya,
+# a Libyan place or a Libyan actor. 'armed clashes', 'heavy fighting',
+# 'shelling' and 'forces deploy' are written about Sudan, Gaza and Ukraine in
+# the same feeds (Al Jazeera's Libya search returns them).
+LIBYA_HEADLINE_ANCHORS = [
+    'libya', 'libyan', 'tripoli', 'benghazi', 'misrata', 'misurata', 'sirte', 'zawiya',
+    'zawia', 'zintan', 'tobruk', 'derna', 'sabha', 'fezzan', 'jufra', 'kufra', 'ghadames',
+    'ras lanuf', 'es sider', 'brega', 'zuwara', 'gharyan', 'tarhuna', 'mitiga', 'al-watiya',
+    'haftar', 'saddam haftar', 'khalifa haftar', 'lna', 'dbeibah', 'dbeiba', 'gnu', 'menfi',
+    'takala', 'hammad', 'presidential council', 'house of representatives libya', 'aguila saleh',
+    'unsmil', 'tetteh', 'noc', 'national oil corporation', 'radaa', 'rada force', 'ssa',
+    'ليبيا', 'الليبي', 'الليبية', 'طرابلس', 'بنغازي', 'مصراتة', 'سرت', 'الزاوية', 'طبرق',
+    'درنة', 'سبها', 'فزان', 'الجفرة', 'حفتر', 'الدبيبة', 'المنفي', 'البعثة الأممية',
+    'libia', 'libico', 'libica', 'tripoli', 'bengasi',
+]
+
+
+def _libya_head(article):
+    head = _ER.headline_of(article).lower()
+    return head, any(_ER.phrase_in(k, head) for k in LIBYA_HEADLINE_ANCHORS)
+
+
+def _libya_trigger(kw, level, text, head, head_libya):
+    """Does trigger phrase `kw` at `level` fire on this story? Below L3, as
+    before. L3+: the headline must name Libya (head_libya), and a
+    force-movement phrase in a peace / monitoring / verification story does
+    not count. L4+: the headline itself must also carry the phrase (the Iraq
+    rule)."""
+    if not _ER.phrase_in(kw, text):
+        return False
+    if level >= 3 and not head_libya:
+        return False
+    if level >= 3 and _PM.blocks(kw, text):
+        return False
+    if level >= 4 and not _ER.phrase_in(kw, head):
+        return False
+    return True
+
+
 def classify_actor(article):
     """Determine which Libya-theatre actor(s) an article relates to — multi-match."""
-    title   = (article.get('title') or '').lower()
-    desc    = (article.get('description') or '').lower()
-    content = (article.get('content') or '').lower()
-    text    = f"{title} {desc} {content}"
+    text    = _libya_text(article)
 
     matched = []
     for actor_id, actor_data in LIBYA_ACTORS.items():
         for kw in actor_data['keywords']:
-            if kw in text:
+            if _ER.phrase_in(kw, text):
                 matched.append(actor_id)
                 break
     return matched
@@ -1488,11 +1540,17 @@ def _decay_level(level, weight):
     return int(round((level or 0) * weight))
 
 
-def score_vectors(text):
+def score_vectors(text, head=None, head_libya=None):
     """
     Score article against all 4 vectors.
     Returns dict of {vector: (level, trigger_phrase)}.
+    Dec 24 2026: whole words; L3+ needs the headline to name Libya (head /
+    head_libya; when not given, the text itself stands in for the headline).
     """
+    if head is None:
+        head = text
+    if head_libya is None:
+        head_libya = any(_ER.phrase_in(k, head) for k in LIBYA_HEADLINE_ANCHORS)
     results = {}
     for vector, triggers in [
         ('ground_ops',   GROUND_OPS_TRIGGERS),
@@ -1504,7 +1562,7 @@ def score_vectors(text):
         for level in range(5, 0, -1):
             found = False
             for kw in triggers.get(level, []):
-                if kw in text:
+                if _libya_trigger(kw, level, text, head, head_libya):
                     results[vector] = (level, kw)
                     found = True
                     break
@@ -1569,10 +1627,8 @@ def score_escalation(article, actor_id=None):
     on a militia clash. Cap does NOT apply if they use their own
     genuinely escalatory language without reporting context.
     """
-    title   = (article.get('title') or '').lower()
-    desc    = (article.get('description') or '').lower()
-    content = (article.get('content') or '').lower()
-    text    = f"{title} {desc} {content}"
+    text    = _libya_text(article)
+    head, head_libya = _libya_head(article)
 
     # Score normally first
     raw_level = 1
@@ -1580,7 +1636,7 @@ def score_escalation(article, actor_id=None):
     for level in range(5, 0, -1):
         for kw_dict in [ROCKETS_TRIGGERS, GROUND_OPS_TRIGGERS, CROSSBORDER_TRIGGERS]:
             for kw in kw_dict.get(level, []):
-                if kw in text:
+                if _libya_trigger(kw, level, text, head, head_libya):
                     raw_level = level
                     trigger = kw
                     break
@@ -1591,7 +1647,7 @@ def score_escalation(article, actor_id=None):
 
     # Reporting language downgrade — only for reporting actors at level 3+
     if actor_id in REPORTING_ACTORS and raw_level >= 3:
-        is_reporting = any(phrase in text for phrase in REPORTING_LANGUAGE)
+        is_reporting = any(_ER.phrase_in(phrase, text) for phrase in REPORTING_LANGUAGE)
         if is_reporting:
             print(f"[Rhetoric] 📰 Reporting downgrade: {actor_id} "
                   f"capped at L2 (was L{raw_level}, trigger: '{trigger}')")
@@ -1912,6 +1968,10 @@ def run_rhetoric_scan(days=3):
 
     total_classified = 0
     coordination_timeline = []
+    # Dec 24 2026, the shared evidence rule: vector or actor -> {outlet: highest
+    # level that outlet carried}. L3+ needs two different outlets.
+    vector_outlets = {}
+    actor_outlets = {}
 
     for article in articles:
         actors = classify_actor(article)
@@ -1919,20 +1979,19 @@ def run_rhetoric_scan(days=3):
             continue
         total_classified += 1
 
-        title   = (article.get('title') or '').lower()
-        desc    = (article.get('description') or '').lower()
-        content = (article.get('content') or '').lower()
-        text    = f"{title} {desc} {content}"
+        text    = _libya_text(article)
+        head, head_libya = _libya_head(article)
+        outlet  = _ER.outlet_of(article)
 
         # Score vectors
-        vectors = score_vectors(text)
+        vectors = score_vectors(text, head, head_libya)
+        for _vk in ('ground_ops', 'rockets', 'ceasefire', 'crossborder', 'internal_fracture'):
+            _seen = vector_outlets.setdefault(_vk, {})
+            _seen[outlet] = max(_seen.get(outlet, 0), vectors[_vk][0])
 
-        # Recency decay -- old articles fade as live signals (stale != current)
-        _rec_w = _recency_weight(article.get('publishedAt'))
-        if _rec_w < 1.0:
-            for _vk in ('ground_ops', 'rockets', 'ceasefire', 'crossborder', 'internal_fracture'):
-                _lvl, _kw = vectors[_vk]
-                vectors[_vk] = (_decay_level(_lvl, _rec_w), _kw)
+        # Dec 24 2026: the 7-day window (_ER.fresh in the fetch) replaces the
+        # 45-day fade; a story inside the window scores at full strength.
+        _rec_w = 1.0
 
         # Update theatre vector maxes
         if vectors['ground_ops'][0] > theatre_vectors['ground_ops_max']:
@@ -1956,7 +2015,7 @@ def run_rhetoric_scan(days=3):
         # Conditional threat detection
         for level in range(3, 0, -1):
             for kw in CONDITIONAL_TRIGGERS.get(level, []):
-                if kw in text:
+                if _ER.phrase_in(kw, text):
                     theatre_vectors['conditional_threats'].append({
                         'phrase': kw,
                         'level': level,
@@ -1977,7 +2036,8 @@ def run_rhetoric_scan(days=3):
 
             # Score with actor context (v2.1 reporting downgrade)
             escalation_level, trigger_phrase = score_escalation(article, actor_id)
-            escalation_level = _decay_level(escalation_level, _rec_w)  # recency decay
+            _seen = actor_outlets.setdefault(actor_id, {})
+            _seen[outlet] = max(_seen.get(outlet, 0), escalation_level)
 
             if escalation_level > ar['max_escalation_level']:
                 ar['max_escalation_level'] = escalation_level
@@ -2024,6 +2084,20 @@ def run_rhetoric_scan(days=3):
                 'article': article.get('title', '')[:100],
                 'published': pub_date,
             })
+
+    # Dec 24 2026, the shared evidence rule: a vector or an actor reaches L3 or
+    # higher only when two different outlets carry it at that level; one
+    # outlet stops at L2.
+    for _vk, _by_outlet in vector_outlets.items():
+        _key = _vk + '_max'
+        theatre_vectors[_key] = min(theatre_vectors[_key], _ER.corroborated_level(_by_outlet))
+    for _aid, _by_outlet in actor_outlets.items():
+        _ar = actor_results[_aid]
+        _held = min(_ar['max_escalation_level'], _ER.corroborated_level(_by_outlet))
+        if _held != _ar['max_escalation_level']:
+            _ar['max_escalation_level'] = _held
+            _ar['escalation_label'] = ESCALATION_LEVELS[_held]['label']
+            _ar['escalation_color'] = ESCALATION_LEVELS[_held]['color']
 
     # Post-processing
     print(f"[Rhetoric] Classification: {total_classified}/{len(articles)} articles matched")

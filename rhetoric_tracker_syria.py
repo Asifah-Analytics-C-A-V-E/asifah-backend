@@ -68,6 +68,8 @@ import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 
 # ============================================
 # CONFIG
@@ -1268,7 +1270,7 @@ def fetch_rhetoric_articles(days=3):
 
     for feed_url, weight in RHETORIC_RSS_FEEDS:
         try:
-            resp = requests.get(feed_url, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
+            resp = requests.get(_ER.fresh_url(feed_url), timeout=10, headers={"User-Agent": "Mozilla/5.0"})
             if resp.status_code != 200:
                 continue
             root = ET.fromstring(resp.content)
@@ -1344,6 +1346,9 @@ def fetch_rhetoric_articles(days=3):
             seen.add(u)
             unique.append(a)
 
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, _recency = _ER.fresh(unique, 'Syria Rhetoric')
+
     tg_c  = sum(1 for a in unique if 'Telegram' in str(a.get('source', '')))
     red_c = sum(1 for a in unique if str(a.get('source', '')).startswith('r/'))
     rss_c = len(unique) - tg_c - red_c
@@ -1402,6 +1407,44 @@ def _decay_level(level, weight):
     return int(round((level or 0) * weight))
 
 
+# Dec 24 2026 (the Iraq/Oman rule, PR #73): what puts a story on Syria at L3
+# or higher. A trigger phrase at L3+ counts only when the HEADLINE (without the
+# publisher's name) names Syria, a Syrian place or a Syrian armed group. An
+# Israeli strike in Lebanon, an ISIS attack in Iraq or "troops massing" on the
+# Russia-Ukraine border carry the same phrases and name Syria in passing, if
+# at all.
+SYRIA_HEADLINE_ANCHORS = [
+    'syria', 'syrian', 'damascus', 'aleppo', 'idlib', 'homs', 'hama', 'latakia', 'tartus',
+    'deir ez-zor', 'deir ezzor', 'deir al-zor', 'raqqa', 'hasakah', 'qamishli', 'kobane',
+    'manbij', 'afrin', 'daraa', 'deraa', 'suwayda', 'sweida', 'quneitra', 'palmyra', 'tadmur',
+    'golan', 'mount hermon', 'jabal al-sheikh', 'bukamal', 'abu kamal', 'al-tanf', 'badia',
+    'tel rifaat', 'khmeimim', 'jableh', 'baniyas', 'qardaha',
+    'hts', 'hayat tahrir', 'sharaa', 'jolani', 'sdf', 'syrian democratic forces', 'ypg',
+    'mazloum', 'rojava', 'aanes', 'sna', 'syrian national army', 'druze',
+    'سوريا', 'السوري', 'السورية', 'دمشق', 'حلب', 'إدلب', 'ادلب', 'حمص', 'حماة', 'اللاذقية',
+    'طرطوس', 'دير الزور', 'الرقة', 'الحسكة', 'القامشلي', 'درعا', 'السويداء', 'القنيطرة',
+    'الجولان', 'تدمر', 'البادية', 'الشرع', 'قسد', 'هيئة تحرير الشام', 'الدروز',
+    'סוריה', 'דמשק', 'הגולן', 'החרמון',
+]
+
+
+def _syria_trigger(kw, level, text, head, head_syria):
+    """Does trigger phrase `kw` at `level` fire on this story? Below L3, as
+    before. L3+: the headline must name Syria (head_syria), and a force-movement
+    phrase in a peace / monitoring / verification story does not count. L4+:
+    the headline itself must also carry the phrase, because a story's body often
+    uses the same words about another story (the Iraq rule)."""
+    if not _ER.phrase_in(kw, text):
+        return False
+    if level >= 3 and not head_syria:
+        return False
+    if level >= 3 and _PM.blocks(kw, text):
+        return False
+    if level >= 4 and not _ER.phrase_in(kw, head):
+        return False
+    return True
+
+
 def classify_articles(articles):
     """Classify articles. v2.0: multi-actor matching, reporting downgrade."""
 
@@ -1440,13 +1483,28 @@ def classify_articles(articles):
         'all_specificity_scores': [],
     }
 
+    # Dec 24 2026, the shared evidence rule: (actor or 'theatre', vector) ->
+    # {outlet: highest level that outlet carried}. L3+ needs two outlets.
+    vector_outlets = {}
+
+    def _carried(owner, vector, level, outlet):
+        seen = vector_outlets.setdefault((owner, vector), {})
+        seen[outlet] = max(seen.get(outlet, 0), level)
+
     for article in articles:
-        text = f"{article.get('title', '')} {article.get('description', '')}".lower()
+        # Dec 24 2026: the headline without the publisher's name, plus the
+        # description, so "... - Syrian Observer" never puts a story on Syria.
+        text = _ER.match_text(article).lower()
+        head = _ER.headline_of(article).lower()
+        head_syria = any(_ER.phrase_in(k, head) for k in SYRIA_HEADLINE_ANCHORS)
+        outlet = _ER.outlet_of(article)
         pub_date = article.get('published', '')
-        _rec_w = _recency_weight(pub_date)  # recency decay weight for this article
+        # Dec 24 2026: the 7-day window (_ER.fresh in the fetch) replaces the
+        # 45-day fade; a story inside the window scores at full strength.
+        _rec_w = 1.0
 
         # Druze signal detection
-        druze_hits = [kw for kw in DRUZE_KEYWORDS if kw in text]
+        druze_hits = [kw for kw in DRUZE_KEYWORDS if _ER.phrase_in(kw, text)]
         if druze_hits:
             theatre_summary['druze_signals'].append({
                 'message': f"Druze/Suwayda signal: {druze_hits[0]}",
@@ -1455,7 +1513,7 @@ def classify_articles(articles):
             })
 
         # Hezbollah-Syria nexus signal
-        hezbollah_hits = [kw for kw in HEZBOLLAH_SYRIA_NEXUS if kw in text]
+        hezbollah_hits = [kw for kw in HEZBOLLAH_SYRIA_NEXUS if _ER.phrase_in(kw, text)]
         if hezbollah_hits:
             theatre_summary['hezbollah_nexus_signals'].append({
                 'message': f"Hezbollah arms/Syria nexus: {hezbollah_hits[0]}",
@@ -1464,7 +1522,7 @@ def classify_articles(articles):
             })
 
         # Gulf reconstruction-contest signal
-        gulf_hits = [kw for kw in GULF_CONTEST_KEYWORDS if kw in text]
+        gulf_hits = [kw for kw in GULF_CONTEST_KEYWORDS if _ER.phrase_in(kw, text)]
         if gulf_hits:
             theatre_summary['gulf_contest_signals'].append({
                 'message': f"Gulf reconstruction/influence signal: {gulf_hits[0]}",
@@ -1473,7 +1531,7 @@ def classify_articles(articles):
             })
 
         # Foreign-fighter / ex-AQ integration signal
-        ff_hits = [kw for kw in FOREIGN_FIGHTER_KEYWORDS if kw in text]
+        ff_hits = [kw for kw in FOREIGN_FIGHTER_KEYWORDS if _ER.phrase_in(kw, text)]
         if ff_hits:
             theatre_summary['foreign_fighter_signals'].append({
                 'message': f"Foreign-fighter/ex-AQ integration signal: {ff_hits[0]}",
@@ -1482,7 +1540,7 @@ def classify_articles(articles):
             })
 
         # Syria-into-Lebanon / Hezbollah-disarmament signal
-        syrleb_hits = [kw for kw in SYRIA_LEBANON_KEYWORDS if kw in text]
+        syrleb_hits = [kw for kw in SYRIA_LEBANON_KEYWORDS if _ER.phrase_in(kw, text)]
         if syrleb_hits:
             theatre_summary['syria_lebanon_signals'].append({
                 'message': f"Syria-Lebanon / Hezbollah-disarm signal: {syrleb_hits[0]}",
@@ -1496,13 +1554,13 @@ def classify_articles(articles):
             theatre_summary['all_specificity_scores'].append(spec_score)
 
         # Reporting language check
-        is_reporting_context = any(phrase in text for phrase in REPORTING_LANGUAGE)
+        is_reporting_context = any(_ER.phrase_in(phrase, text) for phrase in REPORTING_LANGUAGE)
 
         # Multi-actor matching (v2.0 — all matched actors, not just first)
         matched_actors = []
         for actor_id in ACTORS:
             for kw in ACTOR_KEYWORDS.get(actor_id, []):
-                if kw.lower() in text:
+                if _ER.phrase_in(kw.lower(), text):
                     matched_actors.append(actor_id)
                     break
 
@@ -1519,7 +1577,7 @@ def classify_articles(articles):
             # Spokesperson detection
             actor_info = ACTORS.get(actor_id, {})
             for sp in actor_info.get('spokespersons', []):
-                if sp.lower() in text and sp not in ar['spokespersons']:
+                if _ER.phrase_in(sp.lower(), text) and sp not in ar['spokespersons']:
                     ar['spokespersons'].append(sp)
 
             # Score vectors with reporting downgrade
@@ -1527,7 +1585,7 @@ def classify_articles(articles):
 
                 # Factional
                 for kw in FACTIONAL_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _syria_trigger(kw, level, text, head, head_syria):
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
                             effective_level = 2
@@ -1543,11 +1601,13 @@ def classify_articles(articles):
                             })
                         if _dlevel > theatre_summary['factional_max_level']:
                             theatre_summary['factional_max_level'] = _dlevel
+                        _carried(actor_id, 'factional_score', effective_level, outlet)
+                        _carried('theatre', 'factional_max_level', _dlevel, outlet)
                         break
 
                 # Israeli strikes
                 for kw in ISRAELI_STRIKE_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _syria_trigger(kw, level, text, head, head_syria):
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
                             effective_level = 2
@@ -1557,11 +1617,13 @@ def classify_articles(articles):
                             ar['israeli_strike_score'] = effective_level
                         if _dlevel > theatre_summary['israeli_strike_max_level']:
                             theatre_summary['israeli_strike_max_level'] = _dlevel
+                        _carried(actor_id, 'israeli_strike_score', effective_level, outlet)
+                        _carried('theatre', 'israeli_strike_max_level', _dlevel, outlet)
                         break
 
                 # ISIS
                 for kw in ISIS_RESURGENCE_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _syria_trigger(kw, level, text, head, head_syria):
                         effective_level = level
                         if actor_id in REPORTING_ACTORS and level >= 3 and is_reporting_context:
                             effective_level = 2
@@ -1571,6 +1633,8 @@ def classify_articles(articles):
                             ar['isis_score'] = effective_level
                         if _dlevel > theatre_summary['isis_max_level']:
                             theatre_summary['isis_max_level'] = _dlevel
+                        _carried(actor_id, 'isis_score', effective_level, outlet)
+                        _carried('theatre', 'isis_max_level', _dlevel, outlet)
                         break
 
             # Top articles
@@ -1614,6 +1678,15 @@ def classify_articles(articles):
                 'article': article.get('title', '')[:100],
                 'published': pub_date if isinstance(pub_date, str) else '',
             })
+
+    # Dec 24 2026, the shared evidence rule: a vector reaches L3 or higher only
+    # when two different outlets carry it at that level; one outlet stops at L2.
+    for (owner, vector), by_outlet in vector_outlets.items():
+        held = _ER.corroborated_level(by_outlet)
+        if owner == 'theatre':
+            theatre_summary[vector] = min(theatre_summary[vector], held)
+        else:
+            actor_results[owner][vector] = min(actor_results[owner][vector], held)
 
     # Per-actor finalization
     for actor_id, ar in actor_results.items():

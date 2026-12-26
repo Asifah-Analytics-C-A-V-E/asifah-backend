@@ -38,7 +38,10 @@ THREE-LAYER PIKUD HAOREF ALERT SYSTEM:
   Layer 3 — Direct oref.org.il API (works if caller has Israeli IP or VPN)
   Fallback gracefully through layers, cache alert counts in Redis
 
-INBOUND VECTORS (reads cross-theater fingerprints as PRIMARY input):
+INBOUND VECTORS (Dec 24 2026: Israel's own news only -- alerts, missiles fired at
+Israel, the northern front, Gaza and the West Bank. The cross-theater
+fingerprints are context and feed the convergence index; a neighbor's level
+no longer lifts Israel. Threats aimed at Israel: rhetoric_pattern.py):
   1. BALLISTIC THREAT  — Iran missiles, OTP waves, named Israeli targets
   2. NORTHERN FRONT    — Hezbollah/Lebanon active conflict level
   3. ASYMMETRIC THREAT — Hamas/Gaza, Houthi, West Bank, Syria
@@ -90,6 +93,7 @@ import time
 import requests
 import xml.etree.ElementTree as ET
 import urllib.parse
+import re
 from datetime import datetime, timezone, timedelta
 try:
     from zoneinfo import ZoneInfo
@@ -98,6 +102,12 @@ except Exception:                       # tzdata missing: fall back to IST (UTC+
     _IL_TZ = timezone(timedelta(hours=2))
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
+try:                           # Dec 24 2026: threats aimed at Israel (shared rule, SCORING_NOTES.md)
+    import rhetoric_pattern as _RP
+except Exception:
+    _RP = None
 
 # Signal interpreter — So What, Red Lines, Historical Patterns + canonical top_signals
 try:
@@ -2451,7 +2461,7 @@ def fetch_rhetoric_articles(days=3):
 
     for feed_url, weight in RHETORIC_RSS_FEEDS:
         try:
-            resp = requests.get(feed_url, timeout=12, headers={"User-Agent": "Mozilla/5.0"})
+            resp = requests.get(_ER.fresh_url(feed_url), timeout=12, headers={"User-Agent": "Mozilla/5.0"})
             if resp.status_code != 200:
                 continue
             root = ET.fromstring(resp.content)
@@ -2523,6 +2533,9 @@ def fetch_rhetoric_articles(days=3):
         if u and u not in seen:
             seen.add(u)
             unique.append(a)
+
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    unique, _recency = _ER.fresh(unique, 'Israel Rhetoric')
 
     tg_c  = sum(1 for a in unique if 'Telegram' in str(a.get('source', '')))
     red_c = sum(1 for a in unique if str(a.get('source', '')).startswith('r/'))
@@ -4298,6 +4311,97 @@ DUR_WATCH = [
 ]
 
 
+# Dec 24 2026 (the Iraq/Oman rule, PR #73): what puts a story on Israel at L3
+# or higher on the article vectors. A trigger phrase at L3+ counts only when
+# the HEADLINE (without the publisher's name) names Israel, an Israeli place,
+# Gaza or the West Bank, or Israel's own leaders and forces. "Iran launches
+# missiles" at a US base, or Hezbollah firing at the Lebanese army, carry the
+# same phrases. The inbound fingerprints (Iran, Lebanon, Yemen trackers) and
+# the Pikud HaOref alerts are untouched: they are the war path to L3+.
+ISRAEL_HEADLINE_ANCHORS = [
+    'israel', 'israeli', 'idf', 'iaf', 'netanyahu', 'eisenkot', 'israel katz', 'zamir',
+    'smotrich', 'ben gvir', 'ben-gvir', 'mossad', 'shin bet', 'knesset',
+    'tel aviv', 'jerusalem', 'haifa', 'eilat', 'dimona', 'negev', 'galilee', 'golan',
+    'kiryat shmona', 'metula', 'nahariya', 'ashkelon', 'ashdod', 'sderot', 'beersheba',
+    'gaza', 'gazan', 'rafah', 'khan younis', 'west bank', 'jenin', 'nablus', 'tulkarm',
+    'hebron', 'ramallah', 'settler', 'settlement', 'hamas', 'islamic jihad', 'iron dome',
+    'tzeva adom', 'pikud haoref', 'home front command', 'northern command',
+    'ישראל', 'צה"ל', 'צהל', 'נתניהו', 'איזנקוט', 'עזה', 'יהודה ושומרון', 'הגדה',
+    'תל אביב', 'ירושלים', 'חיפה', 'אילת', 'הצפון', 'חמאס', 'חיזבאללה',
+    'إسرائيل', 'اسرائيل', 'الإسرائيلي', 'الاحتلال', 'غزة', 'الضفة', 'جنين', 'نابلس',
+    'تل أبيب', 'القدس', 'حيفا', 'إيلات', 'حماس', 'نتنياهو',
+]
+
+
+def _israel_trigger(kw, level, text, head, head_israel):
+    """Does trigger phrase `kw` at `level` fire on this story? Below L3, as
+    before. L3+: the headline must name Israel (head_israel), and a
+    force-movement phrase in a peace / monitoring / verification story (the
+    Lebanon verifier mission, UNIFIL's successor) does not count. L4+: the
+    headline itself must also carry the phrase (the Iraq rule)."""
+    if not _ER.phrase_in(kw, text):
+        return False
+    if level >= 3 and not head_israel:
+        return False
+    if level >= 3 and _PM.blocks(kw, text):
+        return False
+    if level >= 4 and not _ER.phrase_in(kw, head):
+        return False
+    return True
+
+
+# Dec 24 2026 (the user's rhetoric rule: acts aimed at the country, and the
+# country's own acts, are its news). Two ACTS the phrase lists missed, read
+# from the HEADLINE without the publisher's name, words in any order:
+#   * Israel's own strikes in Lebanon ("Israeli strikes hit Kfar Tebnit",
+#     "IDF says it struck Hezbollah sites in east Lebanon") -- an act, so
+#     strike posture L3 (the phrase list rated an executed strike L2, below
+#     "IDF warns" at L3). Two outlets are still needed for L3.
+#   * Houthi missiles or drones fired at Israel ("Israel intercepts missile
+#     launched from Yemen") -- an act aimed at Israel, ballistic L4, which
+#     feeds Israel's own inbound level. Two outlets are still needed.
+# Talk ("Israel warns it will strike", "Houthis threaten Israel") never fires
+# either; a Houthi claim with no interception, siren or impact does not either.
+_IL_ACTOR_RX = re.compile(r"(?<![a-z0-9])(?:israel|israeli|israelis|idf|iaf)(?![a-z0-9])")
+_IL_STRIKE_RX = re.compile(r"(?<![a-z0-9])(?:strikes?|struck|air ?strikes?|drone strikes?|bomb(?:s|ed|ing)?|"
+                           r"pound(?:s|ed|ing)?|hits?|raids?|shell(?:s|ed|ing)?)(?![a-z0-9])")
+_LEBANON_TARGET_RX = re.compile(r"(?<![a-z0-9])(?:lebanon|lebanese|hezbollah|hizballah|hizbullah|nabatieh|tyre|"
+                                r"sidon|bekaa|baalbek|dahiyeh|dahieh|litani|bint jbeil|marjayoun|khiam|"
+                                r"kfar tebnit|qantara|jezzine|radwan)(?![a-z0-9])")
+_IL_PASSIVE_RX = re.compile(r"(?<![a-z0-9])(?:hit|struck|attacked|targeted) by(?![a-z0-9])")
+_YEMEN_RX = re.compile(r"(?<![a-z0-9])(?:yemen|yemeni|houthis?|ansar ?allah|ansarullah)(?![a-z0-9])")
+_PROJECTILE_RX = re.compile(r"(?<![a-z0-9])(?:missiles?|drones?|projectiles?|rockets?|uavs?)(?![a-z0-9])")
+_IL_TARGET_RX = re.compile(r"(?<![a-z0-9])(?:israel|israeli|idf|eilat|tel aviv|ben gurion|jerusalem|negev|"
+                           r"haifa|sirens?)(?![a-z0-9])")
+_FIRE_ACT_RX = re.compile(r"(?<![a-z0-9])(?:fired|fires|launch(?:ed|es)?|intercept(?:s|ed|ion)?|downs|downed|"
+                          r"shot down|shoots down|hits?|struck|impact|lands?|landed|sirens?)(?![a-z0-9])")
+_FIRE_SEEN_RX = re.compile(r"(?<![a-z0-9])(?:intercept\w*|sirens?|impact|shot down|shoots down|downed|downs|"
+                           r"struck|landed|lands|fragments?|shrapnel|launched from yemen|fired from yemen)(?![a-z0-9])")
+_WORDS_ONLY_RX = re.compile(r"(?<![a-z0-9])(?:threat\w*|warns?|warning|will|would|could|may|might|vows?|plans?|"
+                            r"weighs?|consider\w*|readies|preparing|prepares|if|ready to)(?![a-z0-9])")
+_CLAIM_RX = re.compile(r"(?<![a-z0-9])(?:claims?|claimed|says? (?:it|they) (?:fired|targeted|launched))(?![a-z0-9])")
+
+
+def _israel_lebanon_strike(head):
+    """Israel's own strike in Lebanon, read from the headline (an act)."""
+    if not head or _WORDS_ONLY_RX.search(head) or _IL_PASSIVE_RX.search(head):
+        return False
+    a, v = _IL_ACTOR_RX.search(head), _IL_STRIKE_RX.search(head)
+    return bool(a and v and a.start() < v.start() and _LEBANON_TARGET_RX.search(head))
+
+
+def _yemen_fire_at_israel(head):
+    """Houthi missiles or drones fired at Israel, read from the headline (an act)."""
+    if not head or _WORDS_ONLY_RX.search(head):
+        return False
+    if not (_YEMEN_RX.search(head) and _PROJECTILE_RX.search(head) and _IL_TARGET_RX.search(head)
+            and _FIRE_ACT_RX.search(head)):
+        return False
+    if _CLAIM_RX.search(head) and not _FIRE_SEEN_RX.search(head):
+        return False                     # a Houthi claim, with nothing seen in Israel
+    return True
+
+
 def classify_articles(articles):
     actor_results = {
         actor_id: {
@@ -4331,24 +4435,55 @@ def classify_articles(articles):
         'all_specificity_scores': [],
     }
 
+    # Dec 24 2026, the shared evidence rule: (actor or 'theatre', vector) ->
+    # {outlet: highest level that outlet carried}. L3+ needs two outlets.
+    vector_outlets = {}
+
+    def _carried(owner, vector, level, outlet):
+        seen = vector_outlets.setdefault((owner, vector), {})
+        seen[outlet] = max(seen.get(outlet, 0), level)
+
     for article in articles:
-        text = f"{article.get('title', '')} {article.get('description', '')}".lower()
+        # Dec 24 2026: the headline without the publisher's name, plus the
+        # description, so "... - Times of Israel" never puts a story on Israel.
+        text = _ER.match_text(article).lower()
+        head = _ER.headline_of(article).lower()
+        head_israel = any(_ER.phrase_in(k, head) for k in ISRAEL_HEADLINE_ANCHORS)
+        outlet = _ER.outlet_of(article)
         pub_date = article.get('published', '')
-        _rec_w = _recency_weight(pub_date)  # recency decay weight for this article
+        # Dec 24 2026: the 7-day window (_ER.fresh in the fetch) replaces the
+        # 45-day fade; a story inside the window scores at full strength.
+        _rec_w = 1.0
 
         spec_score = _score_specificity(text)
         if spec_score > 0:
             theatre_summary['all_specificity_scores'].append(spec_score)
 
-        is_reporting = any(p in text for p in REPORTING_LANGUAGE)
-        is_greenlight = any(p in text for p in US_GREENLIGHT_PATTERNS)
-        is_brake = any(p in text for p in US_BRAKE_PATTERNS)
+        is_reporting = any(_ER.phrase_in(p, text) for p in REPORTING_LANGUAGE)
+        is_greenlight = any(_ER.phrase_in(p, text) for p in US_GREENLIGHT_PATTERNS)
+        is_brake = any(_ER.phrase_in(p, text) for p in US_BRAKE_PATTERNS)
+
+        # Dec 24 2026: the two acts above. They count as Israel's own news
+        # whether or not an actor keyword matched; the two-outlet hold below
+        # keeps a single outlet at L2.
+        if _israel_lebanon_strike(head):
+            theatre_summary['strike_posture_max'] = max(theatre_summary['strike_posture_max'], 3)
+            actor_results['idf_military']['strike_posture_score'] = max(
+                actor_results['idf_military']['strike_posture_score'], 3)
+            _carried('theatre', 'strike_posture_max', 3, outlet)
+            _carried('idf_military', 'strike_posture_score', 3, outlet)
+        if _yemen_fire_at_israel(head):
+            theatre_summary['ballistic_max'] = max(theatre_summary['ballistic_max'], 4)
+            actor_results['houthi_threat']['ballistic_score'] = max(
+                actor_results['houthi_threat']['ballistic_score'], 4)
+            _carried('theatre', 'ballistic_max', 4, outlet)
+            _carried('houthi_threat', 'ballistic_score', 4, outlet)
 
         # Multi-actor matching
         matched = []
         for actor_id in ACTORS:
             for kw in ACTOR_KEYWORDS.get(actor_id, []):
-                if kw.lower() in text:
+                if _ER.phrase_in(kw.lower(), text):
                     matched.append(actor_id)
                     break
 
@@ -4379,7 +4514,7 @@ def classify_articles(articles):
             for level in range(5, 0, -1):
                 # Outbound: Strike Posture
                 for kw in STRIKE_POSTURE_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _israel_trigger(kw, level, text, head, head_israel):
                         eff = 2 if is_reporting_ctx and level >= 3 else level
                         eff = _decay_level(eff, _rec_w)
                         _dl = _decay_level(level, _rec_w)
@@ -4387,11 +4522,13 @@ def classify_articles(articles):
                             ar['strike_posture_score'] = eff
                         if _dl > theatre_summary['strike_posture_max']:
                             theatre_summary['strike_posture_max'] = _dl
+                        _carried(actor_id, 'strike_posture_score', eff, outlet)
+                        _carried('theatre', 'strike_posture_max', _dl, outlet)
                         break
 
                 # Outbound: Annexation
                 for kw in ANNEXATION_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _israel_trigger(kw, level, text, head, head_israel):
                         eff = 2 if is_reporting_ctx and level >= 3 else level
                         eff = _decay_level(eff, _rec_w)
                         _dl = _decay_level(level, _rec_w)
@@ -4399,36 +4536,44 @@ def classify_articles(articles):
                             ar['annexation_score'] = eff
                         if _dl > theatre_summary['annexation_max']:
                             theatre_summary['annexation_max'] = _dl
+                        _carried(actor_id, 'annexation_score', eff, outlet)
+                        _carried('theatre', 'annexation_max', _dl, outlet)
                         break
 
                 # Inbound: Ballistic
                 for kw in BALLISTIC_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _israel_trigger(kw, level, text, head, head_israel):
                         _dl = _decay_level(level, _rec_w)
                         if _dl > ar['ballistic_score']:
                             ar['ballistic_score'] = _dl
                         if _dl > theatre_summary['ballistic_max']:
                             theatre_summary['ballistic_max'] = _dl
+                        _carried(actor_id, 'ballistic_score', _dl, outlet)
+                        _carried('theatre', 'ballistic_max', _dl, outlet)
                         break
 
                 # Inbound: Northern Front
                 for kw in NORTHERN_FRONT_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _israel_trigger(kw, level, text, head, head_israel):
                         _dl = _decay_level(level, _rec_w)
                         if _dl > ar['northern_score']:
                             ar['northern_score'] = _dl
                         if _dl > theatre_summary['northern_max']:
                             theatre_summary['northern_max'] = _dl
+                        _carried(actor_id, 'northern_score', _dl, outlet)
+                        _carried('theatre', 'northern_max', _dl, outlet)
                         break
 
                 # Inbound: Asymmetric
                 for kw in ASYMMETRIC_TRIGGERS.get(level, []):
-                    if kw in text:
+                    if _israel_trigger(kw, level, text, head, head_israel):
                         _dl = _decay_level(level, _rec_w)
                         if _dl > ar['asymmetric_score']:
                             ar['asymmetric_score'] = _dl
                         if _dl > theatre_summary['asymmetric_max']:
                             theatre_summary['asymmetric_max'] = _dl
+                        _carried(actor_id, 'asymmetric_score', _dl, outlet)
+                        _carried('theatre', 'asymmetric_max', _dl, outlet)
                         break
 
         # Coordination signals
@@ -4455,6 +4600,16 @@ def classify_articles(articles):
                 'article': article.get('title', '')[:100],
                 'published': pub_date,
             })
+
+    # Dec 24 2026, the shared evidence rule: an article vector reaches L3 or
+    # higher only when two different outlets carry it at that level; one
+    # outlet stops at L2.
+    for (owner, vector), by_outlet in vector_outlets.items():
+        held = _ER.corroborated_level(by_outlet)
+        if owner == 'theatre':
+            theatre_summary[vector] = min(theatre_summary[vector], held)
+        else:
+            actor_results[owner][vector] = min(actor_results[owner][vector], held)
 
     # Finalize actors
     for actor_id, ar in actor_results.items():
@@ -4559,8 +4714,14 @@ def _calculate_scores(theatre_summary, inbound_from_fingerprints,
     inbound_diplomatic_modifier = inbound_from_fingerprints.get('inbound_diplomatic_modifier', 0)
     inbound_score = max(0, inbound_score + inbound_diplomatic_modifier)
 
-    inbound_max = max(iran_lv, lebanon_lv, yemen_lv, alert_lv,
-                      ballistic_art, northern_art)
+    # Dec 24 2026 (the user's rule, SCORING_NOTES.md): a neighbor's LEVEL no
+    # longer lifts Israel. Yemen at L5 is Yemen's news, not Israel's. Israel's
+    # inbound level comes from what is aimed at Israel itself: sirens and alerts,
+    # missiles fired at it, the northern front, attacks in Gaza and the West Bank.
+    # Threats aimed at Israel are read by rhetoric_pattern (a pattern lifts to L3
+    # at most, after the level gate). The neighbor levels above stay as context:
+    # the per-source fields, the convergence index and the weighted score.
+    inbound_max = max(alert_lv, ballistic_art, northern_art, asymmetric_art)
 
     # ── OUTBOUND SCORE ──
     strike = theatre_summary['strike_posture_max']
@@ -4745,6 +4906,25 @@ def run_israel_rhetoric_scan(days=3):
         scores['outbound_max_level'] = result.get('outbound_max_level', scores['outbound_max_level'])
     except Exception as _lg_err:
         print(f"[Israel Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
+    # Dec 24 2026 (the user's rhetoric rule): threats aimed at Israel by the
+    # Houthis, Iran or Hizballah. One statement counts once, however many
+    # outlets carry it. A pattern against each actor's own baseline flags the
+    # page and can lift Israel to L3, never higher; L4+ still needs an act on
+    # two outlets. Read after the level gate: the pattern is itself the
+    # changing rhetoric the gate asks for.
+    if _RP is not None:
+        try:
+            _rp = _RP.read_target(articles, 'israel', [('houthis', 'iran'), ('iran', None), ('hizballah', 'iran')])
+            result = _RP.apply_lift(result, _rp, 'israel', ladder=ESCALATION_LEVELS,
+                                    level_keys=('theatre_level', 'theatre_escalation_level', 'inbound_max_level'))
+            if (result.get('rhetoric_pattern') or {}).get('lifted'):
+                overall_max = result.get('theatre_escalation_level', overall_max)
+                result['theatre_escalation_description'] = ESCALATION_LEVELS.get(overall_max, {}).get('description', '')
+                scores['overall_max'] = overall_max
+                scores['inbound_max_level'] = result.get('inbound_max_level', scores['inbound_max_level'])
+        except Exception as _rp_err:
+            print(f"[Israel Rhetoric] rhetoric pattern skipped: {str(_rp_err)[:80]}")
 
     # Cache
     _redis_set(RHETORIC_CACHE_KEY, result)

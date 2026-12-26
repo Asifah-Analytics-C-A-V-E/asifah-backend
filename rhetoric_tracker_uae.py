@@ -43,6 +43,9 @@ import traceback
 from datetime import datetime, timezone, timedelta
 
 import requests
+import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
+import volume_hold as _VH      # Dec 24 2026: volume tops out at L2; L3+ needs a two-outlet event
 
 # Oct 18 2026: GDELT goes ONLY through the shared gateway (v2.4.x): one
 # platform-wide clock (1 request / 5.5s), a shared 15-min stand-down after
@@ -462,7 +465,7 @@ def fetch_rss_articles(feed_id, feed_config, max_articles=30):
         return []
     articles = []
     try:
-        feed = feedparser.parse(feed_config['url'])
+        feed = feedparser.parse(_ER.fresh_url(feed_config['url']))   # Dec 24 2026: this week only
         for entry in feed.entries[:max_articles]:
             articles.append({
                 'title':       entry.get('title', ''),
@@ -707,15 +710,15 @@ def _classify_article_actor(article):
     (v1.0.0's example here was "Boluarte visits Las Bambas" -- Peruvian politics,
     in a UAE tracker, describing actors that do not exist in this file.)
     """
-    title = _normalize_text(article.get('title', ''))
-    desc  = _normalize_text(article.get('description', ''))
-    text  = title + ' ' + desc
+    # Dec 24 2026: headline without the publisher, plus the description, read
+    # as whole words -- "... - Gulf News" never puts a story on the UAE.
+    text  = _normalize_text(_ER.match_text(article))
 
     matches = []
     for actor_id, actor_data in ACTORS.items():
         hit_count = 0
         for kw in actor_data['keywords']:
-            if kw.lower() in text:
+            if _ER.phrase_in(kw.lower(), text):
                 hit_count += 1
         if hit_count > 0:
             matches.append((actor_id, hit_count))
@@ -728,7 +731,9 @@ def _check_tripwires(text):
     triggered = []
     for tw_id, tw_data in TRIPWIRES.items():
         for pattern in tw_data['patterns']:
-            if pattern.lower() in text_lower:
+            # Dec 24 2026: whole words; a force-movement pattern in a peace /
+            # monitoring / verification story does not fire.
+            if _ER.phrase_in(pattern.lower(), text_lower) and not _PM.blocks(pattern, text_lower):
                 triggered.append((tw_id, tw_data['severity']))
                 break  # only count each tripwire once per article
     return triggered
@@ -766,8 +771,8 @@ def _score_actor_articles(articles_for_actor, actor_id):
         src = art.get('source', 'Unknown')
         src_count[src] = src_count.get(src, 0) + 1
 
-        # Tripwire check
-        full_text = f"{art.get('title', '')} {art.get('description', '')}"
+        # Tripwire check (Dec 24 2026: no publisher name in the text)
+        full_text = _ER.match_text(art)
         for tw_id, severity in _check_tripwires(full_text):
             tripwires_seen.add((tw_id, severity))
 
@@ -1428,6 +1433,8 @@ def scan_uae_rhetoric(force=False, days=7):
             deduped.append(a)
     all_articles = deduped
     print(f"[UAE Rhetoric] Articles after dedup: {len(all_articles)}")
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
+    all_articles, _recency = _ER.fresh(all_articles, 'UAE Rhetoric', days)
     # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
     try:
         import us_spoke_countries
@@ -1473,6 +1480,15 @@ def scan_uae_rhetoric(force=False, days=7):
         }
         for tw in scored['tripwires']:
             tripwires_global.append({'actor': actor_id, **tw})
+
+    # Dec 24 2026, the shared evidence rule: which tripwires two different
+    # outlets carried this week. Only those can hold the UAE at L3 or higher
+    # or open the L5 gate.
+    tw_map = _VH.tripwire_outlets(all_articles, _check_tripwires)
+    for tw in tripwires_global:
+        _outs = (tw_map.get(tw.get('id')) or {}).get('outlets') or set()
+        tw['outlets'] = len(_outs)
+        tw['corroborated'] = len(_outs) >= 2
 
     # ── Compute 4-vector composite scores ──
     vector_scores = {}
@@ -1587,6 +1603,14 @@ def scan_uae_rhetoric(force=False, days=7):
     # Cap theatre_score at 100 — composite_score is unbounded by design
     theatre_score = min(100, int(composite_score))
 
+    # ── EVIDENCE HOLD (Dec 24 2026, evidence_rules / volume_hold) ──
+    # composite_level is article volume against each actor's baseline. Volume
+    # tops out at L2; 'high' (L3) or 'surge' (L4) stands only when a tripwire
+    # of that severity is carried by two different outlets this week.
+    held_level, _ev_level, confirmed_tripwires, evidence_note = _VH.hold(raw_theatre_level, tw_map)
+    if held_level != raw_theatre_level:
+        print(f"[UAE Rhetoric] evidence hold: L{raw_theatre_level} -> L{held_level} ({evidence_note[:90]})")
+
     # ── L5 RESERVATION CONTRACT (v1.0.0 May 21 2026) ──
     # Compute L5 gate; cap theatre_level at L4 if raw is L5 but gate didn't fire.
     # UAE scaffolds today — no severity-5 tripwires yet. Gate is silent until
@@ -1597,21 +1621,22 @@ def scan_uae_rhetoric(force=False, days=7):
     # -- promoting a surge to L5 when an L5 axis trigger actually fired. Both
     # branches are kept: the cap stays as a guard in case the ladder ever
     # grows a 'rupture' rung.
-    l5_gate = _compute_uae_l5_gate(tripwires_global, actor_summaries, vector_scores)
+    l5_gate = _compute_uae_l5_gate([tw for tw in tripwires_global if tw.get('corroborated')],
+                                   actor_summaries, vector_scores)   # Dec 24 2026: two outlets
     l5_promoted = False
-    if raw_theatre_level >= 5 and not l5_gate['any']:
+    if held_level >= 5 and not l5_gate['any']:
         theatre_level = 4
         l5_capped = True
         print(f"[UAE Rhetoric] L5 gate enforced: raw={raw_theatre_level} capped at L4 "
               f"(reason: {l5_gate['reason']})")
-    elif raw_theatre_level == 4 and l5_gate['any']:
+    elif held_level == 4 and l5_gate['any']:
         theatre_level = 5
         l5_capped = False
         l5_promoted = True
         print(f"[UAE Rhetoric] L5 gate FIRED: surge promoted to L5 "
               f"({l5_gate['reason'][:90]})")
     else:
-        theatre_level = raw_theatre_level
+        theatre_level = held_level
         l5_capped = False
 
     # ── Build label + signal text for BLUF consumption ──
@@ -1640,6 +1665,9 @@ def scan_uae_rhetoric(force=False, days=7):
         'signal_text_long':      signal_text['long'],
         'l5_gate':               l5_gate,
         'raw_theatre_level':     raw_theatre_level,
+        # Dec 24 2026: the evidence hold (volume tops out at L2).
+        'evidence_hold':         {'raw': raw_theatre_level, 'held': held_level, 'note': evidence_note},
+        'confirmed_tripwires':   confirmed_tripwires,
         'l5_capped':             l5_capped,
         'l5_promoted':           l5_promoted,
         # v2.0.0: was 'contested_node' here while _write_uae_fingerprints wrote
