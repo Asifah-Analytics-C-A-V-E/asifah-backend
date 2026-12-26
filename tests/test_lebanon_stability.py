@@ -1,6 +1,8 @@
 """Lebanon on the Middle East backend: routes, history, one refresh at a time, read-only old service.
 Runs without Flask or the network: both are stood in for."""
+import contextlib
 import importlib
+import io
 import json
 import os
 import sys
@@ -214,6 +216,23 @@ check('president and election counts still there',
 check('trends: currency, gold and bond price; old days keep a gap, not a zero',
       set(trends['trends']) == {'dates', 'currency', 'bond_price', 'gold_price', 'gold_value'}
       and trends['trends']['bond_price'][-1] == 24.68 and trends['trends']['bond_price'][0] is None)
+
+
+
+def refresh_log():
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        m._refresh_now()
+    return out.getvalue()
+
+
+log = refresh_log()
+check('a refresh runs to its end: "Refresh complete", never "Refresh failed"',
+      'Refresh complete' in log and 'Refresh failed' not in log and 'bond 24.68 cents on 2026-12-23' in log)
+keep, bond['status'] = store.pop(m.REDIS_CACHE_KEY), 403
+log = refresh_log()
+check('also when no bond price was ever read', 'Refresh complete' in log and 'bond price not available' in log)
+store[m.REDIS_CACHE_KEY], bond['status'] = keep, 200
 
 # ── bond: live and dated, then last good and dated, never a typed-in price ──
 b = m.scrape_lebanon_bonds()

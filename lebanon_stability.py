@@ -553,9 +553,6 @@ Adds dynamic scanning for:
 2. Ceasefire Status (dynamic, replaces hardcoded True)
 3. UNIFIL Status
 4. Hezbollah Leadership Status
-
-Paste this ENTIRE block into lebanon_stability.py
-ABOVE the existing calculate_lebanon_stability() function.
 """
 
 # ========================================
@@ -1493,7 +1490,10 @@ def _refresh_now():
         print("[Lebanon] Refresh started")
         payload = _build_lebanon_payload(_read_security_situation())
         _redis_set(REDIS_CACHE_KEY, payload)
-        print(f"[Lebanon] ✅ Refresh complete: score {payload['stability'].get('score')}, "
+        bonds = payload['bonds']
+        bond = (f"bond {bonds['eurobond_price_cents']} cents on {bonds['price_date']}"
+                if bonds.get('eurobond_price_cents') else 'bond price not available')
+        print(f"[Lebanon] ✅ Refresh complete: {bond}, "
               f"{payload['cache_status']['days_collected']} days of history")
     except Exception as e:
         print(f"[Lebanon] ❌ Refresh failed: {str(e)[:200]}")
