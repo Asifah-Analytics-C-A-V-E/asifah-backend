@@ -39,7 +39,16 @@ class Threads(unittest.TestCase):
             ('crackdown', 'سوريا تعلن تفكيك خلية لـ"داعش" نفذت سلسلة اغتيالات في دير الزور'),           # REAL, Arabi21
             ('attack', '"داعش" يتبنى هجمات في دير الزور والرقة ويتوعد بهجمات جديدة'),                   # REAL, Al Khabour
             ('attack', 'خلايا "داعش"... هجمات جديدة و"إتاوات" شرقي سوريا'),                             # REAL, Majalla
-            ('presence', '84 هجوماً لخلايا التنظيم في سوريا منذ مطلع 2026.. مقتل 71 شخصاً'),            # REAL, SOHR
+            ('', '84 هجوماً لخلايا التنظيم في سوريا منذ مطلع 2026.. مقتل 71 شخصاً'),                    # REAL, SOHR
+            ('', 'Syria arrests 874 ISIS militants, thwarts 216 plots in 10 months'),                  # REAL, SANA
+            ('', 'سوريا: تفكيك 38 خلية وتوقيف 874 مطلوباً من "داعش" في 2026'),                          # REAL, Al-Modon
+            ('', 'بينهم 30 قياديا.. الاستخبارات السورية تكشف نتائج عملياتها ضد "داعش" خلال 2026'),       # REAL, Syria TV
+            ('', 'ISIS attacks in Syria: 2026 year in review'),
+            ('attack', 'ISIS attack kills five in Homs, Syria, the deadliest this year'),
+            ('attack', 'First ISIS attack in Aleppo, Syria, in 10 months kills two'),
+            ('attack', 'Bomb planted by ISIS kills two soldiers in Deir ez-Zor, Syria'),
+            ('crackdown', 'Syria arrests ISIS cell in December 2026 raid in Homs'),
+            ('crackdown', 'اعتقال عناصر من بقايا داعش في حمص'),
             ('crackdown', 'Syria arrests senior ISIS commander'),
             ('crackdown', 'ISIS militants killed in raid near Palmyra, Syria'),
             ('crackdown', 'US airstrikes kill ISIS leader in Syria'),
@@ -61,6 +70,13 @@ class Threads(unittest.TestCase):
             ('crackdown', 'Two alleged ISIS members, one civilian killed in Kirkuk operation: Official'),  # REAL, The New Region
             ('attack', 'Five members of Iraqi federal police killed in ISIS attack in Kirkuk'),        # REAL, Rudaw
             ('presence', 'Kirkuk official warns of ISIS sleeper cells after attacks'),                 # REAL, Shafaq
+            ('', 'العراق يعلن ضبط 74 صاروخا من مخلفات تنظيم "داعش" شمال البلاد'),                       # REAL, Al Sharq
+            ('', 'العراق يضبط 74 صاروخًا من مخلفات «داعش» في صلاح الدين'),                              # REAL, Sabq
+            ('', 'العراق: ضبط مخبأ يضم 74 صاروخ غراد من مخلفات تنظيم “داعش” الإرهابي'),                 # REAL, Ahdath Alyom
+            ('', 'Iraq finds rockets left behind by ISIS in Salahaddin'),
+            ('', 'Landmine left by ISIS kills shepherd in Anbar, Iraq'),
+            ('crackdown', 'Iraqi forces arrest ISIS remnants in Anbar'),
+            ('attack', '«داعش» يعلن مسؤوليته عن هجوم أودى بحياة شرطي قرب كركوك'),                      # REAL, Asharq Al-Awsat
             (None, 'ISIS attack in Syria raises fears in Iraq'),
             (None, 'Iraq condemns ISIS attack in Syria'),
             (None, 'Iraq is ready for elections, PM says'),
@@ -161,6 +177,31 @@ class Levels(unittest.TestCase):
     def test_one_outlet_volume_does_not_light(self):
         arts = [art('Iraqi forces kill %d ISIS militants in Hamrin' % i, 'INA') for i in range(2, 12)]
         self.assertEqual(b('isis', 'iraq', *arts)['level'], 1)
+
+    def test_totals_leftovers_and_reference_pages_do_not_light(self):
+        # REAL: the headlines behind the two lines that were lit on Dec 26 2026.
+        d = 'Security forces dismantled 38 ISIS cells in Syria. They arrested 874 members of ISIS in Syria.'
+        syria = [art('Syria arrests 874 ISIS militants, thwarts 216 plots in 10 months', 'SANA', desc=d),
+                 art('سوريا: تفكيك 38 خلية وتوقيف 874 مطلوباً من "داعش" في 2026', 'المدن'),
+                 art('Islamic State in Iraq and Syria - Expansion, Caliphate, Terror', 'Britannica')]
+        iraq = [art('العراق يعلن ضبط 74 صاروخا من مخلفات تنظيم "داعش" شمال البلاد', 'جريدة الشرق'),
+                art('العراق يضبط 74 صاروخًا من مخلفات «داعش» في صلاح الدين', 'سبق')]
+        self.assertEqual(b('isis', 'syria', *syria)['level'], 0)
+        self.assertEqual(b('isis', 'iraq', *iraq)['level'], 0)
+        # An attack from one outlet is quoted, and the line stays quiet at L1. (This headline was in
+        # the feed on Dec 27 2026, but the attack looks like the one of Oct 5: Google can re-date a story.)
+        kirkuk = '«داعش» يعلن مسؤوليته عن هجوم أودى بحياة شرطي قرب كركوك'
+        p = b('isis', 'iraq', *(iraq + [art(kirkuk, 'الشرق الأوسط')]))
+        self.assertEqual(p['level'], 1)
+        self.assertIn('شرطي', p['top_signal'])
+        # A second outlet makes it an L3 line, with the old rockets still in the pile.
+        p = b('isis', 'iraq', *(iraq + [art(kirkuk, 'الشرق الأوسط'), art('ISIS claims attack that killed policeman near Kirkuk, Iraq', 'Rudaw')]))
+        self.assertEqual((p['level'], p['plain']), (3, 'The Islamic State is attacking in Iraq again.'))
+        # A real raid this week still lights the line, and the raid is what it quotes.
+        raids = [art('Syria arrests ISIS cell in Homs raid', 'Reuters'), art('Syrian forces bust ISIS cell in Homs', 'Enab Baladi')]
+        p = b('isis', 'syria', *(syria + raids))
+        self.assertEqual(p['level'], 2)
+        self.assertNotIn('874', str(p))
 
     def test_old_and_undated_do_not_count(self):
         p = b('isis', 'iraq', art(self.A, days=9), art('ISIS kills Iraqi policeman near Hawija', 'Rudaw', days=None))
