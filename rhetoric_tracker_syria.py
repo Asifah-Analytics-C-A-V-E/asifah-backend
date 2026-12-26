@@ -1899,7 +1899,7 @@ def run_syria_rhetoric_scan(days=3):
     max_factional = theatre_summary['factional_max_level']
     max_strikes   = theatre_summary['israeli_strike_max_level']
     max_isis      = theatre_summary['isis_max_level']
-    # Off until syria_flashpoints.USE_FOR_LEVEL is on: then an event that two outlets
+    # The site owner's rule of Dec 26 2026 (syria_flashpoints.USE_FOR_LEVEL): an event that two outlets
     # report this week raises its own reading, its actor and the country level.
     _fl = syria_flashpoints.for_level(flashpoints)
     max_factional = max(max_factional, _fl['vectors'].get('factional', 0))

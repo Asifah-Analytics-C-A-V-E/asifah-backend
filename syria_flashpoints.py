@@ -1,6 +1,6 @@
 """
 syria_flashpoints.py -- Asifah Analytics -- Middle East backend
-v1.0.0 -- 26 December 2026
+v1.1.0 -- 26 December 2026
 
 A QUIET WEEK IN SYRIA IS NOT A LOW RISK.
 
@@ -29,8 +29,10 @@ THE RULE (the house rule: SCORING_NOTES.md)
               Syrian state, ground taken, or an attack that kills five or more people.
   * "Could", "fears", "threatens" and "denies" are words, not events.
   * One story counts for one flashpoint only.
-Every line has a `level` (0 to 4) for the country level rule. The tracker decides
-whether to use it (USE_FOR_LEVEL below).
+  * "Strikes a deal", an earthquake, a road crash, a court case and a football match are
+    not events, whatever verb the headline uses.
+THE COUNTRY LEVEL: active holds Syria at L3 for that week, also when the event is small.
+breached makes L4. talk and reported do not move the level. (USE_FOR_LEVEL below.)
 """
 
 import re
@@ -38,12 +40,13 @@ from datetime import datetime, timezone, timedelta
 
 import evidence_rules as _ER
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 WINDOW_DAYS = 7
 GRAVE_DEATHS = 5
-# False: the lines are shown, and the country level is worked out as before.
-USE_FOR_LEVEL = False
+# True: an event that two outlets report holds Syria at L3 that week, and a grave event
+# makes L4 (the site owner's rule of Dec 26 2026). False: the lines are only shown.
+USE_FOR_LEVEL = True
 
 
 def _rx(*parts):
@@ -56,6 +59,8 @@ _SYRIA = _rx(
     r"\bdeir[ -]?(?:ez|al|ezz)[ -]?zor\b", r"\braqqa\b", r"\b(?:al-?)?hasak(?:ah?|eh)\b", r"\bqamishl[io]\b", r"\bkoban[ie]\b", r"\bmanbij\b",
     r"\bafrin\b", r"\bdaraa\b", r"\bderaa\b", r"\b(?:as-?)?s[uw]+[ae]*[iy]?da\b", r"\bquneitra\b", r"\bpalmyra\b", r"\byarmouk basin\b", r"\bmount hermon\b",
     r"سوري", r"دمشق|حلب|إدلب|ادلب|حمص|دير الزور|الرقة|الحسكة|القامشلي|درعا|السويداء|القنيطرة|تدمر", r"סוריה|דמשק|קוניטרה|דרעא|סווידא")
+_PLACE = _rx(r"\b(?:in|into|inside|across|near) (?:\w+ ){0,3}?(?:syria|damascus)\b", r"\b(?:damascus|aleppo|idlib|homs|hama|latakia|tartu?s|raqqa|manbij|afrin|daraa|deraa|quneitra|palmyra|suwayda|sweida|swaida|hasak\w+|qamishl[io]|koban[ie])\b",
+             r"\bdeir[ -]?(?:ez|al|ezz)[ -]?zor\b")
 _SUWAYDA = _rx(r"\b(?:as-?|al-?)?s(?:uw|w|uwe)[ae]?[iy]da\b", r"\bsuwe[iy]da\b", r"\bjabal al-?(?:arab|druze)\b", r"\b(?:al-?)?hijri\b", r"السويداء|جبل العرب|الهجري", r"סווידא")
 _DRUZE = _rx(r"\bdruze\b", r"الدروز|دروز", r"דרוזי\w*")
 _ISRAEL = _rx(r"\bisrael[a-z]*\b", r"\bidf\b", r"إسرائيل|اسرائيل|الاحتلال", r"ישראל|צה\"ל")
@@ -65,6 +70,7 @@ _NORTHEAST = _rx(r"\b(?:al-?)?hasak(?:ah?|eh)\b", r"\bqamishl[io]\b", r"\bkoban[
 _LEBANON = _rx(r"\bleban[a-z]*\b", r"\bhe[sz]bollah\b", r"\bhi[zs]b[aou]llah\b", r"\bmasnaa\b", r"\bhermel\b", r"\bqusayr\b", r"\bqalamoun\b", r"لبنان|اللبناني|حزب الله|القصير|المصنع", r"לבנון|חיזבאללה")
 _ISIS = _rx(r"\bisis\b", r"\bislamic state\b", r"\bisil\b", r"\bdaesh\b", r"\bIS (?:militants?|cell|attack|group|fighters?)\b", r"داعش|تنظيم الدولة", r"דאעש")
 _STATE = r"(?:syrian? (?:army|military|troops|soldiers|forces|government|security|air defen[cs]es?|state)|(?:government|security|interior ministry) (?:forces|troops)|internal security)"
+_FORCE = r"(?:syrian (?:government |state )?(?:army|military|troops|soldiers|forces|tanks)|(?:government|security|interior ministry|internal security|army) (?:forces|troops|tanks|units))"
 # The event is in another country, and Syria is only named beside it.
 _ELSEWHERE = _rx(r"\b(?:in|near|inside|across|on|hits?|strikes?) (?:\w+ ){0,2}?(?:iraq|gaza|west bank|jordan|yemen|iran|afghanistan|ukraine|somalia)\b",
                  r"\bsyrian (?:man|woman|national|refugees?|migrants?|asylum|teen\w*)\b")
@@ -73,19 +79,45 @@ _ELSEWHERE = _rx(r"\b(?:in|near|inside|across|on|hits?|strikes?) (?:\w+ ){0,2}?(
 _WORDS_ONLY = _rx(
     r"\b(?:could|may|might|would|if|fears?|feared|risks?|threat(?:s|ens?|ened|ening)?|warns?|warned|warning|vows?|plans?|planned|prepar\w+|weighs?|considers?|calls? (?:for|on)|urges?|demands?)\b",
     r"\b(?:den(?:y|ies|ied)|rul(?:es?|ed) out|rumou?rs?|baseless|condemns?|condemned|study|analysis|opinion|explain\w*|interview)\b", r"\?\s*$",
-    r"\bstrikes? (?:a |an |the )?(?:deal|agreement|balance|accord|tone)\b", r"\bafter (?:the )?fall of\b",
-    r"يهدد|يحذر|تحذير|قد |يدين|تدين|ينفي|نفى")
+    r"\bafter (?:the )?fall of\b", r"\b(?:will not|won['’]t|does not|not to|never) (?:withdraw|quit|leave|abandon|attack|strike)\b",
+    r"يهدد|يحذر|تحذير|قد |يدين|تدين|ينفي|تنفي|نفى|نفت|^اتفاق|توقيع اتفاق")
+# "Strikes a security deal", "hits a milestone", "enters talks", "a diplomatic offensive":
+# the verb is one of force, the event is not. The words between the verb and the deal can
+# be anything but a word that starts a new part ("strikes the army despite a deal").
+_DEAL = r"(?:deals?|agreements?|pacts?|accords?|truces?|cease-?fires?|treat(?:y|ies)|understandings?|memorandum|partnerships?|contracts?|balance|tone|chord|compromise|bargain|normali[sz]ation)"
+_STEP = r"(?:(?!(?:despite|after|before|amid|during|while|as|and|but|over|under|in|on|near|at|from|to|for|with|within|hours|days|weeks|army|troops|forces|soldiers|base|bases|positions?)\b)[\w'’.-]+ ){0,6}?"
+_IDIOM = _rx(
+    r"\b(?:strikes?|struck|striking|hits?|reach(?:es|ed)?|seals?|sealed) " + _STEP + _DEAL + r"\b",
+    r"\b(?:hits?|struck|strikes?) (?:out|back) (?:at|over)\b", r"\b(?:hits?|reach(?:es|ed)?) (?:an? |the |new |all-time |its )*(?:milestones?|records?|highs?|lows?|peak|snags?|impasse|deadlock|headlines|market)\b",
+    r"\b(?:enters?|entered|entering) (?:\w+ ){0,3}?(?:talks|negotiations|dialogue|agreements?|deal|pact|phase|row|force|race|market)\b",
+    r"\b(?:moves?|moved|push(?:es|ed)?|advances?|edges?|inch(?:es)?) (?:\w+ ){0,2}?(?:toward|towards|for|on) " + _STEP + r"(?:deals?|agreements?|pacts?|peace|normali[sz]ation|talks|ties|withdrawal|truce|ceasefire)\b",
+    r"\b(?:diplomatic|charm|trade|economic|investment|media|pr|publicity|cultural|legal) (?:offensive|blitz|assault|invasion)\b",
+    r"\bcaptures? (?:\w+ ){0,2}?(?:life|moments?|attention|hearts?|imagination|beauty|spirit|mood|images?|footage)\b", r"\bpush(?:es|ed|ing)? for\b", r"\btargets? (?:\w+ ){0,2}?(?:markets?|tourism|tourists|investors?|investment|growth|exports?|trade)\b", r"\bheart attacks?\b", r"\bverbal(?:ly)? attack",
+    r"كسر حاجز|حاجز (?:الصمت|الثقة|الخوف)|مسيرة (?:شموع|سلمية|تضامن\w*|احتجاج\w*|حاشدة|طلاب\w*|دراجات)")
+# Nature, traffic, illness, sport, courts and memorials. Real fire in the same headline
+# ("shelling sparks a wildfire") still counts.
+_NOT_WAR = _rx(
+    r"\b(?:earth)?quakes?\b", r"\baftershocks?\b", r"\btremors?\b", r"\b(?:wild|forest|house|bush|factory|market)[ -]?fires?\b", r"\bblaze\b", r"\bflood(?:s|ed|ing|waters?)?\b", r"\b(?:sand|snow|rain|dust|thunder)-?storms?\b",
+    r"\b(?:winter |powerful |deadly |heavy )?storms? (?:kills?|hits?|batters?|lashes|leaves?|sweeps?)\b", r"\bheat ?waves?\b", r"\bcold (?:snap|wave)\b", r"\bdrought\b", r"\bheavy (?:snow|rain)\w*\b", r"\bdrown\w*\b", r"\belectrocut\w*\b", r"\b(?:family|domestic|personal|land) (?:dispute|feud|row)\b", r"\battack(?:ed|s)? online\b", r"\blandslides?\b", r"\bavalanches?\b",
+    r"\b(?:road|traffic|car|bus|truck|plane|train|boat|helicopter|minibus)\b[^.]{0,20}\b(?:crash\w*|accidents?|collisions?|overturn\w*|capsiz\w*)\b", r"\bcrash(?:es|ed)?\b", r"\baccident(?:s|al|ally)?\b", r"\bgas (?:explosion|leak|blast)\b", r"\bbuilding collapse\b",
+    r"\bcholera\b", r"\bmeasles\b", r"\boutbreak\b", r"\bpoison(?:ing|ed)\b", r"\bunexploded\b", r"\bwar remnants?\b", r"\bleft-?over\b", r"\bland ?mines?\b",
+    r"\b(?:football|soccer|basketball|qualifiers?|asian cup|world cup|friendly match|striker|midfielder|goalkeeper|semi-?finals?)\b",
+    r"\b(?:in|to|before|by) (?:a |an |the )?(?:\w+ )?(?:court|tribunal)\b", r"\b(?:on|stands?|goes on|war crimes) trial\b", r"\btrial (?:of|opens|begins|over)\b", r"\bsentenc\w*\b", r"\bjail(?:s|ed)\b", r"\bconvict\w*\b", r"\bprosecut\w*\b",
+    r"\bfunerals? (?:held|for|of)\b", r"\bmourn(?:s|ed|ing)?\b", r"\bmemorial\b", r"\bcommemorat\w*\b", r"\bdocumentary\b",
+    r"سقوط (?:جدار|من)|انهيار|غرق|خلاف عائلي|صعق|ثلوج|زلزال|هزة أرضية|حريق|حرائق|سيول|فيضان|عاصفة|حادث|مخلفات|لغم|ألغام|كوليرا|تسمم|الدوري|مباراة|كأس|منتخب|محكمة|محاكمة|تشييع",
+    r"רעידת אדמה|שריפ\w*|שיטפ\w*|סופה|תאונ\w*|משחק|נבחרת|בית המשפט|כתב אישום|נידון")
+_ARMED = _rx(r"\bshell(?:s|ed|ing)\b", r"\bmortars?\b", r"\bartillery\b", r"\bbombard\w*\b", r"\bair ?strikes?\b", r"\bdrone (?:strikes?|attacks?)\b", r"\bclash(?:es|ed)?\b", r"\bgun(?:fire|men)\b", r"\bshot down\b", r"\b(?:israeli|turkish) (?:strikes?|raids?|fire)\b", r"قصف|غارة|غارات|اشتباك", r"תקיפה|הפגזה")
 _OLD = _rx(r"\banniversary\b", r"\byears? (?:after|since|ago|on)\b", r"\bin (?:20[01]\d|202[0-5])\b", r"\bsince 20\d\d\b", r"\blook(?:ing)? back\b", r"\btimeline\b", r"\bso far this year\b", r"\bthis year\b", r"ذكرى")
 
 # ── Events ──────────────────────────────────────────────────────────────
-_CLASH = (r"\bclash\w*\b", r"\bfighting\b(?! (?:corruption|crime|fires?|poverty|drugs?))", r"\bexchang\w* (?:of )?(?:gun)?fire\b", r"\bfire ?fights?\b", r"\bgun ?(?:fire|fight|battle)s?\b", r"\bskirmish\w*\b", r"اشتباك|مواجهات")
-_FIRE = (r"\bshell(?:s|ed|ing)\b", r"\bmortars?\b", r"\bartillery\b", r"\bbombard\w*\b", r"\bdrone (?:strikes?|attacks?)\b", r"\bair ?strikes?\b", r"\bair raids?\b", r"\bbomb(?:s|ed|ing)\b", r"قصف|غارة|غارات|مسيّرة|مسيرة")
-_HURT = (r"\bkill(?:s|ed|ing)?\b", r"\bwound(?:s|ed|ing)?\b", r"\bdead\b", r"\bambush\w*\b", r"\battack(?:s|ed)?\b", r"مقتل|إصابة|جرحى|هجوم|كمين")
+_CLASH = (r"\bclash\w*\b", r"\bfighting\b(?! (?:corruption|crime|fires?|poverty|drugs?))", r"\b(?:exchang\w*|trad(?:es?|ed|ing)) (?:of )?(?:gun)?fire\b", r"\bfire ?fights?\b", r"\bgun ?(?:fire|fight|battle)s?\b", r"\bskirmish\w*\b", r"اشتباك|مواجهات")
+_FIRE = (r"\bshell(?:s|ed|ing)?\b(?! (?:company|companies|firms?|shock|oil|plc))", r"\bmortars?\b", r"\bartillery\b", r"\bbombard\w*\b", r"\bdrone (?:strikes?|attacks?)\b", r"\bair ?strikes?\b", r"\bair raids?\b", r"\bbomb(?:s|ed|ing)\b", r"قصف|غارة|غارات|مسيّرة|طائرة مسيرة|مسيرة (?:تستهدف|تقصف|إسرائيلية|تركية|انتحارية|مجهولة)")
+_HURT = (r"\bkill(?:s|ed|ing)?\b", r"\bwound(?:s|ed|ing)?\b", r"\bdead\b", r"\bshoot(?:s|ing)?\b", r"\bshot (?:dead|at|and)\b", r"\bambush\w*\b", r"\battack(?:s|ed)?\b", r"مقتل|إصابة|جرحى|هجوم|كمين")
 _ACT = _rx(*(_CLASH + _FIRE + _HURT))
 _RAID = _rx(
     r"\bincursions?\b", r"\braid(?:s|ed|ing)?\b", r"\bstorm(?:s|ed)?\b", r"\b(?:detain|arrest|abduct|kidnap|seiz)\w*\b", r"\babduction\b", r"\bcheckpoints?\b", r"\bbulldoz\w*\b", r"\bopens? fire\b", r"\bopened fire\b", r"\bfires? (?:on|at)\b",
     r"\b(?:enters?|entered|advances?|advanced|push(?:es|ed)?|thrusts?|moves?|moved) (?:\w+ ){0,3}?(?:into|toward|towards|in|deeper)\b", r"\b(?:strikes?|struck|hits?|targets?)\b", r"\bdestroy\w*\b",
-    r"توغل|اقتحام|تقتحم|تتوغل|اعتقال|تعتقل|حاجز|تجريف", r"פשיטה|תקיפה|תקף|עצר")
+    r"توغل|اقتحام|تقتحم|تتوغل|اعتقال|تعتقل|(?:نصب|تنصب|ينصب|أقام\w*|تقيم) (?:\w+ )?حاجز|تجريف", r"פשיט\w*|פשט[הו]|תקיפ\w*|תקפ[הו]|תקף|עצר(?:ה|ו)?\b|ירי\b|הפציצ?\w*")
 _OFFENSIVE = _rx(
     r"\b(?:launch(?:es|ed)?|begins?|began|starts?|started|widens?) (?:\w+ ){0,3}?(?:offensive|invasion|ground operation|assault)\b", r"\b(?:ground|major|military) offensive\b", r"\binvad(?:es?|ed)\b",
     r"\b(?:captures?|captured|seizes? control|takes? control|took control|overruns?|overran)\b", r"هجوم بري|عملية برية|يسيطر على|تسيطر على")
@@ -94,6 +126,11 @@ _SMUGGLING = _rx(r"\bsmuggl\w*\b", r"\bseiz\w*\b", r"\bintercept\w*\b", r"\bfoil
 _KURD_TALK = _rx(r"\bintegrat\w*\b", r"\bstall\w*\b", r"\bsuspend\w*\b", r"\bdeadline\b", r"\bcollapse\w*\b", r"\breject\w*\b", r"\bautonom\w*\b", r"\bfederal\w*\b", r"\bprotest\w*\b", r"\bdecentrali[sz]\w*\b", r"\bdissol\w*\b", r"دمج|اندماج|لامركزية")
 _SUWAYDA_TALK = _rx(r"\bautonom\w*\b", r"\bindependen\w*\b", r"\bseparat\w*\b", r"\bsecession\w*\b", r"\bself-determination\b", r"\btruce\b", r"\bceasefire\b", r"\bprotect\w*\b", r"\babandon\w*\b", r"\bblockade\b", r"\bsiege\b", r"\bagreement\b", r"انفصال|استقلال|هدنة|حصار")
 _TURKEY_TALK = _rx(r"\boperation\b", r"\bbases?\b", r"\btroops\b", r"\bforces\b", r"\bwithdraw\w*\b", r"\bair defen[cs]e", r"\boffensive\b", r"عملية|انسحاب|قواعد")
+_TURKEY_HOME = _rx(r"\b(?:in|near) (?:\w+ ){0,3}?(?:istanbul|kayseri|izmir|gaziantep|antalya|bursa|adana|hatay|kilis|konya)\b", r"\bsyrian (?:shops|businesses|homes|refugees?|students?|workers?)\b")
+_LEAVES_DEAL = _rx(
+    r"\b(?:quits?|withdr[ae]w(?:s|n|ing|al)?|pull(?:s|ed|ing)?|walk(?:s|ed|ing)?|back(?:s|ed|ing)? (?:out|away)|exit(?:s|ed|ing)?|abandon(?:s|ed|ing)?|scrap(?:s|ped)?|tears? up|tore up|cancel(?:s|led|ed)?|annul(?:s|led)?|terminat(?:es|ed)|leaves?|left) (?:out of |out |away from |from )?"
+    + _STEP + r"(?:deals?|agreements?|accords?|pacts?|merger|integration(?: (?:deal|agreement|process|talks|plan))?)\b(?! (?:deal|agreement|process|talks|plan|unfinished|incomplete|open|uncertain|unclear))(?!.{0,30}\b(?:in doubt|in limbo|at risk|hanging|on hold)\b)",
+    r"(?:ينسحب|تنسحب|انسحاب|انسحبت) من (?:اتفاق|الاتفاق)")
 _ISIS_TAKES = _rx(r"\bprison break\b", r"\bjailbreak\b", r"\bprisoners? (?:escape|flee|break out)\w*\b", r"\bmass (?:escape|casualty)\b", r"\b(?:isis|islamic state|isil|daesh)\b (?:\w+ ){0,3}?(?:captures?|captured|overruns?|overran|takes? control|seizes? (?:town|village|city|control))\b", r"\bstorms? (?:\w+ ){0,2}?prison\b")
 _ISIS_TARGET = _rx(r"\b(?:kill(?:s|ed)?|arrest\w*|captur\w*|detain\w*|dismantl\w*|foil\w*|thwart\w*|bust\w*|eliminat\w*|neutrali[sz]\w*|strikes?|raids?|operation|crackdown|against)\s+(?:[\w'-]+\s+){0,3}?(?:isis|islamic state|isil|daesh)\b", r"\b(?:isis|islamic state|isil|daesh)\b[^.]{0,40}\b(?:arrested|captured|detained|eliminated|neutrali[sz]ed|dismantled|foiled)\b", r"اعتقال|القبض|تفكيك|إحباط")
 _NUM = {w: i for i, w in enumerate('zero one two three four five six seven eight nine ten eleven twelve'.split())}
@@ -198,22 +235,28 @@ def headline(a):
 
 
 def _event(h):
-    return not _WORDS_ONLY.search(h)
+    if _WORDS_ONLY.search(h) or _IDIOM.search(h):
+        return False
+    return not _NOT_WAR.search(h) or bool(_ARMED.search(h))
 
 
 def classify(h):
     """(flashpoint, tier) for one headline. tier: 'grave', 'act', 'talk' or None."""
-    if not h or _OLD.search(h) or not _SYRIA.search(h) and not _NORTHEAST.search(h):
+    if not h or _OLD.search(h) or not (_SYRIA.search(h) or _NORTHEAST.search(h) or _KURDS.search(h) and re.search(r"\bintegration\b", h, re.I)):
         return None, None
-    if _ELSEWHERE.search(h) and not re.search(r"\b(?:in|into|inside|across) (?:\w+ )?(?:syria|damascus)\b", h, re.I):
+    if _ELSEWHERE.search(h) and not _PLACE.search(h):
         return None, None
     n, real = deaths(h), _event(h)
 
+    # Israel acting on Syrian ground is Israel's line, also when the headline names Hizballah or the border.
+    israel_here = real and _ISRAEL.search(h) and _israel_acts(h) and (_RAID.search(h) or _ACT.search(h)) and (
+        _PLACE.search(h) or re.search(r"\bsyrian?[-– ]+(?:lebanon|lebanese)\b[^.]{0,10}\b(?:border|crossing)", h, re.I))
+
     # The Lebanon border first: Syria, Lebanon or Hizballah, and a border, a force or weapons.
-    if _LEBANON.search(h) and (_SMUGGLING.search(h) or _ACT.search(h) or re.search(r"\bborder\b|\binto lebanon\b|حدود", h, re.I)):
+    if not israel_here and _LEBANON.search(h) and (_SMUGGLING.search(h) or _ACT.search(h) or re.search(r"\bborder\b|\binto lebanon\b|حدود", h, re.I)):
         syrian = re.search(r"\bsyrian? (?:army|forces|troops|soldiers|border|security)\b|\bsyria\b|الجيش السوري|سوري", h, re.I)
         if syrian:
-            if real and re.search(r"\bsyrian? (?:army|forces|troops|tanks)\b[^.]{0,25}\b(?:enter\w*|cross\w*|advance\w*|push\w*|move[sd]?) (?:\w+ ){0,2}?(?:into |in |to )?lebanon", h, re.I):
+            if real and re.search(r"\bsyrian? (?:army|forces|troops|tanks)\b[^.]{0,25}\b(?:enter\w*|cross\w*|advance\w*|push\w*|move[sd]?) (?:\w+ ){0,2}?(?:into |in |to )?lebanon\b(?!['’]?s? (?:border|frontier))", h, re.I):
                 return 'lebanon_border', 'grave'
             if real and _ACT.search(h) and not re.search(r"\bsmugglers?\b", h, re.I):
                 return 'lebanon_border', 'grave' if n >= GRAVE_DEATHS else 'act'
@@ -234,7 +277,7 @@ def classify(h):
         if not (_SUWAYDA.search(h) or _DRUZE.search(h)):
             return 'israel', 'talk'
 
-    if _TURKEY.search(h) and not re.search(r"\bneutrali[sz]\w*\b", h, re.I):      # a ministry's running count is not an event
+    if _TURKEY.search(h) and not _TURKEY_HOME.search(h) and not re.search(r"\bneutrali[sz]\w*\b", h, re.I):      # a ministry's running count is not an event
         if real and (_OFFENSIVE.search(h) or re.search(r"\bturkish (?:troops|forces|army|tanks) (?:enter|advance)", h, re.I)):
             return 'turkey', 'grave'
         if real and (_rx(*_FIRE).search(h) or _MASSING.search(h) or re.search(r"\b(?:turkish|turkey)\b[^.]{0,40}\b(?:strikes?|struck|hits?|kills?|attacks?|shells?)\b", h, re.I)):
@@ -243,7 +286,7 @@ def classify(h):
             return ('turkey', 'talk') if _TURKEY_TALK.search(h) else (None, None)
 
     if _SUWAYDA.search(h) or _DRUZE.search(h):
-        if real and (_OFFENSIVE.search(h) or re.search(_STATE + r"[^.]{0,30}\b(?:enter|storm|advance|push)\w*\b", h, re.I)):
+        if real and (_OFFENSIVE.search(h) or re.search(_FORCE + r"[^.]{0,30}\b(?:enters?|entered|storm(?:s|ed)?|advances?|advanced|push(?:es|ed)? (?:deeper|into|toward|towards))\b", h, re.I)):
             return 'suwayda', 'grave'
         if real and _ACT.search(h):
             return 'suwayda', 'grave' if n >= GRAVE_DEATHS else 'act'
@@ -251,7 +294,7 @@ def classify(h):
 
     if _KURDS.search(h) or _NORTHEAST.search(h):
         named = _KURDS.search(h)
-        if real and named and (_OFFENSIVE.search(h) or re.search(r"\bdeclar\w* (?:\w+ ){0,2}?(?:independence|autonomy|general mobili[sz]ation|federal region)\b|\b(?:quits?|withdraws? from|abandons?) (?:\w+ ){0,3}?(?:deal|agreement|integration)\b", h, re.I)):
+        if real and named and (_OFFENSIVE.search(h) or re.search(r"\bdeclar\w* (?:\w+ ){0,2}?(?:independence|autonomy|general mobili[sz]ation|federal region)\b", h, re.I) or _LEAVES_DEAL.search(h)):
             return 'kurds', 'grave'
         if real and named and _ACT.search(h):
             return 'kurds', 'grave' if n >= GRAVE_DEATHS else 'act'
@@ -260,15 +303,26 @@ def classify(h):
     return None, None
 
 
+_ISRAEL_HOME = _rx(
+    r"\bisraeli (?:police|court|prosecutors?|customs|judge)\b", r"\b(?:israeli?|idf|shin bet)\b[^.]{0,20}\b(?:arrests?|arrested|detains?|charges?|jails?) (?:\w+ ){0,2}?(?:soldiers?|reservists?|officers?|israelis?|citizens?|smugglers?)\b",
+    r"\bisraeli?\b[^.]{0,20}\b(?:releas(?:es|ed|ing)|frees|freed|hands? over|returns?|returned)\b", r"جاسوس|تجسس|لصالح إسرائيل|عميل|تفرج|يفرج|أفرج\w*",
+    r"משטר\w*|הבר[יח]\w*|שחרר\w*|תקף את (?!עמד|מטר|צבא)|עצר(?:ה|ו)? (?:חייל|אזרח|ישראלי)")
+
+
 def _israel_acts(h):
-    """Israel is the one that acts: 'Israeli forces raid', 'raided by Israel', 'an Israeli incursion'."""
-    return bool(re.search(r"\b(?:israeli?|idf)\b[^.]{0,70}\b(?:incursions?|raid\w*|storm\w*|detain\w*|arrest\w*|abduct\w*|kidnap\w*|seiz\w*|checkpoints?|bulldoz\w*|fires?|opens? fire|opened fire|shell\w*|strikes?|struck|air ?strikes?|bomb\w*|hits?|targets?|destroy\w*|kill\w*|wound\w*|enter\w*|advance\w*|push\w*|thrust\w*|artillery)\b"
+    """Israel is the one that acts: 'Israeli forces raid', 'raided by Israel', 'an Israeli incursion'.
+    Not its police at home, and not a release."""
+    if _ISRAEL_HOME.search(h):
+        return False
+    return bool(re.search(r"\b(?:israeli?|idf)\b[^.]{0,70}\b(?:incursions?|raid\w*|storm\w*|detain\w*|arrest\w*|abduct\w*|kidnap\w*|seiz\w*|checkpoints?|bulldoz\w*|fires?|opens? fire|opened fire|shell\w*|strikes?|struck|air ?strikes?|bomb\w*|hits?|targets?|destroy\w*|kill\w*|wound\w*|shoots?|shot|shooting|enter\w*|advance\w*|push\w*|thrust\w*|artillery)\b"
                           r"|\b(?:by|during|in) (?:an? |the )?israeli?\b|(?:إسرائيل|اسرائيل|الاحتلال)|ישראל|צה\"ל", h, re.I))
 
 
 def _strikes_state(h):
     hit = r"(?:strikes?|struck|air ?strikes?|bomb(?:s|ed)?|hits?|targets?|attacks?|shells?)"
-    what = r"(?:damascus|air ?bases?|airport|palace|defen[cs]e ministry|" + _STATE + r")"
+    if _ISRAEL_HOME.search(h):
+        return False
+    what = r"(?:damascus(?! (?:claims?|says|over))|air ?bases?|airport|palace|defen[cs]e ministry|" + _STATE + r")"
     return bool(re.search(r"\b(?:israeli?|idf)\b[^.]{0,40}\b" + hit + r"\b[^.]{0,40}\b" + what, h, re.I)
                 or re.search(r"\b(?:israeli?|idf)\b[^.]{0,60}\b(?:advance|push|march|move)\w* (?:\w+ ){0,2}?(?:on|toward|towards) damascus\b", h, re.I))
 
