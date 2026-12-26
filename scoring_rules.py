@@ -254,6 +254,18 @@ RULES += [
               'El Salvador stays at L2 or higher while its army fights in Haiti.')},
 ]
 
+# Dec 26 2026: Colombia joins the levels (Americas: colombia_hold.py, rhetoric_tracker_colombia.py). The rule on
+# US strikes is the site owner's. The resting level is a proposal until the owner merges it.
+RULES += [
+    {'id': '2026-12-26w', 'at': '2026-12-26T21:00:00+00:00',
+     'until': '2026-12-30T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['colombia'],
+     'what': ('Colombia now has a level. It rests at L3 while the army fights armed groups in many parts of the country. It goes to '
+              'L4 when two outlets report that an armed group took a city, that Colombian and Venezuelan forces fought each '
+              'other, or that the United States struck in Colombia without the approval of its government. A US strike that '
+              'Bogot\u00e1 approves is support. Colombia goes to L2 after a ceasefire or a peace deal and 30 quiet days.')},
+]
+
 # Dec 24 2026 (q): neighbor news counts only when it is aimed at the country
 # (SCORING_NOTES.md, rhetoric_pattern.py; tracker changes ride on PRs #85 and #88).
 # Kept at the end of the file so it never touches the other pull requests' lines;

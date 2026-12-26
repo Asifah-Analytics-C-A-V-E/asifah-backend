@@ -140,7 +140,7 @@ import json
 import requests
 from datetime import datetime, timezone
 
-__version__ = '1.12.0'   # Dec 26 2026: three small hubs for Haiti (El Salvador, the Dominican Republic, Haiti's gangs); El Salvador joins the US wheel. 1.9.0 Dec 23 2026: readability -- a borrowed headline must name the hub AND the country; a spoke whose own tracker found no evidence is drawn quiet, not lit; text is cut at a word with an ellipsis. 1.8.0 Dec 21 2026 (b): panel text -- blank and design-note signals filled from each country's latest scan (top headline + outlet for the matching actor); relationship_note; plain headlines; converged = 2+ rim spokes (peers excluded); Ghana, Cote d'Ivoire, Benin, Togo mapped to Africa; display names. 1.7.3 Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
+__version__ = '1.13.0'   # Dec 26 2026 (b): Colombia joins the US, China and Israel wheels, and its armed groups are a small hub. 1.12.0 Dec 26 2026: three small hubs for Haiti (El Salvador, the Dominican Republic, Haiti's gangs); El Salvador joins the US wheel. 1.9.0 Dec 23 2026: readability -- a borrowed headline must name the hub AND the country; a spoke whose own tracker found no evidence is drawn quiet, not lit; text is cut at a word with an ellipsis. 1.8.0 Dec 21 2026 (b): panel text -- blank and design-note signals filled from each country's latest scan (top headline + outlet for the matching actor); relationship_note; plain headlines; converged = 2+ rim spokes (peers excluded); Ghana, Cote d'Ivoire, Benin, Togo mapped to Africa; display names. 1.7.3 Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
 # v1.6.4 Nov 27 2026: UGANDA hub (small wheel); drc on the US and UAE wheels
 # v1.6.3 Nov 22 2026: RWANDA hub (mini wheel); car on the UAE, China and US wheels
 # v1.6.2 Nov 21 2026: lebanon on the Turkey wheel (expansion_vector)
@@ -237,6 +237,7 @@ HUB_REGISTRY = {
             'cuba': 'strategic_foothold',      # v1.5.1 -- reported listening posts
             'panama': 'ruptured',              # v1.7.2 -- out of the BRI, ports annulled; watch for the "heavy price"
             'bolivia': 'resource_client',      # v1.7.3 -- CBC lithium contract (unapproved), trade
+            'colombia': 'bri_corridor',        # v1.13.0 -- joined May 2025; the new government leans away, no exit yet
             'honduras': 'recognition_watch',   # v1.7.3 -- recognised Beijing Mar 2023; a switch back to Taiwan is the watch
             'drc': 'resource_client', 'zimbabwe': 'resource_client',
             'niger': 'resource_client',        # v1.6.1 -- CNPC oil + the Benin pipeline (45-day ultimatum Oct 2026)
@@ -259,6 +260,7 @@ HUB_REGISTRY = {
             # v1.7.1 -- the Americas: Jerusalem-embassy partners; the spokes read MOVES
             # (an embassy opening, freeze or reversal, an accord, a defence deal), not mentions
             'argentina': 'aligned_partner', 'paraguay': 'aligned_partner',
+            'colombia': 'aligned_partner',     # v1.13.0 -- ties restored 2026, embassy in Jerusalem
             'turkey': 'friction', 'egypt': 'cold_peace', 'jordan': 'cold_peace',
         },
     },
@@ -501,6 +503,16 @@ HUB_REGISTRY = {
         'kind': 'non_state',
         'home_region': 'wha',
         'node_classes': {'haiti': 'home_base', 'el_salvador': 'adversary'},
+    },
+    # v1.13.0 Dec 26 2026 -- the ELN, the FARC dissidents and the Clan del Golfo. Not a
+    # state. The ELN uses both sides of the Venezuelan border. Both spokes
+    # are written by rhetoric_tracker_colombia through hub_spokes.py.
+    'colombia_groups': {
+        'title': "COLOMBIA'S ARMED GROUPS",
+        'icon': '\u26AB',
+        'kind': 'non_state',
+        'home_region': 'wha',
+        'node_classes': {'colombia': 'home_base', 'venezuela': 'sanctuary'},
     },
 }
 
@@ -894,7 +906,7 @@ def _coerce_level(fp):
 _ACRONYMS = {'car': 'CAR', 'drc': 'DRC', 'uae': 'UAE', 'dprk': 'DPRK',
              'us': 'US', 'usa': 'USA', 'ksa': 'KSA', 'eu': 'EU', 'uk': 'UK',
              'isis': 'Islamic State', 'aq': 'al-Qaeda',   # v1.7.0 non-state hub names
-             'hizballah': 'Hizballah', 'haiti_gangs': "Haiti's gangs", 'turkey': 'T\u00fcrkiye',
+             'hizballah': 'Hizballah', 'haiti_gangs': "Haiti's gangs", 'colombia_groups': "Colombia's armed groups", 'turkey': 'T\u00fcrkiye',
              # v1.8.0: was rendering 'Cote D Ivoire'
              'cote_d_ivoire': "C\u00f4te d'Ivoire", 'ivory_coast': "C\u00f4te d'Ivoire"}
 
@@ -1338,6 +1350,7 @@ _HUB_ACTOR_WORDS = {
     'dprk': ('dprk', 'pyongyang'),
     'el_salvador': ('salvadoran', 'bukele'), 'dominican_republic': ('dominican', 'abinader'),
     'haiti_gangs': ('gang', 'gangs', 'viv_ansanm', 'ansanm'),
+    'colombia_groups': ('eln', 'dissidents', 'farc', 'clan'),
 }
 
 # A design note is written for the code, not the reader. Sentences carrying
@@ -1364,6 +1377,7 @@ _HUB_HEADLINE_WORDS = {
     'hizballah': ('hezbollah', 'hizballah', 'hizbollah', 'hizbullah'),
     'houthis': ('houthi', 'houthis', 'ansarallah', 'ansar allah'),
     'haiti_gangs': ('gang', 'gangs', 'viv ansanm', 'pandillas', 'bandas', 'gran grif', '400 mawozo'),
+    'colombia_groups': ('eln', 'farc', 'disidencias', 'dissidents', 'clan del golfo', 'guerrilla', 'rebels'),
 }
 # Words for a country beyond its own name (demonyms, capitals). Countries not
 # listed match on their name alone, which is the strict and honest default.
@@ -1381,6 +1395,7 @@ _COUNTRY_HEADLINE_WORDS = {
     'china': ('chinese', 'beijing'), 'ukraine': ('ukrainian', 'kyiv'), 'belarus': ('belarusian', 'minsk'),
     'sudan': ('sudanese', 'khartoum', 'rsf'), 'somalia': ('somali', 'mogadishu', 'shabaab'),
     'mali': ('malian', 'bamako'), 'niger': ('nigerien', 'niamey'), 'burkina_faso': ('burkinabe', 'ouagadougou'),
+    'colombia': ('colombian', 'colombiano', 'bogota', 'catatumbo'),
     'venezuela': ('venezuelan', 'caracas', 'venezolano'), 'cuba': ('cuban', 'havana', 'cubano', 'la habana'),
     'paraguay': ('paraguayan', 'paraguayo', 'asuncion', 'ciudad del este'),
     'argentina': ('argentine', 'argentino', 'buenos aires'), 'brazil': ('brazilian', 'brasil', 'brasilia'),
