@@ -302,6 +302,15 @@ RULES += [
               'published this week, but its events are older. News that happens at the end of the year still counts.')},
 ]
 
+# Dec 26 2026 (y): two word matches held Vietnam at L2 (rhetoric_tracker_vietnam.py, asia_signal_matcher.py).
+RULES += [
+    {'id': '2026-12-26y', 'at': '2026-12-26T17:30:00+00:00',
+     'until': '2026-12-30T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['vietnam'], 'moves': 'down',
+     'what': ('The name of Vietnam\u2019s leader alone no longer counts as a warning, and the word "important" no longer '
+              'counts as an import. Vietnam goes from L2 to L1. What the leader says about the sea still counts.')},
+]
+
 
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
