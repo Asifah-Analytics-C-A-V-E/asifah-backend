@@ -1506,7 +1506,7 @@ def run_oman_rhetoric_scan(force=False):
         try:
             import level_gate
             result = level_gate.apply(result, 'oman', ladder=None,
-                                      level_keys=('threat_level', 'influence_level'))
+                                      level_keys=('threat_level', 'influence_level'), articles=articles)
         except Exception as _lg_err:
             print(f"[Oman Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 

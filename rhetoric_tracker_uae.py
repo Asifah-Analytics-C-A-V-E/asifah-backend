@@ -1710,7 +1710,7 @@ def scan_uae_rhetoric(force=False, days=7):
     # result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'uae', ladder=None)
+        result = level_gate.apply(result, 'uae', ladder=None, articles=all_articles)
         if result.get('theatre_level', theatre_level) != theatre_level:
             theatre_level = result['theatre_level']
             result['theatre_label'] = label_map_uae.get(theatre_level, 'Monitoring')

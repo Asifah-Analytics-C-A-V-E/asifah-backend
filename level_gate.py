@@ -5,6 +5,8 @@ v1.1.1 -- 23 December 2026 (explainer names the real outlet, not a feed label;
           plainer sentence on why a reading was held)
 v1.2.0 -- 24 December 2026 (a scan that comes back nearly empty keeps the last
           good level for up to 48 hours: scan_health.py)
+v1.3.0 -- 26 December 2026 (an attack inside the country that two outlets
+          confirm holds the level alone, up to L4: confirmed_act.py)
 
 ONE LEVEL RULE FOR EVERY RHETORIC TRACKER.
 
@@ -26,6 +28,11 @@ THE RULE THIS FILE ENFORCES, LAST, ON EVERY TRACKER'S FINAL LEVEL
     corroborated evidence (the tracker marks a tripwire as confirmed by 2+
     outlets, or raises its own black-swan flag). Three or more converging
     threads also count as two.
+  * A CONFIRMED ACT is enough by itself (v1.3.0): an attack inside the country,
+    the same event in two or more outlets, this week. The tracker's reading then
+    stands, up to L4. Before, Mali fell from L4 to L2 while four outlets still
+    reported a drone strike, because a side topic went quiet. The act never
+    raises a level, L5 still needs two kinds of support, and a cap still holds.
   * Anything the tracker cannot back this way is HELD at the highest level
     it can back (never below L2 when the tracker read L3+).
   * Boosts borrowed from another tracker do not count as a thread here.
@@ -62,8 +69,12 @@ PLAIN-ENGLISH EXPLAINER (v1.1.0)
 PUBLIC API
   apply(result, tracker, ladder=None, level_keys=None, cap=None,
         floor=None, floor_reason='', floor_lifted=False, floor_lift_reason='',
-        name=None)                                                -> result
-  decide(raw_level, threads, changed, corroborated, cap=None)    -> (level, basis)
+        name=None, articles=None, act=None)                       -> result
+        articles: this scan's stories, read for a confirmed act (confirmed_act.py)
+        act: an act the tracker has confirmed by its own rule
+             ({'outlets': [two or more], 'title', 'url', 'outlet'}; volume_hold.py)
+  decide(raw_level, threads, changed, corroborated, cap=None, act=None)
+                                                                  -> (level, basis)
   rule_level(count, live, kinetic_outlets, black_swan=False, cap=4,
              volume_for_l2=5)                                     -> (level, basis)
 """
@@ -73,7 +84,7 @@ import os
 import sys
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.2.0'
+__version__ = '1.3.0'
 
 LEVEL_KEYS = ('theatre_level', 'theatre_escalation_level', 'overall_level',
               'escalation_level', 'theater_level')
@@ -264,7 +275,14 @@ def _changed_vs_week(tracker, raw, now, record=True):
 
 
 # ── The rule ────────────────────────────────────────────────────────────
-def decide(raw_level, threads, changed, corroborated, cap=None):
+ACT_LEVEL = 4   # L4 needs an act, two outlets and fresh news. A confirmed act holds no more.
+
+
+def _confirmed(act):
+    return isinstance(act, dict) and len({str(o).strip().lower() for o in act.get('outlets') or () if o}) >= 2
+
+
+def decide(raw_level, threads, changed, corroborated, cap=None, act=None):
     """Apply the house rule to a raw level. Returns (level, basis)."""
     raw = int(raw_level or 0)
     n = len(threads or {})
@@ -285,13 +303,25 @@ def decide(raw_level, threads, changed, corroborated, cap=None):
         allowed = min(raw, 3)
     else:
         allowed = 2
+    by_act = _confirmed(act) and min(raw, ACT_LEVEL) > allowed
+    if by_act:
+        # v1.3.0: the act counts once, by itself. It is not added to the topics it lights up.
+        allowed = min(raw, ACT_LEVEL)
+        outs = [str(o) for o in act.get('outlets') or () if o]
+        supports = ['an attack in the country is confirmed by %d outlets (%s)' % (
+            max(len(outs), int(act.get('count') or 0)), ', '.join(outs[:4])[:120])]
     if cap is not None:
         allowed = min(allowed, int(cap))
     if allowed >= raw:
         return raw, 'L%d stands: %s.' % (raw, '; '.join(supports))
+    if by_act and allowed == ACT_LEVEL:
+        return allowed, ('Held at L4 (tracker read L%d): %s. Above L4 needs two kinds of support.'
+                         % (raw, '; '.join(supports)))
     if allowed == 2:
         return 2, ('Held at L2 (tracker read L%d): fewer than two threads are active and nothing shows '
                    'the rhetoric rising since last week. Without that, a reading tops out at L2.' % raw)
+    if by_act and cap is not None:
+        return allowed, ("Held at L%d, this country's own limit (tracker read L%d): %s." % (allowed, raw, '; '.join(supports)))
     return allowed, ('Held at L%d (tracker read L%d): %s, but L4 and above need two kinds of support.'
                      % (allowed, raw, '; '.join(supports)))
 
@@ -458,8 +488,8 @@ def explain(tracker, level, basis='', headline=None, name=None, held_from=None, 
         second = " It's at L%d because %s." % (lv, why.rstrip('.'))
     third = ''
     if held_from is not None and held_from > lv:
-        third = (' The tracker read L%d, but a reading only goes above L2 when the rhetoric is rising '
-                 'or two threads converge, and this one had neither.' % held_from) if lv == 2 else \
+        third = (' The tracker read L%d, but a reading only goes above L2 when the rhetoric is rising, '
+                 'two threads converge or two outlets confirm an attack in the country. This scan had none of them.' % held_from) if lv == 2 else \
                 (' The tracker read L%d. Going above L3 takes two signs at once, such as rhetoric rising '
                  'since last week, several threads converging or other outlets confirming it, and this '
                  'scan showed only one.' % held_from) if lv == 3 else \
@@ -470,7 +500,8 @@ def explain(tracker, level, basis='', headline=None, name=None, held_from=None, 
 
 
 def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
-          floor=None, floor_reason='', floor_lifted=False, floor_lift_reason='', name=None):
+          floor=None, floor_reason='', floor_lifted=False, floor_lift_reason='', name=None,
+          articles=None, act=None):
     """Gate a tracker's final result in place and return it. Fails open."""
     if not isinstance(result, dict):
         return result
@@ -490,7 +521,19 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
         trend_rising = _rising(result)
         changed_any = bool(changed) or (changed is None and trend_rising)
         corroborated = _corroborated(result)
-        level, basis = decide(raw, threads, changed_any, corroborated, cap=cap)
+        old_level, _ = decide(raw, threads, changed_any, corroborated, cap=cap)
+        if not _confirmed(act):
+            act = None
+            if articles and old_level < min(raw, ACT_LEVEL):
+                try:
+                    import confirmed_act
+                    act = confirmed_act.find(articles, str(tracker), now=now)
+                except Exception as _act_err:
+                    print('[Level Gate] %s: act check skipped (%s)' % (tracker, str(_act_err)[:80]))
+        level, basis = decide(raw, threads, changed_any, corroborated, cap=cap, act=act)
+        by_act = level > old_level
+        if by_act:
+            print('[Level Gate] %s: L%d stands on a confirmed act (without it L%d). %s' % (tracker, level, old_level, basis))
         floor_note = ''
         floor_applied = False
         if floor is not None:
@@ -520,13 +563,15 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
             'week_ago_level': week_ago,
             'trend_rising': trend_rising,
             'corroborated': corroborated,
+            'confirmed_act': act,
+            'held_by_act': by_act,
             'floor': floor,
             'floor_applied': floor_applied,
             'floor_lifted': bool(floor is not None and floor_lifted),
             'checked_at': now.isoformat(),
         }
         result['level_explainer'] = dict(
-            explain(tracker, level, basis, _best_headline(result), name=name,
+            explain(tracker, level, basis, (by_act and _headline_of(act)) or _best_headline(result), name=name,
                     held_from=raw if level < raw else None, floor_note=floor_note),
             tracker=str(tracker))
         if scan_health is not None:

@@ -2017,7 +2017,7 @@ def run_houthi_rhetoric_scan(days=3):
     # result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'yemen', ladder=ESCALATION_LEVELS)
+        result = level_gate.apply(result, 'yemen', ladder=ESCALATION_LEVELS, articles=articles)
         max_level = result.get('theatre_escalation_level', max_level)
         result['theatre_level'] = ESCALATION_LEVELS.get(max_level, {}).get('label', 'Unknown')
     except Exception as _lg_err:
