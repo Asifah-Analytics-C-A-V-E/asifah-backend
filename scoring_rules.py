@@ -85,7 +85,7 @@ RULES += [
      'what': ('The Jerusalem Post is read again for Iran, China and Taiwan. '
               'The old feed had stopped in June 2025.')},
     {'id': '2026-12-24k', 'at': '2026-12-24T21:00:00+00:00',
-     'until': '2026-12-25T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['israel', 'syria', 'libya', 'uae', 'us', 'qatar', 'saudi_arabia', 'egypt', 'yemen',
                    'ukraine', 'moldova', 'armenia', 'kazakhstan', 'hungary', 'poland', 'azerbaijan',
                    'cyprus', 'greenland'],
