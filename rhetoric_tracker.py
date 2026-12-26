@@ -1909,6 +1909,35 @@ def _fetch_rss(feed_url, source_name, max_items=20):
 RHETORIC_FEED_COUNT = 0
 
 
+# Dec 26 2026: the L5 rule needs airport news, and no search below asks for it. On Dec 26
+# at least eight outlets reported that Beirut airport would stop flights; the scan held none.
+# Two free searches. Only the L5 rule reads them, so they change no other level or score.
+AIRPORT_NEWS = {
+    'Beirut airport news':      'https://news.google.com/rss/search?q=%22Beirut+airport%22&hl=en&gl=US&ceid=US:en',
+    'Beirut airport news (AR)': 'https://news.google.com/rss/search?q=%22%D9%85%D8%B7%D8%A7%D8%B1+%D8%A8%D9%8A%D8%B1%D9%88%D8%AA%22&hl=ar&gl=LB&ceid=LB:ar',
+}
+
+
+def fetch_airport_news():
+    out = []
+    for name, url in AIRPORT_NEWS.items():
+        try:
+            out.extend(_fetch_rss(_ER.fresh_url(url, 2), name, 60))
+        except Exception as e:
+            print(f"[Lebanon Rhetoric] {name} skipped: {str(e)[:80]}")
+    return out
+
+
+def read_for_l5(article, scan_ev):
+    """One headline for the L5 rule (lebanon_l5_rule.py), kept with its cause."""
+    outlet, dt = _ER.outlet_of(article), _parse_pub_date(article.get('publishedAt'))
+    head = _ER.headline_of(article)
+    thread, cause, more = _L5.classify(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt)
+    if thread:
+        put_evidence(scan_ev, thread, 4 if thread == _L5.AIRPORT_ROAD else _L5.LEVEL, outlet,
+                     dict(_evidence_item(article, outlet), cause=cause, now=_L5.says_now(head), **more))
+
+
 def fetch_lebanon_articles(days=3):
     global RHETORIC_FEED_COUNT
     all_articles = []
@@ -3770,14 +3799,7 @@ def run_rhetoric_scan(days=3):
 
         # v2.4.4: the L5 rule reads every fresh headline, whether or not it names an actor
         if id(article) in _fresh_ids:
-            _l5_outlet = _ER.outlet_of(article)
-            _l5_dt = _parse_pub_date(article.get('publishedAt'))
-            _l5_thread, _l5_cause = _L5.classify(_ER.headline_of(article), article.get('description'),
-                                                 (_l5_dt or datetime.now(timezone.utc)).year, _l5_outlet, _l5_dt)
-            if _l5_thread:
-                put_evidence(scan_ev, _l5_thread, _L5.LEVEL, _l5_outlet,
-                             dict(_evidence_item(article, _l5_outlet), cause=_l5_cause,
-                                  now=_L5.says_now(_ER.headline_of(article))))
+            read_for_l5(article, scan_ev)
 
         actors = classify_actor(article)
         # v2.4.0: a real strike or attack belongs to the side that acted, even
@@ -3949,6 +3971,8 @@ def run_rhetoric_scan(days=3):
     # v2.4.0: judged on THIS WEEK'S evidence (this scan's plus the readings kept
     # from earlier scans until their stories are 7 days old), so one outlet
     # leaving the feed between two scans no longer moves the level.
+    for article in _ER.fresh(fetch_airport_news(), 'Beirut airport news')[0]:
+        read_for_l5(article, scan_ev)
     week_ev = merge_week_evidence(scan_ev, load_week_evidence())
     save_week_evidence(week_ev)
     two_outlet = {'vectors': {}, 'actors': {}}
@@ -4146,7 +4170,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.4.4',   # Dec 26 2026: L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.4.5',   # Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 

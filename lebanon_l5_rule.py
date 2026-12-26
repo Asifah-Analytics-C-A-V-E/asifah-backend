@@ -11,7 +11,8 @@ airport suspends all flights" matched nothing, in English or Arabic.
 
 HOW A REPORT COUNTS
   - Only the headline is read, one sentence at a time (English, Arabic, French, Hebrew).
-  - Two different outlets, and at least one that is not a Telegram channel.
+  - Two different outlets, and at least one that is not a Telegram channel. An outlet's
+    site, Arabic edition and Telegram channel are one outlet.
   - This week's reports only. The tracker keeps them until they are 7 days old.
   - "The airport road is closed" is about the road. Roads are taken out first.
   - Plans, threats, denials, questions, old stories and partial closures do not count.
@@ -23,23 +24,32 @@ HOW A REPORT COUNTS
     ("suspends Sunday morning flights") or the hours ("from 6 AM until noon", written the
     evening before), all closure reports from before that start are held. Reports written once it has started count. "Now" and "today" are never held.
   - "The airport" with no city counts from a Lebanese outlet, or when the summary names Beirut.
-  - A closure with another cause (a storm, a cyberattack, a technical fault, an Israeli
-    strike) is a different story. It does not set L5, and it is named as what it is.
+  - A closure with another cause (a storm, a cyberattack, a technical fault, maintenance
+    work, an Israeli strike) is a different story. It does not set L5, also when it is
+    announced ahead, and it is named as what it is.
+  - A call for a closure ("Close Beirut airport now, lawmaker says") is not a closure.
+
+THREE CASES, AND THE PAGE SAYS WHICH ONE IT IS
+  1. Protesters block the roads and flights run: named, stays at L4.
+  2. Flights stop because of that blockade: L5 once they stop and two outlets report it.
+  3. Flights stop for maintenance, a fault, weather and so on: named, does not set L5.
+  Every text gives the cause when the reports give it, and says so when they do not.
 
 HOW IT COMES DOWN
   Two outlets report that flights resumed (or that the fighting ended). Only reports
   newer than that count from then on. Otherwise the reports age out after 7 days.
 
-classify(headline, ...) and state(week_evidence, now) use no network. The clock only words the watch line.
+classify(headline, ...) and state(week_evidence, now) use no network. The clock only words the watch lines.
 """
 import re
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.2.0'
+__version__ = '1.3.0'
 
 LEVEL = 5
 AIRPORT, AIRPORT_OPEN, ARMED, ARMED_OVER = 'l5:airport_stopped', 'l5:airport_open', 'l5:armed_vs_army', 'l5:fighting_over'
 AIRPORT_PLANNED = 'l5:airport_planned'
+AIRPORT_ROAD = 'l5:airport_road'          # roads blocked, flights run: never sets the level
 THREADS = (AIRPORT, AIRPORT_OPEN, ARMED, ARMED_OVER)
 
 
@@ -177,9 +187,10 @@ def _hours_named(text):
     return None
 
 
-def _planned_start(text, when):
-    """UTC start of the later day that `text` names, or None. `when`: publication time.
-    A morning closure starts at 6 AM, anything else at midnight, Beirut time."""
+def _planned(text, when, far=3):
+    """(start, end) in UTC of the later closure that `text` names, or None. `when` is the
+    publication time. `end` is None when no hours are given. A morning closure starts at
+    6 AM, anything else at midnight, Beirut time."""
     if not when:
         return None
     if when.tzinfo is None:
@@ -191,7 +202,7 @@ def _planned_start(text, when):
         m = rx.search(text)
         if m and ahead is None and not _SINCE.search(text[:m.start()]):
             gap = (n - local.weekday()) % 7
-            if 1 <= gap <= 3:          # a day further off is more often last week's
+            if 1 <= gap <= far:        # a day further off is more often last week's
                 ahead = gap
     hours = _hours_named(text)
     if ahead is None and hours:        # "from 6 AM to noon", written that evening: the next 6 AM
@@ -199,20 +210,71 @@ def _planned_start(text, when):
     if ahead is None:
         return None
     morning = re.search(r"\bmorning\b|\bmatin\b|صباح|בוקר", text, re.I)
-    day = local.replace(hour=hours[0] if hours else 6 if morning else 0, minute=0, second=0, microsecond=0) + timedelta(days=ahead)
-    return day - BEIRUT_WINTER
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=ahead) - BEIRUT_WINTER
+    return (midnight + timedelta(hours=hours[0] if hours else 6 if morning else 0),
+            midnight + timedelta(hours=hours[1]) if hours else None)
 
 
 _CAUSES = (   # (name, words, how the page says it)
+    ('strike_action', _rx(r"\b(?:walkout|labou?r (?:strike|dispute|action)|trade unions?|general strike|gr[èe]ve"
+                          r"|(?:workers|staff|controllers|pilots|employees|unions?)['’]?s?\s+strike|strike by\s+(?:\w+\s+){0,3}(?:workers|staff|controllers|pilots|employees|unions?))\b|إضراب|שביתה"), 'a labour strike'),
     ('israeli_strike', _rx(r"\b(?:israeli?|idf)\b(?=.{0,60}\b(?:strikes?|struck|raids?|bomb\w*|attacks?|hits?|missiles?)\b)|\b(?:air)?strikes?\b|\bairstrikes?\b|\bfrappes?\b|غارة|غارات|قصف|תקיפ|הפצצ"), 'an Israeli strike'),
     ('weather', _rx(r"\b(?:storms?|weather|winds?|fog|snow|floods?|flooding|rain|temp[êe]te|météo|brouillard)\b|عاصفة|الطقس|ضباب|أمطار|سيول|סופה|סערה|מזג האוויר|ערפל"), 'bad weather'),
     ('cyberattack', _rx(r"\b(?:cyber\w*|hack\w*|ransomware|piratage)\b|سيبراني|اختراق|قرصنة|סייבר"), 'a cyberattack'),
-    ('technical', _rx(r"\b(?:power (?:cut|outage)|outage|technical|radar|it failure|runway (?:repair|maintenance|works?)|maintenance|crash|emergency landing|panne)\b|عطل|صيانة|انقطاع الكهرباء|תקלה"), 'a technical fault'),
-    ('strike_action', _rx(r"\b(?:walkout|labou?r|workers['’]? strike|staff strike|controllers['’]? strike|strike by|general strike|union|gr[èe]ve)\b|إضراب|שביתה"), 'a labour strike'),
+    ('maintenance', _rx(r"\b(?:maintenance|resurfac\w*|refurbish\w*|renovations?|(?:runway|repair|upgrade|construction)\s+works?|runway\s+(?:repairs?|upgrades?)|travaux|entretien)\b"
+                        r"|صيانة|تأهيل|ترميم|أعمال تطوير|תחזוקה|שיפוצ|עבודות"), 'maintenance work'),
+    ('technical', _rx(r"\b(?:power (?:cut|outage)|outage|technical|radar|it failure|crash|emergency landing|panne)\b|عطل|انقطاع الكهرباء|תקלה"), 'a technical fault'),
 )
-_AT_STREET = _rx(r"\b(?:protest\w*|sit-?ins?|demonstrat\w*|blockade\w*|road (?:closures?|blocks?)|roadblocks?|cut(?:ting)? roads?|manifest\w*)\b|اعتصام|احتجاج|متظاهر|قطع الطر|מחא|מפגינ")
-_PROTEST = _rx(r"\b(?:protest\w*|sit-?ins?|supporters?|demonstrat\w*|blockade\w*|block(?:s|ed|ing)?|hezbollah|hizb\w+|manifest\w*|partisans|bloqu\w+)\b"
-               r"|حزب الله|اعتصام|محتج|احتجاج|متظاهر|مناصر|أنصار|قطع|חיזבאללה|חזבאללה|מפגינ|מחא|חסימ|חסמ")
+_AS_PLANNED = _rx(r"\b(?:pre-?)?(?:planned|scheduled)\s+(?=(?:\w+\s+){0,2}(?:maintenance|repairs?|works?|upgrades?)\b)")
+_BECAUSE = _rx(r"\b(?:due to|because|after|amid|as|over|following|owing to|caused by|for|unable|en raison|à cause|après|suite à|pour)\b|بسبب|إثر|اثر|نتيجة|جراء|على خلفية|لأعمال|بعد|בגלל|עקב|בשל|לאחר")
+_ABOUT_FLIGHTS = _rx(r"\b(?:airport|flights?|a[ée]roport|vols?)\b|مطار|رحلات|الملاحة|שדה התעופה|נמל התעופה|טיסות")
+_AT_STREET = _rx(r"\b(?:protest\w*|sit-?ins?|demonstrat\w*|blockad\w*|road (?:closures?|blocks?)|roadblocks?|cut(?:ting)? (?:the )?roads?|manifest\w*)\b|اعتصام|احتجاج|متظاهر|محتج|قطع الطر|מחא|מפגינ")
+_PEOPLE = _rx(r"\b(?:protest\w*|sit-?ins?|supporters?|demonstrat\w*|manifest\w*|partisans)\b|اعتصام|محتج|احتجاج|متظاهر|مناصر|أنصار|מפגינ|מחא|תומכי")
+_HEZ_NAME = r"(?:hezbollah|hizballah|hizbullah|hizbollah|hezballah|حزب\s*الله|חיזבאללה|חזבאללה)"
+_HEZ_STREET = _rx(_HEZ_NAME + r"(?:['’]s)?\s+(?:\w+\s+){0,2}(?:supporters?|protest\w*|sit-?ins?|blockad\w*|demonstrat\w*|partisans|backers|block\w*|اعتصام|احتجاج)"
+                  r"|(?:supporters?|protest\w*|sit-?ins?|backers|partisans|demonstrators|blockade)\s+(?:of|by|from|loyal to|du)\s+" + _HEZ_NAME +
+                  r"|\bpro-" + _HEZ_NAME + r"|(?:أنصار|مناصر\S*|مؤيد\S*|جمهور|احتجاجات|اعتصام\S*|محتج\S*)\s+(?:من\s+|ل)?" + _HEZ_NAME + r"|(?:תומכי|מפגיני)\s+" + _HEZ_NAME)
+_ROADS_CUT = _rx(
+    r"\b(?:block\w*|cut\w*|clos(?:e|es|ed|ing|ures? of)|shut\w*|blockad\w*)\b[^.]{0,40}\b(?:roads?|routes?|highways?|streets?|access|entrances?)\b"
+    r"|\b(?:roads?|routes?|highways?|streets?|access|entrances?)\b[^.]{0,40}\b(?:block\w*|closures?|closed|cut|shut|blockad\w*|bloqu\w*|coup\w*|ferm\w*)|\broadblocks?\b"
+    r"|\b(?:bloqu|coup|ferm)\w*[^.]{0,40}\b(?:rout|accès)"
+    r"|(?:قطع|إغلاق|اغلاق|إقفال|اقفال|يقطع\S*|يغلق\S*|يقفل\S*|أغلق\S*|أقفل\S*|سد)[^.]{0,40}(?:طريق|طرق|مداخل)|(?:طريق|طرق)[^.]{0,30}(?:مقطوع|مغلق|مقفل)"
+    r"|(?:חסמ|חסימ)\S*[^.]{0,30}(?:כביש|דרכ|דרך)|(?:כביש|דרכ)\S*[^.]{0,30}(?:חסומ|נחסמ)")
+_NO_STAFF = _rx(r"\b(?:crews?|staff|workers|employees|personnel)\b[^.]{0,40}\b(?:unable to|cannot|can['’]t|could(?: not|n['’]t)|fail(?:ed)? to|not able to) (?:reach|get to|arrive|access)\b"
+                r"|(?:تعذر|تعذّر|عدم تمكن|عدم قدرة|صعوبة)[^.]{0,30}(?:الموظف|موظف|العاملين|الطواقم|طواقم|أطقم)")
+_ROAD_BLOCKED = _rx(   # read after the airport road became the word ROAD
+    r"(?<![a-z])(?:block\w*|cut\w*|clos(?:e|es|ed|ing)|closure of|shut\w*|blockad\w*|bloqu\w*|coup\w*|ferm\w*|قطع\S*|يقطع\S*|إغلاق|إقفال|يغلق\S*|أغلق\S*|أقفل\S*|חסמ\S*|חסימ\S*)[^.]{0,30}\bROAD\b"
+    r"|\bROAD\b[^.]{0,30}(?:block\w*|closed|cut\b|shut\b|blockad\w*|bloqu\w*|coup\w*|ferm\w*|مقطوع|مغلق|مقفل|נחסמ|חסומ)|\bblock\w*\s+(?:the\s+)?(?:\w+\s+){0,3}airport\b")
+_CLEARED = _rx(r"\b(?:re-?open\w*|unblock\w*|clear(?:s|ed|ing)?|lift\w*|end(?:s|ed)?|rouv\w*|lève\w*)\b|فتح|נפתח")
+# "Karam: close Beirut airport immediately" is a demand, not news of a closure.
+_CALL = _rx(r"(?:^\W*|[:\"«“‘]\s*)(?:(?:close|shut(?:\s+down)?|suspend|stop|fermez)\s+(?:down\s+|the\s+|all\s+|flights\s+(?:at|from)\s+|l['’])*(?:[\w'’-]+\s+){0,4}(?:airport|a[ée]roport)\b"
+            r"|(?:أغلقوا|اغلقوا|أقفلوا|اقفلوا|أوقفوا|اوقفوا|סגרו)\s)")
+
+
+_CAUSE_WORDS = {name: words for name, _, words in _CAUSES}
+
+
+def _cause_in(s):
+    """'protest', a name from _CAUSES, or '' for one sentence about the closure."""
+    cause = next((name for name, rx, _ in _CAUSES if rx.search(s)), '')
+    if cause in ('', 'israeli_strike') and (_AT_STREET.search(s) or _ROADS_CUT.search(s) or _NO_STAFF.search(s)):
+        return 'protest'               # the strike in the headline is another event of that day
+    return cause or ('protest' if _PEOPLE.search(s) else '')
+
+
+def _cause(s, summary):
+    """The cause that the headline gives, else the one that the summary ties to the flights."""
+    found = _cause_in(s)
+    for part in ([] if found else _sentences(summary)):
+        if _ABOUT_FLIGHTS.search(part) and _BECAUSE.search(part):
+            found = found or _cause_in(part)
+    return found
+
+
+def _how(text):
+    """What the report says about a protest closure: any of 'roads', 'people', 'hizballah', 'staff'."""
+    return [name for name, rx in (('roads', _ROADS_CUT), ('people', _PEOPLE), ('hizballah', _HEZ_STREET), ('staff', _NO_STAFF)) if rx.search(text)]
+
 
 # ── Armed Hizballah members against the Lebanese army ───────────────────
 _HEZ = r"(?:hezbollah|hizballah|hizbullah|hizbollah|hezballah)"
@@ -244,46 +306,58 @@ def _sentences(text):
 
 
 def classify(headline, summary='', year=None, outlet='', when=None):
-    """(thread, cause) for a headline, or (None, ''). `cause` is '' when none is given,
-    'protest', or a name from _CAUSES when the closure is a different story. For an
-    announced closure (AIRPORT_PLANNED) `cause` is its start, as a UTC ISO time."""
+    """(thread, cause, more) for a headline, or (None, '', {}). `cause` is '' when none is
+    given, 'protest', or a name from _CAUSES when the closure is a different story. `more`
+    holds 'how' for a protest, and for an announced closure (AIRPORT_PLANNED) its 'start'
+    and, when hours are given, its 'end', as UTC ISO times."""
     summary = str(summary or '')
+    road = None
     for s in _sentences(headline):
         if _OLD.search(s) or any(year and int(y) != int(year) for y in _YEAR.findall(s)):
             continue
-        t = _ROAD.sub(' ROAD ', s)
+        t = _AS_PLANNED.sub('', _ROAD.sub(' ROAD ', s))
+        called_for = bool(_CALL.search(s))
         has_airport = bool(_AIRPORT.search(t)) or (bool(re.search(r'\bairport\b|a[ée]roport|مطار|(?:שדה|נמל)\s+התעופה', t, re.I))
                                                    and bool(_BEIRUT.search(t) or _BEIRUT.search(summary[:400])
                                                             or LOCAL_OUTLET.search(str(outlet or ''))))
         if _OTHER_AIRPORT.search(t) and not re.search(r'beirut|hariri|beyrouth|بيروت|الحريري|ביירות', t, re.I):
             has_airport = False
         if has_airport and _OPEN.search(t) and not re.search(r"\b(?:will|when|until|not|no|to (?:reopen|resume)|set to|expected|due to reopen)\b|حتى|لن", t, re.I):
-            return AIRPORT_OPEN, ''
+            return AIRPORT_OPEN, '', {}
         # Without the word airport, only "all flights to and from Beirut". "All flights from
         # Dubai to Beirut cancelled" is one route.
         all_flights = _BOTH_WAYS.search(t)
         shut = has_airport and _SHUT.search(t)
-        if (has_airport or all_flights) and (shut or _CLOSED.search(t) or re.search(r'\bto (?:close|shut|suspend|halt)\b|\bwill (?:be closed|close|shut|suspend)\b|سيغلق|سيقفل', t, re.I)) \
+        about = '%s %s' % (str(headline or '')[:500], summary[:500])
+        if (has_airport or all_flights) and not called_for \
+                and (shut or _CLOSED.search(t) or re.search(r'\bto (?:close|shut|suspend|halt)\b|\bwill (?:be closed|close|shut|suspend)\b|سيغلق|سيقفل', t, re.I)) \
                 and not _TODAY.search(t) and not _DENIED.search(t) and not _NOT_AIRPORT.search(t) \
                 and not _PART_ONLY.search(t) and (shut or not (_PARTIAL.search(t) or _ROUTE.search(t) or _AIRLINE.search(t))):
-            start = _planned_start(s, when) or _planned_start('%s %s' % (str(headline or '')[:500], summary[:500]), when)
-            if start:
-                return AIRPORT_PLANNED, start.isoformat()
-        if (has_airport or all_flights) and (shut or _CLOSED.search(t)) and not _NOT_NOW.search(t) and not _NOT_AIRPORT.search(t):
+            cause = _cause(s, summary)
+            far = 6 if cause in _CAUSE_WORDS else 3       # maintenance is announced further ahead
+            plan, full = _planned(s, when, far), _planned(about, when, far)
+            if full and full[1] and (not plan or (not plan[1] and full[0].date() == (plan[0] + BEIRUT_WINTER).date())):
+                plan = full            # the headline gives the day, the summary the hours
+            plan = plan or full
+            if plan:
+                more = {'start': plan[0].isoformat(), 'end': plan[1].isoformat() if plan[1] else ''}
+                return AIRPORT_PLANNED, cause, dict(more, how=_how(about)) if cause == 'protest' else more
+        if (has_airport or all_flights) and not called_for and (shut or _CLOSED.search(t)) and not _NOT_NOW.search(t) and not _NOT_AIRPORT.search(t):
             if _PART_ONLY.search(t) or (not shut and (_PARTIAL.search(t) or _ROUTE.search(t) or _AIRLINE.search(t))):
                 continue
             if re.search(r'\b(?:tomorrow|to close|will close|will be closed)\b|غدا|غداً|سيغلق|מחר', summary, re.I):
                 continue
-            cause = next((name for name, rx, _ in _CAUSES if rx.search(s)), '')
-            if cause in ('', 'israeli_strike') and _AT_STREET.search(s):
-                cause = 'protest'      # the strike in the headline is another event of that day
-            return AIRPORT, cause or ('protest' if _PROTEST.search(s) else '')
+            cause = _cause(s, summary)
+            return AIRPORT, cause, {'how': _how(about)} if cause == 'protest' else {}
         if _ARMED_RX.search(s) and not _ARMED_ELSEWHERE.search(s) and not _NOT_NOW.search(s):
-            return ARMED, ''
+            return ARMED, '', {}
         if _FIGHT_OVER.search(s) and re.search(_HEZ + r"|\blebanese army\b|حزب الله|חיזבאללה|חזבאללה", s, re.I) \
                 and not _ARMED_ELSEWHERE.search(s) and not _NOT_NOW.search(s):
-            return ARMED_OVER, ''
-    return None, ''
+            return ARMED_OVER, '', {}
+        if _ROAD_BLOCKED.search(t) and not _CLEARED.search(t) and not _NOT_NOW.search(t) \
+                and (_BEIRUT.search(s + ' ' + summary[:400]) or LOCAL_OUTLET.search(str(outlet or ''))) and not _OTHER_AIRPORT.search(t):
+            road = AIRPORT_ROAD, 'protest', {'how': _how(s)}
+    return road or (None, '', {})
 
 
 def _when(item):
@@ -322,8 +396,19 @@ def _telegram(outlet, item):
     return 'telegram' in str(outlet).lower() or 't.me/' in str(item.get('url') or '')
 
 
+# One newsroom under several names: its site, its Arabic edition, its Telegram channel.
+_NEWSROOMS = tuple(_rx(p) for p in (
+    r"\bmtv", r"\blbc", r"nahar|النهار", r"aawsat|asharq al-awsat|الشرق الأوسط", r"arabiya|العربية", r"jazeera|الجزيرة", r"manar|المنار",
+    r"\bnna|national news agency|الوكالة الوطنية", r"lebanon ?_?24|لبنان ?24", r"l['’]?orient", r"arab ?news", r"times ?of ?israel", r"jerusalem post|jpost",
+    r"\bwam\b|^وام$|وكالة أنباء الإمارات", r"jadeed|الجديد", r"akhbar|الأخبار", r"france ?24|فرانس 24", r"reuters|رويترز", r"\bafp\b", r"sky ?news|سكاي نيوز"))
+
+
+def _newsroom(outlet):
+    return next((n for n, rx in enumerate(_NEWSROOMS) if rx.search(str(outlet))), str(outlet).lower())
+
+
 def _confirmed(reports):
-    return len(reports) >= 2 and any(not _telegram(o, i) for o, i in reports.items())
+    return len({_newsroom(o) for o in reports}) >= 2 and any(not _telegram(o, i) for o, i in reports.items())
 
 
 def _after(reports, over):
@@ -334,52 +419,143 @@ def _after(reports, over):
     return {o: i for o, i in reports.items() if _when(i) > cut}, cut
 
 
-_CAUSE_WORDS = {name: words for name, _, words in _CAUSES}
+def _day(iso):
+    """The day in Beirut, as '2026-12-27'."""
+    return (datetime.fromisoformat(iso) + BEIRUT_WINTER).date().isoformat()
+
+
+def _main_cause(items):
+    """'protest' when any report says so, else the other cause that most reports give."""
+    named = [i.get('cause') for i in items if i.get('cause')]
+    return 'protest' if 'protest' in named else max(sorted(set(named)), key=named.count) if named else ''
+
+
+def _plans(week_ev):
+    """{day in Beirut: {'starts', 'hours', 'items'}} of the closures announced ahead."""
+    days = {}
+    for item in _reports(week_ev, AIRPORT_PLANNED).values():
+        if not item.get('start') and str(item.get('cause') or '')[:2] == '20':
+            item = dict(item, start=item['cause'], cause='')      # kept by v1.2.0
+        if item.get('start'):
+            days.setdefault(_day(item['start']), []).append(item)
+    # "From 6 AM to noon", written that afternoon, looks like the next day. It is the same closure.
+    starts = {i['start'] for items in days.values() for i in items}
+    out = {}
+    for day, items in days.items():
+        items = [i for i in items if (datetime.fromisoformat(i['start']) - timedelta(days=1)).isoformat() not in starts]
+        # A report with hours says more than one with "Sunday morning", and that more than "Sunday".
+        timed = [i for i in items if i.get('end')] or [i for i in items if (datetime.fromisoformat(i['start']) + BEIRUT_WINTER).hour] or items
+        hours = {(i['start'], i['end']) for i in timed if i.get('end')}
+        if items:
+            out[day] = {'starts': sorted({i['start'] for i in timed}), 'hours': hours.pop() if len(hours) == 1 else None, 'items': items}
+    return out
+
+
+def _who(items):
+    """The parts of the cause that reports of a protest closure give. News outlets go first."""
+    told = [i for i in items if i.get('cause') == 'protest']
+    news = [i for i in told if i.get('how') and not _telegram(i.get('outlet_name'), i)]
+    return {part for i in (news or told) for part in (i.get('how') or [])}
+
+
+def _because(items):
+    """', because ...' as the reports give it, or that they give no cause."""
+    cause, how = _main_cause(items), _who(items)
+    if not cause:
+        return '. The reports do not give the cause.'
+    if cause != 'protest':
+        return ', because of %s.' % _CAUSE_WORDS[cause]
+    if 'roads' in how:
+        return ', because %s.' % ('protesters who back Hizballah block the roads to it' if 'hizballah' in how
+                                  else 'protesters block the roads to it' if 'people' in how else 'the roads to it are blocked')
+    if 'staff' in how and 'people' not in how:
+        return ', because staff cannot reach it.'
+    return ', because of protests%s.' % (' by Hizballah supporters' if 'hizballah' in how else '')
+
+
+def _clock(iso):
+    """'6 AM', 'noon' or 'midnight' in Beirut."""
+    h = (datetime.fromisoformat(iso) + BEIRUT_WINTER).hour
+    return {0: 'midnight', 12: 'noon'}.get(h) or '%d %s' % (h % 12, 'AM' if h < 12 else 'PM')
+
+
+def _plan_line(plan, verb='will stop'):
+    day = datetime.fromisoformat(plan['starts'][0]) + BEIRUT_WINTER
+    hours = 'from %s to %s ' % tuple(_clock(x) for x in plan['hours']) if plan['hours'] else ''
+    return 'Beirut airport %s all flights %son %s %d%s' % (verb, hours, day.strftime('%A, %B'), day.day, _because(plan['items']))
+
+
+def _rows(reports):
+    return [{'title': i.get('title', ''), 'url': i.get('url', ''), 'published': i.get('pub', ''), 'source': i.get('outlet_name') or o}
+            for o, i in reports][:6]
 
 
 def state(week_ev, now=None):
-    """{'on', 'event', 'reason', 'comes_down', 'outlets', 'reports', 'waiting', 'other_cause'}
-    from the week's kept reports. One event sets the level once, however many reports."""
+    """{'on', 'event', 'reason', 'cause', 'comes_down', 'outlets', 'reports', 'waiting',
+    'waiting_reports', 'other_cause', 'airport_note'} from the week's kept reports. One
+    event sets the level once, however many reports. `airport_note` names what does not
+    set the level: blocked roads while flights run, or a closure announced for another cause."""
     week_ev = week_ev or {}
-    out = {'on': False, 'event': '', 'reason': '', 'comes_down': '', 'outlets': [], 'reports': [],
-           'waiting': '', 'waiting_reports': [], 'other_cause': '', 'version': __version__}
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    out = {'on': False, 'event': '', 'reason': '', 'cause': '', 'comes_down': '', 'outlets': [], 'reports': [],
+           'waiting': '', 'waiting_reports': [], 'other_cause': '', 'airport_note': '', 'version': __version__}
     stopped, _ = _after(_reports(week_ev, AIRPORT), _reports(week_ev, AIRPORT_OPEN))
+    plans = _plans(week_ev)
     # Reports from before an announced closure starts are about the announcement.
-    starts = sorted(i['cause'] for i in _reports(week_ev, AIRPORT_PLANNED).values() if i.get('cause'))
-    # "From 6 AM to noon", written that afternoon, looks like the next day. It is the same closure.
-    starts = [s for s in starts if (datetime.fromisoformat(s) - timedelta(days=1)).isoformat() not in starts]
-    held = [o for o, i in stopped.items() if not i.get('now') and _before_start(i, starts)]
-    stopped = {o: i for o, i in stopped.items() if o not in held}
-    armed, _ = _after(_reports(week_ev, ARMED), _reports(week_ev, ARMED_OVER))
-    causes = [i.get('cause') or '' for i in stopped.values()]
-    other = [c for c in causes if c in _CAUSE_WORDS]
-    if other and 'protest' not in causes:          # a different story: named, not scored
-        top = max(set(other), key=other.count)
+    starts = sorted(s for plan in plans.values() for s in plan['starts'])
+    stopped = {o: i for o, i in stopped.items() if i.get('now') or not _before_start(i, starts)}
+    # A report with no cause, from the day of an announced closure, is about that closure.
+    running = {}
+    for o, i in stopped.items():
+        for plan in plans.values():
+            begin = datetime.fromisoformat(plan['starts'][0])
+            if _digits(begin.isoformat()) <= _when(i) < _digits((begin + timedelta(days=1)).isoformat()):
+                running[o] = plan['items']
+    cause_of = {o: i.get('cause') or _main_cause(running.get(o, [])) for o, i in stopped.items()}
+    other = [c for c in cause_of.values() if c in _CAUSE_WORDS]
+    if other and 'protest' not in cause_of.values():          # a different story: named, not scored
         if _confirmed(stopped):
-            out['other_cause'] = 'Beirut airport stopped flights because of %s. That does not set this level.' % _CAUSE_WORDS[top]
+            out['other_cause'] = 'Beirut airport stopped flights because of %s. That does not set this level.' % _CAUSE_WORDS[max(sorted(set(other)), key=other.count)]
         stopped = {}
     else:
-        stopped = {o: i for o, i in stopped.items() if (i.get('cause') or '') not in _CAUSE_WORDS}
+        stopped = {o: i for o, i in stopped.items() if cause_of[o] not in _CAUSE_WORDS}
+    told = list(stopped.values()) + [i for o in stopped for i in running.get(o, []) if i.get('cause') not in _CAUSE_WORDS]
+    armed, _ = _after(_reports(week_ev, ARMED), _reports(week_ev, ARMED_OVER))
     for event, reports, reason, down in (
             ('armed_hizballah_vs_army', armed, 'Armed Hizballah members are fighting the Lebanese army.',
              'The level comes down when two outlets report that the fighting ended.'),
-            ('airport_stopped', stopped, 'Beirut airport has stopped all flights.',
+            ('airport_stopped', stopped, 'Beirut airport has stopped all flights' + _because(told),
              'The level comes down when two outlets report that flights resumed.')):
         if _confirmed(reports) and not out['on']:
             rows = sorted(reports.items(), key=lambda r: (_telegram(*r), r[0]))
             out.update(on=True, event=event, reason=reason, comes_down=down, evidence_grade='corroborated',
-                       outlets=[str(i.get('outlet_name') or o) for o, i in rows],
-                       reports=[{'title': i.get('title', ''), 'url': i.get('url', ''), 'published': i.get('pub', ''),
-                                 'source': i.get('outlet_name') or o} for o, i in rows][:6])
+                       cause=_main_cause(told) if event == 'airport_stopped' else '',
+                       outlets=[str(i.get('outlet_name') or o) for o, i in rows], reports=_rows(rows), waiting='', waiting_reports=[])
         elif reports and not out['on'] and not out['waiting']:
-            out['waiting_reports'] = [{'title': i.get('title', ''), 'url': i.get('url', ''), 'published': i.get('pub', ''),
-                                       'source': i.get('outlet_name') or o} for o, i in sorted(reports.items())][:6]
-            out['waiting'] = ('%s reports this: %s A second outlet is needed%s.'
-                              % (', '.join(sorted(str(i.get('outlet_name') or o) for o, i in reports.items())[:3]), reason,
-                                 '' if len(reports) == 1 else ', and it cannot be a Telegram channel'))
-    ahead = [s for s in starts if _digits(s) > _digits((now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat())]
-    if ahead and not out['on'] and not out['waiting']:
-        begin = datetime.fromisoformat(ahead[0]) + BEIRUT_WINTER
-        out['waiting'] = ('Beirut airport has announced that it will stop flights on %s. The level goes up once it starts and two outlets report it.'
-                          % (begin.strftime('%A, %B ') + str(begin.day)))
+            names = sorted(str(i.get('outlet_name') or o) for o, i in reports.items())[:3]
+            out['waiting_reports'] = _rows(sorted(reports.items()))
+            out['waiting'] = '%s report%s this: %s A second outlet is needed%s.' % (
+                ', '.join(names), 's' if len(names) == 1 else '', reason,
+                '' if len(reports) == 1 or not all(_telegram(o, i) for o, i in reports.items()) else ', and it cannot be a Telegram channel')
+    if out['on']:
+        return out
+    ahead = [plans[d] for d in sorted(plans) if _digits(plans[d]['starts'][0]) > _digits(now.isoformat())]
+    ours = [plan for plan in ahead if _main_cause(plan['items']) not in _CAUSE_WORDS]
+    if ours:
+        news = [o for o, i in list(armed.items()) + list(stopped.items()) if not _telegram(o, i)]
+        out['waiting'] = '%s The level goes up once flights stop and two outlets report it.%s' % (
+            _plan_line(ours[0]), ' ' + out['waiting'] if news else '')
+    elif ahead:
+        out['airport_note'] = _plan_line(ahead[0]) + ' That does not set this level.'
+    begun = [p for p in plans.values() if _main_cause(p['items']) not in _CAUSE_WORDS and datetime.fromisoformat(p['starts'][0]) <= now
+             < (datetime.fromisoformat(p['hours'][1]) if p['hours'] else datetime.fromisoformat(p['starts'][0]) + timedelta(days=1))]
+    if begun and not stopped and not armed and not out['other_cause'] and not _confirmed(_reports(week_ev, AIRPORT_OPEN)):
+        out['waiting'] = _plan_line(begun[0], 'was due to stop') + ' The level goes up once two outlets report that flights have stopped.'
+    day_ago = _digits((now - timedelta(days=1)).isoformat())
+    roads = {o: i for o, i in _reports(week_ev, AIRPORT_ROAD).items() if _when(i) >= day_ago}
+    if _confirmed(roads) and not stopped and not out['airport_note'] and not out['waiting'] and not out['other_cause']:
+        how = _who(roads.values())
+        out['airport_note'] = '%s Fewer than two outlets report that all flights have stopped, so this does not set L5.' % (
+            'Protesters who back Hizballah block the roads to Beirut airport.' if 'hizballah' in how
+            else 'Protesters block the roads to Beirut airport.' if 'people' in how else 'The roads to Beirut airport are blocked.')
     return out
