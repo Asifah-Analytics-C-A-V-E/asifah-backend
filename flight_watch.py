@@ -1,6 +1,15 @@
 """
-Asifah Analytics -- Flight Watch  v1.1.0  (SHARED MODULE -- byte-identical on all five backends)
-November 1, 2026; v1.1.0 December 26, 2026
+Asifah Analytics -- Flight Watch  v1.2.0  (SHARED MODULE -- byte-identical on all five backends)
+November 1, 2026; v1.1.0 and v1.2.0 December 26, 2026
+
+v1.2.0: FIXES FROM THE FIRST LIVE SCAN
+  * One snowfall or fog day at one place is one card, however many outlets count
+    its flights (Srinagar had eight cards, Delhi eight, Japan six).
+  * A stop that lasts hours or days leaves the board after 3 days: a snow day, one
+    lost flight, "two flights cancelled", an airport shut during an attack.
+  * Left out: advice, questions, look-backs, a strike that was called off, and
+    returns that only "could" happen.
+  * "To Cuba from Canada" is one card, to Cuba.
 
 v1.1.0: HERE'S WHY, AND A COUNT OF REAL DISRUPTIONS
   * flight_reasons.py adds a "why" line when the event behind a disruption also
@@ -71,12 +80,12 @@ from urllib.parse import quote_plus
 import requests
 
 try:
-    from flight_reasons import attach as attach_reasons, cause_kind
+    from flight_reasons import attach as attach_reasons, cause_kind, other_cause
 except Exception as _fr_err:                      # the scan runs without the "why" lines
     print(f"[Flights] flight_reasons not loaded: {type(_fr_err).__name__}: {str(_fr_err)[:100]}")
-    attach_reasons = cause_kind = None
+    attach_reasons = cause_kind = other_cause = None
 
-FLIGHT_WATCH_VERSION = '1.1.0'
+FLIGHT_WATCH_VERSION = '1.2.0'
 FLIGHT_USER_AGENT = (f'AsifahAnalytics-Flights/{FLIGHT_WATCH_VERSION} '
                      f'(OSINT monitoring tool; +https://asifahanalytics.com)')
 
@@ -93,6 +102,7 @@ CHUNK = 8                      # place names OR'd per query
 MAX_DEST_PER_HEADLINE = 4
 MAX_AIRLINES_PER_HEADLINE = 4
 SAME_EVENT_HOURS = 48          # reports this close together can be one event
+ONE_OFF_DAYS = 3               # a snow day, a fog day, one lost flight, an airport shut for hours
 
 
 # ========================================
@@ -331,6 +341,7 @@ AIRLINES = [
     'Sunwing', 'Avianca', 'LATAM', 'Copa Airlines', 'Aeromexico', 'Aeroméxico', 'Volaris',
     'Viva Aerobus', 'Conviasa', 'Cubana', 'Arajet', 'Caribbean Airlines', 'Aerolineas Argentinas',
     'Aerolíneas Argentinas', 'Azul', 'GOL', 'Sky Airline', 'interJet', 'Laser Airlines',
+    'Air Tahiti Nui', 'Enugu Air', 'AnimaWings', 'FlyArystan', 'Fly Arystan',
 ]
 AMBIGUOUS_AIRLINES = {'Delta': 'Delta Air Lines', 'United': 'United Airlines', 'American': 'American Airlines',
                       'Swiss': 'Swiss International', 'Spirit': 'Spirit Airlines', 'Frontier': 'Frontier Airlines',
@@ -342,7 +353,7 @@ CANONICAL = {'Egypt Air': 'EgyptAir', 'Air Baltic': 'airBaltic', 'Norwegian': 'N
              'Aegean': 'Aegean Airlines', 'Pegasus': 'Pegasus Airlines', 'Copa': 'Copa Airlines',
              'TAP Portugal': 'TAP Air Portugal', 'LOT': 'LOT Polish Airlines', 'Air Algérie': 'Air Algerie',
              'Aeroméxico': 'Aeromexico', 'Aerolíneas Argentinas': 'Aerolineas Argentinas', 'EasyJet': 'easyJet',
-             'Delta Airlines': 'Delta Air Lines', 'AnadoluJet': 'AJet', 'PIA': 'Pakistan International Airlines'}
+             'Delta Airlines': 'Delta Air Lines', 'AnadoluJet': 'AJet', 'Fly Arystan': 'FlyArystan', 'PIA': 'Pakistan International Airlines'}
 
 _AMBIG_RX = re.compile(r"\b(" + '|'.join(AMBIGUOUS_AIRLINES) + r")\b(?=(?:'s)?\s+(?:Airlines?|Air Lines|flights?|"
                        r"suspend|suspends|cancel|cancels|halts?|pauses?|resumes?|extends?|will|has|is|says|to resume|to suspend|"
@@ -592,6 +603,7 @@ _CAUSE_START_RX = re.compile(r'\b(?:as|after|amid|following|because of|due to|de
 _LIST_TAIL = r"(?:\s*(?:,|and|&|/)\s*[\w'. ]{2,24}?)?"
 _OBJECT_AFTER_RX = re.compile(r"^" + _LIST_TAIL + r"\s+(?:airport\s+)?(?:flights?|routes?|services?)\b", re.I)
 _AIRPORT_AFTER_RX = re.compile(r"^(?:'s)?(?:\s+international)?\s+airports?\b", re.I)
+_FROM_RX = re.compile(r"\bfrom\s+(?:[\w'.]+(?:\s[\w'.]+)?\s*(?:,|and|&)\s*)*$", re.I)
 _OBJECT_BEFORE_RX = re.compile(r"\b(?:to|from|for|into|between|flights over)\s+(?:[\w'.]+(?:\s[\w'.]+)?\s*(?:,|and|&)\s*)*$", re.I)
 
 
@@ -636,6 +648,8 @@ def choose_destinations(text, dests):
             # both only act: the one that does the stopping ("Tehran says Turkey suspends")
             keep = sorted(keep, key=lambda r: (not re.match(r"^(?:'s)?\s+(?:has\s+|have\s+|will\s+|to\s+)?" + _STOP_VERB,
                                                             text[r[3] + len(r[2]):], re.I), r[3]))[:1]
+        elif len({bool(_FROM_RX.search(text[:r[3]])) for r in keep}) == 2:
+            keep = [r for r in keep if not _FROM_RX.search(text[:r[3]])]       # "to Cuba from Canada": Cuba
         elif pair:
             keep = sorted(keep, key=lambda r: r[3])[-1:]      # one route, one card
     labels = {r[1]['label'] for r in keep}
@@ -787,9 +801,45 @@ def own_status(title, airlines):
     return out
 
 
+def _after_airline(title, airline):
+    for n in sorted(list(AIRLINES) + list(AMBIGUOUS_AIRLINES), key=len, reverse=True):
+        if CANONICAL.get(n, AMBIGUOUS_AIRLINES.get(n, n)) == airline:
+            m = _alias_rx(n).search(title)
+            if m:
+                return title[m.end():]
+    return ''
+
+
+UNNAMED = ('Not named', 'Several carriers')
 _AIRLINE_NAMES = set(AIRLINES)
 _PANDEMIC_RX = re.compile(r'\b(?:coronavirus|covid(?:-19)?|omicron|virus (?:strain|variant)|new strain)\b', re.I)
 _NOT_ABOUT_A_ROUTE_RX = re.compile(r'\b(?:bankrupt\w*|insolven\w*|fuel (?:costs?|prices?|shock))\b', re.I)
+# Flight words, and no new disruption: advice, a question, a look back, a strike that was called off.
+_NOT_NEWS_RX = re.compile(r"\bcould (?:\w+ )?flights be\b|\bwhat (?:airlines|carriers) owe\b|\bpassenger(?:s'|'s)? rights\b|\bpassenger rules\b|"
+                          r"\b(?:a|one|two|\d+) years? (?:ago|on)\b|\blast year's\b|\blegal action\b|"
+                          r"\bstrikes?\s+(?:(?:is|are|was|has been|have been)\s+)?(?:suspended|called off|averted|postponed)\b", re.I)
+_MAYBE_RESUME_RX = re.compile(r'\b(?:could|may|might)\s+(?:\w+\s+)?(?:resum|restart|return|reopen)', re.I)
+_ONE_OFF_CAUSES = ('weather', 'natural event', 'technical fault', 'passenger', 'staff strike')
+_NUMWORD = r'(?:\d[\d,]*|two|three|four|five|six|seven|eight|nine|ten|dozens(?: of)?|hundreds(?: of)?|several|some)'
+_SOME_FLIGHTS_RX = re.compile(r'\b' + _NUMWORD + r'\s+(?:[\w-]+\s+){0,2}flights\b|\bflights?\b[^.]{0,30}\b(?:cancell?ed)\b[^.]{0,25}\bafter\b|'
+                              r'\bcancell?(?:s|ed)?\s+(?:a\s+|one\s+)?(?:[\w\u2013-]+\s+){0,3}flight\b', re.I)
+_AIRPORT_PAUSE_RX = re.compile(r'\b(?:suspend\w*|halt\w*|paus\w+|clos\w+|shut\w*)\b[^,;:]{0,40}\bairports?\b|'
+                               r'\bairports?\b[^,;:]{0,20}\b(?:clos\w+|shut\w*|suspend\w*|halt\w*|paus\w+)\b', re.I)
+
+
+def is_one_off(r):
+    """True for a stop that lasts hours or days, not a suspended route: flights lost to
+    weather, a fault or a staff strike, a counted number of flights, an airport shut for a time."""
+    if r.get('until') or r.get('until_kind') == 'indefinite' or r['status'] == 'Extended':
+        return False
+    h = r['headline']
+    if other_cause and other_cause(h) in _ONE_OFF_CAUSES:
+        return True
+    if r['status'] == 'Cancelled' and _SOME_FLIGHTS_RX.search(h):
+        return True
+    return r['airline'] == 'Not named' and bool(_AIRPORT_PAUSE_RX.search(h))
+
+
 _PLACE_WAR_RX = re.compile(r'\b(?:Iran|Israel|Gaza|Ukraine|Russia|Middle East|Lebanon|Sudan)[- ]war\b', re.I)
 
 
@@ -807,6 +857,8 @@ def parse_headline(raw_title, link, pub_str, now=None):
         return []
     if _PANDEMIC_RX.search(title):
         return []                                   # 2020-21 stories that Google dates again as new
+    if _NOT_NEWS_RX.search(title) or (status == 'Resumed' and _MAYBE_RESUME_RX.search(title)):
+        return []
     airlines, rest = find_airlines(title)
     airlines = named_in_the_news(title, airlines)
     if not airlines and source in _AIRLINE_NAMES:
@@ -824,6 +876,10 @@ def parse_headline(raw_title, link, pub_str, now=None):
     if not airlines:
         airlines = ['Several carriers'] if re.search(r'\b(airlines|carriers)\b', title, re.I) else ['Not named']
     own = own_status(title, airlines)
+    if other_cause and other_cause(title) == 'weather' and airlines[0] not in UNNAMED and not own:
+        # "Dense fog: 11 flights cancelled, IndiGo most affected" is the airport's bad day, not one airline's
+        if not re.match(r'\s+(?:has\s+|will\s+|to\s+)?' + _STOP_VERB + r'\b', _after_airline(title, airlines[0]), re.I):
+            airlines = ['Several carriers'] if len(airlines) > 1 else ['Not named']
     recs = []
     for entry, alias, _pos in dests:
         origin = find_origin(rest, entry['label'], alias)
@@ -852,7 +908,6 @@ def parse_headline(raw_title, link, pub_str, now=None):
     return recs
 
 
-UNNAMED = ('Not named', 'Several carriers')
 _PLAIN_WORDS = {'the', 'and', 'for', 'all', 'has', 'have', 'was', 'are', 'its', 'from', 'after', 'amid', 'over', 'with', 'due',
                 'more', 'new', 'news', 'two', 'airport', 'service', 'services', 'route', 'routes', 'until', 'update', 'latest'}
 
@@ -868,6 +923,23 @@ def _words(r):
             if w not in _PLAIN_WORDS and not re.match(r'(?:flight|airline|carrier|suspen|cancel|halt|resum)', w)}
 
 
+_WEATHER_RX = [re.compile(p, re.I) for p in (r'\b(?:snow\w*|blizzard|ice|icy|winter storms?)\b', r'\b(?:fog|smog|haze|visibility)\b',
+               r'\b(?:typhoon|hurricane|cyclone|tropical storm)\b', r'\b(?:sand|dust)[- ]?storms?\b')]
+
+
+def _same_weather(a, b):
+    """One snowfall or one fog day at one place, however many outlets count its flights."""
+    if not other_cause or other_cause(a['headline']) != 'weather' or other_cause(b['headline']) != 'weather':
+        return False
+    ta, tb = ' | '.join([a['headline']] + a['related']), ' | '.join([b['headline']] + b['related'])
+    ka, kb = ({i for i, rx in enumerate(_WEATHER_RX) if rx.search(t)} for t in (ta, tb))
+    if ka and kb and not ka & kb:
+        return False
+    whole = a['country'] in (a['destination'], b['destination'])
+    return (whole or a['destination'] == b['destination']
+            or bool(_alias_rx(a['destination']).search(tb)) or bool(_alias_rx(b['destination']).search(ta)))
+
+
 def _same_event(a, b):
     """Two reports of one disruption: same place, same direction, within 48 hours, and
     the same cause or much the same words."""
@@ -875,6 +947,8 @@ def _same_event(a, b):
         return False
     if abs(_parse_pub(a['date']) - _parse_pub(b['date'])) > timedelta(hours=SAME_EVENT_HOURS):
         return False
+    if a['headline'] == b['headline'] and a['source_url'] == b['source_url'] or _same_weather(a, b):
+        return True
     if cause_kind and a['status'] != 'Resumed':
         ka, kb = cause_kind(a['headline']), cause_kind(b['headline'])
         if ka and ka == kb:
@@ -956,7 +1030,7 @@ def curate(records, now=None):
                 continue
             r['deadline_state'] = 'indefinite'
         else:
-            if age > NEWS_WINDOW_DAYS:
+            if age > (ONE_OFF_DAYS if is_one_off(r) else NEWS_WINDOW_DAYS):
                 continue
             r['deadline_state'] = 'none'
         active.append(r)
