@@ -61,6 +61,9 @@ REAL_TODAY = [      # headlines published on Dec 26 2026 (and Dec 2026 for the c
     'Gunfire at Hezbollah rally in Beirut kills 1, army arrests gunman',
     'Iran urges restraint as Baghdad deploys forces amid Kataib Hezbollah standoff',
     "The Israeli military says it struck a senior member of Hezbollah’s military wing in Lebanon.",
+    "'No flight cancellations,' Beirut airport says as travelers wait",
+    'Will Beirut’s Rafic Hariri International Airport Close Tomorrow?',
+    'All flights from Dubai to Beirut cancelled until further notice',
     "Geagea urges arrest of 'rioters' who blocked roads in Ashrafieh and Metn",
 ]
 expect(None, REAL_TODAY)
@@ -74,6 +77,8 @@ CLOSED = ['Beirut airport suspends all flights', 'Beirut airport closed as Hezbo
           'Beirut airport has been completely closed, transport ministry says', 'BREAKING: Beirut airport shut down',
           'Beirut airport will remain closed on Sunday', 'All flights to and from Beirut cancelled as airport road blocked',
           'Beirut airport temporarily suspends all flights', 'Hezbollah supporters force closure of Beirut airport',
+          'Beirut airport closed until noon as staff cannot reach it', 'Beirut airport shuts for six hours after staff blocked',
+          'All flights to and from Beirut halted', 'Flights halted at Beirut airport due to blockade', 'Beirut airport halts all flights to and from Lebanon',
           'إغلاق مطار بيروت بالكامل', 'تعليق جميع الرحلات في مطار بيروت', 'توقف حركة الملاحة في مطار رفيق الحريري الدولي',
           'عاجل | مطار بيروت خارج الخدمة', 'إقفال مطار رفيق الحريري الدولي حتى إشعار آخر',
           "L'aéroport de Beyrouth fermé, tous les vols suspendus", "Liban : fermeture de l'aéroport de Beyrouth",
@@ -85,7 +90,7 @@ NOT_CLOSED = ['Beirut airport road closed', 'Roads to Beirut airport shut down b
               'Army reopens Beirut airport road', 'Access to Beirut airport closed off by protesters',
               'Lufthansa suspends all flights to Beirut', 'MEA cancels all flights from Beirut on Sunday',
               'Airlines cancel all flights to Lebanon', 'Air France suspends flights to Beirut airport until January',
-              'Several flights cancelled at Beirut airport', 'Beirut airport partially closed', 'Beirut airport could close, minister warns',
+              'Several flights cancelled at Beirut airport', 'All flights from Beirut airport to Baghdad cancelled', 'Beirut airport cancels all flights to Iran', 'All flights to Tehran from Beirut airport suspended', 'Beirut airport partially closed', 'Beirut airport could close, minister warns',
               'Hezbollah threatens to shut down Beirut airport', 'Minister denies Beirut airport closed', 'Beirut airport is not closed, director says',
               'Will Beirut airport close?', 'Beirut airport to suspend flights during ex-Hezbollah chief\'s funeral',
               'Beirut airport closed during Nasrallah funeral', 'How Beirut airport closed in 2006', 'Beirut airport closed in 2024 war: a timeline',
@@ -102,7 +107,7 @@ expect(L.AIRPORT, ['Beirut airport suspends all flights as storm hits', 'عاص�
 expect(L.AIRPORT, ['Beirut airport suspends all flights after cyberattack'], 'cyberattack')
 expect(L.AIRPORT, ['Beirut airport closed after Israeli strike near runway', 'All flights halted at Beirut airport after airstrike'], 'israeli_strike')
 expect(L.AIRPORT, ['Beirut airport closed by controllers’ strike'], None)
-expect(L.AIRPORT_OPEN, ['Beirut airport reopens', 'Flights resume at Beirut airport', 'Beirut airport operating normally, director says',
+expect(L.AIRPORT_OPEN, ['Beirut airport reopens', 'Flights resume at Beirut airport', 'Beirut airport reopens after six-hour closure', 'Beirut airport operating normally, director says',
                         'استئناف الرحلات في مطار بيروت', 'إعادة فتح مطار بيروت', "Reprise des vols à l'aéroport de Beyrouth", 'שדה התעופה בביירות נפתח מחדש'])
 ARMED = ['Hezbollah gunmen clash with Lebanese army in Beirut', 'Lebanese army exchanges fire with Hezbollah fighters near airport',
          'Hezbollah fighters open fire on army checkpoint in Dahiyeh', 'Armed Hezbollah members attack army post in Khaldeh',

@@ -54,6 +54,10 @@ _AIRPORT = _rx(
     r"|(?:שדה|נמל)\s+התעופה\s+(?:הבינלאומי\s+)?(?:של\s+|ב)ביירות|(?:שדה|נמל)\s+התעופה\s+(?:הבינלאומי\s+)?ביירות")
 _OTHER_AIRPORT = _rx(r"\b(?:damascus|aleppo|dammam|riyadh|jeddah|kuwait|baghdad|erbil|basra|najaf|tehran|mashhad|sana'?a|hodeidah|doha|dubai|amman|"
                      r"cairo|ben[ -]gurion|tel aviv|haifa|ramon|eilat|larnaca|paphos|istanbul)\b|دمشق|الدمام|الكويت|بغداد|طهران|صنعاء|בן גוריון|דמשק")
+_BOTH_WAYS = _rx(r"\ball flights\b[^.]{0,15}\b(?:to and from|from and to|in and out of|into and out of)\s+(?:beirut|lebanon)\b"
+                 r"|(?:جميع|كل|كافة)\s+الرحلات\s+(?:من\s+و\s*إلى|من\s+وإلى|إلى\s+ومن)\s+(?:بيروت|لبنان)|tous les vols (?:de et vers|vers et depuis) (?:beyrouth|le liban)"
+                 r"|כל הטיסות\s+(?:אל ומ|מ\S*\s+ואל)\S*\s*(?:ביירות|לבנון)")
+_ROUTE = _rx(r"\bflights\s+(?:from\s+(?!beirut|lebanon)[\w ]{2,25}\s+to\s+(?:beirut|lebanon)|between\s+[\w ]{2,25}\s+and\s+[\w ]{2,25}|(?:from\s+(?:the\s+)?(?:beirut|lebanon|rafic hariri)(?:\s+\w+){0,3}?\s+)?to\s+(?!and\b|beirut|lebanon|the\b|a\b)[a-z]{3,}\b)")
 _BEIRUT = _rx(r"\b(?:beirut|lebanon|beyrouth|liban)\b|بيروت|لبنان|ביירות|לבנון")
 
 # The airport is closed, or everything stopped.
@@ -156,8 +160,10 @@ def classify(headline, summary='', year=None):
             has_airport = False
         if has_airport and _OPEN.search(t) and not re.search(r"\b(?:will|when|until|not|no)\b|حتى|لن", t, re.I):
             return AIRPORT_OPEN, ''
-        all_flights = re.search(r'\ball flights\b|جميع الرحلات|كل الرحلات|كافة الرحلات|tous les vols|כל הטיסות', t, re.I) and _BEIRUT.search(t)
-        if (has_airport or all_flights) and _CLOSED.search(t) and not _NOT_NOW.search(t) and not _PARTIAL.search(t):
+        # Without the word airport, only "all flights to and from Beirut". "All flights from
+        # Dubai to Beirut cancelled" is one route.
+        all_flights = _BOTH_WAYS.search(t)
+        if (has_airport or all_flights) and _CLOSED.search(t) and not _NOT_NOW.search(t) and not _PARTIAL.search(t) and not _ROUTE.search(t):
             if _AIRLINE.search(re.sub(r'\bairlines?\s+(?:cancel|suspend|told|say)', '', t) if has_airport and re.search(r'airport[^.]{0,25}\b(?:clos|shut)', t, re.I) else t):
                 continue
             if re.search(r'\b(?:tomorrow|to close|will close|will be closed)\b|غدا|غداً|سيغلق|מחר', summary, re.I):
