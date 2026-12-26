@@ -241,6 +241,7 @@ HUB_REGISTRY = {
             'colombia': 'bri_corridor',        # v1.13.0 -- joined May 2025; the new government leans away, no exit yet
             'honduras': 'recognition_watch',   # v1.7.3 -- recognised Beijing Mar 2023; a switch back to Taiwan is the watch
             'drc': 'resource_client', 'zimbabwe': 'resource_client',
+            'nigeria': 'resource_client',      # v1.14.0 -- Lekki port, rail loans, lithium
             'niger': 'resource_client',        # v1.6.1 -- CNPC oil + the Benin pipeline (45-day ultimatum Oct 2026)
             'car': 'resource_client',          # v1.6.3 -- Chinese-run gold sites in the west
             'solomon_islands': 'pacific_client', 'kiribati': 'pacific_client',
@@ -328,6 +329,7 @@ HUB_REGISTRY = {
             'india': 'security_partner', 'vietnam': 'security_partner',
             'pakistan': 'mediation', 'afghanistan': 'unrecognised_government',
             # Africa
+            'nigeria': 'security_partner',     # v1.14.0 -- strikes with consent, intelligence; pressure over Christians
             'niger': 're_engaging',            # v1.6.1 -- DFC $414M Dasa uranium + equipment, after the 2024 exit
             'mali': 're_engaging', 'burkina_faso': 're_engaging',
             'car': 're_engaging',              # v1.6.3 -- Africom assessments (Feb 2026), Treasury designations on Wagner-linked firms
@@ -432,7 +434,7 @@ HUB_REGISTRY = {
             'syria':        'core_remnant',
             'iraq':         'core_remnant',
             'afghanistan':  'province',        # ISKP
-            # Nigeria (ISWAP) joins when a Nigeria rhetoric tracker exists.
+            'nigeria':      'province',        # ISWAP                                 -- v1.14.0 (Boko Haram is a rival, not on this wheel)
             'aq':           'rival',
         },
     },
@@ -472,8 +474,7 @@ HUB_REGISTRY = {
             'paraguay':  'tri_border_finance', # Ciudad del Este
             'argentina': 'tri_border_finance', # AMIA (1994) and the Tri-Border Area
             'brazil':    'tri_border_finance', # v1.7.1 -- Foz do Iguacu (hizballah_latam 1.1.0)
-            # Ghana, Cote d'Ivoire and Nigeria join
-            # when their rhetoric trackers exist.
+            # Ghana, Cote d'Ivoire and Nigeria have no line here yet.
             'iran':      'patron',
         },
     },
@@ -1396,6 +1397,7 @@ _COUNTRY_HEADLINE_WORDS = {
     'china': ('chinese', 'beijing'), 'ukraine': ('ukrainian', 'kyiv'), 'belarus': ('belarusian', 'minsk'),
     'sudan': ('sudanese', 'khartoum', 'rsf'), 'somalia': ('somali', 'mogadishu', 'shabaab'),
     'mali': ('malian', 'bamako'), 'niger': ('nigerien', 'niamey'), 'burkina_faso': ('burkinabe', 'ouagadougou'),
+    'nigeria': ('nigerian', 'nigerians', 'abuja', 'borno', 'maiduguri', 'zamfara'),
     'colombia': ('colombian', 'colombiano', 'bogota', 'catatumbo'),
     'venezuela': ('venezuelan', 'caracas', 'venezolano'), 'cuba': ('cuban', 'havana', 'cubano', 'la habana'),
     'paraguay': ('paraguayan', 'paraguayo', 'asuncion', 'ciudad del este'),
