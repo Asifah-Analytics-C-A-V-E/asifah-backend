@@ -1,6 +1,7 @@
 """
 network_spokes.py -- Asifah Analytics -- SHARED MODULE
-v1.0.0 -- 26 December 2026 (the same file on the Middle East and Asia backends)
+v1.1.0 -- 26 December 2026 (one search of its own for each al-Qaeda line); v1.0.0 the same day.
+The same file on the Middle East and Asia backends.
 
 THE EIGHT ARMED-GROUP LINES THAT NOTHING WROTE TO.
 
@@ -9,8 +10,14 @@ THE EIGHT ARMED-GROUP LINES THAT NOTHING WROTE TO.
   Hizballah       Iraq, Syria, Yemen
 
 Writes spoke:<hub>:<country> for spoke_wheel_reader (and so the GPI) from the
-articles a tracker has ALREADY fetched. No fetches of its own, no extra scans.
+articles a tracker has ALREADY fetched. No extra scans.
 It never touches a country's own level.
+
+ONE EXCEPTION (v1.1.0): the Yemen and Afghanistan trackers never search for
+al-Qaeda, so each al-Qaeda line has ONE free Google News search. It runs inside
+the tracker's own scan and is kept for 5 hours, so a restart does not repeat it.
+Only the al-Qaeda line reads what it finds. The tracker and the other lines
+never see those articles, so they cannot move a country's level.
 
 WHY hub_spokes.py IS NOT USED HERE
   A government either acts or it does not. With an armed group the question is
@@ -48,13 +55,15 @@ Every function fails quietly: a spoke problem must never stop a scan.
 COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 """
 
+import json
 import re
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 
 import us_spokes as _us
 import hub_spokes as _hub
 
-VERSION = '1.0.0'
+VERSION = '1.1.0'
 WINDOW_DAYS = 7
 SHOWN = 140
 G = ' GRP '                    # stands in for the group's name while a line is read
@@ -100,7 +109,7 @@ _NOT_PLACE = {'afghanistan': _rx(r"\b(?:pakistani? taliban|tehree?k[ -]i?e?[ -]?
 _FACTIONS = _rx(r"\biraqi?\b", r"\bbaghdad\b", r"\bnujaba\b", r"\bkata['’]?[ie]b\b", r"\bislamic resistance in iraq\b", r"\bpopular mobili[sz]ation\b", r"\bpmf\b", r"\bhashd\b", r"\bbadr\b", r"العراق|بغداد|النجباء|الحشد|كتائب")
 
 _IN = re.compile(r"(?:\b(?:in|across|inside|near|into)|في|بـ|در|په)\s+(?:\S+\s+){0,2}$", re.I)
-_ACROSS = re.compile(r"\b(?:hits?|strikes?|struck|bombs?|targets?|attacks?)\b[^.]{0,40}\bpakistan|\bpakistan\w*\b(?=[^.]*\b(?:strikes?|taliban)\b)(?![^.]*\b(?:afghan\w*|kabul)\b)", re.I)
+_ACROSS = re.compile(r"\b(?:hits?|strikes?|struck|bombs?|targets?|attacks?)\s+(?:\w+\s+){0,3}?pakistan|\bpakistan\w*\b(?=[^.]*\b(?:strikes?|taliban)\b)(?![^.]*\b(?:afghan\w*|kabul)\b)", re.I)
 _PERSON = re.compile(r"\b(?:syrian|iraqi|afghan|yemeni)[ -](?:man|men|woman|national|citizen|refugee|asylum|migrant|teen\w*|suspects?|born|american|origin|student|immigrant)s?\b", re.I)
 
 # Google News puts this week's date on this outlet's old English pages. On Dec
@@ -127,6 +136,7 @@ _ON_GROUP = re.compile(
     r"\b(?:airstrikes?|air strikes?|strikes?|raids?|operations?|attacks?|offensive|campaign|assault|bombs?|warplanes?)\b[^.]{0,30}?\b(?:on|against|targets?|targeting|hits?|at)\s+(?:\w+\s+){0,3}?GRP"
     r"|\b(?:strikes?|struck|targets?|targeted|bombs?|bombed|kills?|killed|eliminates?|eliminated|neutrali[sz]\w+)\s+(?:\w+\s+){0,4}?GRP|\b(?:anti|counter)[- ]*GRP|\bagainst\s+(?:\w+\s+){0,2}?GRP"
     r"|" + _WHO + r",?\s+(?:\w+\s+){0,3}?(?:killed|arrested|captured|detained|nabbed|eliminated|dead)\b(?! (?:\d|\w+ (?:soldiers|officers|civilians|police)))"
+    r"|GRP[^.]{0,60}\bkilled in (?:\w+ ){0,3}?(?:air ?strikes?|strikes?|raids?|operations?)\b"
     r"|(?:مقتل|تصفية|تحييد|غارة|غارات|ضربة|ضربات|قصف|مداهمة|عملية (?:أمنية )?(?:ضد|تستهدف))\s*(?:(?!هجوم|هجمات|كمين|تفجير|عبوة|برصاص|يد|في هجوم)\S+\s+){0,4}GRP|کشته شدن (?:\S+\s+){0,3}GRP", re.I)
 _TAKES = re.compile(_WHO + r"\s+(?:captures?|captured|seizes?|seized|overruns?|overran|takes? control|took control|takes over)\b(?! (?:in|by|during|after|as|near)\b)", re.I)
 _TALLY = re.compile(r"\bsince (?:the )?(?:start|beginning|january)\b|\bso far this year\b|\bthis year\b|\b\d+ attacks\b|منذ (?:مطلع|بداية)|خلال (?:شهر|عام|20\d\d|كانون|تشرين)", re.I)
@@ -135,7 +145,7 @@ _DENIED = re.compile(r"\b(?:no evidence|rules? out|ruled out|den(?:y|ies|ied)|ho
 _THREAT = re.compile(
     _WHO + r"\s+(?:\w+\s+){0,2}?(?:threat\w*|warns?|vows?|calls? (?:for|on)|urges?|declares?|pledges?|promises?|incites?)\b(?! (?:remains?|persists?|grows?|level))|GRP\s+(?:يهدد|يتوعد|يدعو|يحرض)|GRP[^.]{0,30}ويتوعد|GRP[^.]{0,14}تهدید", re.I)
 _PRESENCE = re.compile(
-    r"\b(?:resurg\w+|regroup\w*|rebuild\w*|re-?emerg\w+|comeback|return of|rise|rising|spread\w*|expan\w+|weaken\w*|remains?|threat|recruit\w*|camps?|train(?:s|ed|ing)?|safe haven|sanctuary|foothold|presence|stronghold|estimates?|monitoring team|security council|un report|appoints?|leader(?:ship)?|network|prisons?|prisoners?|detainees?|detention|families|repatriat\w+|escape\w*|financ\w+|warn(?:s|ed|ing)?|sleeper)\b"
+    r"\b(?:resurg\w+|regroup\w*|rebuild\w*|re-?emerg\w+|comeback|return of|rise|rising|spread\w*|expan\w+|weaken\w*|remains?|threat|recruit\w*|camps?|train(?:s|ed|ing)?|safe haven|sanctuary|foothold|presence|alliance|cooperat\w+|stronghold|estimates?|monitoring team|security council|un report|appoints?|leader(?:ship)?|network|prisons?|prisoners?|detainees?|detention|families|repatriat\w+|escape\w*|financ\w+|warn(?:s|ed|ing)?|sleeper)\b"
     r"|عودة|تصاعد|نشاط|خطر|تحذير\w*|تحذر|معسكر\w*|سجون|سجناء|مخيم|تمویل|تهدید|خطر|حضور|اردوگاه", re.I)
 
 # ── What is happening: Hizballah's own ties ─────────────────────────────
@@ -193,7 +203,7 @@ LINES = {
                   'crackdown': 'Forces in Yemen, or US drones, are hunting al-Qaeda’s branch there. This is pressure on the group, not by it.',
                   'presence': 'The strength of al-Qaeda’s Yemen branch, AQAP, is in the news.'},
         'why': 'AQAP gains ground when Yemen’s other forces fight each other. It holds out in the south, near the Gulf of Aden, and it has tried to attack aircraft and cities abroad.',
-        'quiet': 'The Yemen tracker searches for the Houthis, not for al-Qaeda, so this line hears less than the others.',
+        'search': '(AQAP OR "al-Qaeda") Yemen when:7d',
     },
     ('aq', 'afghanistan'): {
         'node_class': 'sanctuary',
@@ -202,7 +212,7 @@ LINES = {
                   'crackdown': 'Al-Qaeda members in Afghanistan are being hunted. This is pressure on the group, not by it.',
                   'presence': 'Al-Qaeda’s safe haven under the Taliban is in the news.'},
         'why': 'UN monitors say that al-Qaeda members live and train under Taliban protection. They are few. The risk is that branches elsewhere can use Afghanistan to train and plan.',
-        'quiet': 'The Afghanistan tracker does not search for al-Qaeda by name, so this line hears less than the others.',
+        'search': '"al-Qaeda" (Afghanistan OR Taliban) when:7d',
     },
     ('hizballah', 'iraq'): {
         'node_class': 'sister_network',
@@ -412,7 +422,7 @@ def _lean(hub, country, thread):
     return 'pressure' if thread in ('clash', 'crackdown') else 'support'
 
 
-def build(hub, country, items, now=None, source=''):
+def build(hub, country, items, now=None, source='', search_failed=False):
     """One line, from a tracker's articles. Pure, no I/O."""
     now = now or datetime.now(timezone.utc)
     cfg = LINES[(hub, country)]
@@ -434,7 +444,7 @@ def build(hub, country, items, now=None, source=''):
         signal, conf = '%s: %s is named this week, with no act reported.' % (label, group[:1].upper() + group[1:]), 'reported'
     elif ev['read']:
         signal = 'No reporting this week named both %s and %s.' % (group, name)
-        signal, conf = signal + ((' ' + cfg['quiet']) if cfg.get('quiet') else ''), 'no_evidence'
+        signal, conf = signal + (' The search for %s did not answer, so this line hears less than usual.' % group if search_failed else ''), 'no_evidence'
     else:
         signal, conf = 'The tracker read no articles this cycle: unread, not calm.', 'no_evidence'
     rows = sorted([i for i in ev['items'] if i['head'] and i['url']], key=lambda i: (thread not in i['head'], -i['when'].timestamp()))
@@ -453,6 +463,45 @@ def build(hub, country, items, now=None, source=''):
     }
 
 
+# ── The one search each al-Qaeda line has ────────────────────────────────
+SEARCH_KEEP = 5 * 3600         # shorter than the trackers' scan interval
+SEARCH_MAX = 40
+
+
+def _search(hub, country):
+    """This line's own articles, or None when the search did not answer. The
+    answer is kept, so two servers or a restart do not ask Google again."""
+    query = LINES[(hub, country)].get('search')
+    if not query:
+        return []
+    key = 'network_spokes:search:%s:%s' % (hub, country)
+    try:
+        kept = _us._cmd(['GET', key])
+        kept = json.loads(kept) if isinstance(kept, str) else None
+        if isinstance(kept, dict) and kept.get('query') == query and isinstance(kept.get('items'), list):
+            return kept['items']
+    except Exception:
+        pass
+    try:
+        import requests
+        resp = requests.get('https://news.google.com/rss/search', timeout=10, headers={'User-Agent': 'Mozilla/5.0'},
+                            params={'q': query, 'hl': 'en-US', 'gl': 'US', 'ceid': 'US:en'})
+        if resp.status_code != 200:
+            print('[Network spokes] %s:%s search refused (HTTP %s)' % (hub, country, resp.status_code))
+            return None
+        found = [{'title': i.findtext('title', ''), 'url': i.findtext('link', ''), 'published': i.findtext('pubDate', ''),
+                  'source': i.findtext('source', '') or '', 'description': ''} for i in ET.fromstring(resp.content).findall('.//item')[:SEARCH_MAX]]
+    except Exception as e:
+        print('[Network spokes] %s:%s search failed: %s' % (hub, country, str(e)[:100]))
+        return None
+    print('[Network spokes] %s:%s search read %d headlines' % (hub, country, len(found)))
+    try:
+        _us._cmd(['SET', key, json.dumps({'query': query, 'items': found}), 'EX', SEARCH_KEEP])
+    except Exception:
+        pass
+    return found
+
+
 def run(country, articles):
     """Build and save every line this module holds for a country. Never raises."""
     out = {}
@@ -460,7 +509,9 @@ def run(country, articles):
         if c != country:
             continue
         try:
-            p = build(hub, c, articles)
+            own = _search(hub, c)
+            # A new list: the tracker's own articles stay as they were.
+            p = build(hub, c, list(articles or []) + (own or []), search_failed=own is None)
             _hub.save(p)
             out[hub] = p
         except Exception as e:
