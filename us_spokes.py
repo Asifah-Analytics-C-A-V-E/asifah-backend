@@ -1,6 +1,6 @@
 """
 us_spokes.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 backends)
-v1.0.0 -- 24 December 2026
+v1.1.0 -- 26 December 2026 (Portuguese words, for Brazil's line only)
 
 ONE READER FOR EVERY US SPOKE.
 
@@ -64,7 +64,7 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 
-VERSION = '1.0.3'
+VERSION = '1.1.0'      # Dec 26 2026: Portuguese words, for Brazil's lines only (LOCAL)
 SPOKE_TTL = 30 * 3600          # scans run every ~12h; the reader's own 24h gate judges staleness
 MAX_AGE_DAYS = 10
 VOLUME_FOR_L2 = 5
@@ -168,6 +168,52 @@ WORDS = {
     'dominican_republic': r"\bdominican republic\b|\bdominicans?\b(?! (?:order|friars?|sisters?|nuns?|university))|\brep[úu]blica dominicana\b|\bdominican[oa]s?\b|\br[ée]publique dominicaine\b|\bdominicain\w*|\bsanto domingo\b(?! de los)|\babinader\b",
 }
 _RX = {k: re.compile(v, re.I) for k, v in WORDS.items()}
+
+# v1.1.0 (Dec 26 2026): words that count for one country only. Brazil's reports are in
+# Portuguese, and "americano" or "acordo" must not change any other country's line.
+_PT = {
+    'penalties': r"(?i:\btarifa[s]?\b|\bdut(?:y|ies)\b(?! free)|\bsurcharges?\b|\btarifa[çc]o\b|\bsobretaxa\w*|\btaxa(?:ção|cao|r|m)\b|\bsan[çc](?:ões|oes|ão|ao)\b|\bsanciona\w*|\bembarg\w+|\bmagnitsky\b|\bse[çc][ãa]o 301\b|\bcota[s]? (?:de|para|da) (?:carne|a[çc][úu]car)\w*"
+                 r"|\b(?:suspende|pro[íi]be|restringe|limita|bloqueia|veta|barra)\w*\b[\w\s,]{0,30}\b(?:importa\w+|exporta\w+|compras?|carnes?|frigor[íi]fico\w*|soja|minerais|terras raras|vistos?)\b"
+                 r"|\borganiza[çc](?:ões|oes|ão|ao) terroristas?\b|\bfac[çc](?:ões|oes) (?:como )?terroristas\b)",
+    'friction': r"(?i:\bamea[çc]\w+|\bpression\w+|\bpress[ãa]o\b|\bcritica\w*|\bcr[íi]ticas?\b|\bacus(?:a|am|ou|a[çc]\w+)\b|\bretalia\w*|\breciprocidade\b|\brepudia\w*|\brejeita\w*|\brebate\w*|\bingerência\b|\bingerencia\b|\binterven[çc][ãa]o\b|\bsoberania\b|\bcontesta\w*|\bimpasse\b)",
+    'money': r"(?i:\binvest(?:e|em|iu|ir|imentos?)\b|\bacordos? (?:comercia\w+|de com[ée]rcio|tarif[áa]rio\w*|minera\w+|sobre minerais)\b|\bterras raras\b|\bminerais cr[íi]ticos\b|\bfinancia\w*|\bf[áa]bricas?\b|\bexporta(?:m|ção|cao|ções|coes|r)?\b|\bcom[ée]rcio\b"
+             r"|\b(?:retira|suspende|reduz|derruba|zera|elimina|isenta)\w*\b[\w\s]{0,30}\b(?:tarifa[s]?|tarifa[çc]o|sobretaxa[s]?)\b)",
+    'talks': r"(?i:\breuni(?:ão|ao|ões|oes|ram|r)\b|\bre[úu]nem?(?:-se)?\b|\bencontr(?:o|a|am|ou)\b|\bnegocia\w*|\bconvers(?:a|am|ou|as)\b|\bembaixador\w*|\bvisit(?:as?|ar|ará|ou|am)\b|\btelefon\w+|\bdi[áa]logo\b|\bagr[ée]ment\b|\bc[úu]pula\b)",
+    'arms': r"(?i:\b(?:compra|vend\w+|entrega|fornec\w+)\b[\w\s]{0,30}\b(?:ca[çc]as?|m[íi]sseis|armas|helic[óo]pteros|blindados)\b)",
+    'forces': r"(?i:\bexerc[íi]cios? (?:militar\w*|conjunto\w*|nava\w+)\b|\b(?:tropas|militares|soldados) (?:dos EUA|norte-american\w+|american\w+)\b)",
+    'migration': r"(?i:\bdeport\w+|\bimigrantes?\b|\bimigra[çc][ãa]o\b)",
+}
+_PT_FALL = r"\b(?:ca(?:em|i|iu|[íi]ram)|despenc\w+|recu(?:a|am|ou|aram)|diminu\w+|encolhe\w*)\b"
+_PT_RISE = r"\b(?:recorde|cresc\w+|sobe\w*|dispara\w*|aument\w+|amplia\w*)\b"
+_PT_RELIEF = r"\b(?:retira|suspende|reduz|derruba|zera|elimina|isenta|revoga)\w*\b[\w\s]{0,30}\b(?:tarifas?|tarifa[çc]o|sobretaxas?|san[çc](?:ões|oes))\b"
+LOCAL = {
+    'brazil': {
+        'us': r"\bnorte-?american[oa]s?\b|(?<!sul-)(?<!sul )(?<!latino-)(?<!latino )(?<!pan-)(?<!pan)\bamerican[oa]s?\b|\bcasa branca\b|\bustr\b|\bgreer\b",
+        'home': r"\bembraer\b|\bitamaraty\b|\bplanalto\b|\bcomando vermelho\b|\bred command\b|\bfirst capital command\b",
+        'threads': _PT, 'relief': _PT_RELIEF, 'fall': _PT_FALL, 'rise': _PT_RISE,
+    },
+}
+_LOCAL_US = {c: re.compile('(?:%s)|(?i:%s|%s)' % (_US_CASED, _US_WORDS, v['us'])) for c, v in LOCAL.items()}
+_LOCAL_HOME = {c: re.compile(WORDS[c] + '|' + v['home'], re.I) for c, v in LOCAL.items()}
+_LOCAL_THREADS = {c: {k: [re.compile(p)] for k, p in v['threads'].items()} for c, v in LOCAL.items()}
+_LOCAL_RELIEF = {c: re.compile(v['relief'], re.I) for c, v in LOCAL.items()}
+_LOCAL_FALL = {c: (re.compile(v['fall'], re.I), re.compile(v['rise'], re.I)) for c, v in LOCAL.items()}
+
+
+def trade_falls(country, unit):
+    """'Exports to the US fall' is not support (for a country with its own words)."""
+    down, up = _LOCAL_FALL.get(country) or (None, None)
+    return bool(down and down.search(unit) and not up.search(unit))
+
+
+def home_rx(country):
+    """The words that name this country on its own line."""
+    return _LOCAL_HOME.get(country) or _RX.get(country)
+
+
+def us_rx(country):
+    return _LOCAL_US.get(country) or US_RX
+
 
 # v1.0.1: a place that carries a country's name without being that country. On
 # the first live run a ship hit in the Gulf of Oman put US strikes on Oman.
@@ -344,27 +390,28 @@ def _nearest(rx_list, text, pos):
 _NOT_SPEAKER = re.compile(r"^(?:n|ian|ese|ish|i)?s?(?:[\s-]*(?:war|crisis|conflict|talks?|deal|truce|ceasefire|tensions?|back|align|link|support|led)|\s*[:,|–—])", re.I)
 
 
-def _third_party_speaks(unit, here, others):
+def _third_party_speaks(unit, here, others, us=None):
     """True when the line opens with another country as the one acting (v1.0.1).
     'Iran war: ...' and 'Iran-backed ...' set a scene; they do not speak."""
     first = min((m for m in (rx.search(unit) for rx in others) if m), key=lambda m: m.start(), default=None)
     if first is None or first.start() > 12 or _NOT_SPEAKER.match(unit[first.end():]):
         return False
-    ours = [m.start() for m in (US_RX.search(unit), here.search(unit) if here else None) if m]
+    ours = [m.start() for m in ((us or US_RX).search(unit), here.search(unit) if here else None) if m]
     return bool(ours) and first.start() < min(ours)
 
 
 def _threads_in(unit, country, others):
     """Threads present in one headline or sentence that names both sides."""
     found = set()
-    here = _RX.get(country)
-    relief = bool(_RELIEF.search(unit))
+    here = home_rx(country)
+    local = _LOCAL_THREADS.get(country) or {}
+    relief = bool(_RELIEF.search(unit)) or bool(country in _LOCAL_RELIEF and _LOCAL_RELIEF[country].search(unit))
     if _TRAVEL.search(unit):
         return found
     for name, rxs in _THREADS.items():
         if name == 'penalties' and relief:
             continue
-        for rx in rxs:
+        for rx in rxs + local.get(name, []):
             hit = None
             for m in rx.finditer(unit):
                 if name in _NO_NEAREST:
@@ -387,8 +434,10 @@ def _threads_in(unit, country, others):
         found.add('friction')
     if 'penalties' in found and _TRADE.search(unit) and not _SANCTION.search(unit):
         found.discard('penalties')          # tariffs named inside a trade deal
-    if 'friction' in found and _third_party_speaks(unit, here, others):
+    if 'friction' in found and _third_party_speaks(unit, here, others, us_rx(country)):
         found.discard('friction')           # "Iran warns the US over its base in the UAE" is Iran and the US
+    if 'money' in found and not relief and trade_falls(country, unit):
+        found.discard('money')
     if 'pullback' in found:
         found -= {'arms', 'money', 'forces'}
     if 'strikes' in found or 'under_fire' in found:
@@ -410,15 +459,15 @@ def _english(t):
             and bool(re.search(r"\b(?:the|of|to|in|on|for|with|and|as|at|from|by|after|over|US|says|over|against)\b|U\.S\.|'s\b|’s\b", t)))
 
 
-def _shows_both(text, here):
+def _shows_both(text, here, us=None):
     seen = _placed(_cut(text, SHOWN))
-    return bool(US_RX.search(seen) and here.search(seen))
+    return bool((us or US_RX).search(seen) and here.search(seen))
 
 
 def read(country, items, now=None):
     """Everything the articles say about the US and this country. Pure."""
     now = now or datetime.now(timezone.utc)
-    here = _RX.get(country)
+    here, us = home_rx(country), us_rx(country)
     skip = (country,) + tuple(_SAME_STORY.get(country, ()))
     others = [rx for k, rx in _RX.items() if k not in skip]
     out = {'read': 0, 'named_both': 0, 'on_topic': 0, 'undated': 0, 'old': 0,
@@ -437,17 +486,17 @@ def read(country, items, now=None):
         seen.add(key)
         body = ' '.join(_s(it.get(k)) for k in ('description', 'summary', 'content', 'text') if it.get(k))
         said = _placed(title)
-        in_title = bool(US_RX.search(said) and here.search(said))
+        in_title = bool(us.search(said) and here.search(said))
         if in_title and len(title) > SHOWN:
             # v1.0.1: a Telegram post arrives as one long 'title'. Read it by the
             # sentence, and quote the sentence that names both sides, so the
             # words on the page are the words that count.
-            lines = [x for x in _sentences(title) if US_RX.search(_placed(x)) and here.search(_placed(x))]
+            lines = [x for x in _sentences(title) if us.search(_placed(x)) and here.search(_placed(x))]
             body = title + '. ' + body
-            title = next((x for x in lines if _shows_both(x, here)), lines[0] if lines else title)
-            said, in_title = _placed(title), bool(lines) and _shows_both(title, here)
+            title = next((x for x in lines if _shows_both(x, here, us)), lines[0] if lines else title)
+            said, in_title = _placed(title), bool(lines) and _shows_both(title, here, us)
         units = [said] if in_title else []
-        units += [u for u in map(_placed, _sentences(body)[:6]) if US_RX.search(u) and here.search(u)]
+        units += [u for u in map(_placed, _sentences(body)[:6]) if us.search(u) and here.search(u)]
         if not units:
             continue
         when = _when(it)

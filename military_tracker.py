@@ -42,7 +42,7 @@ ACTORS TRACKED:
     - Panama (Canal security, Chinese port presence)
     - Colombia (ELN, FARC dissidents, Clan del Golfo; drones; US training)
     - Mexico (Cartel military ops, inward-facing)
-    - Brazil (Regional power, Amazon military presence)
+    - Brazil (largest army in Latin America; gangs, Amazon border, US pressure)
   Tier 4 (Alliance):
     - NATO (Europe / Arctic expansion)
 
@@ -2900,8 +2900,11 @@ MILITARY_ACTORS = {
             'brazil amazon border military', 'brazil indigenous military',
             # Regional power / political instability
             'lula military brazil', 'brazil coup attempt military',
-            'brazil bolsonaro military', 'brazil military politics',
-            'brazil january 8 military', 'brazil democracy military',
+            'brazil military politics', 'brazil democracy military',
+            # v3.23.0 (Dec 26 2026): what is in the news now
+            'brazilian army', 'brazilian military', 'brazilian navy', 'brazilian air force', 'brazilian troops', 'gripen brazil', 'brazil gripen',
+            'us strike in brazil', 'us strikes in brazil', 'us military action in brazil', 'us military brazil', 'comando vermelho terrorist', 'pcc terrorist',
+            'brasilia attack plot', 'attack on brasilia', 'forcas armadas brasil', 'militares brasileiros', 'exercito na posse', 'gripen fab',
             # Venezuela / regional
             'brazil venezuela military', 'brazil colombia military',
             'brazil suriname military', 'brazil guyana military',
@@ -2919,6 +2922,7 @@ MILITARY_ACTORS = {
         ],
         'rss_feeds': [
             'https://news.google.com/rss/search?q=brazil+military+OR+amazon+military+OR+brazil+armed+forces+operation&hl=en&gl=US&ceid=US:en',
+            'https://news.google.com/rss/search?q=%22for%C3%A7as+armadas%22+OR+ex%C3%A9rcito+OR+gripen+brasil&hl=pt-BR&gl=BR&ceid=BR:pt-419',
         ]
     },
 
@@ -5208,7 +5212,8 @@ LOCATION_MULTIPLIERS = {
 # Dec 24 2026: South Korea has bases here, but they point at North Korea and China.
 # Dec 26 2026: El Salvador's army is in Haiti, so its own signals set its own card.
 # Dec 26 2026 (b): Colombia's only entry here was a former US site in Ecuador, so its own war never reached its card.
-SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador', 'colombia'}
+# Dec 26 2026 (c): Brazil had no entry here at all, so its card could only stay empty.
+SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador', 'colombia', 'brazil'}
 
 ASSET_TARGET_MAPPING = {
     'centcom': {
@@ -5632,7 +5637,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.22.0'   # Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.23.0'   # Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
