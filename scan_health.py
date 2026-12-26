@@ -1,6 +1,8 @@
 """
 scan_health.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 backends)
 v1.0.0 -- 24 December 2026
+v1.1.0 -- 26 December 2026: a scan whose Google News searches failed is a failed
+          scan, however many articles its other feeds brought (search_health.py).
 
 A FAILED SCAN IS NOT A QUIET COUNTRY.
 
@@ -18,6 +20,10 @@ median of its good scans in the last 10 days):
   thin    35% to 50% of the usual number.  A lower level waits until three thin
           scans in a row, over 12 hours or more, agree. Then it stands.
   failed  under 35%, or no articles.       A lower level never stands.
+          v1.1.0: also a scan that lost its Google News searches (a third or
+          more of them failed), whatever its article count. A search that
+          worked and found nothing is not a failure. If such a scan finds the
+          last good level again, that level stands and its date is refreshed.
 
 While a scan is thin or failed, the tracker keeps its last good level, and its
 level sentence says when that reading was taken.
@@ -56,7 +62,7 @@ import os
 import re
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 FAILED_SHARE = 0.35
 THIN_SHARE = 0.50
@@ -74,6 +80,7 @@ KEY_TTL = 30 * 86400
 _COUNT_FIELDS = ('articles_fetched', 'articles_scanned', 'total_articles_scanned', 'total_articles',
                  'article_count')
 _WINDOW_FIELDS = ('days_analyzed', 'window_days')
+_SECONDS_FIELDS = ('scan_time_seconds', 'scan_seconds', 'scan_duration_seconds', 'duration_seconds')
 _WORD_KEYS = re.compile(r'(^|_)(label|color)$|^(alert_level|composite_level)$')
 _SCORE_KEYS = re.compile(r'(^|_)score$')
 
@@ -128,13 +135,34 @@ def _usual(counts):
     return ns[len(ns) // 2] if len(ns) >= 2 else None
 
 
-def assess(result, tracker, now=None, read=None, code=None):
+def searches_lost(result, now=None, check=None):
+    """v1.1.0: did this scan lose its Google News searches? (search_health.py)
+    Returns the check, or None when it can't be told. Never raises."""
+    try:
+        if check is None:
+            import search_health
+            check = search_health.check
+        secs = next((result.get(f) for f in _SECONDS_FIELDS if _num(result.get(f)) is not None), None)
+        window = max(300, min(3600, float(secs) + 120)) if secs is not None else None
+        stamp = now.timestamp() if isinstance(now, datetime) else None
+        got = check(window, stamp)
+        return got if isinstance(got, dict) else None
+    except Exception as e:
+        print('[Scan Health] searches not checked (%s)' % str(e)[:80])
+        return None
+
+
+def assess(result, tracker, now=None, read=None, code=None, searches=None):
     """Was this a healthy scan? Never raises. state: 'ok', 'thin', 'failed' or 'unknown'.
-    `code` identifies the tracker's file: a changed file may read news differently."""
+    `code` identifies the tracker's file: a changed file may read news differently.
+    `searches` (tests) stands in for search_health.check."""
     health = {'state': 'unknown', 'articles': None, 'usual': None, 'memo': None}
     try:
         now = now or datetime.now(timezone.utc)
         n = article_count(result)
+        lost = searches_lost(result, now, searches)
+        health['searches'] = lost
+        lost = bool(lost and lost.get('lost'))
         if n is None:
             return health
         if read is None:
@@ -157,6 +185,10 @@ def assess(result, tracker, now=None, read=None, code=None):
         elif usual is not None:
             share = n / usual if usual >= MIN_USUAL else 1
             state = 'failed' if share < FAILED_SHARE else 'thin' if share < THIN_SHARE else 'ok'
+        if lost:
+            # v1.1.0: the searches failed, so the article count says nothing about how
+            # quiet the country is. Leave the thin and small-scan counts as they were.
+            state = 'failed'
         thin = list(memo.get('thin') or []) if state in ('thin', 'failed') else []
         if state == 'thin':
             thin = (thin + [now.isoformat()])[-12:]
@@ -164,8 +196,8 @@ def assess(result, tracker, now=None, read=None, code=None):
             if len(thin) >= THIN_SCANS and first and now - first >= timedelta(hours=THIN_HOURS):
                 state = 'ok'                # it keeps coming back this size: this is the new usual
         # Small scans in a row that did find news. The tracker may simply read less now.
-        small = None
-        if state in ('thin', 'failed') and n:
+        small = memo.get('small') if lost else None
+        if state in ('thin', 'failed') and n and not lost:
             old = memo.get('small') if isinstance(memo.get('small'), dict) else {}
             if old.get('c') != code or not _time(old.get('since')):
                 old = {'since': now.isoformat(), 'scans': 0, 'c': code}
@@ -175,11 +207,11 @@ def assess(result, tracker, now=None, read=None, code=None):
             if (new_code and small['scans'] >= NEW_CODE_SCANS and lasted >= timedelta(hours=NEW_CODE_HOURS)) or \
                     (small['scans'] >= LONG_SCANS and lasted >= timedelta(hours=LONG_HOURS)):
                 state = 'ok'
-                print('[Scan Health] %s: %d articles is the new usual size (it was %d)' % (tracker, n, usual))
+                print('[Scan Health] %s: %s articles is the new usual size (it was %s)' % (tracker, n, usual))
                 counts = []                 # start again from this size
         health.update(state=state, articles=n, usual=usual, window=window, code=code,
                       memo={'counts': counts, 'thin': thin, 'small': small if state != 'ok' else None,
-                            'good': memo.get('good')})
+                            'good': memo.get('good')}, lost=lost)
     except Exception as e:
         print('[Scan Health] %s: not checked (%s)' % (tracker, str(e)[:80]))
         health['memo'] = None
@@ -206,21 +238,24 @@ def when_words(iso):
                                        'AM' if t.hour < 12 else 'PM', zone)
 
 
-def _kept_sentence(who, good, ladder):
+def _kept_sentence(who, good, ladder, lost=False):
     lv = max(0, min(6, int(good['level'])))
     word = ladder[lv][0].lower()
-    text = ('%s stays at L%d, %s %s posture. This reading is from %s. The newest scan found too few '
-            'articles to change it.' % (who, lv, 'an' if word[0] in 'aeiou' else 'a', word, when_words(good['at'])))
+    why = ('Some news searches failed in the newest scan, so it did not change the level.' if lost
+           else 'The newest scan found too few articles to change it.')
+    text = ('%s stays at L%d, %s %s posture. This reading is from %s. %s'
+            % (who, lv, 'an' if word[0] in 'aeiou' else 'a', word, when_words(good['at']), why))
     if good.get('headline'):
         text += ' The main report was "%s"%s.' % (str(good['headline']).rstrip('.'),
                                                   ' (%s)' % good['outlet'] if good.get('outlet') else '')
     return text
 
 
-def _blank_sentence(who, good):
-    return ('%s has no current reading. Our scans have found too few articles since %s. The last good '
+def _blank_sentence(who, good, lost=False):
+    return ('%s has no current reading. %s since %s. The last good '
             'reading was L%d. It is more than %d hours old, so we no longer show it.'
-            % (who, when_words(good['at']), int(good['level']), KEEP_HOURS))
+            % (who, 'Our news searches have failed' if lost else 'Our scans have found too few articles',
+               when_words(good['at']), int(good['level']), KEEP_HOURS))
 
 
 def settle(result, tracker, health, level, keys, floor=None, now=None, name=None, write=None):
@@ -237,30 +272,44 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
         says = result.get('level_explainer') if isinstance(result.get('level_explainer'), dict) else {}
         who = level_gate._display_name(tracker, name)
         shown = 'current'
-        if weak and floor is None and good and _time(good.get('at')) and int(level) <= int(good['level']):
+        # Searches failed but the scan found the good level again: the reading is still
+        # true, so it stands and refreshes the good reading's date.
+        again = bool(health.get('lost') and good and _num(good.get('level')) is not None
+                     and int(level) == int(good['level']))
+        if weak and floor is None and good and not again and _time(good.get('at')) \
+                and int(level) <= int(good['level']):
             if now - _time(good['at']) > timedelta(hours=KEEP_HOURS):
-                shown, note, reading_at = 'no_reading', _blank_sentence(who, good), good['at']
+                shown, note, reading_at = 'no_reading', _blank_sentence(who, good, health.get('lost')), good['at']
                 says = dict(says, label='No reading', meaning='no current reading', sentence=note, no_reading=True)
             elif int(level) < int(good['level']):
-                shown, note, reading_at = 'kept', _kept_sentence(who, good, level_gate.PLATFORM_LADDER), good['at']
+                shown, note, reading_at = 'kept', _kept_sentence(who, good, level_gate.PLATFORM_LADDER,
+                                                                 health.get('lost')), good['at']
                 for k, v in (good.get('fields') or {}).items():
                     if k in result:
                         result[k] = v
                 gate = result.get('level_gate')
                 if isinstance(gate, dict):
+                    searches = health.get('searches') or {}
                     gate.update(level=int(good['level']), held=False, kept_from=good['at'],
-                                basis='Kept from the last good scan. This scan read %d articles; %d is usual.'
-                                      % (health['articles'], health['usual']))
+                                basis=('Kept from the last good scan. %d of this scan\'s %d Google News searches '
+                                       'failed.' % (searches.get('failed', 0), searches.get('searches', 0)))
+                                if health.get('lost') else
+                                'Kept from the last good scan. This scan read %s articles; %s.'
+                                % (health['articles'], '%s is usual' % health['usual']
+                                   if health.get('usual') is not None else 'no usual size is known yet'))
                 lv = max(0, min(6, int(good['level'])))
                 label, meaning = level_gate.PLATFORM_LADDER[lv]
                 says = dict(says, level=lv, label=label, meaning=meaning, sentence=note,
                             headline=good.get('headline') or '', outlet=good.get('outlet') or '')
             if shown != 'current':
-                print('[Scan Health] %s: %s scan (%d articles, usual %d). %s' % (
+                print('[Scan Health] %s: %s scan (%s articles, usual %s%s). %s' % (
                     tracker, state, health['articles'], health['usual'],
+                    ', searches failed' if health.get('lost') else '',
                     'Kept L%d from %s' % (good['level'], good['at']) if shown == 'kept' else 'No reading for 48 h'))
         info = {'state': shown, 'scan': state, 'articles': health['articles'], 'usual': health['usual'],
                 'reading_at': reading_at, 'note': note, 'version': __version__}
+        if health.get('searches'):
+            info['searches'] = {k: health['searches'].get(k) for k in ('searches', 'failed', 'scope', 'lost')}
         # Kept inside level_explainer: the regional summaries read a tracker's other
         # blocks for a 'state' or a 'level', and would take this one for a thread.
         result['level_explainer'] = dict(says, scan_health=info)
@@ -270,7 +319,7 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
                                                  'w': health.get('window'),
                                                  'c': health.get('code')}])[-USUAL_SCANS:]
         if (state in ('ok', 'unknown') and health['articles']) or \
-                (weak and shown == 'current' and good and int(level) > int(good['level'])):
+                (weak and shown == 'current' and good and (int(level) > int(good['level']) or again)):
             memo['good'] = {
                 'level': int(level), 'at': now.isoformat(),
                 'headline': says.get('headline') or '', 'outlet': says.get('outlet') or '',
