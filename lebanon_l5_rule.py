@@ -1,0 +1,240 @@
+"""
+lebanon_l5_rule.py -- when an event INSIDE Lebanon sets Lebanon to L5 (Dec 26 2026).
+
+THE RULE (Rachel's yes, Dec 26 2026). Lebanon goes to L5 when two outlets report that
+  (a) Beirut airport has stopped all flights, or
+  (b) armed Hizballah members are fighting the Lebanese army.
+Blocked roads, one airline cancelling, and protesters without weapons do not set L5.
+
+BEFORE THIS the tracker had no path from an airport closure to any level: "Beirut
+airport suspends all flights" matched nothing, in English or Arabic.
+
+HOW A REPORT COUNTS
+  - Only the headline is read, one sentence at a time (English, Arabic, French, Hebrew).
+  - Two different outlets, and at least one that is not a Telegram channel.
+  - This week's reports only. The tracker keeps them until they are 7 days old.
+  - "The airport road is closed" is about the road. Roads are taken out first.
+  - Plans, threats, denials, questions, old stories and partial closures do not count.
+  - A closure with another cause (a storm, a cyberattack, a technical fault, an Israeli
+    strike) is a different story. It does not set L5, and it is named as what it is.
+
+HOW IT COMES DOWN
+  Two outlets report that flights resumed (or that the fighting ended). Only reports
+  newer than that count from then on. Otherwise the reports age out after 7 days.
+
+classify(headline, summary) and state(week_evidence) are pure: no network, no clock.
+"""
+import re
+
+__version__ = '1.0.0'
+
+LEVEL = 5
+AIRPORT, AIRPORT_OPEN, ARMED, ARMED_OVER = 'l5:airport_stopped', 'l5:airport_open', 'l5:armed_vs_army', 'l5:fighting_over'
+THREADS = (AIRPORT, AIRPORT_OPEN, ARMED, ARMED_OVER)
+
+
+def _rx(p):
+    return re.compile(p, re.I)
+
+
+# ── Roads are not the airport ───────────────────────────────────────────
+_ROAD = _rx(
+    r"\b(?:roads?|routes?|highways?|streets?|access(?:es)?|entrances?|approach(?:es)?|way|tunnels?|arteries|artery)"
+    r"(?:\s+\w+){0,3}?\s+(?:to|toward|towards|into|leading to|around|near|outside|of|for)\s+(?:the\s+)?(?:[\w'’-]+\s+){0,4}?airport\b"
+    r"|\bairport(?:'s|’s)?\s+(?:access\s+)?(?:roads?|highways?|access|entrances?|approach(?:es)?|streets?|tunnels?|routes?|junction|roundabout)\b"
+    r"|\b(?:routes?|accès|voies?|axes?|entrées?|autoroute)(?:\s+\S+){0,3}?\s+(?:de |vers |à |menant à )?l['’]a[ée]roport(?:\s+de\s+beyrouth)?"
+    r"|(?:طريق|طرق|طرقات|الطريق|الطرق|الطرقات|مداخل|مدخل|محيط|أوتوستراد)(?:\s+\S+){0,3}?\s+(?:ال|لل)?مطار(?:\s+رفيق\s+الحريري)?(?:\s+الدولي)?(?:\s+(?:في\s+)?بيروت)?"
+    r"|(?:כביש(?:י|ים)?|דרכ(?:י|ים)|הדרך|הדרכים|הכבישים|דרכי הגישה|דרכי גישה|הגישה|הכניסה)(?:\s+\S+){0,3}?\s+(?:ל|אל\s+)?(?:שדה|נמל)\s+התעופה(?:\s+(?:של\s+|ב)?ביירות)?")
+
+# ── The airport itself ──────────────────────────────────────────────────
+_AIRPORT = _rx(
+    r"\b(?:beirut|hariri|lebanon|lebanese)(?:'s|’s)?(?:\s+[\w'’-]+){0,3}?\s+airport\b|\bairport\s+(?:in|of)\s+(?:beirut|lebanon)\b"
+    r"|a[ée]roport(?:\s+international)?(?:\s+rafic[ -]hariri)?\s+(?:de\s+beyrouth|du\s+liban)|a[ée]roport\s+(?:international\s+)?rafic"
+    r"|مطار(?:\s+رفيق\s+الحريري)?(?:\s+الدولي)?(?:\s+(?:في\s+)?بيروت)|مطار\s+رفيق\s+الحريري|مطار\s+لبنان"
+    r"|(?:שדה|נמל)\s+התעופה\s+(?:הבינלאומי\s+)?(?:של\s+|ב)ביירות|(?:שדה|נמל)\s+התעופה\s+(?:הבינלאומי\s+)?ביירות")
+_OTHER_AIRPORT = _rx(r"\b(?:damascus|aleppo|dammam|riyadh|jeddah|kuwait|baghdad|erbil|basra|najaf|tehran|mashhad|sana'?a|hodeidah|doha|dubai|amman|"
+                     r"cairo|ben[ -]gurion|tel aviv|haifa|ramon|eilat|larnaca|paphos|istanbul)\b|دمشق|الدمام|الكويت|بغداد|طهران|صنعاء|בן גוריון|דמשק")
+_BEIRUT = _rx(r"\b(?:beirut|lebanon|beyrouth|liban)\b|بيروت|لبنان|ביירות|לבנון")
+
+# The airport is closed, or everything stopped.
+_CLOSED = _rx(
+    r"\bairport\b(?:\s+(?:in beirut|has|have|had|been|is|was|remains?|stays?|now|again|completely|fully|totally|temporarily|today|will remain|forced|to a|officially|\w+ly)){0,4}\s+"
+    r"(?:closed|closes|shut(?:s|tered)?(?:\s+down)?|shutdown|out of service|ceases? operations|standstill|grounds all)\b"
+    r"|\bairport\b[^.]{0,30}\b(?:suspend(?:s|ed)?|halt(?:s|ed)?|stop(?:s|ped)?|cancel(?:s|led|ed)?|ground(?:s|ed)?|cease[sd]?)\s+"
+    r"(?:(?:all|its|air|every|incoming|outgoing|and|the)\s+){0,3}(?:flights?|operations|air traffic|traffic|departures|arrivals)\b"
+    r"|\b(?:all (?:air )?(?:flights|traffic|departures|arrivals|operations)|air traffic|flight operations|flights)\b[^.]{0,40}\b(?:suspended|halted|stopped|cancell?ed|grounded)\b"
+    r"|\b(?:suspension|halt|cancellation|grounding) of all (?:flights|air traffic|operations)\b"
+    r"|\b(?:closure|shutdown|shutting down|closing) of (?:the )?(?:[\w'’-]+\s+){0,4}airport\b"
+    r"|\b(?:shut(?:s|ting)?(?:\s+down)?|clos(?:e|es|ed|ing)|forc(?:e|es|ed) (?:the )?(?:closure|shutdown) of)\s+(?:down\s+)?(?:the\s+)?(?:[\w'’-]+\s+){0,4}airport\b"
+    # French
+    r"|a[ée]roport\b[^.]{0,40}\b(?:ferm[ée]e?|ferme|à l['’]arr[êe]t|suspend (?:tous )?(?:les|ses) vols)(?!\w)|\bfermeture de l['’]a[ée]roport"
+    r"|\b(?:tous les vols|trafic aérien)\b[^.]{0,40}\b(?:suspendus?|annulés|interrompus?)|\bsuspension de tous les vols"
+    # Arabic
+    r"|(?:إغلاق|اغلاق|إقفال|اقفال|أغلق|أقفل|يغلقون|يقفلون|أغلقوا|أقفلوا|إيقاف|توقف|خروج)(?:\s+(?:كامل|تام|كلي))?\s+(?:ال)?مطار"
+    r"|(?:ال)?مطار(?:\s+\S+){0,4}?\s+(?:مغلق|مقفل|خارج الخدمة|عن الخدمة)"
+    r"|(?:تعليق|توقف|وقف|إيقاف|إلغاء|شلل)\s+(?:(?:جميع|كل|كافة)\s+(?:ال)?(?:رحلات|حركة)|حركة\s+(?:الملاحة|الطيران|الرحلات)|الملاحة|الرحلات\s+(?:كافة|كلها|كليا|بالكامل|جميعها))"
+    # Hebrew
+    r"|(?:שדה|נמל)\s+התעופה(?:\s+\S+){0,3}?\s+(?:נסגר|סגור|הושבת|מושבת|שותק)"
+    r"|(?:סגירת|השבתת|סגרו את|השביתו את)\s+(?:שדה|נמל)\s+התעופה|כל\s+הטיסות(?:\s+\S+){0,4}?\s+(?:בוטלו|הופסקו|הושעו)|הופסקו\s+כל\s+הטיסות")
+
+_PARTIAL = _rx(
+    r"\b(?:partial(?:ly)?|partly|briefly|nearly|almost|some|several|most|many|dozens|scores|certain|a number of|number of flights|quelques|plusieurs|partiel\w*)\b"
+    r"|\b\d+\s+(?:flights|vols)\b|جزئي|بعض|عدد من|معظم|\d+\s+رحلة|חלק מ|חלקי|\d+\s+טיסות|עשרות")
+# One airline is not the airport.
+_AIRLINE = _rx(
+    r"\b(?:airlines?|airways|carriers?|air france|lufthansa|swiss|eurowings|transavia|pegasus|flydubai|emirates|etihad|qatar|mea|egyptair|"
+    r"aegean|ryanair|easyjet|wizz|klm|delta|sunexpress|condor|flynas|saudia|royal jordanian|cyprus airways|compagnies?|compagnie)\b"
+    r"|طيران|الميدل\s*إيست|لوفتهانزا|الخطوط|شرك(?:ة|ات)|חברת|חברות|לופטהנזה")
+_NOT_NOW = _rx(
+    r"\b(?:will(?! remain)|would|could|may|might|can|to (?:close|shut|suspend|halt|stop)|plans?|planned|planning|if|unless|threat\w*|vows?|warns?|warning|"
+    r"calls? (?:for|to)|urges?|demands?|risks?|fears?|feared|den(?:y|ies|ied)|not|never|no (?:closure|clash\w*|fighting)|won['’]t|isn['’]t|avoid\w*|avert\w*|prevent\w*|"
+    r"tomorrow|scheduled|possible|potential|prepar\w+|rumou?rs?|false|drill|exercise|"
+    r"pourrait|menace\w*|va fermer|fermera|dément|demain|pas fermé|risque)\b|\?|؟"
+    r"|(?:^|\s)(?:لن|لم|سوف|قد|إذا|لا صحة|نفي|ينفي|تنفي|نفى|نفت|يهدد|تهدد|تهديد\S*|يحذر|تحذير\S*|يدعو|احتمال|غدا|غداً|شائعات|سي\S+)(?=\s|$)"
+    r"|(?<!\S)(?:לא|אם|עלול\S*|עשוי\S*|ייסגר|תיסגר|יסגר|איום|מאיי\S*|הכחיש\S*|מחר|שמועות)(?!\S)")
+_OLD = _rx(r"\b(?:anniversary|years? ago|years? (?:after|since)|last (?:year|month)|back in|looking back|timeline|history of|funeral|nasrallah|explainer|analysis|opinion)\b"
+           r"|ذكرى|تشييع|نصرالله|نصر الله|הלוויי?ת|נסראללה")
+_YEAR = _rx(r"\b(?:19|20)\d\d\b")
+
+_OPEN = _rx(
+    r"\bairport\b[^.]{0,40}\b(?:reopen(?:s|ed|ing)?|re-open\w*|resum(?:es|ed|ing)?\s+(?:all\s+|its\s+|normal\s+)*(?:flights|operations|work|activity|service)|back (?:to normal|in service|open)|operat\w+ normally|normal operations|(?:remains?|is|stays?) open)\b"
+    r"|\bflights?\b[^.]{0,40}\b(?:resum(?:e|es|ed|ing)|restart\w*|back to normal|operating normally|on schedule)\b|\b(?:resumption|resuming) of (?:all )?flights\b|\breopen(?:s|ing|ed)? (?:of )?(?:the )?(?:[\w'’-]+\s+){0,4}airport\b"
+    r"|a[ée]roport\b[^.]{0,40}\b(?:rouvre|rouvert|fonctionne normalement)|\breprise des vols|\bvols reprennent"
+    r"|(?:استئناف|عودة)\s+(?:جميع\s+|كل\s+)?(?:ال)?(?:رحلات|حركة|ملاحة|الملاحة)|إعادة\s+(?:فتح|تشغيل)\s+(?:ال)?مطار|(?:ال)?مطار(?:\s+\S+){0,4}?\s+(?:يعمل|تعمل|مفتوح)|حركة\s+(?:الملاحة|الطيران|المطار)(?:\s+\S+){0,4}?\s+(?:طبيعي|طبيعية|عادية)"
+    r"|(?:שדה|נמל)\s+התעופה(?:\s+\S+){0,3}?\s+(?:נפתח|חזר|פועל כרגיל)|הטיסות\s+(?:חודשו|חזרו)|חידוש\s+הטיסות")
+
+_CAUSES = (   # (name, words, how the page says it)
+    ('israeli_strike', _rx(r"\b(?:israeli?|idf)\b(?=.{0,60}\b(?:strikes?|struck|raids?|bomb\w*|attacks?|hits?|missiles?)\b)|\b(?:air)?strikes?\b|\bairstrikes?\b|\bfrappes?\b|غارة|غارات|قصف|תקיפ|הפצצ"), 'an Israeli strike'),
+    ('weather', _rx(r"\b(?:storms?|weather|winds?|fog|snow|floods?|flooding|rain|temp[êe]te|météo|brouillard)\b|عاصفة|الطقس|ضباب|أمطار|سيول|סופה|סערה|מזג האוויר|ערפל"), 'bad weather'),
+    ('cyberattack', _rx(r"\b(?:cyber\w*|hack\w*|ransomware|piratage)\b|سيبراني|اختراق|قرصنة|סייבר"), 'a cyberattack'),
+    ('technical', _rx(r"\b(?:power (?:cut|outage)|outage|technical|radar|it failure|runway (?:repair|maintenance|works?)|maintenance|crash|emergency landing|panne)\b|عطل|صيانة|انقطاع الكهرباء|תקלה"), 'a technical fault'),
+    ('strike_action', _rx(r"\b(?:walkout|labou?r|workers['’]? strike|staff strike|controllers['’]? strike|strike by|general strike|union|gr[èe]ve)\b|إضراب|שביתה"), 'a labour strike'),
+)
+_PROTEST = _rx(r"\b(?:protest\w*|sit-?ins?|supporters?|demonstrat\w*|blockade\w*|block(?:s|ed|ing)?|hezbollah|hizb\w+|manifest\w*|partisans|bloqu\w+)\b"
+               r"|حزب الله|اعتصام|محتج|احتجاج|متظاهر|مناصر|أنصار|قطع|חיזבאללה|חזבאללה|מפגינ|מחא|חסימ|חסמ")
+
+# ── Armed Hizballah members against the Lebanese army ───────────────────
+_HEZ = r"(?:hezbollah|hizballah|hizbullah|hizbollah|hezballah)"
+_ARMED_HEZ = (r"(?:" + _HEZ + r"(?:'s|’s)?\s+(?:gunmen|fighters?|militants?|militiamen|forces|units?|operatives|military wing|radwan\w*|snipers?|armed \w+)"
+              r"|armed\s+(?:\w+\s+)?" + _HEZ + r"(?:\s+\w+)?|(?:gunmen|fighters|militants)\s+(?:from|of|belonging to|loyal to)\s+" + _HEZ + r")")
+_ARMY = r"(?:(?:the\s+)?(?:lebanese\s+)?(?:army|soldiers?|troops|armed forces|laf|army (?:post|checkpoint|patrol|positions?|units?)))"
+_FIGHT = r"(?:clash\w*|exchang\w* (?:of )?(?:gun)?fire|trad\w* (?:gun)?fire|battl\w*|fight\w*|fought|open\w* fire|fir(?:e|es|ed|ing) (?:on|at)|shoot\w* (?:at|dead)|shot (?:at|dead)|attack\w*|ambush\w*|storm\w*|overr[ua]n\w*|gun ?battles?|firefights?|shootouts?)"
+_ARMED_RX = _rx(
+    _ARMED_HEZ + r"[^.]{0,45}\b" + _FIGHT + r"[^.]{0,30}\b" + _ARMY + r"\b"
+    r"|\b" + _ARMY + r"\b[^.]{0,45}\b" + _FIGHT + r"[^.]{0,30}\b" + _ARMED_HEZ +
+    r"|\b(?:armed clash\w*|gun ?battles?|firefights?|shootouts?|exchang\w* of (?:gun)?fire|heavy fighting|gunfights?)\b[^.]{0,30}\bbetween\b[^.]{0,20}(?:" + _ARMY + r"\b[^.]{0,20}" + _HEZ + r"|" + _HEZ + r"[^.]{0,20}\b" + _ARMY + r"\b)"
+    r"|\b(?:army|" + _HEZ + r")(?:,| and)\s+(?:the\s+)?(?:lebanese\s+)?(?:army|" + _HEZ + r")\s+(?:exchange|trade) (?:gun)?fire\b"
+    r"|(?:combattants|miliciens|hommes armés|membres armés) du " + _HEZ + r"[^.]{0,45}(?:tir\w*|affront\w*|attaqu\w*|combat\w*)[^.]{0,30}(?:armée|soldats)"
+    r"|(?:مسلحو|مسلحي|مسلحون من|مسلحين من|مقاتلو|مقاتلي|عناصر مسلحة من|مسلحين تابعين ل)\s*(?:ال)?حزب\s*الله[^.]{0,60}(?:اشتبك\S*|اشتباك\S*|إطلاق\s+(?:ال)?نار|(?:يطلقون|أطلقوا)\s+النار|هاجم\S*|يهاجم\S*)[^.]{0,40}(?:الجيش|العسكريين|الجنود|جنود)"
+    r"|(?:اشتباكات?\s+مسلح\S*|تبادل\s+(?:ل)?إطلاق\s+(?:ال)?نار|معارك)[^.]{0,20}بين\s+(?:الجيش(?:\s+اللبناني)?\s+و\S*(?:\s+\S+)?\s*حزب\s*الله|\S*(?:\s+\S+)?\s*حزب\s*الله\s+و\s*الجيش)"
+    r"|(?:חמושי|לוחמי|חמושים של|מחבלי)\s+(?:חיזבאללה|חזבאללה)[^.]{0,45}(?:ירו|ירי|פתחו באש|חילופי\s+(?:אש|ירי)|קרבות|תקפו|עימות\S*)[^.]{0,30}(?:צבא לבנון|הצבא הלבנוני|לצבא|חיילי)"
+    r"|(?:חילופי\s+(?:אש|ירי)|קרבות)\s+בין\s+(?:צבא לבנון|הצבא הלבנוני)\s+ל\S*\s*(?:חיזבאללה|חזבאללה)")
+# Another army, another Hizballah, another country.
+_ARMED_ELSEWHERE = _rx(
+    r"\b(?:kata\S*ib|iraqi?|baghdad|syrian?|damascus|qusayr|bahrain|kuwait|iranian army|israeli?|idf)\b|كتائب|العراق|بغداد|سوري|الإسرائيلي|الاحتلال|العدو|עיראק|סורי|צה\"ל|ישראל")
+_FIGHT_OVER = _rx(
+    r"\b(?:fighting|clashes|gun ?battles?)\b[^.]{0,40}\b(?:end(?:s|ed)?|stop(?:s|ped)?|over|subsid\w+|die[sd]? down|cease[sd]?)\b|\bcalm (?:returns|restored)\b"
+    r"|\barmy\b[^.]{0,40}\b(?:restores? (?:order|calm|control)|regains? control|retakes?)\b|\b(?:truce|ceasefire)\b[^.]{0,40}\b(?:army|hezbollah)\b[^.]{0,40}\b(?:takes effect|agreed|holds)\b"
+    r"|(?:توقف|انتهاء)\s+الاشتباكات|عودة\s+الهدوء|הסתיימו\s+(?:הקרבות|העימותים)|חזר\s+השקט")
+
+
+def _sentences(text):
+    return [s.strip() for s in re.split(r'[\n\r|•]+|(?<=[.!?؟])\s+', str(text or '')) if s.strip()][:6]
+
+
+def classify(headline, summary='', year=None):
+    """(thread, cause) for a headline, or (None, ''). `cause` is '' when none is given,
+    'protest', or a name from _CAUSES when the closure is a different story."""
+    summary = str(summary or '')
+    for s in _sentences(headline):
+        if _OLD.search(s) or any(year and int(y) != int(year) for y in _YEAR.findall(s)):
+            continue
+        t = _ROAD.sub(' ROAD ', s)
+        has_airport = bool(_AIRPORT.search(t)) or (bool(re.search(r'\bairport\b|a[ée]roport|مطار|(?:שדה|נמל)\s+התעופה', t, re.I))
+                                                   and bool(_BEIRUT.search(t)))
+        if _OTHER_AIRPORT.search(t) and not re.search(r'beirut|hariri|beyrouth|بيروت|الحريري|ביירות', t, re.I):
+            has_airport = False
+        if has_airport and _OPEN.search(t) and not re.search(r"\b(?:will|when|until|not|no)\b|حتى|لن", t, re.I):
+            return AIRPORT_OPEN, ''
+        all_flights = re.search(r'\ball flights\b|جميع الرحلات|كل الرحلات|كافة الرحلات|tous les vols|כל הטיסות', t, re.I) and _BEIRUT.search(t)
+        if (has_airport or all_flights) and _CLOSED.search(t) and not _NOT_NOW.search(t) and not _PARTIAL.search(t):
+            if _AIRLINE.search(re.sub(r'\bairlines?\s+(?:cancel|suspend|told|say)', '', t) if has_airport and re.search(r'airport[^.]{0,25}\b(?:clos|shut)', t, re.I) else t):
+                continue
+            if re.search(r'\b(?:tomorrow|to close|will close|will be closed)\b|غدا|غداً|سيغلق|מחר', summary, re.I):
+                continue
+            cause = next((name for name, rx, _ in _CAUSES if rx.search(s)), '')
+            return AIRPORT, cause or ('protest' if _PROTEST.search(s) else '')
+        if _ARMED_RX.search(s) and not _ARMED_ELSEWHERE.search(s) and not _NOT_NOW.search(s):
+            return ARMED, ''
+        if _FIGHT_OVER.search(s) and re.search(_HEZ + r"|\blebanese army\b|حزب الله|חיזבאללה|חזבאללה", s, re.I) \
+                and not _ARMED_ELSEWHERE.search(s) and not _NOT_NOW.search(s):
+            return ARMED_OVER, ''
+    return None, ''
+
+
+def _when(item):
+    """A sortable time: ISO, or GDELT's 20261226T174500Z. Both become digits."""
+    return re.sub(r'\D', '', str(item.get('pub') or item.get('seen') or ''))[:14].ljust(14, '0')
+
+
+def _reports(week_ev, thread):
+    out = {}
+    for by_outlet in (week_ev.get(thread) or {}).values():
+        for outlet, item in by_outlet.items():
+            if outlet not in out or _when(item) > _when(out[outlet]):
+                out[outlet] = item
+    return out
+
+
+def _telegram(outlet, item):
+    return 'telegram' in str(outlet).lower() or 't.me/' in str(item.get('url') or '')
+
+
+def _confirmed(reports):
+    return len(reports) >= 2 and any(not _telegram(o, i) for o, i in reports.items())
+
+
+def _after(reports, over):
+    """Drop reports from before two outlets said that it is over."""
+    if not _confirmed(over):
+        return reports, ''
+    cut = sorted((_when(i) for i in over.values()), reverse=True)[1]
+    return {o: i for o, i in reports.items() if _when(i) > cut}, cut
+
+
+_CAUSE_WORDS = {name: words for name, _, words in _CAUSES}
+
+
+def state(week_ev):
+    """{'on', 'event', 'reason', 'comes_down', 'outlets', 'reports', 'waiting', 'other_cause'}
+    from the week's kept reports. One event sets the level once, however many reports."""
+    week_ev = week_ev or {}
+    out = {'on': False, 'event': '', 'reason': '', 'comes_down': '', 'outlets': [], 'reports': [],
+           'waiting': '', 'other_cause': '', 'version': __version__}
+    stopped, _ = _after(_reports(week_ev, AIRPORT), _reports(week_ev, AIRPORT_OPEN))
+    armed, _ = _after(_reports(week_ev, ARMED), _reports(week_ev, ARMED_OVER))
+    causes = [i.get('cause') or '' for i in stopped.values()]
+    other = [c for c in causes if c in _CAUSE_WORDS]
+    if other and 'protest' not in causes:          # a different story: named, not scored
+        top = max(set(other), key=other.count)
+        if _confirmed(stopped):
+            out['other_cause'] = 'Beirut airport stopped flights because of %s. That does not set this level.' % _CAUSE_WORDS[top]
+        stopped = {}
+    else:
+        stopped = {o: i for o, i in stopped.items() if (i.get('cause') or '') not in _CAUSE_WORDS}
+    for event, reports, reason, down in (
+            ('armed_hizballah_vs_army', armed, 'Armed Hizballah members are fighting the Lebanese army.',
+             'The level comes down when two outlets report that the fighting ended.'),
+            ('airport_stopped', stopped, 'Beirut airport has stopped all flights.',
+             'The level comes down when two outlets report that flights resumed.')):
+        if _confirmed(reports) and not out['on']:
+            rows = sorted(reports.items(), key=lambda r: (_telegram(*r), r[0]))
+            out.update(on=True, event=event, reason=reason, comes_down=down, evidence_grade='corroborated',
+                       outlets=[str(i.get('outlet_name') or o) for o, i in rows],
+                       reports=[{'title': i.get('title', ''), 'url': i.get('url', ''), 'published': i.get('pub', ''),
+                                 'source': i.get('outlet_name') or o} for o, i in rows][:6])
+        elif reports and not out['on'] and not out['waiting']:
+            out['waiting'] = ('%s reports this: %s A second outlet is needed%s.'
+                              % (', '.join(sorted(str(i.get('outlet_name') or o) for o, i in reports.items())[:3]), reason,
+                                 '' if len(reports) == 1 else ', and it cannot be a Telegram channel'))
+    return out

@@ -2386,6 +2386,11 @@ def interpret_signals(scan_data):
             if berri_succ['state'] in ('health_watch', 'unconfirmed_report', 'reported'):
                 _ki.insert(0, 'BERRI SUCCESSION WATCH -- %s: %s' % (berri_succ['state'].replace('_', ' ').upper(),
                                                                     berri_succ['reading']))
+            _l5 = scan_data.get('l5_rule') or {}
+            if _l5.get('on'):
+                _ki.insert(0, 'LEVEL 5 -- %s %s' % (_l5['reason'], _l5['comes_down']))
+            elif _l5.get('waiting') or _l5.get('other_cause'):
+                _ki.insert(0, 'LEVEL 5 WATCH -- %s' % (_l5.get('waiting') or _l5['other_cause']))
             so_what['key_indicators'] = _ki
             so_what['watch_list'] = _wl
             # v1.6.5 (Dec 6 2026): when the INTERNAL front drives the read, the
@@ -2601,6 +2606,21 @@ def build_top_signals(scan_data):
             'long_text':  ('%s %s Next step: %s' % (isc.get('detail', ''), isc.get('shia_modifier', ''),
                                                     isc.get('next_step_indicator', '')))[:480],
         })
+
+    # ── v1.6.7: an event inside Lebanon that sets L5 leads the civil-peace line ──
+    l5 = scan_data.get('l5_rule') or {}
+    if l5.get('on'):
+        signals = [x for x in signals if x['category'] != 'internal_scenario'] + [{
+            'priority':   14,
+            'category':   'internal_scenario',
+            'theatre':    'lebanon',
+            'level':      5,
+            'icon':       '🏛️',
+            'color':      '#dc2626',
+            'short_text': '🇱🇧 LEBANON: %s' % l5.get('reason', '').rstrip('.'),
+            'long_text':  ('%s Reported by %s. %s' % (l5.get('reason', ''), ', '.join((l5.get('outlets') or [])[:3]),
+                                                      l5.get('comes_down', '')))[:480],
+        }]
 
     # ── v1.6.0: Rhetoric shift -> BLUF (new AND firm only) ──
     rs = interp.get('rhetoric_shift') or {}
