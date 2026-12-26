@@ -64,7 +64,7 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 SPOKE_TTL = 30 * 3600          # scans run every ~12h; the reader's own 24h gate judges staleness
 MAX_AGE_DAYS = 10
 VOLUME_FOR_L2 = 5
@@ -162,6 +162,10 @@ WORDS = {
     'argentina': r"\bargentin\w+|\bmilei\b|\bbuenos aires\b", 'chile': r"\bchile\b|\bchilen\w+|\bsantiago\b|\bkast\b",
     'peru': r"\bperu\b|\bperú\b|\bperuvian\w*|\bperuan\w+|\blima\b|\bchancay\b", 'bolivia': r"\bbolivi\w+|\bla paz\b|\brodrigo paz\b",
     'paraguay': r"\bparaguay\w*|\basunci[óo]n\b|\bpeña\b", 'honduras': r"\bhondur\w+|\btegucigalpa\b|\basfura\b|\bsoto cano\b",
+    # v1.0.2 (Dec 26 2026): Haiti, El Salvador and the Dominican Republic
+    'haiti': r"\bha[iï]ti(?:an|ans|en|ens|enne|ennes)?\b|\bhait[íi]\b|\bhaitian[oa]s?\b|\bport-au-prince\b|\bpuerto pr[íi]ncipe\b|\bfils-aim[ée]\b",
+    'el_salvador': r"\bel salvador\b|\bsalvadoran?s?\b|\bsalvadore[ñn][oa]s?\b|\bsalvadorian?s?\b|\bsalvadorien\w*|\bsan salvador\b|\bbukele\b|\bcecot\b",
+    'dominican_republic': r"\bdominican republic\b|\bdominicans?\b(?! (?:order|friars?|sisters?|nuns?|university))|\brep[úu]blica dominicana\b|\bdominican[oa]s?\b|\br[ée]publique dominicaine\b|\bdominicain\w*|\bsanto domingo\b(?! de los)|\babinader\b",
 }
 _RX = {k: re.compile(v, re.I) for k, v in WORDS.items()}
 
@@ -658,7 +662,8 @@ def _safe_url(u):
 
 
 _NAMES = {'uae': 'the UAE', 'drc': 'the DRC', 'car': 'the CAR', 'uk': 'the UK', 'philippines': 'the Philippines',
-          'dprk': 'North Korea', 'turkey': 'Türkiye', 'cote_d_ivoire': "Côte d'Ivoire"}
+          'dprk': 'North Korea', 'turkey': 'Türkiye', 'cote_d_ivoire': "Côte d'Ivoire",
+          'dominican_republic': 'the Dominican Republic'}
 
 
 def _name(country):

@@ -337,6 +337,7 @@ COUNTRY_TOUCH_TERMS = [
     'ukraine', 'venezuela', 'vietnam', 'yemen', 'united states', 'usa',
     # v3.21.1 (Nov 4 2026): the WHA build added Argentina, Canada and Paraguay trackers
     'ecuador', 'uruguay', 'united kingdom',
+    'el salvador', 'dominican republic',     # Dec 26 2026: Haiti's lines
 ]
 
 # Geographic features that IMPLY a country. Found Jul 27 2026 in testing: the
@@ -5652,7 +5653,7 @@ _POP_M = {
     'us': 340, 'usa': 340, 'united_states': 340, 'canada': 41, 'mexico': 130,
     'colombia': 53, 'venezuela': 28, 'brazil': 212, 'cuba': 11, 'haiti': 11.8,
     'argentina': 46, 'chile': 19.7, 'peru': 34, 'paraguay': 6.9, 'ecuador': 18, 'bolivia': 12.4,
-    'honduras': 10.8, 'panama': 4.5,
+    'honduras': 10.8, 'panama': 4.5, 'el_salvador': 6.3, 'dominican_republic': 11.4,
     'nigeria': 230, 'ethiopia': 130, 'sudan': 50, 'south_sudan': 11,
     'somalia': 19, 'kenya': 56, 'drc': 110, 'mali': 23, 'burkina_faso': 23,
     'niger': 27, 'chad': 19, 'libya': 7, 'algeria': 46, 'morocco': 38,

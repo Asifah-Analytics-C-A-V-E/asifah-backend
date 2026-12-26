@@ -58,6 +58,8 @@ COUNTRY_ISO = {
     'syria': 'SYR', 'lebanon': 'LBN', 'yemen': 'YEM', 'iraq': 'IRQ',
     # WHA (Dec 21 2026): read by bolivia-stability.html and honduras-stability.html
     'bolivia': 'BOL', 'honduras': 'HND',
+    # Dec 26 2026: haiti-stability.html and el_salvador-stability.html
+    'haiti': 'HTI', 'el_salvador': 'SLV',
     # Asia-Pacific (Dec 24 2026): read by the Australia migration card. ISO codes, sent with
     # cf_type=ISO: in UNHCR's own codes AUS is Austria.
     'australia': 'AUS', 'nauru': 'NRU',
@@ -81,6 +83,7 @@ ISO_NAME = {
     'BOL': 'Bolivia', 'HND': 'Honduras', 'VEN': 'Venezuela', 'USA': 'United States',
     'MEX': 'Mexico', 'ESP': 'Spain', 'ARG': 'Argentina', 'CHL': 'Chile',
     'BRA': 'Brazil', 'PER': 'Peru', 'GTM': 'Guatemala', 'SLV': 'El Salvador',
+    'HTI': 'Haiti', 'DOM': 'Dominican Republic',
     'NIC': 'Nicaragua', 'CRI': 'Costa Rica', 'CAN': 'Canada',
     'AUS': 'Australia', 'NRU': 'Naoero (Nauru)', 'MYS': 'Malaysia', 'CHN': 'China', 'IND': 'India', 'VNM': 'Vietnam',
 }

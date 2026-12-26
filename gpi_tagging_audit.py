@@ -61,7 +61,7 @@ TRACKED_COUNTRIES = [
     'afghanistan', 'algeria', 'armenia', 'azerbaijan', 'bahrain', 'belarus',
     'brazil', 'burkina faso', 'car', 'central african republic', 'chad',
     'chile', 'china', 'colombia', 'cuba', 'cyprus', 'denmark', 'drc', 'egypt',
-    'ethiopia', 'gaza', 'georgia', 'greece', 'greenland', 'haiti', 'hungary',
+    'el salvador', 'ethiopia', 'gaza', 'georgia', 'greece', 'greenland', 'haiti', 'hungary',
     'india', 'indonesia', 'iran', 'iraq', 'israel', 'japan', 'jordan',
     'kazakhstan', 'kenya', 'kuwait', 'lebanon', 'libya', 'madagascar', 'mali',
     'mexico', 'moldova', 'morocco', 'mozambique', 'myanmar', 'niger',
