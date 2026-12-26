@@ -4168,6 +4168,12 @@ def run_iran_rhetoric_scan(days=3):
 
     # ── Step 2: Fetch and classify articles ──
     articles = fetch_rhetoric_articles(days)
+    try:                            # Dec 26 2026: year-end lists are not this week's news
+        from look_back import drop_look_backs
+        articles, _look_backs = drop_look_backs(articles)
+        print('[Iran Rhetoric] Year-end lists left out: %d' % _look_backs)
+    except Exception as e:
+        print('[Iran Rhetoric] look back rule skipped: %s' % str(e)[:80])
     actor_results, theatre_summary = classify_articles(articles, proxy_activation_level)
 
     # Post archive (Dec 19 2026): keep a copy of flagged Telegram / Bluesky / Lemmy posts

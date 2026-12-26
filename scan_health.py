@@ -5,6 +5,8 @@ v1.1.0 -- 26 December 2026: a scan whose Google News searches failed is a failed
           scan, however many articles its other feeds brought (search_health.py).
 v1.2.0 -- 26 December 2026: one log line per scan: Google News searches made,
           refused, retried, and whether the scan's level was held.
+v1.3.0 -- 26 December 2026: year-end lists that look_back.py left out still count as
+          articles that came in, so they never make a scan look thin.
 
 A FAILED SCAN IS NOT A QUIET COUNTRY.
 
@@ -64,7 +66,7 @@ import os
 import re
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.2.0'
+__version__ = '1.3.0'
 
 FAILED_SHARE = 0.35
 THIN_SHARE = 0.50
@@ -115,6 +117,19 @@ def article_count(result):
         if ns:
             return int(sum(ns))
     return None
+
+
+def _look_backs(result):
+    """v1.3.0: year-end lists this scan left out (look_back.py). 'articles_fetched' is
+    counted before they go, so nothing is added to it. Never raises."""
+    try:
+        import look_back
+        n = look_back.take_left_out()
+        cov = result.get('coverage')
+        total = isinstance(cov, dict) and _num(cov.get('articles_total')) is not None
+        return 0 if not total and _num(result.get('articles_fetched')) is not None else n
+    except Exception:
+        return 0
 
 
 _CODE = {}
@@ -175,6 +190,9 @@ def assess(result, tracker, now=None, read=None, code=None, searches=None):
     try:
         now = now or datetime.now(timezone.utc)
         n = article_count(result)
+        look_backs = _look_backs(result)
+        if n is not None:
+            n += look_backs
         lost = searches_lost(result, now, searches)
         health['searches'] = lost
         lost = bool(lost and lost.get('lost'))

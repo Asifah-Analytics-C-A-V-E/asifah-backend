@@ -293,6 +293,16 @@ RULES += [
 ]
 
 
+# Dec 26 2026 (x): a year-end list or review is not this week's news (look_back.py, on all five backends).
+RULES += [
+    {'id': '2026-12-26x', 'at': '2026-12-26T21:00:00+00:00',
+     'until': '2026-12-30T06:00:00+00:00', 'scope': ['levels', 'world'],
+     'countries': None, 'moves': 'down',
+     'what': ('Year-end lists and reviews no longer count toward a level. A "top 10 events of 2026" list is '
+              'published this week, but its events are older. News that happens at the end of the year still counts.')},
+]
+
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were
