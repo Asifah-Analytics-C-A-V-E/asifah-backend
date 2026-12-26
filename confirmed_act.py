@@ -60,7 +60,7 @@ import unicodedata
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'   # Dec 26 2026: "... - reports" at the end of a headline is not an outlet
 ACT_LEVEL = 4
 WINDOW_DAYS = 8                 # the scan window plus a day, as in recency_gate.py
 SAME_EVENT_DAYS = 3
@@ -441,6 +441,29 @@ _FEED = re.compile(r"(?i)^(?:rss|gnews|google ?news|gdelt|newsapi|brave|feed|new
 _TAIL = re.compile(r"(?i)[\s.]*(?:\(.*\)|\.com|\.net|\.org|\.co\.\w+|afrique|africa|africain|arabic|english|en español|world|news|online|international|website|tv)$")
 
 
+# "Drone strike kills 10 in Mali - reports": the last word says who told it, not who published it.
+_NOT_OUTLET = re.compile(r"^(?:[a-zà-ÿ]+ ){0,2}(?i:reports?|officials?|sources?|police|army|military|ministry|minister|governor|mayor|media|witnesses|residents|locals|medics|hospital|"
+                         r"un|ngos?|monitors?|survivors?|video|photos?|pictures|live|updates?|analysis|opinion|rapports?|médias|autorités|armée|témoins|fuentes|ejército|policía|fontes|polícia)(?: says?)?$")
+
+
+def _publisher(a):
+    """The publisher as a reader knows it ("Le Figaro"), or '' when the story names none."""
+    given = _fold(a.get('outlet')) if isinstance(a.get('outlet'), str) else ''
+    if given and not _FEED.search(given) and not _NOT_OUTLET.match(given):
+        return given[:60]
+    title = _fold(a.get('title'))
+    tail = title.rsplit(' - ', 1)[1].strip() if ' - ' in title else ''
+    if 0 < len(tail) <= 60 and not _NOT_OUTLET.match(tail):
+        return tail
+    src = a.get('source')
+    src = _fold(src.get('name') if isinstance(src, dict) else src)
+    if src and not _FEED.search(src) and not _NOT_OUTLET.match(src):
+        return src[:60]
+    m = re.match(r"https?://([^/:?#]+)", str(a.get('url') or a.get('link') or ''))
+    host = m.group(1).lower() if m else ''
+    return '' if 'news.google.' in host else re.sub(r"^www\.", '', host)
+
+
 def _brand(name):
     b = _fold(name).lower().replace('www.', '')
     for _ in range(3):
@@ -484,10 +507,8 @@ def find(articles, slug, now=None):
             kind = ' '.join(str(a.get(k) or '') for k in ('source_type', 'feed_type', 'platform', 'kind'))
             if _SOCIAL.search(kind) or _SOCIAL.search(str(a.get('url') or a.get('link') or '')[:60]):
                 continue
-            outlet = a.get('outlet') if isinstance(a.get('outlet'), str) else ''
-            if not outlet.strip() or _FEED.search(outlet):
-                outlet = er.outlet_of(a)
-            if not outlet or outlet == 'unknown' or _FEED.search(outlet) or _SOCIAL.search(outlet) or outlet.lstrip('@') != outlet:
+            outlet = _publisher(a)
+            if not outlet or _SOCIAL.search(outlet) or outlet.startswith('@'):
                 continue
             title = _fold(er.headline_of(a))
             key = (_brand(outlet), title.lower())
@@ -513,10 +534,7 @@ def find(articles, slug, now=None):
         for q in group:
             if q[1] not in used:
                 used.add(q[1])
-                src = q[4].get('source')
-                src = src.get('name') if isinstance(src, dict) else src
-                tail = str(q[4].get('title') or '').rsplit(' - ', 1)
-                names.append(_fold(tail[1] if len(tail) == 2 and 0 < len(tail[1]) <= 60 else src or q[2])[:60])
+                names.append(q[2])
         # The newest report of the event gives the plain-English reason.
         lead = max(group, key=lambda q: (q[3] is not None, q[3] or now, q is r)) if all(q[3] for q in group) else r
         return {'level': ACT_LEVEL, 'outlets': names[:8], 'count': n, 'title': str(lead[4].get('title') or '')[:240],
