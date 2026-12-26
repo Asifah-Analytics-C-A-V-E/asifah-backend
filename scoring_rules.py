@@ -295,7 +295,7 @@ RULES += [
 
 # Dec 26 2026 (x): a year-end list or review is not this week's news (look_back.py, on all five backends).
 RULES += [
-    {'id': '2026-12-26x', 'at': '2026-12-26T21:00:00+00:00',
+    {'id': '2026-12-26x', 'at': '2026-12-26T17:30:00+00:00',
      'until': '2026-12-30T06:00:00+00:00', 'scope': ['levels', 'world'],
      'countries': None, 'moves': 'down',
      'what': ('Year-end lists and reviews no longer count toward a level. A "top 10 events of 2026" list is '
