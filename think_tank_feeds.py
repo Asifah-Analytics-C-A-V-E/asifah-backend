@@ -322,7 +322,7 @@ _GLOBAL_EXTRA = {
     'venezuela':   ['venezuela', 'venezuelan', 'caracas', 'maduro'],
     'cuba':        ['cuba', 'cuban', 'havana'],
     'mexico':      ['mexico', 'mexican', 'sheinbaum', 'sinaloa', 'cjng'],
-    'colombia':    ['colombia', 'colombian', 'bogota', 'bogotá', 'gustavo petro'],
+    'colombia':    ['colombia', 'colombian', 'bogota', 'bogotá', 'de la espriella', 'clan del golfo', 'catatumbo'],
     'argentina':   ['argentina', 'argentine', 'buenos aires', 'milei'],
     'brazil':      ['brazil', 'brazilian', 'lula'],
     'canada':      ['canada', 'canadian', 'ottawa', 'carney'],

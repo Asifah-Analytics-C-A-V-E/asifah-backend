@@ -40,7 +40,7 @@ ACTORS TRACKED:
     - Poland
   Tier 3 (Regional — Western Hemisphere):
     - Panama (Canal security, Chinese port presence)
-    - Colombia (ELN/FARC dissidents, functioning state)
+    - Colombia (ELN, FARC dissidents, Clan del Golfo; drones; US training)
     - Mexico (Cartel military ops, inward-facing)
     - Brazil (Regional power, Amazon military presence)
   Tier 4 (Alliance):
@@ -2818,16 +2818,22 @@ MILITARY_ACTORS = {
             'narco colombia military', 'colombia drug cartel military',
             # Venezuela-Colombia border
             'colombia venezuela border military', 'colombia venezuela tension',
-            'petro maduro military', 'colombia venezuela migration military',
+            'colombia venezuela migration military', 'catatumbo military', 'catatumbo ejercito',
+            # v3.22.0 (Dec 26 2026): the drone war and the government since Aug 7 2026
+            'colombia drone attack', 'colombian soldiers killed', 'colombian army', 'colombian military', 'colombian air force',
+            'ataque con drones ejercito', 'soldados colombianos', 'ejercito nacional de colombia', 'segunda marquetalia', 'clan del golfo',
+            'de la espriella military', 'de la espriella ejercito', 'jorge mora defense', 'ministro de defensa mora',
             # US involvement
-            'us military colombia', 'us advisors colombia',
+            'us military colombia', 'us advisors colombia', 'us troops colombia', 'us troops in colombia', 'us soldiers colombia',
+            'tolemaida', 'us strike in colombia', 'us strikes in colombia', 'tropas estadounidenses en colombia', 'tropas de estados unidos en colombia',
             'plan colombia military', 'colombia us drug war',
             # Spanish keywords
             'colombia militares eln', 'farc disidentes colombia',
             'operación militar colombia', 'colombia fuerzas armadas',
         ],
         'rss_feeds': [
-            'https://news.google.com/rss/search?q=colombia+eln+OR+farc+dissident+OR+military+operation+OR+cartel&hl=en&gl=US&ceid=US:en',
+            'https://news.google.com/rss/search?q=colombia+eln+OR+farc+dissident+OR+drone+attack+OR+army&hl=en&gl=US&ceid=US:en',
+            'https://news.google.com/rss/search?q=ejercito+colombia+eln+OR+disidencias+OR+%22clan+del+golfo%22&hl=es-419&gl=CO&ceid=CO:es-419',
         ]
     },
 
@@ -5201,7 +5207,8 @@ LOCATION_MULTIPLIERS = {
 # Their own signals count toward their own posture card.
 # Dec 24 2026: South Korea has bases here, but they point at North Korea and China.
 # Dec 26 2026: El Salvador's army is in Haiti, so its own signals set its own card.
-SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador'}
+# Dec 26 2026 (b): Colombia's only entry here was a former US site in Ecuador, so its own war never reached its card.
+SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador', 'colombia'}
 
 ASSET_TARGET_MAPPING = {
     'centcom': {
@@ -5625,7 +5632,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.21.0'   # Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.22.0'   # Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -5794,7 +5801,7 @@ DEFENSE_RSS_FEEDS = {
     'Cuba Military (Google)': 'https://news.google.com/rss/search?q=cuba+military+OR+russia+cuba+OR+china+cuba+spy+base&hl=en&gl=US&ceid=US:en',
     'Haiti Security (Google)': 'https://news.google.com/rss/search?q=haiti+gang+OR+haiti+troops+OR+viv+ansanm+security&hl=en&gl=US&ceid=US:en',
     'Panama Canal (Google)': 'https://news.google.com/rss/search?q=panama+canal+military+OR+china+panama+canal+OR+canal+sovereignty&hl=en&gl=US&ceid=US:en',
-    'Colombia Military (Google)': 'https://news.google.com/rss/search?q=colombia+eln+military+OR+farc+dissident+OR+colombia+army+operation&hl=en&gl=US&ceid=US:en',
+    'Colombia Military (Google)': 'https://news.google.com/rss/search?q=colombia+eln+military+OR+farc+dissident+OR+colombia+drone+attack+OR+colombia+army&hl=en&gl=US&ceid=US:en',
     'Mexico Cartel Military (Google)': 'https://news.google.com/rss/search?q=mexico+cartel+military+OR+cjng+attack+OR+sinaloa+cartel+army&hl=en&gl=US&ceid=US:en',
     'Brazil Military (Google)': 'https://news.google.com/rss/search?q=brazil+military+OR+amazon+military+OR+brazil+armed+forces&hl=en&gl=US&ceid=US:en',
     'SOUTHCOM (Google)': 'https://news.google.com/rss/search?q=southcom+military+OR+us+southern+command+OR+operation+martillo&hl=en&gl=US&ceid=US:en',
@@ -8098,9 +8105,9 @@ def fetch_all_gdelt_military(days=7):
         'Panama Darien Gap military',
         # Colombia
         'Colombia ELN attack military',
-        'Colombia FARC dissident operation',
-        'Colombia military operation guerrilla',
-        'Colombia US military advisors',
+        'Colombia FARC dissident attack',
+        'Colombia drone attack soldiers',
+        'Colombia US troops training strikes',
         'Colombia Venezuela border military',
         # Mexico
         'Mexico cartel military operation',
@@ -8146,8 +8153,8 @@ def fetch_all_gdelt_military(days=7):
         'soberania canal panama',
         # Colombia
         'colombia eln ataque militar',
-        'colombia farc disidencias operacion',
-        'colombia ejercito operacion',
+        'colombia farc disidencias ataque',
+        'colombia ejercito ataque drones',
         'colombia venezuela frontera militar',
         # Mexico
         'mexico cartel operacion militar',
@@ -8294,7 +8301,7 @@ def fetch_all_newsapi_military(days=7):
         'Cuba Russia military base Caribbean',
         'Haiti gang Salvadoran troops Gang Suppression Force',
         'Panama Canal China port military sovereignty',
-        'Colombia ELN FARC military operation',
+        'Colombia ELN FARC drone attack army',
         'Mexico cartel military army operation',
         'SOUTHCOM US military Caribbean Latin America',
     ]
