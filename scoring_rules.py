@@ -380,6 +380,16 @@ RULES += [
               'also reads Portuguese news now, so its pressure score can move once.')},
 ]
 
+# Dec 26 2026 (z4): Syria's six flashpoints (syria_flashpoints.py 1.0.0, Syria interpreter 1.2.0).
+RULES += [
+    {'id': '2026-12-26z4', 'at': '2026-12-26T22:30:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['pressure', 'world'],
+     'countries': ['syria'], 'moves': 'down',
+     'what': ('A red line in Syria needs a headline that names the event, and two outlets to count as crossed. Loose '
+              'words and the number of times the Druze or Hizballah are named no longer raise a signal. A new line '
+              'watches Syrian forces and Hizballah on the Lebanon border. Syria\u2019s level does not change.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were
