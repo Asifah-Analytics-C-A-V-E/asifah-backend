@@ -1,6 +1,23 @@
 """
-Asifah Analytics -- Flight Watch  v1.0.0  (SHARED MODULE -- byte-identical on all five backends)
-November 1, 2026
+Asifah Analytics -- Flight Watch  v1.1.0  (SHARED MODULE -- byte-identical on all five backends)
+November 1, 2026; v1.1.0 December 26, 2026
+
+v1.1.0: HERE'S WHY, AND A COUNT OF REAL DISRUPTIONS
+  * flight_reasons.py adds a "why" line when the event behind a disruption also
+    shows on the country's Rhetoric page.
+  * One disruption, one card. Several outlets on the same event are one card
+    with outlet_count and outlets. "Iraq suspends all Beirut flights" was two
+    cards (Beirut and Iraq); it is one, to Beirut.
+  * "Resumes flights after a seven-year suspension" is a resumption. The word
+    "suspension" used to win, so four returns were shown as suspensions.
+  * count and total_disruptions count the disruptions only. Resumptions were in
+    the badge too (40 disruptions + 29 resumptions read "69 active").
+  * SIA, Cathay, Akasa, PAL and Iraqi carriers are read as airline names. An
+    airline's own notice names the airline. An airline named only in a side
+    note ("Latest updates from Air India") no longer gets the suspension.
+  * A place named only as the subject or in the cause is not the destination.
+  * Left out: coronavirus-era stories that Google dates again as new, and
+    bankruptcy or fuel-price stories whose only place is "Iran war".
 
 One file, five backends. Each backend calls
     register_flight_endpoints(app, '<backend>', legacy_routes=['/api/<x>/flights'])
@@ -53,7 +70,13 @@ from urllib.parse import quote_plus
 
 import requests
 
-FLIGHT_WATCH_VERSION = '1.0.0'
+try:
+    from flight_reasons import attach as attach_reasons, cause_kind
+except Exception as _fr_err:                      # the scan runs without the "why" lines
+    print(f"[Flights] flight_reasons not loaded: {type(_fr_err).__name__}: {str(_fr_err)[:100]}")
+    attach_reasons = cause_kind = None
+
+FLIGHT_WATCH_VERSION = '1.1.0'
 FLIGHT_USER_AGENT = (f'AsifahAnalytics-Flights/{FLIGHT_WATCH_VERSION} '
                      f'(OSINT monitoring tool; +https://asifahanalytics.com)')
 
@@ -69,6 +92,7 @@ PASSED_GRACE_DAYS = 14         # end date passed, nothing newer: shown this long
 CHUNK = 8                      # place names OR'd per query
 MAX_DEST_PER_HEADLINE = 4
 MAX_AIRLINES_PER_HEADLINE = 4
+SAME_EVENT_HOURS = 48          # reports this close together can be one event
 
 
 # ========================================
@@ -287,7 +311,7 @@ AIRLINES = [
     'Emirates', 'Etihad Airways', 'Etihad', 'flydubai', 'Air Arabia', 'Qatar Airways', 'Saudia',
     'flynas', 'flyadeal', 'Riyadh Air', 'Gulf Air', 'Kuwait Airways', 'Jazeera Airways', 'Oman Air',
     'SalamAir', 'Royal Jordanian', 'Middle East Airlines', 'El Al', 'Arkia', 'Israir', 'Iran Air',
-    'Mahan Air', 'Iraqi Airways', 'Syrian Air', 'Cham Wings', 'Yemenia', 'EgyptAir', 'Egypt Air',
+    'Mahan Air', 'Iraqi Airways', 'Fly Baghdad', 'UR Airlines', 'Syrian Air', 'Cham Wings', 'Yemenia', 'EgyptAir', 'Egypt Air',
     'Air Cairo', 'Nile Air',
     # Africa
     'Ethiopian Airlines', 'Kenya Airways', 'RwandAir', 'Uganda Airlines', 'Air Tanzania', 'South African Airways',
@@ -312,7 +336,8 @@ AMBIGUOUS_AIRLINES = {'Delta': 'Delta Air Lines', 'United': 'United Airlines', '
                       'Swiss': 'Swiss International', 'Spirit': 'Spirit Airlines', 'Frontier': 'Frontier Airlines',
                       'Southwest': 'Southwest Airlines', 'ANA': 'All Nippon Airways', 'JAL': 'Japan Airlines',
                       'MEA': 'Middle East Airlines', 'SAS': 'Scandinavian Airlines', 'Norwegian': 'Norwegian Air',
-                      'Aegean': 'Aegean Airlines', 'Pegasus': 'Pegasus Airlines', 'Copa': 'Copa Airlines'}
+                      'Aegean': 'Aegean Airlines', 'Pegasus': 'Pegasus Airlines', 'Copa': 'Copa Airlines',
+                      'SIA': 'Singapore Airlines', 'Cathay': 'Cathay Pacific', 'Akasa': 'Akasa Air', 'PAL': 'Philippine Airlines'}
 CANONICAL = {'Egypt Air': 'EgyptAir', 'Air Baltic': 'airBaltic', 'Norwegian': 'Norwegian Air', 'Etihad': 'Etihad Airways',
              'Aegean': 'Aegean Airlines', 'Pegasus': 'Pegasus Airlines', 'Copa': 'Copa Airlines',
              'TAP Portugal': 'TAP Air Portugal', 'LOT': 'LOT Polish Airlines', 'Air Algérie': 'Air Algerie',
@@ -320,7 +345,8 @@ CANONICAL = {'Egypt Air': 'EgyptAir', 'Air Baltic': 'airBaltic', 'Norwegian': 'N
              'Delta Airlines': 'Delta Air Lines', 'AnadoluJet': 'AJet', 'PIA': 'Pakistan International Airlines'}
 
 _AMBIG_RX = re.compile(r"\b(" + '|'.join(AMBIGUOUS_AIRLINES) + r")\b(?=(?:'s)?\s+(?:Airlines?|Air Lines|flights?|"
-                       r"suspend|suspends|cancel|cancels|halts?|pauses?|resumes?|extends?|will|has|is|says|to resume|to suspend))")
+                       r"suspend|suspends|cancel|cancels|halts?|pauses?|resumes?|extends?|will|has|is|says|to resume|to suspend|"
+                       r"suspended|cancelled|canceled|halted|extended|and \w+ (?:suspend|cancel|extend|halt)))")
 
 
 _CS_RX = re.compile(r'\b[A-Z]{2,5}\b|[A-Z]\.[A-Z]\.')
@@ -356,14 +382,23 @@ _SUSPEND_RX = re.compile(r'\b(?:suspend(?:s|ed|ing)?|suspension|halt(?:s|ed|ing)
 _REROUTE_RX = re.compile(r'\b(?:divert(?:s|ed|ing)?|reroute(?:s|d)?|rerouting|avoid(?:s|ing)? (?:\w+ )?airspace)\b', re.I)
 
 
+# "resumes ... after a long suspension", "resumes a route halted for three years":
+# the stop is history there, so its words are not read as this story's news.
+_PAST_STOP_RX = re.compile(r"^[^,;:]*?\b(?:halted|suspended|paused|grounded|cancell?ed)\b.*$|"
+                           r"\b(?:after|following|since|ending|despite)\b.*$", re.I)
+
+
 def classify_status(title):
     if _NEG_RESUME_RX.search(title) or _EXTEND_RX.search(title):
         return 'Extended'
-    if _RESUME_RX.search(title) and not _SUSPEND_RX.search(re.sub(_RESUME_RX, ' ', title)):
-        return 'Resumed'
-    if _RESUME_RX.search(title):
-        # "resumes Dubai flights, suspends Tehran" -- mixed; the suspension is the news
-        return 'Suspended'
+    m = _RESUME_RX.search(title)
+    if m:
+        news = title[:m.end()] + _PAST_STOP_RX.sub(' ', title[m.end():])
+        rest = _RESUME_RX.sub(' ', news)
+        if not _SUSPEND_RX.search(rest) and not _CANCEL_RX.search(rest):
+            return 'Resumed'
+        # "resumes Dubai flights, suspends Tehran" -- mixed; the stop is the news
+        return 'Suspended' if _SUSPEND_RX.search(rest) else 'Cancelled'
     if _CANCEL_RX.search(title):
         return 'Cancelled'
     if _SUSPEND_RX.search(title):
@@ -536,6 +571,77 @@ def find_airlines(title):
     return out[:MAX_AIRLINES_PER_HEADLINE], _blank_spans(title, spans)
 
 
+_STOP_VERB = (r"(?:suspend\w*|cancel\w*|halt\w*|paus\w+|extend\w*|ground\w*|scrap\w*|resum\w+|restart\w*|reopen\w*|"
+              r"divert\w*|rerout\w*|clos\w+|stop\w*|ban\w*|drop\w*|axe\w*)")
+_STOP_VERB_RX = re.compile(r'\b' + _STOP_VERB + r'\b', re.I)
+_SEGMENT_RX = re.compile(r'[:;]\s+')
+
+
+def named_in_the_news(title, airlines):
+    """Keep the airlines in the part of the headline that says what happened.
+    "IndiGo extends Riyadh suspension: updates from Air India" is IndiGo's news only."""
+    parts = _SEGMENT_RX.split(title)
+    if len(parts) < 2 or len(airlines) < 2:
+        return airlines
+    main = [a for p in parts if _STOP_VERB_RX.search(p) for a in find_airlines(p)[0]]
+    return [a for a in airlines if a in main] or airlines
+
+
+# ---- which place is the destination --------------------------------------------
+_CAUSE_START_RX = re.compile(r'\b(?:as|after|amid|following|because of|due to|despite|while)\b', re.I)
+_LIST_TAIL = r"(?:\s*(?:,|and|&|/)\s*[\w'. ]{2,24}?)?"
+_OBJECT_AFTER_RX = re.compile(r"^" + _LIST_TAIL + r"\s+(?:airport\s+)?(?:flights?|routes?|services?)\b", re.I)
+_AIRPORT_AFTER_RX = re.compile(r"^(?:'s)?(?:\s+international)?\s+airports?\b", re.I)
+_OBJECT_BEFORE_RX = re.compile(r"\b(?:to|from|for|into|between|flights over)\s+(?:[\w'.]+(?:\s[\w'.]+)?\s*(?:,|and|&)\s*)*$", re.I)
+
+
+def _cause_spans(text):
+    """The clauses that give a reason: from "as / after / amid ..." to the next comma or the end."""
+    spans = []
+    for m in _CAUSE_START_RX.finditer(text):
+        e = re.search(r'[,;:]', text[m.end():])
+        spans.append((m.start(), m.end() + e.start() if e else len(text)))
+    return spans
+
+
+def choose_destinations(text, dests):
+    """dests: [(entry, alias, pos)] -> (the destinations, [labels of the other places named]).
+    A place that flights go to beats a place that only acts ("Iraq suspends all Beirut
+    flights" is Beirut), and both beat a place that is only in the reason."""
+    if len(dests) < 2:
+        return dests, []
+    causes = _cause_spans(text)
+    ranked = []
+    for entry, alias, pos in dests:
+        best = 0
+        for name in [a.lstrip('*') for a in entry['aliases']]:
+            for m in _alias_rx(name).finditer(text):
+                if any(a <= m.start() < b for a, b in causes):
+                    r = 0
+                elif _OBJECT_BEFORE_RX.search(text[:m.start()]) or (
+                        _OBJECT_AFTER_RX.match(text[m.end():]) and not re.search(r'\bin\s+(?:\w+\s+)?$', text[:m.start()], re.I)):
+                    r = 3
+                elif _AIRPORT_AFTER_RX.match(text[m.end():]):
+                    r = 2
+                else:
+                    r = 1
+                if r > best:
+                    best, alias, pos = r, name, m.start()
+        ranked.append((best, entry, alias, pos))
+    top = max(r[0] for r in ranked)
+    keep = [r for r in ranked if r[0] == top]
+    if len(keep) > 1:
+        pair = re.search(r'\bbetween\b', text, re.I)
+        if top < 3:
+            # both only act: the one that does the stopping ("Tehran says Turkey suspends")
+            keep = sorted(keep, key=lambda r: (not re.match(r"^(?:'s)?\s+(?:has\s+|have\s+|will\s+|to\s+)?" + _STOP_VERB,
+                                                            text[r[3] + len(r[2]):], re.I), r[3]))[:1]
+        elif pair:
+            keep = sorted(keep, key=lambda r: r[3])[-1:]      # one route, one card
+    labels = {r[1]['label'] for r in keep}
+    return [(r[1], r[2], r[3]) for r in keep], [r[1]['label'] for r in ranked if r[1]['label'] not in labels]
+
+
 def find_destinations(text):
     """text: headline with airline names already blanked. -> [(entry, alias, pos)]"""
     for rx in _EXCLUDE_RX:
@@ -569,11 +675,27 @@ def find_destinations(text):
     return out[:MAX_DEST_PER_HEADLINE]
 
 
-def find_origin(text, dest_label):
+def find_origin(text, dest_label, dest_alias=''):
+    """The other end of the route, only where the headline gives one: "from X", "between X
+    and Y", "X-Beirut", "X to Beirut", or the place that acts ("Iraq suspends Beirut flights")."""
+    if '(region-wide)' in dest_label:
+        return None
+    causes = _cause_spans(text)
+    acts = None
     for lab, name, rx in _GLOBAL_ALL:
-        if lab != dest_label and rx.search(text):
-            return name
-    return None
+        if lab == dest_label:
+            continue
+        for m in rx.finditer(text):
+            if any(a <= m.start() < b for a, b in causes):
+                continue
+            before, after = text[:m.start()], text[m.end():]
+            if re.search(r'\b(?:from|between)\s+$', before, re.I):
+                return name
+            if dest_alias and re.match(r'^\s*(?:[-\u2013\u2014/]|to\b)\s*' + re.escape(dest_alias) + r'(?!\w)', after, re.I):
+                return name
+            if acts is None and re.match(r"^(?:'s)?(?:\s+[\w-]+){0,3}?\s+" + _STOP_VERB + r'\b', after, re.I):
+                acts = name
+    return acts
 
 
 # ========================================
@@ -638,6 +760,39 @@ def _rset(key, value):
 # ========================================
 # HEADLINE -> RECORDS
 # ========================================
+_THE = {'Middle East': 'the Middle East', 'Gulf region': 'the Gulf region', 'Mideast': 'the Mideast', 'UAE': 'the UAE',
+        'Philippines': 'the Philippines', 'United States': 'the United States', 'United Kingdom': 'the United Kingdom',
+        'Netherlands': 'the Netherlands', 'United Arab Emirates': 'the United Arab Emirates'}
+
+
+def own_status(title, airlines):
+    """{airline: status} where each airline has its own verb: "Etihad cancels Riyadh
+    flights as IndiGo extends suspension" is one cancellation and one extension."""
+    if len(airlines) < 2:
+        return {}
+    out = {}
+    for a in airlines:
+        names = [n for n in list(AIRLINES) + list(AMBIGUOUS_AIRLINES)
+                 if CANONICAL.get(n, AMBIGUOUS_AIRLINES.get(n, n)) == a]
+        for n in sorted(names, key=len, reverse=True):
+            m = _alias_rx(n).search(title)
+            if not m:
+                continue
+            clause = re.split(r'\b(?:as|while|but)\b|[,;:]', title[m.end():])[0]
+            if re.match(r'\s+(?:has\s+|will\s+|to\s+)?' + _STOP_VERB + r'\b', clause, re.I):
+                st = classify_status(clause)
+                if st:
+                    out[a] = st
+            break
+    return out
+
+
+_AIRLINE_NAMES = set(AIRLINES)
+_PANDEMIC_RX = re.compile(r'\b(?:coronavirus|covid(?:-19)?|omicron|virus (?:strain|variant)|new strain)\b', re.I)
+_NOT_ABOUT_A_ROUTE_RX = re.compile(r'\b(?:bankrupt\w*|insolven\w*|fuel (?:costs?|prices?|shock))\b', re.I)
+_PLACE_WAR_RX = re.compile(r'\b(?:Iran|Israel|Gaza|Ukraine|Russia|Middle East|Lebanon|Sudan)[- ]war\b', re.I)
+
+
 def parse_headline(raw_title, link, pub_str, now=None):
     """One Google News item -> list of records (one per airline x destination). [] = not a flight item."""
     now = now or _now()
@@ -650,20 +805,28 @@ def parse_headline(raw_title, link, pub_str, now=None):
     status = classify_status(title)
     if not status:
         return []
+    if _PANDEMIC_RX.search(title):
+        return []                                   # 2020-21 stories that Google dates again as new
     airlines, rest = find_airlines(title)
+    airlines = named_in_the_news(title, airlines)
+    if not airlines and source in _AIRLINE_NAMES:
+        airlines = [CANONICAL.get(source, source)]  # the airline's own notice
     if not airlines and not _FLIGHT_CTX_RX.search(title):
         return []
     if airlines and not (_FLIGHT_CTX_RX.search(title) or status in ('Suspended', 'Cancelled', 'Extended', 'Resumed')):
         return []
-    dests = find_destinations(rest)
+    if _NOT_ABOUT_A_ROUTE_RX.search(title):
+        rest = _PLACE_WAR_RX.sub(' ', rest)         # "Iran war drives up fuel costs" is no route to Iran
+    dests, also = choose_destinations(rest, find_destinations(rest))
     if not dests:
         return []
     until, until_label, kind = parse_until(title, pub)
     if not airlines:
         airlines = ['Several carriers'] if re.search(r'\b(airlines|carriers)\b', title, re.I) else ['Not named']
+    own = own_status(title, airlines)
     recs = []
     for entry, alias, _pos in dests:
-        origin = find_origin(rest, entry['label'])
+        origin = find_origin(rest, entry['label'], alias)
         for a in airlines:
             recs.append({
                 'airline': a,
@@ -671,8 +834,9 @@ def parse_headline(raw_title, link, pub_str, now=None):
                 'flag': entry['flag'],
                 'destination': alias,
                 'origin': origin or 'Various',
-                'route': f"{origin} → {alias}" if origin else f"→ {alias}",
-                'status': status,
+                'route': f"{origin} → {alias}" if origin else f"Flights to or from {_THE.get(alias, alias)}",
+                'also': also,
+                'status': own.get(a, status),
                 'date': pub.isoformat(),
                 'publishedAt': pub.isoformat(),
                 'since': pub.strftime('%b %d, %Y'),
@@ -688,22 +852,88 @@ def parse_headline(raw_title, link, pub_str, now=None):
     return recs
 
 
-def _key(r):
-    if r['airline'] in ('Not named', 'Several carriers'):
-        return (r['airline'], r['country'], re.sub(r'\W+', '', r['headline'].lower())[:60])
-    return (r['airline'].lower(), r['country'])
+UNNAMED = ('Not named', 'Several carriers')
+_PLAIN_WORDS = {'the', 'and', 'for', 'all', 'has', 'have', 'was', 'are', 'its', 'from', 'after', 'amid', 'over', 'with', 'due',
+                'more', 'new', 'news', 'two', 'airport', 'service', 'services', 'route', 'routes', 'until', 'update', 'latest'}
+
+
+def _words(r):
+    """The words that say which story it is: no flight words, no place names."""
+    t = r['headline'].lower()
+    for e in (_PROFILE['destinations'] if _PROFILE else []):
+        if e['label'] == r['country']:
+            for a in e['aliases']:
+                t = t.replace(a.lstrip('*').lower(), ' ')
+    return {w for w in re.findall(r"[a-z0-9][a-z0-9']{2,}", t)
+            if w not in _PLAIN_WORDS and not re.match(r'(?:flight|airline|carrier|suspen|cancel|halt|resum)', w)}
+
+
+def _same_event(a, b):
+    """Two reports of one disruption: same place, same direction, within 48 hours, and
+    the same cause or much the same words."""
+    if a['country'] != b['country'] or (a['status'] == 'Resumed') != (b['status'] == 'Resumed'):
+        return False
+    if abs(_parse_pub(a['date']) - _parse_pub(b['date'])) > timedelta(hours=SAME_EVENT_HOURS):
+        return False
+    if cause_kind and a['status'] != 'Resumed':
+        ka, kb = cause_kind(a['headline']), cause_kind(b['headline'])
+        if ka and ka == kb:
+            return True
+    wa, wb = _words(a), _words(b)
+    if not wa and not wb:
+        return True
+    return bool(wa and wb) and len(wa & wb) / len(wa | wb) >= 0.34
+
+
+def _join(card, r):
+    """Count r as one more report of the disruption on card."""
+    if r['source'] and r['source'] not in card['outlets']:
+        card['outlets'].append(r['source'])
+    if r['headline'] != card['headline'] and r['headline'] not in card['related'] and len(card['related']) < 4:
+        card['related'].append(r['headline'])
+
+
+def one_card_each(records):
+    """-> one record per disruption, newest first. Named airlines: one per airline and
+    country. No airline named: one per event, and none where a named airline's card
+    already tells the same event."""
+    named, unnamed = {}, []
+    for r in sorted(records, key=lambda x: x['date'], reverse=True):
+        r = dict(r, outlets=[r['source']] if r['source'] else [], related=[])
+        if r['airline'] in UNNAMED:
+            twin = next((c for c in unnamed if _same_event(c, r)), None)
+            if twin is None:
+                unnamed.append(r)
+            else:
+                _join(twin, r)
+            continue
+        k = (r['airline'].lower(), r['country'])
+        if k not in named:
+            named[k] = r
+        elif (_parse_pub(named[k]['date']) - _parse_pub(r['date']) <= timedelta(hours=SAME_EVENT_HOURS)
+              and (named[k]['status'] == 'Resumed') == (r['status'] == 'Resumed')):
+            _join(named[k], r)
+    cards = list(named.values())
+    for u in unnamed:
+        twin = next((c for c in named.values() if _same_event(c, u)), None)
+        if twin is None:
+            cards.append(u)
+            continue
+        _join(twin, u)
+        for h in u['related']:
+            if h not in twin['related'] and len(twin['related']) < 4:
+                twin['related'].append(h)
+        twin['outlets'] += [o for o in u['outlets'] if o not in twin['outlets']]
+    for c in cards:
+        c['outlet_count'] = max(1, len(c['outlets']))
+    return sorted(cards, key=lambda x: x['date'], reverse=True)
 
 
 def curate(records, now=None):
-    """Newest per airline+country, then apply the retention windows. -> (active, resumed)"""
+    """One card per disruption, then apply the retention windows. -> (active, resumed)"""
     now = now or _now()
-    newest = {}
-    for r in sorted(records, key=lambda x: x['date'], reverse=True):
-        k = _key(r)
-        if k not in newest:
-            newest[k] = r
     active, resumed = [], []
-    for r in newest.values():
+    for r in one_card_each(records):
         pub = _parse_pub(r['date'])
         age = (now - pub).days
         if r['status'] == 'Resumed':
@@ -863,7 +1093,12 @@ def fetch_query(q, timeout=12):
     return out
 
 
-def run_scan(backend=None, fetch=fetch_query, sleep=1.0, now=None):
+def _aliases():
+    """{country label: [place names]} for every region: the tracker of a neighbour can hold the event."""
+    return {e['label']: e['aliases'] for p in PROFILES.values() for e in p['destinations']}
+
+
+def run_scan(backend=None, fetch=fetch_query, sleep=1.0, now=None, read=None):
     backend = backend or BACKEND
     if _PROFILE is None or _PROFILE is not PROFILES[backend]:
         _build_tables(backend)
@@ -889,6 +1124,12 @@ def run_scan(backend=None, fetch=fetch_query, sleep=1.0, now=None):
             time.sleep(sleep)
     state = 'read' if ok == len(qs) else ('partial' if ok >= max(1, len(qs) // 2) else 'unread')
     active, resumed = curate(records, now=now)
+    why = {'stated': 0, 'likely': 0}
+    if attach_reasons:
+        try:
+            why = attach_reasons(active, read or _rget, aliases=_aliases(), now=now)
+        except Exception as e:
+            print(f"[Flights:{backend}] reasons skipped: {type(e).__name__}: {str(e)[:120]}")
     standing, reviewed = standing_for(backend, records)
     lines = build_lines(active, resumed, state, now=now)
     feed = active + resumed
@@ -915,8 +1156,9 @@ def run_scan(backend=None, fetch=fetch_query, sleep=1.0, now=None):
         # compatibility: every existing page reads one of these
         'disruptions': feed,
         'cancellations': feed,
-        'count': len(feed),
-        'total_disruptions': len(feed),
+        'count': len(active),                # disruptions only; resumptions have their own number
+        'total_disruptions': len(active),
+        'reasons': why,
         'raw_items': raw,
         'records_parsed': len(records),
         'cached': True,
@@ -976,7 +1218,7 @@ def register_flight_endpoints(app, backend, legacy_routes=None, job_name=None):
         d = _rget(K_LATEST) or {}
         return jsonify({'version': FLIGHT_WATCH_VERSION, 'backend': BACKEND, 'state': d.get('state', 'unread'),
                         'scanned_at': d.get('scanned_at'), 'sources': d.get('sources', {}),
-                        'counts': d.get('counts', {}), 'raw_items': d.get('raw_items'),
+                        'counts': d.get('counts', {}), 'reasons': d.get('reasons', {}), 'raw_items': d.get('raw_items'),
                         'records_parsed': d.get('records_parsed'), 'interval_hours': SCAN_INTERVAL_SEC // 3600,
                         'destinations': [e['label'] for e in PROFILES[backend]['destinations']],
                         'queries': build_queries(backend)})
