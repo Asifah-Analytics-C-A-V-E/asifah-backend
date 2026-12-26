@@ -3773,10 +3773,11 @@ def run_rhetoric_scan(days=3):
             _l5_outlet = _ER.outlet_of(article)
             _l5_dt = _parse_pub_date(article.get('publishedAt'))
             _l5_thread, _l5_cause = _L5.classify(_ER.headline_of(article), article.get('description'),
-                                                 (_l5_dt or datetime.now(timezone.utc)).year, _l5_outlet)
+                                                 (_l5_dt or datetime.now(timezone.utc)).year, _l5_outlet, _l5_dt)
             if _l5_thread:
                 put_evidence(scan_ev, _l5_thread, _L5.LEVEL, _l5_outlet,
-                             dict(_evidence_item(article, _l5_outlet), cause=_l5_cause))
+                             dict(_evidence_item(article, _l5_outlet), cause=_l5_cause,
+                                  now=_L5.says_now(_ER.headline_of(article))))
 
         actors = classify_actor(article)
         # v2.4.0: a real strike or attack belongs to the side that acted, even
