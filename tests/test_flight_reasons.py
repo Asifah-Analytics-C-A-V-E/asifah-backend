@@ -238,6 +238,13 @@ def test_an_attack_in_yemen_is_not_an_attack_in_saudi_arabia():
     assert one(t, {'saudi_arabia': RIYADH, 'yemen': y})['why']['page'] == 'rhetoric-yemen.html'
 
 
+def test_the_sources_shown_tell_of_the_same_event():
+    t = {'x': [story('Hezbollah resumes anti-government protests in Lebanon after 48-hour Christmas truce', 'jns.org', '2026-12-26T17:20:00+00:00'),
+               story('Hezbollah Supporters Block Beirut Airport as Anti-Govt Protests Resume', 'aawsat.com', '2026-12-26T17:15:00+00:00')]}
+    w = one('Beirut airport road blocked by Hezbollah protesters as airline cancels flight|The National|12-26 16:41', {'lebanon': t})['why']
+    assert [e['source'] for e in w['examples']] == ['aawsat.com', 'jns.org']
+
+
 def test_where_the_event_is():
     al = {e['label']: e['aliases'] for p in F.PROFILES.values() for e in p['destinations']}
     for head, want in (('Deadly Russian attacks on Ukraine put Poland on alert and force airport closures', 'Ukraine'),

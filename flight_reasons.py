@@ -417,7 +417,7 @@ def _names(country, text, aliases):
 
 def _block(basis, kind, country, place, texts, hits):
     tid = TRACKERS[country]
-    hits = sorted(hits, key=lambda s: (_is_telegram(s['outlet']), -s['when'].timestamp()))
+    hits = sorted(hits, key=lambda s: (_is_telegram(s['outlet']), cause_kind(s['title']) != kind, -s['when'].timestamp()))
     ex, seen = [], set()
     for s in hits:
         if s['outlet'] in seen or not s['url']:
