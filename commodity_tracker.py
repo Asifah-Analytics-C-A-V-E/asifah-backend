@@ -3609,6 +3609,7 @@ def _fetch_yahoo_sparkline(ticker, period='1mo'):
             'change_pct_30d': -2.81,
             'spark':        [70.1, 70.4, 71.2, ...],     # 30 closing prices
             'currency':     'USD',
+            'price_date':   '2026-12-24',
             'last_updated': iso8601,
         }
     or None on failure.
@@ -3622,7 +3623,8 @@ def _fetch_yahoo_sparkline(ticker, period='1mo'):
         if hist is None or hist.empty:
             return None
 
-        closes = hist['Close'].dropna().tolist()
+        close_days = hist['Close'].dropna()
+        closes = close_days.tolist()
         if not closes or len(closes) < 2:
             return None
 
@@ -3652,6 +3654,7 @@ def _fetch_yahoo_sparkline(ticker, period='1mo'):
             'spark':          closes_rounded,
             'point_count':    len(closes_rounded),
             'currency':       'USD',
+            'price_date':     close_days.index[-1].date().isoformat(),   # the day this price traded
             'last_updated':   datetime.now(timezone.utc).isoformat(),
         }
     except Exception as e:

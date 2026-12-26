@@ -1,5 +1,8 @@
 """
-Lebanon Stability v4.0.0 -- served by the Middle East backend (app.py)
+Lebanon Stability v4.0.1 -- served by the Middle East backend (app.py)
+
+CHANGELOG v4.0.1 (Dec 26 2026):
+- FIXED: gold is priced live and dated. A typed-in $2,750 had been shown as current.
 
 CHANGELOG v4.0.0 (Dec 26 2026):
 - MOVED: this file used to be its own small Flask app on its own Render
@@ -76,145 +79,74 @@ REFRESH_LOCK_SECONDS = 15 * 60        # a refresh takes about 2 minutes; the loc
 READ_ONLY = os.environ.get('RENDER_SERVICE_NAME') == 'lebanon-stability-backend'
 
 # ========================================
-# GOLD PRICE FETCHING (CASCADING FALLBACK)
+# GOLD RESERVES
 # ========================================
-
-def fetch_gold_goldprice_org():
-    """Try GoldPrice.org JSON endpoint (FREE, no auth required)"""
-    try:
-        print("[Gold Price] Trying GoldPrice.org...")
-        
-        url = "https://data-asg.goldprice.org/dbXRates/USD"
-        
-        response = requests.get(url, timeout=10, headers={
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-        })
-        
-        if response.status_code != 200:
-            print(f"[Gold Price] GoldPrice.org HTTP error: {response.status_code}")
-            return None
-        
-        data = response.json()
-        
-        if 'items' in data and len(data['items']) > 0:
-            price = float(data['items'][0].get('xauPrice', 0))
-            
-            if price > 1000 and price < 10000:
-                print(f"[Gold Price] ✅ GoldPrice.org: ${price:.2f}/oz")
-                
-                return {
-                    'price': round(price, 2),
-                    'currency': 'USD',
-                    'unit': 'troy_oz',
-                    'source': 'GoldPrice.org',
-                    'timestamp': datetime.now(timezone.utc).isoformat()
-                }
-        
-        return None
-        
-    except Exception as e:
-        print(f"[Gold Price] GoldPrice.org error: {str(e)[:100]}")
-        return None
+LEBANON_GOLD_TONS = 286.8
+TROY_OZ_PER_METRIC_TON = 32150.7466
+LEBANON_GDP_BILLIONS = 20
 
 
 def fetch_gold_price():
+    """Gold's latest price with the date it traded: {'price', 'price_date'}, or None.
+
+    COMEX futures from Yahoo Finance, the same reader the commodity page uses.
+    There is no typed-in price to fall back on: until Dec 26 2026 a typed
+    $2,750 stood here and was shown for months as if it were today's.
     """
-    Fetch spot gold price with fallback
-    Returns price per troy ounce in USD
-    """
-    print("[Gold Price] Starting cascade...")
-    
-    # Try GoldPrice.org
-    result = fetch_gold_goldprice_org()
-    if result:
-        return result
-    
-    # Fallback estimate
-    print("[Gold Price] ❌ All APIs failed, using fallback estimate")
-    
-    fallback_price = 2750
-    
-    return {
-        'price': fallback_price,
-        'currency': 'USD',
-        'unit': 'troy_oz',
-        'source': 'Estimated',
-        'estimated': True,
-        'timestamp': datetime.now(timezone.utc).isoformat(),
-        'note': 'Approximate - gold APIs unavailable'
-    }
+    try:
+        from commodity_tracker import _fetch_yahoo_sparkline
+        spark = _fetch_yahoo_sparkline('GC=F') or {}
+    except Exception as e:
+        print(f"[Lebanon Gold] Price not read: {str(e)[:100]}")
+        return None
+    price, price_date = spark.get('price'), spark.get('price_date')
+    if not price_date or not price or not 1000 < price < 10000:
+        print(f"[Lebanon Gold] No usable price (price {price}, date {price_date})")
+        return None
+    return {'price': price, 'price_date': price_date}
 
 
 def calculate_lebanon_gold_reserves():
+    """What Lebanon's 286.8 tons are worth at the latest gold price, with that price's date.
+
+    If the live price can't be read, the last good one is used and marked
+    last_good. With neither, there is no value at all.
     """
-    Calculate current market value of Lebanon's gold reserves
-    
-    Lebanon holds 286.8 metric tons (9.22 million troy oz)
-    Returns current USD valuation based on spot gold price
-    """
-    try:
-        print("[Lebanon Gold] Calculating reserve value...")
-        
-        LEBANON_GOLD_TONS = 286.8
-        TROY_OZ_PER_METRIC_TON = 32150.7466
-        
-        total_troy_oz = LEBANON_GOLD_TONS * TROY_OZ_PER_METRIC_TON
-        
-        print(f"[Lebanon Gold] Holdings: {LEBANON_GOLD_TONS} tons = {total_troy_oz:,.0f} troy oz")
-        
-        gold_price_data = fetch_gold_price()
-        
-        if gold_price_data:
-            price_per_oz = gold_price_data['price']
-            
-            total_value_usd = total_troy_oz * price_per_oz
-            total_value_billions = total_value_usd / 1_000_000_000
-            
-            LEBANON_GDP_BILLIONS = 20
-            gdp_percentage = (total_value_billions / LEBANON_GDP_BILLIONS) * 100
-            
-            print(f"[Lebanon Gold] Value: ${total_value_billions:.1f}B @ ${price_per_oz:.2f}/oz")
-            
-            return {
-                'tons': LEBANON_GOLD_TONS,
-                'troy_ounces': int(total_troy_oz),
-                'price_per_oz': price_per_oz,
-                'total_value_usd': int(total_value_usd),
-                'total_value_billions': round(total_value_billions, 1),
-                'display_value': f"${total_value_billions:.1f}B",
-                'gdp_percentage': int(gdp_percentage),
-                'source': gold_price_data.get('source', 'Unknown'),
-                'last_updated': gold_price_data.get('timestamp', ''),
-                'estimated': gold_price_data.get('estimated', False),
-                'rank_middle_east': 2,
-                'protected_by_law': True,
-                'law_year': 1986,
-                'held_since': '1960s',
-                'note': '60% in Beirut vaults, 40% in USA'
-            }
-        
-        print("[Lebanon Gold] Using estimated value (price fetch failed)")
-        
-        return {
-            'tons': LEBANON_GOLD_TONS,
-            'troy_ounces': int(total_troy_oz),
-            'total_value_billions': 45,
-            'display_value': '~$40-50B',
-            'estimated': True,
-            'note': 'Value estimated - gold price unavailable',
-            'rank_middle_east': 2,
-            'protected_by_law': True
-        }
-        
-    except Exception as e:
-        print(f"[Lebanon Gold] ❌ Error: {str(e)}")
-        
-        return {
-            'tons': 286.8,
-            'display_value': '~$40-50B',
-            'estimated': True,
-            'error': str(e)[:100]
-        }
+    troy_ounces = LEBANON_GOLD_TONS * TROY_OZ_PER_METRIC_TON
+    reserves = {
+        'tons': LEBANON_GOLD_TONS,
+        'troy_ounces': int(troy_ounces),
+        'rank_middle_east': 2,
+        'protected_by_law': True,
+        'law_year': 1986,
+        'held_since': '1960s',
+        'note': '60% in Beirut vaults, 40% in USA'
+    }
+
+    gold, last_good = fetch_gold_price(), False
+    if not gold:
+        saved = (_redis_get(REDIS_CACHE_KEY) or {}).get('gold_reserves') or {}
+        if saved.get('price_per_oz') and saved.get('price_date'):
+            gold, last_good = {'price': saved['price_per_oz'], 'price_date': saved['price_date']}, True
+    if not gold:
+        print("[Lebanon Gold] No live price and none saved: value left out")
+        return reserves
+
+    value_usd = troy_ounces * gold['price']
+    value_billions = value_usd / 1_000_000_000
+    print(f"[Lebanon Gold] ${value_billions:.1f}B at ${gold['price']:,.2f}/oz, {gold['price_date']}"
+          + (" (last good price)" if last_good else ""))
+    reserves.update({
+        'price_per_oz': gold['price'],
+        'price_date': gold['price_date'],
+        'last_good': last_good,
+        'source': 'COMEX gold futures, Yahoo Finance',
+        'total_value_usd': int(value_usd),
+        'total_value_billions': round(value_billions, 1),
+        'display_value': f"${value_billions:.1f}B",
+        'gdp_percentage': int(value_billions / LEBANON_GDP_BILLIONS * 100),
+    })
+    return reserves
 
 # ========================================
 # CURRENCY FETCHING
