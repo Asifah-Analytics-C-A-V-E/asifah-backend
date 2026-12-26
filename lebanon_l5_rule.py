@@ -1,7 +1,7 @@
 """
 lebanon_l5_rule.py -- when an event INSIDE Lebanon sets Lebanon to L5 (Dec 26 2026).
 
-THE RULE (Rachel's yes, Dec 26 2026). Lebanon goes to L5 when two outlets report that
+THE RULE (set Dec 26 2026). Lebanon goes to L5 when two outlets report that
   (a) Beirut airport has stopped all flights, or
   (b) armed Hizballah members are fighting the Lebanese army.
 Blocked roads, one airline cancelling, and protesters without weapons do not set L5.
@@ -15,6 +15,11 @@ HOW A REPORT COUNTS
   - This week's reports only. The tracker keeps them until they are 7 days old.
   - "The airport road is closed" is about the road. Roads are taken out first.
   - Plans, threats, denials, questions, old stories and partial closures do not count.
+  - "Airport closes: 36 flights cancelled" is a closure. Once the airport itself is said to
+    be closed, a flight count or an airline's name beside it changes nothing.
+  - A closure with set hours ("closed until noon") counts once it is reported as a fact.
+    It does not end by the clock: see HOW IT COMES DOWN.
+  - "The airport" with no city counts from a Lebanese outlet, or when the summary names Beirut.
   - A closure with another cause (a storm, a cyberattack, a technical fault, an Israeli
     strike) is a different story. It does not set L5, and it is named as what it is.
 
@@ -81,6 +86,19 @@ _CLOSED = _rx(
     r"|(?:שדה|נמל)\s+התעופה(?:\s+\S+){0,3}?\s+(?:נסגר|סגור|הושבת|מושבת|שותק)"
     r"|(?:סגירת|השבתת|סגרו את|השביתו את)\s+(?:שדה|נמל)\s+התעופה|כל\s+הטיסות(?:\s+\S+){0,4}?\s+(?:בוטלו|הופסקו|הושעו)|הופסקו\s+כל\s+הטיסות")
 
+_SHUT = _rx(
+    r"\bairport\b(?:\s+[\w'’-]+){0,4}?\s+(?:closed|closes|closure|shut(?:s|tered)?|shutdown|out of service)\b"
+    r"|\b(?:clos(?:es|ed|ing|ure of)|shut(?:s|ting)?(?:\s+down)?|shutdown of)\s+(?:the\s+)?(?:[\w'’-]+\s+){0,4}airport\b"
+    r"|a[ée]roport\b[^.]{0,30}\bferm[ée]|\bfermeture de l['’]a[ée]roport"
+    r"|(?:إغلاق|اغلاق|إقفال|اقفال|أغلق|أقفل)(?:\s+(?:كامل|تام|كلي))?\s+(?:ال)?مطار|(?:ال)?مطار(?:\s+\S+){0,4}?\s+(?:مغلق|مقفل|خارج الخدمة)"
+    r"|(?:שדה|נמל)\s+התעופה(?:\s+\S+){0,3}?\s+(?:נסגר|סגור|הושבת|מושבת)|(?:סגירת|השבתת)\s+(?:שדה|נמל)\s+התעופה")
+_PART_ONLY = _rx(r"\b(?:partial(?:ly)?|partly|briefly|nearly|almost|partiel\w*)\b|جزئي|חלקי")
+# A building, a counter or a runway at the airport is not the airport. A closure told as past is over.
+_NOT_AIRPORT = _rx(r"\bairport(?:'s|’s)?\s+(?:offices?|lounges?|counters?|shops?|branch|gates?|parking|car park|runways?|terminals?|hotel|duty[ -]free)\b"
+                   r"|\b(?:was|were|had been)\s+(?:closed|shut)\b|\bafter\s+(?:an?\s+|the\s+)?(?:[\w-]+\s+){0,2}(?:closure|shutdown)\b")
+LOCAL_OUTLET = _rx(r"naharnet|mtv|annahar|an-nahar|lbci|lbc|nna|national news agency|l['’]orient|al[- ]?jadeed|al[- ]?manar|al[- ]?akhbar|al[- ]?markazia|"
+                   r"lebanon|libnan|liban|beirut|nidaa|النهار|الجديد|المنار|لبنان|بيروت|الوكالة الوطنية")
+
 _PARTIAL = _rx(
     r"\b(?:partial(?:ly)?|partly|briefly|nearly|almost|some|several|most|many|dozens|scores|certain|a number of|number of flights|quelques|plusieurs|partiel\w*)\b"
     r"|\b\d+\s+(?:flights|vols)\b|جزئي|بعض|عدد من|معظم|\d+\s+رحلة|חלק מ|חלקי|\d+\s+טיסות|עשרות")
@@ -146,7 +164,7 @@ def _sentences(text):
     return [s.strip() for s in re.split(r'[\n\r|•]+|(?<=[.!?؟])\s+', str(text or '')) if s.strip()][:6]
 
 
-def classify(headline, summary='', year=None):
+def classify(headline, summary='', year=None, outlet=''):
     """(thread, cause) for a headline, or (None, ''). `cause` is '' when none is given,
     'protest', or a name from _CAUSES when the closure is a different story."""
     summary = str(summary or '')
@@ -155,16 +173,18 @@ def classify(headline, summary='', year=None):
             continue
         t = _ROAD.sub(' ROAD ', s)
         has_airport = bool(_AIRPORT.search(t)) or (bool(re.search(r'\bairport\b|a[ée]roport|مطار|(?:שדה|נמל)\s+התעופה', t, re.I))
-                                                   and bool(_BEIRUT.search(t)))
+                                                   and bool(_BEIRUT.search(t) or _BEIRUT.search(summary[:400])
+                                                            or LOCAL_OUTLET.search(str(outlet or ''))))
         if _OTHER_AIRPORT.search(t) and not re.search(r'beirut|hariri|beyrouth|بيروت|الحريري|ביירות', t, re.I):
             has_airport = False
-        if has_airport and _OPEN.search(t) and not re.search(r"\b(?:will|when|until|not|no)\b|حتى|لن", t, re.I):
+        if has_airport and _OPEN.search(t) and not re.search(r"\b(?:will|when|until|not|no|to (?:reopen|resume)|set to|expected|due to reopen)\b|حتى|لن", t, re.I):
             return AIRPORT_OPEN, ''
         # Without the word airport, only "all flights to and from Beirut". "All flights from
         # Dubai to Beirut cancelled" is one route.
         all_flights = _BOTH_WAYS.search(t)
-        if (has_airport or all_flights) and _CLOSED.search(t) and not _NOT_NOW.search(t) and not _PARTIAL.search(t) and not _ROUTE.search(t):
-            if _AIRLINE.search(re.sub(r'\bairlines?\s+(?:cancel|suspend|told|say)', '', t) if has_airport and re.search(r'airport[^.]{0,25}\b(?:clos|shut)', t, re.I) else t):
+        shut = has_airport and _SHUT.search(t)
+        if (has_airport or all_flights) and (shut or _CLOSED.search(t)) and not _NOT_NOW.search(t) and not _NOT_AIRPORT.search(t):
+            if _PART_ONLY.search(t) or (not shut and (_PARTIAL.search(t) or _ROUTE.search(t) or _AIRLINE.search(t))):
                 continue
             if re.search(r'\b(?:tomorrow|to close|will close|will be closed)\b|غدا|غداً|سيغلق|מחר', summary, re.I):
                 continue

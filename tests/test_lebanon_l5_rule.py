@@ -34,7 +34,6 @@ REAL_TODAY = [      # headlines published on Dec 26 2026 (and Dec 2026 for the c
     'Hezbollah stages longest sit-in yet outside Beirut airport, disrupting travelers’ access',
     'MEA: 36 Flights Canceled',
     '36 Flights Cancelled: Rafic Hariri International Airport to Close Tomorrow Due to Staff Access Issues',
-    'Rafic Hariri Airport Closes: 36 Flights Cancelled',
     'Committee Organizing Popular Mobilizations: Peaceful Sit-in in Front of Airport Road Is Directed Exclusively Against Authority Decisions',
     'مناصرو حزب الله يستأنفون احتجاجاتهم ضد السلطات اللبنانية ويقطعون الطرق المؤدية إلى مطار بيروت',
     '«حزب الله» يصعّد تحركاته ضد القرارات الحكومية من بوابة مطار بيروت',
@@ -83,14 +82,30 @@ CLOSED = ['Beirut airport suspends all flights', 'Beirut airport closed as Hezbo
           'عاجل | مطار بيروت خارج الخدمة', 'إقفال مطار رفيق الحريري الدولي حتى إشعار آخر',
           "L'aéroport de Beyrouth fermé, tous les vols suspendus", "Liban : fermeture de l'aéroport de Beyrouth",
           'שדה התעופה בביירות נסגר', 'כל הטיסות בנמל התעופה בביירות בוטלו']
+CLOSED += ['Rafic Hariri Airport Closes: 36 Flights Cancelled', 'Beirut airport closed until noon, 36 flights cancelled',
+           'Beirut airport shut down, MEA cancels 36 flights', 'MEA cancels dozens of flights as Beirut airport closes',
+           'Several flights diverted to Larnaca as Beirut airport closed', 'Beirut airport closed, flights to resume at noon',
+           'Beirut airport closed until noon, to reopen Sunday afternoon', 'Closure of Beirut airport strands thousands, 36 flights cancelled',
+           'إقفال مطار بيروت وإلغاء 36 رحلة', 'إغلاق مطار رفيق الحريري حتى الظهر وطيران الشرق الأوسط تلغي 36 رحلة', 'مطار بيروت مغلق حتى الساعة 12 ظهراً',
+           "L'aéroport de Beyrouth fermé jusqu'à midi, 36 vols annulés", 'שדה התעופה בביירות נסגר, 36 טיסות בוטלו']
 expect(L.AIRPORT, CLOSED)
+for head, outlet, summary, want in [
+        ('إقفال المطار وإلغاء 36 رحلة', 'annahar', '', L.AIRPORT), ('إقفال المطار وإلغاء 36 رحلة', 'mtv lebanon', '', L.AIRPORT),
+        ('إقفال المطار وإلغاء 36 رحلة', 'al-qabas', '', None), ('إقفال المطار وإلغاء 36 رحلة', 'al jazeera', 'أقفل مطار بيروت صباح اليوم', L.AIRPORT),
+        ('Airport closed until noon, 36 flights cancelled', 'mtv lebanon', '', L.AIRPORT), ('Airport closed until noon', 'kuwait times', '', None),
+        ('إقفال طريق المطار', 'annahar', '', None), ('إقفال المطار غداً حتى الظهر', 'annahar', '', None), ('إقفال مطار دمشق', 'lbci', '', None),
+        ('إغلاق جزئي في المطار', 'annahar', '', None)]:
+    got = L.classify(head, summary, 2026, outlet)
+    check('  %s (%s)' % (head, outlet), got[0] == want, got)
 check('Closed: %d wordings in four languages are read' % len(CLOSED), all(L.classify(h, '', 2026)[0] == L.AIRPORT for h in CLOSED))
 
 NOT_CLOSED = ['Beirut airport road closed', 'Roads to Beirut airport shut down by protesters', 'Beirut airport highway closed in both directions',
               'Army reopens Beirut airport road', 'Access to Beirut airport closed off by protesters',
               'Lufthansa suspends all flights to Beirut', 'MEA cancels all flights from Beirut on Sunday',
               'Airlines cancel all flights to Lebanon', 'Air France suspends flights to Beirut airport until January',
-              'Several flights cancelled at Beirut airport', 'All flights from Beirut airport to Baghdad cancelled', 'Beirut airport cancels all flights to Iran', 'All flights to Tehran from Beirut airport suspended', 'Beirut airport partially closed', 'Beirut airport could close, minister warns',
+              'Several flights cancelled at Beirut airport', '36 flights cancelled at Beirut airport', 'MEA cancels 36 flights at Beirut airport',
+              'Beirut airport partially closed, 36 flights cancelled', 'Beirut airport road closed, 36 flights cancelled', 'إقفال طريق مطار بيروت وإلغاء 36 رحلة',
+              'Lufthansa closes Beirut airport office', 'Beirut airport was closed for six hours on Sunday', 'Travelers relieved after Beirut airport closure', 'All flights from Beirut airport to Baghdad cancelled', 'Beirut airport cancels all flights to Iran', 'All flights to Tehran from Beirut airport suspended', 'Beirut airport partially closed', 'Beirut airport could close, minister warns',
               'Hezbollah threatens to shut down Beirut airport', 'Minister denies Beirut airport closed', 'Beirut airport is not closed, director says',
               'Will Beirut airport close?', 'Beirut airport to suspend flights during ex-Hezbollah chief\'s funeral',
               'Beirut airport closed during Nasrallah funeral', 'How Beirut airport closed in 2006', 'Beirut airport closed in 2024 war: a timeline',

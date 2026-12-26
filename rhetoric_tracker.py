@@ -3770,11 +3770,11 @@ def run_rhetoric_scan(days=3):
 
         # v2.4.4: the L5 rule reads every fresh headline, whether or not it names an actor
         if id(article) in _fresh_ids:
+            _l5_outlet = _ER.outlet_of(article)
             _l5_dt = _parse_pub_date(article.get('publishedAt'))
             _l5_thread, _l5_cause = _L5.classify(_ER.headline_of(article), article.get('description'),
-                                                 (_l5_dt or datetime.now(timezone.utc)).year)
+                                                 (_l5_dt or datetime.now(timezone.utc)).year, _l5_outlet)
             if _l5_thread:
-                _l5_outlet = _ER.outlet_of(article)
                 put_evidence(scan_ev, _l5_thread, _L5.LEVEL, _l5_outlet,
                              dict(_evidence_item(article, _l5_outlet), cause=_l5_cause))
 
@@ -4044,7 +4044,7 @@ def run_rhetoric_scan(days=3):
     # v2.1.0: internal fracture now counts toward the theatre level. A state-vs-
     # Hizballah confrontation in Beirut is a Lebanon stability event, not a
     # sidebar. theatre_driver says which vector set the level.
-    # v2.4.4 (Rachel, Dec 26 2026): L5 when two outlets report that Beirut airport stopped
+    # v2.4.4 (Dec 26 2026): L5 when two outlets report that Beirut airport stopped
     # all flights, or that armed Hizballah members fight the army. See lebanon_l5_rule.py.
     l5_rule = _L5.state(week_ev)
     _drivers = {'ground operations': ground_ops_level, 'rockets': rockets_level,
