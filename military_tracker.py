@@ -346,6 +346,17 @@ COLOMBIA_WAR_WORDS = (
     'contra el ejército', 'ofensiva del ejército', 'combates entre', 'combates con el',
 ) + COLOMBIA_GROUP_WORDS
 
+# Nigeria's wars in the words that headlines use. None names the country, so each one counts
+# only when the same text names Nigeria, one of its states or its president (NEEDS_COUNTRY_NAME).
+NIGERIA_WAR_WORDS = (
+    'troops repel', 'troops kill', 'troops foil', 'troops rescue', 'troops neutrali', 'soldiers killed', 'soldier killed', 'soldier dies',
+    'general killed', 'commander killed', 'army repels', 'army kills', 'army says', 'airstrike', 'air strike', 'air force jets',
+    'military base', 'army base', 'base overrun', 'overrun military', 'overrun army', 'gunmen kill', 'gunmen attack', 'gunmen abduct',
+    'bandits kill', 'bandits attack', 'bandits abduct', 'bandits killed', 'terrorists kill', 'terrorists attack', 'terrorists killed',
+    'insurgents kill', 'insurgents attack', 'jihadists kill', 'jihadists attack', 'jihadists overrun', 'villagers killed',
+    'boko haram', 'iswap', 'ambush', 'suicide bomb', 'military offensive', 'coup plot',
+)
+
 MILITARY_ACTORS = {
     # ------------------------------------------------
     # GLOBAL / NORTHCOM — United States (multi-theatre anchor)
@@ -3204,10 +3215,14 @@ MILITARY_ACTORS = {
             # JTF North-East / North-West
             'jtf north east', 'jtf north west', 'operation fasan yamma',
             'operation whirl punch', 'operation hadarin daji',
+            # v3.25.0 (Dec 26 2026): words that real headlines use, in any order. They count only
+            # beside a Nigerian name (NEEDS_COUNTRY_NAME).
+            *NIGERIA_WAR_WORDS,
         ],
         'rss_feeds': [
-            'https://news.google.com/rss/search?q=nigeria+military+OR+nigerian+army+OR+nigeria+boko+haram&hl=en&gl=US&ceid=US:en',
-            'https://news.google.com/rss/search?q=lakurawa+OR+iswap+OR+plateau+attack+nigeria&hl=en&gl=US&ceid=US:en',
+            # when:7d, because the scan drops older stories
+            'https://news.google.com/rss/search?q=(nigeria+troops+OR+nigeria+army+OR+nigeria+gunmen+OR+nigeria+bandits)+when:7d&hl=en&gl=US&ceid=US:en',
+            'https://news.google.com/rss/search?q=(iswap+OR+%22boko+haram%22+OR+lakurawa)+nigeria+when:7d&hl=en&gl=US&ceid=US:en',
         ]
     },
 
@@ -5240,7 +5255,8 @@ LOCATION_MULTIPLIERS = {
 # Dec 26 2026: El Salvador's army is in Haiti, so its own signals set its own card.
 # Dec 26 2026 (b): Colombia's only entry here was a former US site in Ecuador, so its own war never reached its card.
 # Dec 26 2026 (c): Brazil had no entry here at all, so its card could only stay empty.
-SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador', 'colombia', 'brazil'}
+# Dec 26 2026 (e): Nigeria fights three wars at home, and none of them reached its card.
+SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador', 'colombia', 'brazil', 'nigeria'}
 
 ASSET_TARGET_MAPPING = {
     'centcom': {
@@ -5664,7 +5680,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.24.0'   # Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.25.0'   # Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -9391,8 +9407,17 @@ NEEDS_COUNTRY_NAME = {
         'keywords': ('espacio lejano', 'south atlantic military'),
     },
     'nigeria': {
-        'names': r"\bnigerian?s?\b|\babuja\b|\btinubu\b|\bjos\b",
-        'keywords': ('bandit kingpin', 'plateau attack', 'plateau massacre'),
+        'names': r"\bnigerian?s?\b|\babuja\b|\btinubu\b|\bjos\b|\bborno\b|\bmaiduguri\b|\byobe\b|\badamawa\b|\bzamfara\b|"
+                 r"\bsokoto\b|\bkatsina\b|\bkaduna\b|\bkebbi\b|\bniger state\b|\bkwara\b|\bplateau state\b|\bbenue\b|\bkogi\b",
+        'keywords': ('bandit kingpin', 'plateau attack', 'plateau massacre') + NIGERIA_WAR_WORDS,
+        # An event in a neighboring country, and nothing in the headline that puts it in Nigeria.
+        'elsewhere': r"\b(?:in|inside|across|northern|southern|western|eastern) (?:the )?(?:chad|cameroon|benin(?! city)|mali|burkina faso|"
+                     r"ghana|togo|sudan|somalia|mozambique)\b|\b(?:chad(?:ian)?|cameroon(?:ian)?|nigerien|beninese|malian)(?:'s|’s)? "
+                     r"(?:army|military|soldiers?|troops|police|base|says)\b|\bniamey\b|\btillab[eé]ri\b|\bdiffa\b",
+        'home': r"\bnigerian?s?\b|\bborno\b|\bmaiduguri\b|\byobe\b|\badamawa\b|\bzamfara\b|\bsokoto\b|\bkatsina\b|\bkaduna\b|\bkebbi\b|"
+                r"\bniger state\b|\bkwara\b|\bplateau\b|\bbenue\b|\bkogi\b|\babuja\b",
+        # An old story under a new date: earlier presidents in office.
+        'past': r"(?<!former )(?<!ex )(?<!ex-)\bpresident (?:muhammadu |goodluck )?(?:buhari|jonathan)\b",
     },
     'mali': {
         'names': r"\bmali(?:an|ans)?\b|\bbamako\b|\btuareg|\bazawad\b",
