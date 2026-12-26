@@ -1,6 +1,6 @@
 """
 syria_flashpoints.py -- Asifah Analytics -- Middle East backend
-v1.1.0 -- 26 December 2026
+v1.2.0 -- 26 December 2026
 
 A QUIET WEEK IN SYRIA IS NOT A LOW RISK.
 
@@ -40,7 +40,7 @@ from datetime import datetime, timezone, timedelta
 
 import evidence_rules as _ER
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 WINDOW_DAYS = 7
 GRAVE_DEATHS = 5
@@ -107,7 +107,10 @@ _NOT_WAR = _rx(
     r"سقوط (?:جدار|من)|انهيار|غرق|خلاف عائلي|صعق|ثلوج|زلزال|هزة أرضية|حريق|حرائق|سيول|فيضان|عاصفة|حادث|مخلفات|لغم|ألغام|كوليرا|تسمم|الدوري|مباراة|كأس|منتخب|محكمة|محاكمة|تشييع",
     r"רעידת אדמה|שריפ\w*|שיטפ\w*|סופה|תאונ\w*|משחק|נבחרת|בית המשפט|כתב אישום|נידון")
 _ARMED = _rx(r"\bshell(?:s|ed|ing)\b", r"\bmortars?\b", r"\bartillery\b", r"\bbombard\w*\b", r"\bair ?strikes?\b", r"\bdrone (?:strikes?|attacks?)\b", r"\bclash(?:es|ed)?\b", r"\bgun(?:fire|men)\b", r"\bshot down\b", r"\b(?:israeli|turkish) (?:strikes?|raids?|fire)\b", r"قصف|غارة|غارات|اشتباك", r"תקיפה|הפגזה")
-_OLD = _rx(r"\banniversary\b", r"\byears? (?:after|since|ago|on)\b", r"\bin (?:20[01]\d|202[0-5])\b", r"\bsince 20\d\d\b", r"\blook(?:ing)? back\b", r"\btimeline\b", r"\bso far this year\b", r"\bthis year\b", r"ذكرى")
+_OLD = _rx(r"\banniversary\b", r"\byears? (?:after|since|ago|on)\b", r"\bin (?:20[01]\d|202[0-5])\b", r"\bsince 20\d\d\b", r"\blook(?:ing)? back\b", r"\btimeline\b", r"\bso far this year\b", r"\bthis year\b", r"ذكرى",
+           # a review, a digest or a running count: old events, told again
+           r"\b(?:monthly|weekly|annual|yearly|year-end|quarterly) (?:review|report|round-?up|summary|update|recap|digest)\b", r"\b(?:round-?up|recap|year in review|in review)\b", r"^syria in 20\d\d\b", r"\bsince the (?:start|beginning)\b",
+           r"\b\d{2,} (?:attacks|operations|incidents)\b", r"\d{2,} (?:هجوماً|هجوما|عملية)", r"(?:ون|ين|عشر|مئة|مائة) (?:هجوماً|هجوما|عملية)", r"منذ (?:بداية|مطلع)|خلال (?:عام|العام|شهر|أشهر)|حصيلة")
 
 # ── Events ──────────────────────────────────────────────────────────────
 _CLASH = (r"\bclash\w*\b", r"\bfighting\b(?! (?:corruption|crime|fires?|poverty|drugs?))", r"\b(?:exchang\w*|trad(?:es?|ed|ing)) (?:of )?(?:gun)?fire\b", r"\bfire ?fights?\b", r"\bgun ?(?:fire|fight|battle)s?\b", r"\bskirmish\w*\b", r"اشتباك|مواجهات")
@@ -230,6 +233,7 @@ def headline(a):
     tail = str(a.get('title') or '').rsplit(' - ', 1)[-1].strip().lower()
     if tail and h.lower().endswith(' - ' + tail):
         h = h[:-(len(tail) + 3)]
+    h = re.sub(r"\s+[|｜]\s+[^|｜]{1,40}$", '', h)      # "... | Syria TV": the outlet's name is not the event's place
     h = re.sub(r"^(?:shafaq news|breaking|watch|video|exclusive)\s*(?:\.\.+|[:|])\s*", '', h, flags=re.I)
     return h[:240]
 
@@ -277,7 +281,7 @@ def classify(h):
         if not (_SUWAYDA.search(h) or _DRUZE.search(h)):
             return 'israel', 'talk'
 
-    if _TURKEY.search(h) and not _TURKEY_HOME.search(h) and not re.search(r"\bneutrali[sz]\w*\b", h, re.I):      # a ministry's running count is not an event
+    if _TURKEY.search(h) and not _TURKEY_HOME.search(h) and not re.search(r"\bneutrali[sz]\w*\b|\byp[gj]\b", h, re.I):      # a ministry's running count is not an event, and the YPG's name marks an old story (its force dissolved in August 2026)
         if real and (_OFFENSIVE.search(h) or re.search(r"\bturkish (?:troops|forces|army|tanks) (?:enter|advance)", h, re.I)):
             return 'turkey', 'grave'
         if real and (_rx(*_FIRE).search(h) or _MASSING.search(h) or re.search(r"\b(?:turkish|turkey)\b[^.]{0,40}\b(?:strikes?|struck|hits?|kills?|attacks?|shells?)\b", h, re.I)):
@@ -425,6 +429,7 @@ def read(articles, now=None):
         except Exception:
             continue
     lines = []
+    _one_day(ev['turkey'], now)
     for fid in ORDER:
         e, cfg = ev[fid], LINES[fid]
         status, level = _status(set(e['act']), set(e['grave']), set(e['talk']))
@@ -450,6 +455,24 @@ def read(articles, now=None):
     top = max([l['level'] for l in lines] + [0])
     return {'version': __version__, 'read': n_read, 'window_days': WINDOW_DAYS, 'checked': CHECKED,
             'level': top, 'lines': lines, 'other': other, 'top_line': top_line(lines)}
+
+
+def _one_day(e, now, hours=24):
+    """Google News often gives old Turkish strikes a new date, on a different day for each
+    outlet. A new strike is on many outlets within a day. So only the largest group of
+    outlets inside one day counts, and a report that is still alone after a day is left out."""
+    acts = [(datetime.fromisoformat(i['published']), i) for i in e['items'] if i['tier'] in ('act', 'grave')]
+    best = []
+    for t0, _ in acts:
+        group = [(t, i) for t, i in acts if t0 <= t <= t0 + timedelta(hours=hours)]
+        if len({i['outlet'] for _, i in group}) > len({i['outlet'] for _, i in best}):
+            best = group
+    if len({i['outlet'] for _, i in best}) < 2:
+        best = [(t, i) for t, i in acts if t > now - timedelta(hours=hours)]
+    keep = [i for _, i in best]
+    e['items'] = [i for i in e['items'] if i['tier'] == 'talk'] + keep
+    for tier in ('act', 'grave'):
+        e[tier] = {i['outlet'].lower(): i['title'][:140] for i in keep if i['tier'] == tier}
 
 
 def _neg(iso):
@@ -502,7 +525,7 @@ def for_level(flash):
     """What the country level takes from the flashpoints when USE_FOR_LEVEL is on: only
     events that two or more outlets report this week (L3, or L4 when a red line is crossed).
     {'level': 0 or 3 or 4, 'vectors': {...}, 'actors': {...}, 'reason': '...'}"""
-    out = {'level': 0, 'vectors': {}, 'actors': {}, 'reason': ''}
+    out = {'level': 0, 'vectors': {}, 'actors': {}, 'reason': '', 'headline': '', 'outlet': ''}
     if not USE_FOR_LEVEL:
         return out
     best = None
@@ -518,6 +541,7 @@ def for_level(flash):
     if best:
         h = (best.get('headlines') or [{}])[0]
         out['level'] = best['level']
+        out['headline'], out['outlet'] = h.get('title', ''), h.get('outlet', '')
         out['reason'] = '%d outlets report events this week (%s): "%s" (%s)' % (
             best['outlets'], best['name'], h.get('title', ''), h.get('outlet', ''))
     return out

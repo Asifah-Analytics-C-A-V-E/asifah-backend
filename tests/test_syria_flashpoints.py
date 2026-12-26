@@ -115,6 +115,22 @@ for t, fid, tier in MADE:
     check(t, got if fid else (got[1] if got[1] in ('act', 'grave') else None), (fid, tier) if fid else None)
 
 
+# ── 2a. The first live scan, Dec 26 2026: old Turkish stories with a new date, reviews, counts, an outlet's name ──
+LIVE = [
+    ('Turkish military hits Kurdish YPG targets in Syria - IntelliNews', None),
+    ('The Turkish axis – monthly review: military buildup, Syria, Lebanon, Hamas, and the regional arena (November 21 to December 20, 2026) - Alma Research and Education Center', None),
+    ('المرصد السوري: أربعة وثمانون هجوماً لداعش تودي بحياة واحد وسبعين شخصاً في سوريا - Ronahi TV', None),
+    ('جيش الاحتلال يشن غارات جوية وقصفا مدفعيا على مناطق في لبنان | تلفزيون سوريا - تلفزيون سوريا', None),
+    ('Syria in 2026.. Stalled military agreements, security escalation and Israeli incursions - ANHA', None),
+    ('Syria arrests 874 ISIS militants, thwarts 216 plots in 10 months - سانا', None),
+    ('Israeli Forces Destroy Dozens Of Fruit Trees During Incursions In Quneitra, Daraa: 6 outlets compared - NewsCord', ('israel', 'act')),
+    ('Israel launches 40 strikes on Syrian army bases, the first in two weeks - Reuters', ('israel', 'grave')),
+    ('Turkish military strikes targets in northern Syria - Reuters', ('turkey', 'act')),
+]
+for t, want in LIVE:
+    got = F.classify(F.headline(item(t)))
+    check(t, got if want else (got[1] if got[1] in ('act', 'grave') else None), want)
+
 # ── 2b. Daily look-alikes in English, Arabic and Hebrew: None = not an event ──
 LOOK = [
     ('Israel strikes security deal with Syria - Axios', None),
@@ -282,6 +298,14 @@ undated = dict(item(REAL[0][0]), published='')
 check('no date: does not count', st([undated], 'israel'), 'quiet')
 check('re-dated outlet: does not count', st([item('Turkey launches ground operation in Syria - Yeni Safak English')], 'turkey'), 'quiet')
 check('nothing at all: quiet, never a crash', [l['status'] for l in F.read([None, {}, {'title': None}])['lines']], ['quiet'] * 6)
+
+V = 'Footage appears to show Turkish military bombing northern Syria - Daily Mail'
+W = 'Turkish army shells villages in northern Syria - AFP'
+check('Turkey: two outlets days apart are old stories', st([item(V, days=2), item(W, days=5)], 'turkey'), 'quiet')
+check('Turkey: one outlet, still alone after two days', st([item(V, days=2)], 'turkey'), 'quiet')
+check('Turkey: one outlet today is one report', st([item(V, days=0.2)], 'turkey'), 'reported')
+check('Turkey: two outlets inside a day are active', st([item(V, days=3), item(W, days=3.5)], 'turkey'), 'active')
+check('Israel keeps the whole week', st([item(REAL[0][0], days=1), item(REAL[3][0], days=5)], 'israel'), 'active')
 
 week = F.read([item(t) for t, _, _ in REAL])
 got = {l['id']: l['status'] for l in week['lines']}

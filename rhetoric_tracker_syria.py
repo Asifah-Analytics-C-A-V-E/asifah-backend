@@ -1981,6 +1981,11 @@ def run_syria_rhetoric_scan(days=3):
     # The level sentence leads the page, so it also says that quiet is not the same as safe.
     try:
         _says = result.get('level_explainer') or {}
+        # The flashpoint that holds the level is the reason, not the first story of an actor.
+        if _says.get('sentence') and _fl['level'] >= 3 and max_level == _fl['level']:
+            _says = dict(_says, headline=_fl['headline'], outlet=_fl['outlet'],
+                         sentence="%s It's at L%d because %s." % (_says['sentence'].split(" It's at ")[0].split(' It stays at ')[0], max_level, _fl['reason']))
+            result['level_explainer'] = _says
         if _says.get('sentence') and max_level <= 2 and syria_flashpoints.QUIET_NOTE not in _says['sentence']:
             result['level_explainer'] = dict(_says, sentence=_says['sentence'] + ' ' + syria_flashpoints.QUIET_NOTE)
     except Exception as _qn_err:

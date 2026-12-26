@@ -393,6 +393,15 @@ RULES += [
               'no longer raise a signal.')},
 ]
 
+# Dec 26 2026 (z6): after the first live scan of the Syria flashpoints (syria_flashpoints.py 1.2.0).
+RULES += [
+    {'id': '2026-12-26z6', 'at': '2026-12-26T23:30:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['pressure', 'wheels', 'world'],
+     'countries': ['syria'], 'moves': 'down',
+     'what': ('Turkish strikes in Syria count when two outlets report them within one day, because Google News gives old '
+              'Turkish stories a new date. Monthly reviews and running counts are not events. Syria\u2019s level stays at L3.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were
