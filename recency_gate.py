@@ -30,7 +30,8 @@ import re
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 
-__version__ = '1.1.0'   # Dec 26 2026: year-end lists and reviews are left out too (look_back.py)
+__version__ = '1.2.0'   # Dec 26 2026: old stories that Google News re-dates are left out too (redated.py)
+# v1.1.0 Dec 26 2026: year-end lists and reviews are left out too (look_back.py)
 
 _REL = re.compile(r'(\d+)\s*(minute|min|hour|hr|day|week|month|year)s?\s+ago', re.I)
 _REL_UNITS = {'minute': 1 / 1440, 'min': 1 / 1440, 'hour': 1 / 24, 'hr': 1 / 24,
@@ -90,6 +91,12 @@ def filter_recent(articles, days, grace_days=1, now=None):
         articles, look_backs = drop_look_backs(articles)
     except Exception:
         look_backs = 0
+    # Dec 26 2026: an old story that Google News re-dated keeps a new date (redated.py).
+    try:
+        from redated import drop_redated
+        articles, redated = drop_redated(articles)
+    except Exception:
+        redated = 0
     kept, stale, undated = [], 0, 0
     oldest_dropped = None
     for a in articles:
@@ -107,6 +114,7 @@ def filter_recent(articles, days, grace_days=1, now=None):
     stats = {
         'window_days': days, 'kept': len(kept), 'dropped_stale': stale, 'undated_kept': undated,
         'dropped_look_back': look_backs,
+        'dropped_redated': redated,
         'oldest_dropped': oldest_dropped.date().isoformat() if oldest_dropped else None,
         'note': ('Stories older than the scan window are dropped before scoring, so old news '
                  'cannot set a level or fire a red line. Undated items are kept and counted.'),

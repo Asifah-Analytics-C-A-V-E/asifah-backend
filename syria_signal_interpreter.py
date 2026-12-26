@@ -1,7 +1,12 @@
 """
 syria_signal_interpreter.py
 Asifah Analytics -- ME Backend Module
-v1.0.0
+v1.1.0
+
+v1.1.0 (Dec 26 2026): the Turkish-offensive red line needs a Turkish offensive in the
+headline, from two outlets. One word ("operation") no longer makes an offensive, and
+named past campaigns (Euphrates Shield, Peace Spring) are no longer read as new ones.
+Old stories that Google News re-dates are left out (redated.py).
 
 Signal interpretation engine for the Syria Rhetoric Tracker.
 
@@ -35,6 +40,49 @@ Author: RCGG / Asifah Analytics
 """
 
 from datetime import datetime, timezone
+
+try:
+    import evidence_rules as _ER
+except Exception:                       # the red line then reads nothing, never a false breach
+    _ER = None
+try:
+    from redated import is_redated as _is_redated
+except Exception:
+    def _is_redated(_a):
+        return False
+
+INTERPRETER_VERSION = '1.1.0'
+
+# Dec 26 2026 ruling: an offensive is a Turkish offensive named in a headline, from two
+# outlets. "Operation" alone also means police, de-mining and anti-ISIS raids, and
+# Euphrates Shield / Peace Spring are the names of past campaigns.
+TURKEY_OFFENSIVE_PHRASES = [
+    'turkish offensive', 'turkish ground offensive', 'turkish military offensive',
+    'turkish military operation', 'turkish ground operation', 'turkish cross-border operation',
+    'turkey launches offensive', 'turkey launches operation', 'turkey launches military operation',
+    'turkey launches ground operation', 'turkey begins offensive', 'turkey begins operation',
+    'ankara launches offensive', 'ankara launches operation', 'new turkish operation',
+    'turkey attacks sdf', 'turkish forces advance', 'turkish troops advance',
+    'turkish troops enter', 'turkish forces enter',
+    'هجوم تركي', 'عملية عسكرية تركية', 'توغل تركي',
+]
+BREACH_OUTLETS = 2
+
+
+def turkey_offensive_outlets(actors):
+    """{outlet: headline} for this week's headlines that name a Turkish offensive.
+    Re-dated old stories are left out. Reads the Turkey and SNA actors' articles."""
+    out = {}
+    if _ER is None:
+        return out
+    for aid in ('turkey', 'sna'):
+        for art in (actors.get(aid, {}) or {}).get('top_articles', []) or []:
+            if _is_redated(art):
+                continue
+            head = _ER.headline_of(art).lower()
+            if any(_ER.phrase_in(p, head) for p in TURKEY_OFFENSIVE_PHRASES):
+                out.setdefault(_ER.outlet_of(art), _ER.headline_of(art)[:120])
+    return out
 
 
 # ============================================================
@@ -292,11 +340,9 @@ def _score_red_lines(scan_data):
         'irgc returns', 'iran forces syria', 'hezbollah syria returns',
         'iranian troops', 'iran reestablish', 'proxy returns syria'
     ]) or hezbollah_nexus >= 3
-    turkey_offensive = _scan(['turkey', 'sna'], [
-        'turkish offensive', 'operation', 'turkey attacks sdf',
-        'turkish forces advance', 'ankara launches', 'euphrates shield',
-        'peace spring', 'turkish military operation'
-    ])
+    # v1.1.0: headline phrases only, two outlets to breach (see TURKEY_OFFENSIVE_PHRASES).
+    turkey_offensive_by = turkey_offensive_outlets(actors)
+    turkey_offensive = len(turkey_offensive_by) >= BREACH_OUTLETS
     kurd_declaration = _scan(['sdf'], [
         'autonomous', 'independence', 'self-determination', 'federal',
         'kurdish state', 'aanes declares', 'recognition'
@@ -391,11 +437,20 @@ def _score_red_lines(scan_data):
         })
 
     # ── Turkish offensive ──
-    if turkey_offensive or (turkey_level >= 3 and sdf_level >= 2):
+    if turkey_offensive or turkey_offensive_by or (turkey_level >= 3 and sdf_level >= 2):
+        if turkey_offensive:
+            _why = (f'{len(turkey_offensive_by)} outlets report a Turkish offensive: '
+                    f'"{next(iter(turkey_offensive_by.values()))}"')
+        elif turkey_offensive_by:
+            _why = (f'one outlet reports a Turkish offensive, not yet corroborated: '
+                    f'"{next(iter(turkey_offensive_by.values()))}"')
+        else:
+            _why = f'Turkey L{turkey_level}, SDF L{sdf_level} -- tension on the contact lines, no offensive reported'
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'turkish_major_offensive'),
             'status':  'BREACHED' if turkey_offensive else 'APPROACHING',
-            'trigger': f'Turkey L{turkey_level}, SNA L{sna_level} -- offensive operation language detected',
+            'trigger': _why,
+            'outlets': sorted(turkey_offensive_by),
         })
 
     # ── Kurdish declaration ──
@@ -845,7 +900,7 @@ def interpret_signals(scan_data):
                 'highest_severity':  max((r['severity'] for r in red_lines), default=0),
             },
             'historical_matches':  historical,
-            'interpreter_version': '1.0.0',
+            'interpreter_version': INTERPRETER_VERSION,
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 
@@ -855,7 +910,7 @@ def interpret_signals(scan_data):
             'so_what':            {'scenario': 'Interpreter error', 'assessment': str(e)[:200]},
             'red_lines':          {'triggered': [], 'breached_count': 0, 'approaching_count': 0, 'highest_severity': 0},
             'historical_matches': [],
-            'interpreter_version': '1.0.0',
+            'interpreter_version': INTERPRETER_VERSION,
             'error':              str(e)[:200],
         }
 
