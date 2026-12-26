@@ -25,7 +25,7 @@ ACTORS TRACKED:
     - China / PLAN
     - Venezuela (post-Maduro transition, US DEA/military involvement)
     - Cuba (regime stability, Russian/Chinese naval visits)
-    - Haiti (MSS gang control, de facto military actor, failed state)
+    - Haiti (gang control, UN-backed force, Salvadoran troops)
   Tier 3 (Regional — Middle East):
     - Saudi Arabia
     - UAE
@@ -77,7 +77,7 @@ CHANGELOG:
            * Moved 'us' theatre from 'middle_east' to 'global_northcom'
            * Added 'western_hemisphere' theatre (order 5)
            * Added 7 WHA actors: venezuela (Tier 2, post-Maduro transition),
-             cuba (Tier 2), haiti (Tier 2, MSS gang = de facto military),
+             cuba (Tier 2), haiti (Tier 2, gangs = de facto military),
              panama (Tier 3), colombia (Tier 3), mexico (Tier 3), brazil (Tier 3)
            * Added WHA location multipliers: Panama Canal, Soto Cano,
              GTMO, NAS Key West, NAVBASE San Diego, SOUTHCOM HQ,
@@ -313,7 +313,7 @@ REGIONAL_THEATRES = {
         # 'normal'. Chile and Peru join with their rhetoric trackers.
         # v3.19.2 (Dec 6 2026): Honduras and Bolivia join with their WHA landing cards.
         'actors': ['venezuela', 'cuba', 'haiti', 'panama', 'colombia', 'mexico', 'brazil',
-                   'argentina', 'paraguay', 'chile', 'peru', 'canada', 'honduras', 'bolivia'],
+                   'argentina', 'paraguay', 'chile', 'peru', 'canada', 'honduras', 'bolivia', 'el_salvador'],
         'description': 'SOUTHCOM area — Caribbean, Central America, South America, narco-military actors'
     }
 }
@@ -2711,19 +2711,20 @@ MILITARY_ACTORS = {
         'weight': 0.6,
         'feeds_into': ['regional_tension'],
         'keywords': [
-            # MSS gang control — de facto military actor
-            'mss haiti', 'viv ansanm haiti', 'gran grif haiti',
+            # Gang control — de facto military actor
+            'viv ansanm haiti', 'viv ansanm', 'gran grif haiti',
             'g9 haiti', 'g-9 gang haiti', 'barbeque haiti',
             'jimmy cherizier', 'haitian gang military',
             'haiti gang territory', 'haiti gang attack police',
             'haiti gang seize', 'haiti gang control',
             'haiti port-au-prince gang', 'cite soleil gang',
             'haiti gang weapons', 'haiti gang massacre',
-            # International security mission
-            'mss kenya haiti', 'kenyan police haiti',
-            'multinational security support mission', 'mss mission haiti',
+            # Foreign forces (Dec 26 2026): the UN-backed force and El Salvador's army
+            'gang suppression force', 'force de repression des gangs', 'gsf haiti',
+            'salvadoran troops haiti', 'salvadoran soldiers', 'salvadoran troops', 'el salvador troops haiti',
+            'tropas salvadorenas haiti', 'tropas salvadoreñas', 'soldados salvadoreños', 'haiti offensive',
             'binuh haiti', 'un haiti security',
-            'haiti security mission forces', 'kenya haiti mission',
+            'haiti security mission forces',
             'haitian national police', 'pnh haiti',
             # State collapse / failed state signals
             'haiti prime minister security', 'haiti government collapse',
@@ -2743,7 +2744,7 @@ MILITARY_ACTORS = {
             'mission sécurité haïti', 'crise haïti',
         ],
         'rss_feeds': [
-            'https://news.google.com/rss/search?q=haiti+gang+OR+mss+mission+OR+kenya+haiti+OR+security+mission&hl=en&gl=US&ceid=US:en',
+            'https://news.google.com/rss/search?q=haiti+%22gang+suppression+force%22+OR+haiti+salvadoran+troops+OR+haiti+offensive&hl=en&gl=US&ceid=US:en',
             'https://news.google.com/rss/search?q=haiti+military+OR+viv+ansanm+OR+g9+gang+OR+port-au-prince+security&hl=en&gl=US&ceid=US:en',
         ]
     },
@@ -2967,6 +2968,28 @@ MILITARY_ACTORS = {
         ],
         'rss_feeds': [
             'https://news.google.com/rss/search?q=paraguay+military+OR+ciudad+del+este+OR+triple+frontera+OR+tri-border+area&hl=en&gl=US&ceid=US:en',
+        ]
+    },
+
+    # v3.21.0 (Dec 26 2026): El Salvador -- about 2,000 soldiers fight gangs in Haiti since
+    # November 2026; at home, soldiers patrol under the state of exception (since Mar 2022).
+    # Comalapa hosts a US counter-drug flight site.
+    'el_salvador': {
+        'name': 'El Salvador',
+        'flag': '🇸🇻',
+        'tier': 3,
+        'theatre': 'western_hemisphere',
+        'weight': 0.45,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            'salvadoran troops', 'salvadoran soldiers', 'salvadoran army', 'salvadoran armed forces', 'el salvador troops haiti',
+            'el salvador military', 'fuerza armada de el salvador', 'soldados salvadoreños', 'tropas salvadoreñas', 'militares salvadoreños',
+            'soldados salvadorenos', 'tropas salvadorenas', 'bukele troops', 'bukele soldiers', 'bukele tropas',
+            'el salvador state of exception', 'comalapa air base', 'cooperative security location comalapa', 'merino monroy',
+        ],
+        'rss_feeds': [
+            'https://news.google.com/rss/search?q=salvadoran+troops+OR+salvadoran+soldiers+OR+%22el+salvador%22+military&hl=en&gl=US&ceid=US:en',
+            'https://news.google.com/rss/search?q=soldados+salvadore%C3%B1os+OR+tropas+salvadore%C3%B1as+OR+%22fuerza+armada%22+salvador&hl=es-419&gl=US&ceid=US:es-419',
         ]
     },
 
@@ -5177,7 +5200,8 @@ LOCATION_MULTIPLIERS = {
 # v3.19.3 (Dec 18 2026): WHA landing actors with no base in ASSET_TARGET_MAPPING.
 # Their own signals count toward their own posture card.
 # Dec 24 2026: South Korea has bases here, but they point at North Korea and China.
-SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea'}
+# Dec 26 2026: El Salvador's army is in Haiti, so its own signals set its own card.
+SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador'}
 
 ASSET_TARGET_MAPPING = {
     'centcom': {
@@ -5601,7 +5625,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.20.0'   # Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.21.0'   # Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -5768,7 +5792,7 @@ DEFENSE_RSS_FEEDS = {
     # v3.0.0 additions — Western Hemisphere
     'Venezuela Military (Google)': 'https://news.google.com/rss/search?q=venezuela+military+OR+maduro+transition+OR+colectivos+armed&hl=en&gl=US&ceid=US:en',
     'Cuba Military (Google)': 'https://news.google.com/rss/search?q=cuba+military+OR+russia+cuba+OR+china+cuba+spy+base&hl=en&gl=US&ceid=US:en',
-    'Haiti Security (Google)': 'https://news.google.com/rss/search?q=haiti+gang+mss+mission+OR+kenya+haiti+OR+viv+ansanm+security&hl=en&gl=US&ceid=US:en',
+    'Haiti Security (Google)': 'https://news.google.com/rss/search?q=haiti+gang+OR+haiti+troops+OR+viv+ansanm+security&hl=en&gl=US&ceid=US:en',
     'Panama Canal (Google)': 'https://news.google.com/rss/search?q=panama+canal+military+OR+china+panama+canal+OR+canal+sovereignty&hl=en&gl=US&ceid=US:en',
     'Colombia Military (Google)': 'https://news.google.com/rss/search?q=colombia+eln+military+OR+farc+dissident+OR+colombia+army+operation&hl=en&gl=US&ceid=US:en',
     'Mexico Cartel Military (Google)': 'https://news.google.com/rss/search?q=mexico+cartel+military+OR+cjng+attack+OR+sinaloa+cartel+army&hl=en&gl=US&ceid=US:en',
@@ -8058,10 +8082,10 @@ def fetch_all_gdelt_military(days=7):
         'Guantanamo Bay military',
         'Cuba economic collapse military',
         # Haiti
-        'Haiti gang MSS mission Viv Ansanm',
-        'Haiti Kenyan security force mission',
+        'Haiti gang Viv Ansanm offensive',
+        'Haiti Salvadoran troops',
         'Haiti G9 gang armed territory',
-        'Haiti multinational security mission',
+        'Haiti Gang Suppression Force',
         'Haiti police overwhelmed gang',
         'Haiti port-au-prince gang control',
         'Haiti security forces deploy',
@@ -8114,7 +8138,7 @@ def fetch_all_gdelt_military(days=7):
         'rusia base cuba inteligencia',
         # Haiti
         'haiti pandillas armadas',
-        'haiti mision seguridad kenia',
+        'haiti tropas salvadorenas',
         'haiti policia pandillas',
         # Panama
         'canal panama seguridad militar',
@@ -8268,7 +8292,7 @@ def fetch_all_newsapi_military(days=7):
         # v3.0.0 — Western Hemisphere
         'Venezuela military transition Maduro regime',
         'Cuba Russia military base Caribbean',
-        'Haiti gang MSS Kenya security mission',
+        'Haiti gang Salvadoran troops Gang Suppression Force',
         'Panama Canal China port military sovereignty',
         'Colombia ELN FARC military operation',
         'Mexico cartel military army operation',

@@ -328,6 +328,7 @@ _GLOBAL_EXTRA = {
     'canada':      ['canada', 'canadian', 'ottawa', 'carney'],
     'panama':      ['panama canal', 'panamanian'],
     'haiti':       ['haiti', 'haitian', 'port-au-prince'],
+    'el_salvador': ['el salvador', 'salvadoran', 'bukele'],
     'nigeria':     ['nigeria', 'nigerian', 'abuja', 'lagos'],
     'kenya':       ['kenya', 'kenyan', 'nairobi'],
     'us':          ['trump', 'white house', 'congress', 'senate', 'pentagon', 'טראמפ',

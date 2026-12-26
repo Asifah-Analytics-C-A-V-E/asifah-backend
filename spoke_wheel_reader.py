@@ -140,7 +140,7 @@ import json
 import requests
 from datetime import datetime, timezone
 
-__version__ = '1.9.0'   # Dec 23 2026: readability -- a borrowed headline must name the hub AND the country; a spoke whose own tracker found no evidence is drawn quiet, not lit; text is cut at a word with an ellipsis. 1.8.0 Dec 21 2026 (b): panel text -- blank and design-note signals filled from each country's latest scan (top headline + outlet for the matching actor); relationship_note; plain headlines; converged = 2+ rim spokes (peers excluded); Ghana, Cote d'Ivoire, Benin, Togo mapped to Africa; display names. 1.7.3 Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
+__version__ = '1.12.0'   # Dec 26 2026: three small hubs for Haiti (El Salvador, the Dominican Republic, Haiti's gangs); El Salvador joins the US wheel. 1.9.0 Dec 23 2026: readability -- a borrowed headline must name the hub AND the country; a spoke whose own tracker found no evidence is drawn quiet, not lit; text is cut at a word with an ellipsis. 1.8.0 Dec 21 2026 (b): panel text -- blank and design-note signals filled from each country's latest scan (top headline + outlet for the matching actor); relationship_note; plain headlines; converged = 2+ rim spokes (peers excluded); Ghana, Cote d'Ivoire, Benin, Togo mapped to Africa; display names. 1.7.3 Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
 # v1.6.4 Nov 27 2026: UGANDA hub (small wheel); drc on the US and UAE wheels
 # v1.6.3 Nov 22 2026: RWANDA hub (mini wheel); car on the UAE, China and US wheels
 # v1.6.2 Nov 21 2026: lebanon on the Turkey wheel (expansion_vector)
@@ -301,6 +301,7 @@ HUB_REGISTRY = {
             'bolivia': 'hemispheric_partner',  # v1.7.3 -- ambassadors restored, DEA back (2026)
             'honduras': 'hemispheric_partner', # v1.7.3 -- Soto Cano, migration, deportation flights
             'haiti': 'fragile_state',
+            'el_salvador': 'hemispheric_partner', # v1.12.0 -- deportation deal, prison, troops in Haiti
             'mexico': 'inbound_target', 'panama': 'inbound_target',
             'canada': 'inbound_target',        # v1.10.0 -- tariffs, trade-pact review, annexation talk
             'greenland': 'inbound_target',
@@ -473,6 +474,34 @@ HUB_REGISTRY = {
             'iran':      'patron',
         },
     },
+    # ══════════════════════════════════════════════════════════════════
+    # v1.12.0 Dec 26 2026 -- HAITI'S THREE LINES (Rachel: "Haiti needs El Sal
+    # and what Bukele is doing there ... Vs gangs Vs a US spoke, vs the DR").
+    # Small wheels on purpose. Spokes are written by rhetoric_tracker_haiti and
+    # rhetoric_tracker_el_salvador through hub_spokes.py.
+    # ══════════════════════════════════════════════════════════════════
+    # El Salvador fights abroad by its own choice, mostly outside UN command. Its
+    # soldiers lead the offensives against the gangs in Port-au-Prince.
+    'el_salvador': {
+        'title': 'EL SALVADOR WHEEL',
+        'icon': '\U0001F1F8\U0001F1FB',
+        'node_classes': {'haiti': 'combat_partner'},
+    },
+    # The Dominican Republic shares the island. It deports Haitians, guards the
+    # border with soldiers, and gives El Salvador's troops a way in.
+    'dominican_republic': {
+        'title': 'DOMINICAN REPUBLIC WHEEL',
+        'icon': '\U0001F1E9\U0001F1F4',
+        'node_classes': {'haiti': 'border_pressure', 'el_salvador': 'security_partner'},
+    },
+    # Viv Ansanm and the gangs around it. Not a state: no capital, no level.
+    'haiti_gangs': {
+        'title': "HAITI'S GANGS",
+        'icon': '\u26AB',
+        'kind': 'non_state',
+        'home_region': 'wha',
+        'node_classes': {'haiti': 'home_base', 'el_salvador': 'adversary'},
+    },
 }
 
 # v1.7.0 -- hub-to-hub classes. NEVER rim: not force-rendered as missing,
@@ -589,6 +618,7 @@ COUNTRY_TO_REGION = {
     'nicaragua': 'wha', 'panama': 'wha', 'honduras': 'wha',
     'guatemala': 'wha', 'el_salvador': 'wha', 'guyana': 'wha',
     'suriname': 'wha', 'paraguay': 'wha', 'uruguay': 'wha',
+    'dominican_republic': 'wha',
 }
 
 
@@ -864,7 +894,7 @@ def _coerce_level(fp):
 _ACRONYMS = {'car': 'CAR', 'drc': 'DRC', 'uae': 'UAE', 'dprk': 'DPRK',
              'us': 'US', 'usa': 'USA', 'ksa': 'KSA', 'eu': 'EU', 'uk': 'UK',
              'isis': 'Islamic State', 'aq': 'al-Qaeda',   # v1.7.0 non-state hub names
-             'hizballah': 'Hizballah', 'turkey': 'T\u00fcrkiye',
+             'hizballah': 'Hizballah', 'haiti_gangs': "Haiti's gangs", 'turkey': 'T\u00fcrkiye',
              # v1.8.0: was rendering 'Cote D Ivoire'
              'cote_d_ivoire': "C\u00f4te d'Ivoire", 'ivory_coast': "C\u00f4te d'Ivoire"}
 
@@ -1306,6 +1336,8 @@ _HUB_ACTOR_WORDS = {
     'rwanda': ('rwanda', 'rwandan', 'rdf', 'kigali'),
     'uganda': ('uganda', 'ugandan', 'updf'),
     'dprk': ('dprk', 'pyongyang'),
+    'el_salvador': ('salvadoran', 'bukele'), 'dominican_republic': ('dominican', 'abinader'),
+    'haiti_gangs': ('gang', 'gangs', 'viv_ansanm', 'ansanm'),
 }
 
 # A design note is written for the code, not the reader. Sentences carrying
@@ -1331,6 +1363,7 @@ _HUB_HEADLINE_WORDS = {
     'aq': ('al-qaeda', 'al qaeda', 'qaeda', 'jnim', 'shabaab', 'aqap', 'aqim'),
     'hizballah': ('hezbollah', 'hizballah', 'hizbollah', 'hizbullah'),
     'houthis': ('houthi', 'houthis', 'ansarallah', 'ansar allah'),
+    'haiti_gangs': ('gang', 'gangs', 'viv ansanm', 'pandillas', 'bandas', 'gran grif', '400 mawozo'),
 }
 # Words for a country beyond its own name (demonyms, capitals). Countries not
 # listed match on their name alone, which is the strict and honest default.
@@ -1352,6 +1385,9 @@ _COUNTRY_HEADLINE_WORDS = {
     'paraguay': ('paraguayan', 'paraguayo', 'asuncion', 'ciudad del este'),
     'argentina': ('argentine', 'argentino', 'buenos aires'), 'brazil': ('brazilian', 'brasil', 'brasilia'),
     'bolivia': ('bolivian', 'boliviano', 'la paz'), 'honduras': ('honduran', 'hondureno', 'tegucigalpa'),
+    'haiti': ('haitian', 'haitians', 'haïti', 'haití', 'haitiano', 'haïtien', 'port-au-prince'),
+    'el_salvador': ('salvadoran', 'salvadorans', 'salvadoreño', 'salvadoreños', 'bukele'),
+    'dominican_republic': ('dominican', 'dominicans', 'dominicano', 'santo domingo'),
     'mexico': ('mexican', 'mexicano'), 'panama': ('panamanian', 'panameno'),
     'north_korea': ('north korean', 'pyongyang', 'dprk'), 'taiwan': ('taiwanese', 'taipei'),
     'afghanistan': ('afghan', 'kabul', 'taliban'), 'pakistan': ('pakistani', 'islamabad'),
@@ -1570,6 +1606,8 @@ _PLAIN_CLASS = {
     # v1.11.0 -- the North Korea wheel, and Russia's tie to the Taliban
     'expeditionary_supplier': 'sends troops and weapons', 'proliferation_peer': 'missile ties',
     'lifeline': 'economic lifeline', 'recognised_government': 'recognizes the Taliban government',
+    # v1.12.0 -- Haiti's lines
+    'combat_partner': 'troops fighting there', 'border_pressure': 'border and deportations', 'home_base': 'home base',
     'peer': 'another hub', 'unclassified': '',
 }
 

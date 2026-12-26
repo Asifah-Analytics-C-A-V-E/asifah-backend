@@ -91,7 +91,7 @@ _REGION_PAGES = {
     'asia': 'afghanistan australia china india japan north_korea pakistan philippines south_korea taiwan vietnam',
     'africa': 'burkina_faso car chad drc equatorial_guinea ethiopia guinea kenya madagascar mali '
               'mozambique niger nigeria rwanda somalia south_africa south_sudan sudan tanzania uganda',
-    'wha': 'argentina brazil canada chile colombia cuba haiti mexico panama paraguay peru us venezuela',
+    'wha': 'argentina bolivia brazil canada chile colombia cuba el_salvador haiti honduras mexico panama paraguay peru us venezuela',
 }
 REGION_OF = {}
 for _r, _cs in _REGION_PAGES.items():

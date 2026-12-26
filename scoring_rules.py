@@ -156,10 +156,11 @@ def version_at(when=None):
     at = _when(when) if when is not None else datetime.now(timezone.utc)
     if at is None:
         return None
-    current = 'before-2026-12-17'
-    for rule in RULES:
-        if _when(rule['at']) <= at:
-            current = rule['id']
+    current, newest = 'before-2026-12-17', None
+    for rule in RULES:                       # by date, not by place in the list (Dec 26 2026)
+        t = _when(rule['at'])
+        if t <= at and (newest is None or t >= newest):
+            current, newest = rule['id'], t
     return current
 
 
@@ -241,6 +242,17 @@ def changed_between(start, end, scope=None, country=None, direction=None):
         out.append({k: rule[k] for k in ('id', 'at', 'scope', 'countries', 'what')})
     return out
 
+# Dec 26 2026: site owner's calls on Haiti and El Salvador (Americas: haiti_hold.py, rhetoric_tracker_haiti.py,
+# rhetoric_tracker_el_salvador.py). Both join the levels for the first time.
+RULES += [
+    {'id': '2026-12-26v', 'at': '2026-12-26T18:00:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['haiti', 'el_salvador'],
+     'what': ('Haiti and El Salvador now have a level. Haiti rests at L4. It goes to L5 when two outlets report that the '
+              'government fell, that gangs took the airport or the fuel port, or that the foreign forces left with no '
+              'replacement. It goes to L3 after a held vote and 30 days with no mass killing or major battle. '
+              'El Salvador stays at L2 or higher while its army fights in Haiti.')},
+]
 
 # Dec 24 2026 (q): neighbor news counts only when it is aimed at the country
 # (SCORING_NOTES.md, rhetoric_pattern.py; tracker changes ride on PRs #85 and #88).
