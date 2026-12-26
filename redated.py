@@ -20,14 +20,16 @@ WHAT IS LEFT OUT (before any scoring)
   * Yeni Safak English. Google News re-dates this outlet's English archive in
     bulk, so none of its items can be trusted to be new. The Turkish edition is
     not touched.
-  * A headline that names a past campaign by its own name: Euphrates Shield
-    (2016-17), Operation Olive Branch and the Afrin operation (2018), and the
-    battles for Mosul, Raqqa, Kobani, Baghouz and Tikrit (2014-19). A new
-    campaign gets a new name.
+  * A headline that names a past Turkish campaign by its operation name:
+    Euphrates Shield (2016-17) and Operation Olive Branch (2018), with their
+    Turkish and Arabic names. A new campaign gets a new name, so these names
+    cannot describe a new fight.
 
 WHAT IS NOT LEFT OUT
   * "Peace Spring": Turkish outlets still use it as the name of an area.
   * "Olive branch" alone: it also means an offer of peace.
+  * A place or a battle: "Battle for Kobani", "Fall of Raqqa", "Afrin offensive".
+    These can be this week's news, and they are what the red lines watch for.
   * Any other outlet, and any other headline. One re-dated story from an outlet
     such as Rudaw has no mark on it that this file can read. The two-outlet rule
     for acts is the guard there.
@@ -39,7 +41,7 @@ import re
 import threading
 import time
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'   # Dec 26 2026: only operation names; places and battles stay in
 COUNT_FOR = 900                     # seconds: one scan's count is not used for a later scan
 
 # Outlets whose archive Google News re-dates in bulk. The name is read from the
@@ -48,12 +50,10 @@ _REDATED_OUTLET = re.compile(r"\byeni\s*[sş]afak\s+english\b|\byenisafak\.com/e
 
 # Past campaigns named by their own name, in the headline only.
 _PAST_CAMPAIGN = re.compile(
-    r"\beuphrates shield\b"
-    r"|\boperation olive branch\b|\bolive branch operation\b|\bzeytin dal[ıi]\b"
-    r"|\bafrin (?:op|ops|operation|offensive)\b"
-    r"|\b(?:battle|liberation|recapture|fall) (?:of|for) (?:mosul|raqqa|kobani|kobane|baghouz|tikrit)\b"
-    r"|\bfirat kalkan[ıi]\b"
-    r"|درع الفرات|غصن الزيتون",
+    r"\beuphrates shield\b|\bf[ıi]rat kalkan[ıi]\b"
+    r"|\boperation olive branch\b|\bolive branch operation\b"
+    r"|\bzeytin dal[ıi] (?:harek[aâ]t[ıi]|operasyonu)\b"
+    r"|درع الفرات|عملية غصن الزيتون",
     re.I)
 
 _left_out = threading.local()

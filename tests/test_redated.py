@@ -51,12 +51,22 @@ KEEP = [
     'Iraq suspends all Beirut flights - Rudaw',            # a known re-dated story, but nothing marks it
     'Suriye\u2019de son durum - Yeni \u015eafak',                # the Turkish edition is not touched
     'Turkey launches ground operation against SDF in northeast Syria - Reuters',
+    # Real new news names places and battles: these must never be left out.
+    'Battle for Kobani rages as Turkish-backed forces close in - Reuters',
+    'Fall of Raqqa to government forces - AP',
+    'Turkey launches Afrin offensive - BBC',
+    'SDF says fall of Kobani would be a massacre - Rudaw',
+    'Turkish forces resume Afrin operation - Al-Monitor',
+    'Erdogan extends olive branch to Kurds - Reuters',
 ]
 for t in KEEP:
     check('kept: ' + t[:60], is_redated(item(t)), False)
 
 check('past campaign named in another outlet',
       why_redated(item('Euphrates Shield fighters regroup near al-Bab - Hawar News')).startswith('names a past campaign'), True)
+check('Operation Olive Branch named', is_redated(item('Operation Olive Branch: Turkish army clears villages - TRT')), True)
+check('Arabic operation name', is_redated(item('عملية غصن الزيتون تسيطر على قرى جديدة - الجزيرة')), True)
+check('Turkish operation name', is_redated(item('Fırat Kalkanı bölgesinde yeni üs - Hürriyet')), True)
 check('outlet named in the source field only',
       is_redated({'title': 'Turkish army hits PKK targets', 'source': {'name': 'Yeni Safak English'}}), True)
 

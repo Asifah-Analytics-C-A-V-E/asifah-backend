@@ -363,7 +363,7 @@ RULES += [
      'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['syria'], 'moves': 'down',
      'what': ('Old stories that Google News re-dates are left out before scoring: Yeni Safak English, and '
-              'headlines that name a past campaign (Euphrates Shield, the Afrin operation). Syria\'s '
+              'headlines that name a past Turkish campaign by its operation name (Euphrates Shield, Operation Olive Branch). Syria\'s '
               'Turkish-offensive red line needs a Turkish offensive in the headline from two outlets; the word '
               '"operation" alone no longer counts.')},
 ]
