@@ -104,6 +104,19 @@ _CLOSED = _rx(
     r"|(?:שדה|נמל)\s+התעופה(?:\s+\S+){0,3}?\s+(?:נסגר|סגור|הושבת|מושבת|שותק)"
     r"|(?:סגירת|השבתת|סגרו את|השביתו את)\s+(?:שדה|נמל)\s+התעופה|כל\s+הטיסות(?:\s+\S+){0,4}?\s+(?:בוטלו|הופסקו|הושעו)|הופסקו\s+כל\s+הטיסות")
 
+# "Lebanon suspends flights at Beirut airport": the state stops them. An airline that does is another story.
+_STOPPER = r"(?:lebanon|beirut|lebanese\s+\w+|authorit(?:y|ies)|government|cabinet|ministry|minister|officials|civil\s+aviation(?:\s+(?:authority|directorate))?|airport)(?:['’]s)?"
+_STOPS = r"(?:suspend(?:s|ed|ing)?|halt(?:s|ed|ing)?|stop(?:s|ped|ping)?|cancel(?:s|led|ed|ling)?|ground(?:s|ed|ing)?|pauses?|paused)"
+_THE_FLIGHTS = r"(?:(?:all|its|the|air|incoming|outgoing|commercial|passenger)\s+){0,3}(?:flights|flight operations|air traffic|departures|arrivals)"
+_STATE_STOPS = _rx(
+    r"\b" + _STOPPER + r"(?:\s+[\w'’-]+){0,3}?\s+" + _STOPS + r"\s+" + _THE_FLIGHTS + r"(?:\s+(?:\w+day|\w+ing|temporarily))*\s+(?:at|in|from|to and from|in and out of|out of|through)\s+(?:the\s+)?(?:[\w'’-]+\s+){0,4}airport\b(?!\s+to\s+(?!and\b)[a-z])"
+    # Without the word airport, only when it names no route: "Lebanon suspends flights to Iran" is one route.
+    r"|\b(?:lebanon|beirut|lebanese\s+(?:authorities|government|state))(?:\s+(?:to|will|temporarily|briefly))?\s+" + _STOPS + r"\s+" + _THE_FLIGHTS + r"\b(?!\s+(?:to|from|between|with|by|at|in|over\s+(?:israel|syria|iran)))"
+    r"|\b(?:liban|autorités(?:\s+libanaises)?|aviation\s+civile)\s+(?:\w+\s+)?suspend(?:ent|re)?\s+(?:tous\s+)?les\s+vols\s+(?:à|de|depuis)\s+l['’]a[ée]roport"
+    r"|(?:لبنان|بيروت|السلطات|الحكومة|الوزارة|وزير\s+الأشغال|المدني)\s+(?:\S+\s+){0,2}?(?:تعليق|يعل[ّ]?ق|تعل[ّ]?ق|عل[ّ]?قت?|يوقف|توقف|وقف|إيقاف)\s+(?:(?:جميع|كل|كافة)\s+)?(?:الرحلات|حركة\s+(?:الطيران|الملاحة))(?!(?:\s+الجوية)?\s+(?:إلى|الى|من|مع|بين|نحو))")
+_CIVIL_AVIATION = _rx(r"الطيران\s+المدني")
+_GOING_TO = _rx(r"\b" + _STOPPER + r"\s+(?:(?:is|are|set|due|temporarily)\s+)*(?:to|will)\s+(?=(?:temporarily\s+)?(?:be\s+closed|close|shut|suspend|halt|stop)\b)")
+
 _SHUT = _rx(
     r"\bairport\b(?:\s+[\w'’-]+){0,4}?\s+(?:closed|closes|closure|shut(?:s|tered)?|shutdown|out of service)\b"
     r"|\b(?:clos(?:es|ed|ing|ure of)|shut(?:s|ting)?(?:\s+down)?|shutdown of)\s+(?:the\s+)?(?:[\w'’-]+\s+){0,4}airport\b"
@@ -123,10 +136,10 @@ _PARTIAL = _rx(
 # One airline is not the airport.
 _AIRLINE = _rx(
     r"\b(?:airlines?|airways|carriers?|air france|lufthansa|swiss|eurowings|transavia|pegasus|flydubai|emirates|etihad|qatar|mea|egyptair|"
-    r"aegean|ryanair|easyjet|wizz|klm|delta|sunexpress|condor|flynas|saudia|royal jordanian|cyprus airways|compagnies?|compagnie)\b"
+    r"aegean|air arabia|air cairo|ajet|mahan|iran air|ryanair|easyjet|wizz|klm|delta|sunexpress|condor|flynas|saudia|royal jordanian|cyprus airways|compagnies?|compagnie)\b"
     r"|طيران|الميدل\s*إيست|لوفتهانزا|الخطوط|شرك(?:ة|ات)|חברת|חברות|לופטהנזה")
 _NOT_NOW = _rx(
-    r"\b(?:will(?! remain)|would|could|may|might|can|to (?:close|shut|suspend|halt|stop)|plans?|planned|planning|if|unless|threat\w*|vows?|warns?|warning|"
+    r"\b(?:will(?! remain)|would|could|should|must|may|might|can|to (?:close|shut|suspend|halt|stop)|plans?|planned|planning|if|unless|threat\w*|vows?|warns?|warning|"
     r"calls? (?:for|to)|urges?|demands?|risks?|fears?|feared|den(?:y|ies|ied)|not|never|no (?:closure|clash\w*|fighting)|won['’]t|isn['’]t|avoid\w*|avert\w*|prevent\w*|"
     r"tomorrow|scheduled|possible|potential|prepar\w+|rumou?rs?|false|drill|exercise|"
     r"pourrait|menace\w*|va fermer|fermera|dément|demain|pas fermé|risque)\b|\?|؟"
@@ -309,13 +322,13 @@ def classify(headline, summary='', year=None, outlet='', when=None):
     """(thread, cause, more) for a headline, or (None, '', {}). `cause` is '' when none is
     given, 'protest', or a name from _CAUSES when the closure is a different story. `more`
     holds 'how' for a protest, and for an announced closure (AIRPORT_PLANNED) its 'start'
-    and, when hours are given, its 'end', as UTC ISO times."""
+    ('' when no day is named) and, when hours are given, its 'end', as UTC ISO times."""
     summary = str(summary or '')
     road = None
     for s in _sentences(headline):
         if _OLD.search(s) or any(year and int(y) != int(year) for y in _YEAR.findall(s)):
             continue
-        t = _AS_PLANNED.sub('', _ROAD.sub(' ROAD ', s))
+        t = _CIVIL_AVIATION.sub('المدني', _AS_PLANNED.sub('', _ROAD.sub(' ROAD ', s)))
         called_for = bool(_CALL.search(s))
         has_airport = bool(_AIRPORT.search(t)) or (bool(re.search(r'\bairport\b|a[ée]roport|مطار|(?:שדה|נמל)\s+התעופה', t, re.I))
                                                    and bool(_BEIRUT.search(t) or _BEIRUT.search(summary[:400])
@@ -326,11 +339,12 @@ def classify(headline, summary='', year=None, outlet='', when=None):
             return AIRPORT_OPEN, '', {}
         # Without the word airport, only "all flights to and from Beirut". "All flights from
         # Dubai to Beirut cancelled" is one route.
-        all_flights = _BOTH_WAYS.search(t)
+        state_stops = not _AIRLINE.search(t) and not _OTHER_AIRPORT.search(t) and _STATE_STOPS.search(t)
+        all_flights = _BOTH_WAYS.search(t) or state_stops
         shut = has_airport and _SHUT.search(t)
         about = '%s %s' % (str(headline or '')[:500], summary[:500])
         if (has_airport or all_flights) and not called_for \
-                and (shut or _CLOSED.search(t) or re.search(r'\bto (?:close|shut|suspend|halt)\b|\bwill (?:be closed|close|shut|suspend)\b|سيغلق|سيقفل', t, re.I)) \
+                and (shut or state_stops or _CLOSED.search(t) or re.search(r'\bto (?:close|shut|suspend|halt)\b|\bwill (?:be closed|close|shut|suspend)\b|سيغلق|سيقفل', t, re.I)) \
                 and not _TODAY.search(t) and not _DENIED.search(t) and not _NOT_AIRPORT.search(t) \
                 and not _PART_ONLY.search(t) and (shut or not (_PARTIAL.search(t) or _ROUTE.search(t) or _AIRLINE.search(t))):
             cause = _cause(s, summary)
@@ -339,10 +353,11 @@ def classify(headline, summary='', year=None, outlet='', when=None):
             if full and full[1] and (not plan or (not plan[1] and full[0].date() == (plan[0] + BEIRUT_WINTER).date())):
                 plan = full            # the headline gives the day, the summary the hours
             plan = plan or full
-            if plan:
-                more = {'start': plan[0].isoformat(), 'end': plan[1].isoformat() if plan[1] else ''}
+            going_to = _GOING_TO.search(t) and not _NOT_NOW.search(_GOING_TO.sub('', t))
+            if plan or going_to:       # "to suspend flights for six hours" names no day: the start stays open
+                more = {'start': plan[0].isoformat() if plan else '', 'end': plan[1].isoformat() if plan and plan[1] else ''}
                 return AIRPORT_PLANNED, cause, dict(more, how=_how(about)) if cause == 'protest' else more
-        if (has_airport or all_flights) and not called_for and (shut or _CLOSED.search(t)) and not _NOT_NOW.search(t) and not _NOT_AIRPORT.search(t):
+        if (has_airport or all_flights) and not called_for and (shut or state_stops or _CLOSED.search(t)) and not _NOT_NOW.search(t) and not _NOT_AIRPORT.search(t):
             if _PART_ONLY.search(t) or (not shut and (_PARTIAL.search(t) or _ROUTE.search(t) or _AIRLINE.search(t))):
                 continue
             if re.search(r'\b(?:tomorrow|to close|will close|will be closed)\b|غدا|غداً|سيغلق|מחר', summary, re.I):
@@ -432,12 +447,14 @@ def _main_cause(items):
 
 def _plans(week_ev):
     """{day in Beirut: {'starts', 'hours', 'items'}} of the closures announced ahead."""
-    days = {}
+    days, undated = {}, []
     for item in _reports(week_ev, AIRPORT_PLANNED).values():
         if not item.get('start') and str(item.get('cause') or '')[:2] == '20':
             item = dict(item, start=item['cause'], cause='')      # kept by v1.2.0
         if item.get('start'):
             days.setdefault(_day(item['start']), []).append(item)
+        else:
+            undated.append(item)
     # "From 6 AM to noon", written that afternoon, looks like the next day. It is the same closure.
     starts = {i['start'] for items in days.values() for i in items}
     out = {}
@@ -448,7 +465,12 @@ def _plans(week_ev):
         hours = {(i['start'], i['end']) for i in timed if i.get('end')}
         if items:
             out[day] = {'starts': sorted({i['start'] for i in timed}), 'hours': hours.pop() if len(hours) == 1 else None, 'items': items}
-    return out
+    # A report that names no day is about the next closure that the others announce.
+    for item in undated:
+        day = next((d for d in sorted(out) if _digits(out[d]['starts'][0]) > _when(item)), None)
+        if day:
+            out[day]['items'].append(item)
+    return out, [i for i in undated if not out]
 
 
 def _who(items):
@@ -480,6 +502,8 @@ def _clock(iso):
 
 
 def _plan_line(plan, verb='will stop'):
+    if not plan['starts']:
+        return 'Beirut airport %s all flights%s' % (verb, _because(plan['items']))
     day = datetime.fromisoformat(plan['starts'][0]) + BEIRUT_WINTER
     hours = 'from %s to %s ' % tuple(_clock(x) for x in plan['hours']) if plan['hours'] else ''
     return 'Beirut airport %s all flights %son %s %d%s' % (verb, hours, day.strftime('%A, %B'), day.day, _because(plan['items']))
@@ -500,7 +524,7 @@ def state(week_ev, now=None):
     out = {'on': False, 'event': '', 'reason': '', 'cause': '', 'comes_down': '', 'outlets': [], 'reports': [],
            'waiting': '', 'waiting_reports': [], 'other_cause': '', 'airport_note': '', 'version': __version__}
     stopped, _ = _after(_reports(week_ev, AIRPORT), _reports(week_ev, AIRPORT_OPEN))
-    plans = _plans(week_ev)
+    plans, undated = _plans(week_ev)
     # Reports from before an announced closure starts are about the announcement.
     starts = sorted(s for plan in plans.values() for s in plan['starts'])
     stopped = {o: i for o, i in stopped.items() if i.get('now') or not _before_start(i, starts)}
@@ -540,6 +564,10 @@ def state(week_ev, now=None):
     if out['on']:
         return out
     ahead = [plans[d] for d in sorted(plans) if _digits(plans[d]['starts'][0]) > _digits(now.isoformat())]
+    day_ago = _digits((now - timedelta(days=1)).isoformat())
+    undated = [i for i in undated if _when(i) >= day_ago]
+    if undated:                        # announced, and no report gives the day
+        ahead.append({'starts': [], 'hours': None, 'items': undated})
     ours = [plan for plan in ahead if _main_cause(plan['items']) not in _CAUSE_WORDS]
     if ours:
         news = [o for o, i in list(armed.items()) + list(stopped.items()) if not _telegram(o, i)]
@@ -551,7 +579,6 @@ def state(week_ev, now=None):
              < (datetime.fromisoformat(p['hours'][1]) if p['hours'] else datetime.fromisoformat(p['starts'][0]) + timedelta(days=1))]
     if begun and not stopped and not armed and not out['other_cause'] and not _confirmed(_reports(week_ev, AIRPORT_OPEN)):
         out['waiting'] = _plan_line(begun[0], 'was due to stop') + ' The level goes up once two outlets report that flights have stopped.'
-    day_ago = _digits((now - timedelta(days=1)).isoformat())
     roads = {o: i for o, i in _reports(week_ev, AIRPORT_ROAD).items() if _when(i) >= day_ago}
     if _confirmed(roads) and not stopped and not out['airport_note'] and not out['waiting'] and not out['other_cause']:
         how = _who(roads.values())
