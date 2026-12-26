@@ -117,7 +117,7 @@ for t, fid, tier in MADE:
 
 # ── 2a. The first live scan, Dec 26 2026: old Turkish stories with a new date, reviews, counts, an outlet's name ──
 LIVE = [
-    ('Turkish military hits Kurdish YPG targets in Syria - IntelliNews', None),
+    ('Turkish military hits Kurdish YPG targets in Syria - IntelliNews', ('turkey', 'act')),
     ('The Turkish axis – monthly review: military buildup, Syria, Lebanon, Hamas, and the regional arena (November 21 to December 20, 2026) - Alma Research and Education Center', None),
     ('المرصد السوري: أربعة وثمانون هجوماً لداعش تودي بحياة واحد وسبعين شخصاً في سوريا - Ronahi TV', None),
     ('جيش الاحتلال يشن غارات جوية وقصفا مدفعيا على مناطق في لبنان | تلفزيون سوريا - تلفزيون سوريا', None),
@@ -126,6 +126,52 @@ LIVE = [
     ('Israeli Forces Destroy Dozens Of Fruit Trees During Incursions In Quneitra, Daraa: 6 outlets compared - NewsCord', ('israel', 'act')),
     ('Israel launches 40 strikes on Syrian army bases, the first in two weeks - Reuters', ('israel', 'grave')),
     ('Turkish military strikes targets in northern Syria - Reuters', ('turkey', 'act')),
+    # incursions, and what only looks like one
+    ('Turkish troops cross into northern Syria near Qamishli - Reuters', ('turkey', 'grave')),
+    ('Turkey sends tanks into northern Syria in new offensive - AP', ('turkey', 'grave')),
+    ('Turkish army launches ground operation in northeast Syria - AFP', ('turkey', 'grave')),
+    ('Turkish tanks roll into Kobani - BBC', ('turkey', 'grave')),
+    ('Turkish forces and allied Syrian fighters advance on Hasakah - Rudaw', ('turkey', 'grave')),
+    ('Turkish incursion into northern Syria enters second day - AFP', ('turkey', 'grave')),
+    ('Turkey sends commandos into northern Syria - Anadolu', ('turkey', 'act')),
+    ('Turkish jets hit YPG targets near Raqqa, two dead - Reuters', ('turkey', 'act')),
+    ('الجيش التركي يتوغل في ريف الحسكة شمال سوريا - هاوار', ('turkey', 'grave')),
+    ('Turkey plans to send troops into northern Syria - Reuters', None),
+    ('Turkey warns its army could cross into Syria - AP', None),
+    ('Turkish military convoy enters Idlib - Enab Baladi', None),
+    ('Turkish army supply trucks cross into northern Syria - North Press', None),
+    ('Turkish and Syrian soldiers enter joint training in Aleppo - Daily Sabah', None),
+    ('Turkish troops cross back into Turkey as Syria withdrawal starts - AP', None),
+    ('Turkish troops withdraw, Syrian forces enter base near Afrin - AFP', None),
+    ('Turkish forces ‘neutralize’ 12 YPG fighters, two soldiers killed in northern Syria - Daily Sabah', None),
+    ('Syrian refugees cross into Turkey after storm - AFP', None),
+    ('Turkish forces watch as Syrian troops enter Manbij - AFP', None),
+    ('Turkish military says Syrian army entered Tishrin dam - AA', None),
+    ('Turkish army moves troops to Syrian border - Reuters', None),
+    ('Turkish military moves closer to Syria defense pact - Al-Monitor', None),
+    ('Turkish forces storm into northern Syria, seize villages - AP', ('turkey', 'grave')),
+    ('Turkey invades northeast Syria - CNN', ('turkey', 'grave')),
+    ('Turkey launches cross-border operation into Syria - Reuters', ('turkey', 'grave')),
+    ('Turkish soldiers enter Syrian village, detain farmers - ANHA', ('turkey', 'grave')),
+    ('Turkey denies its troops crossed into Syria - AA', None),
+    ('Turkish army vehicles enter Aleppo airport for rebuilding work - AA', None),
+    ('Turkish army chief enters talks in Damascus - Hurriyet', None),
+    ('Turkey moves troops out of Syria under deal - Reuters', None),
+    ('Turkish troops leave Afrin - Rudaw', None),
+    ('Turkish military trains Syrian army cadets as they enter service - Daily Sabah', None),
+    ('Hezbollah denies clash with Syrian army at Lebanon border - Naharnet', None),
+    ('Syrian army and Hezbollah fighters clash near Qusayr, three killed - Reuters', ('lebanon_border', 'act')),
+    ('Two smugglers killed as Syrian army foils Lebanon border crossing - SANA', None),
+    ('Syrian officer killed by smugglers on Lebanon border - AFP', ('lebanon_border', 'act')),
+    ('Syrian officer arrested for helping smugglers on Lebanon border - Enab Baladi', None),
+    ('Kurdish forces say Turkish drone killed two fighters near Kobani - Rudaw', ('turkey', 'act')),
+    # the Lebanon border: a fight, and police work
+    ('Hizballah smugglers kill two Syrian soldiers at Lebanon border - AFP', ('lebanon_border', 'act')),
+    ('Syrian army, Hizballah smugglers clash on Lebanon border, 2 dead - Reuters', ('lebanon_border', 'act')),
+    ('Smugglers shoot Syrian border guard on Lebanon border - SANA', ('lebanon_border', 'act')),
+    ('Syrian army arrests smugglers on Lebanon border, seizes weapons - SANA', None),
+    ('Syria seizes missiles bound for Hezbollah from smugglers near Lebanon border - Reuters', None),
+    ('Syrian forces kill smuggler near Lebanon border - Enab Baladi', None),
 ]
 for t, want in LIVE:
     got = F.classify(F.headline(item(t)))
@@ -302,6 +348,9 @@ check('nothing at all: quiet, never a crash', [l['status'] for l in F.read([None
 V = 'Footage appears to show Turkish military bombing northern Syria - Daily Mail'
 W = 'Turkish army shells villages in northern Syria - AFP'
 check('Turkey: two outlets days apart are old stories', st([item(V, days=2), item(W, days=5)], 'turkey'), 'quiet')
+check('Turkey: the two old stories of the live scan', st([item('Turkish military hits Kurdish YPG targets in Syria - IntelliNews', days=3.95), item(V, days=2.05)], 'turkey'), 'quiet')
+check('Turkey: an incursion on two outlets the same day is a red line', st([item('Turkish troops cross into northern Syria near Qamishli - Reuters', days=0.2), item('Turkish tanks roll into Kobani - BBC', days=0.3)], 'turkey'), 'breached')
+check('Turkey: new strikes on the YPG on two outlets count', st([item('Turkish jets hit YPG targets near Raqqa, two dead - Reuters', days=0.2), item('Turkish drone strike hits YPG post in northern Syria - Daily Sabah', days=0.4)], 'turkey'), 'active')
 check('Turkey: one outlet, still alone after two days', st([item(V, days=2)], 'turkey'), 'quiet')
 check('Turkey: one outlet today is one report', st([item(V, days=0.2)], 'turkey'), 'reported')
 check('Turkey: two outlets inside a day are active', st([item(V, days=3), item(W, days=3.5)], 'turkey'), 'active')

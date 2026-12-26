@@ -399,7 +399,8 @@ RULES += [
      'until': '2027-01-02T06:00:00+00:00', 'scope': ['pressure', 'wheels', 'world'],
      'countries': ['syria'], 'moves': 'down',
      'what': ('Turkish strikes in Syria count when two outlets report them within one day, because Google News gives old '
-              'Turkish stories a new date. Monthly reviews and running counts are not events. Syria\u2019s level stays at L3.')},
+              'Turkish stories a new date. Turkish troops who cross the border are an incursion, but '
+              'a supply convoy or a patrol is not. Monthly reviews and running counts are not events. Syria\u2019s level stays at L3.')},
 ]
 
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
