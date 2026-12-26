@@ -439,6 +439,10 @@ _SEEN_LIVE = {
     ('2026-12-26T17:16:00+00:00', '2026-12-26T17:45:00+00:00'): '2026-12-26w',
     # Year-end lists and Vietnam: the five backends restarted between 17:36 and 17:38 UTC.
     ('2026-12-26T17:35:00+00:00', '2026-12-26T17:45:00+00:00'): '2026-12-26x 2026-12-26y',
+    # A neighbor's attack does not count: the Africa backend restarted at 19:25 UTC, first scans 19:29 to 19:35 UTC.
+    ('2026-12-26T19:24:00+00:00', '2026-12-26T19:45:00+00:00'): '2026-12-26z',
+    # A confirmed attack holds the level: the Africa backend restarted at 21:53 UTC, Mali read L4 at 21:59 UTC.
+    ('2026-12-26T21:52:00+00:00', '2026-12-26T22:10:00+00:00'): '2026-12-26zc',
 }
 for (_start, _end), _ids in _SEEN_LIVE.items():
     for _rule in RULES:
