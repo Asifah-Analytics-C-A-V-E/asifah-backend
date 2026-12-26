@@ -184,8 +184,14 @@ _PLACE_CUES = re.compile(
     r"|(?<![a-z])(?:king abdullah|west bank|israeli?|syrian?|iraqi?|iranian?|egypt|egyptian|saudi|gaza|palestin[a-z]*|"
     r"sudan|sudanese|darfur|libyan?|sahel|cameroon|nigerian?|boko haram|deby|refugees?|airspace|missiles?|unhcr)(?![a-z])")
 _REFERENCE = re.compile(r'^(?:map of|where is|history of|geography of|flag of|list of|.{0,40}\bfacts\b.{0,20}$)|\bbritannica\b|\bwikipedia\b')
-_SOCIAL = ('t.me', 'telegram', 'reddit', 'bsky', 'bluesky', 'lemmy', 'twitter.com', 'x.com',
-           'facebook', 'instagram', 'tiktok', 'youtube')
+# Social sites, by the host of the link (subdomains too), and by the source's own name in
+# whole words. Never as loose text: 'x.com' is also inside vox.com.
+_SOCIAL_HOSTS = ('t.me', 'telegram.me', 'telegram.org', 'reddit.com', 'redd.it', 'bsky.app', 'bsky.social', 'twitter.com',
+                 'x.com', 'facebook.com', 'fb.com', 'fb.watch', 'instagram.com', 'tiktok.com', 'youtube.com', 'youtu.be')
+_SOCIAL_NAMES = re.compile(r'(?<![\w.-])(?:reddit|bsky|bluesky|lemmy|twitter|facebook|instagram|tiktok|youtube|%s)(?!\w)'
+                           r'|^\W*(?:telegram|x)(?:\W*$|\W*[@:/(])|^\W*telegram (?:channel|post)\b|^r/\w'
+                           % '|'.join(re.escape(h) for h in _SOCIAL_HOSTS))
+_REFERENCE_HOSTS = ('britannica.com', 'wikipedia.org')
 _WORD_LEVELS = {'normal': 0, 'elevated': 1, 'high': 2, 'critical': 4}   # as europe_regional_bluf reads them
 
 _LEVEL_FIELDS = ('theatre_level_platform', 'theatre_level', 'theatre_escalation_level', 'overall_level',
@@ -331,16 +337,30 @@ _TAG_PAGE = re.compile(r'https?://[^/]+/(?:[a-z-]+/)?tags?/')      # a list of s
 _ELSEWHERE = {'algeria': re.compile(r'\bnola\.com|new orleans|louisiana|\bwdsu|\bwwl|\bwgno|fox8live|algiers point')}
 
 
+def _host(link):
+    """The link's own host name, without a port or a leading www."""
+    m = re.match(r'(?:https?:)?//(?:[^/?#@]*@)?([^/?#:]+)', str(link or '').strip().lower())
+    return re.sub(r'^www\.', '', m.group(1).rstrip('.')) if m else ''
+
+
+def _on(host, sites):
+    return any(host == s or host.endswith('.' + s) for s in sites)
+
+
 def _not_a_report(country, a):
     """True for a social post, a reference page, a tag page or a namesake elsewhere."""
-    source = '%s %s' % (a['node'].get('source') or '', _title_outlet(a['node'])[1])
-    where = (a['link'] + ' ' + source).lower()
-    if any(s in where for s in _SOCIAL) or _TAG_PAGE.match(a['link'].lower()):
+    host = _host(a['link'])
+    names = [str(n).lower() for n in (a['node'].get('source'), _title_outlet(a['node'])[1]) if n]
+    if isinstance(a['node'].get('source'), dict):
+        names[0] = str(a['node']['source'].get('name') or '').lower()
+    if (_on(host, _SOCIAL_HOSTS) or host.startswith('lemmy.') or any(_SOCIAL_NAMES.search(n) for n in names)
+            or _TAG_PAGE.match(a['link'].lower())):
         return True
-    if _REFERENCE.search(_fold(a['title'])) or re.search(r'\b(?:britannica|wikipedia)\b', where):
+    if (_REFERENCE.search(_fold(a['title'])) or _on(host, _REFERENCE_HOSTS)
+            or any(re.search(r'\b(?:britannica|wikipedia)\b', n) for n in names)):
         return True
     other = _ELSEWHERE.get(country)
-    return bool(other and other.search(_fold(a['title']) + ' ' + where) and country not in _fold(a['title']))
+    return bool(other and country not in _fold(a['title']) and other.search(' '.join([_fold(a['title']), host] + names)))
 
 
 # ── the headline ────────────────────────────────────────────────────────
