@@ -189,6 +189,21 @@ check('A morning closure starts at 6 AM Beirut time', L.classify('Beirut airport
 check('A strike elsewhere the same day does not rename the cause',
       L.classify('Beirut airport suspends flights over protests as Israeli strike kills Hezbollah chief', '', 2026, 'x', SAT) == (L.AIRPORT, 'protest'))
 
+SAT_CLOSED = [   # (headline, summary, on Saturday evening, on Sunday at 8 AM in Beirut)
+    ('أعلنت السلطات في مطار بيروت تعليق الرحلات الجوية', 'من الساعة السادسة صباحا (4,00 ت غ) وحتى الثانية عشرة ظهرا (10,00 ت غ)', SIX_AM, ''),
+    ('Beirut airport suspends flights', 'Flights would be suspended from 6:00 am (0400 GMT) until 12:00 p.m. (1000 GMT).', SIX_AM, ''),
+    ('Beirut airport shuts down from 6 AM to noon', '', SIX_AM, ''), ('إغلاق مطار بيروت من 6 صباحاً حتى 12 ظهراً', '', SIX_AM, ''),
+    ('إقفال مطار رفيق الحريري الدولي\nمن السادسة صباحاً حتى الثانية عشرة ظهراً يوم غد', '', SIX_AM, '2026-12-28T04:00:00+00:00'),
+    ('Beirut airport closed now. More protests planned tomorrow', '', '', ''), ('Beirut airport closed for 24 hours', '', '', ''),
+    ('Beirut airport closed, 20 to 30 flights affected', '', '', '')]
+for head, desc, sat, sun in SAT_CLOSED:
+    got = [L.classify(head, desc, 2026, 'x', w)[1] for w in (SAT, datetime(2026, 12, 27, 6, tzinfo=timezone.utc))]
+    check('  hours: %s' % head.replace('\n', ' / '), got == [sat, sun], got)
+late = ev(L.AIRPORT_PLANNED, ('arab news', '2026-12-26T21:00:00+00:00', SIX_AM), ('wam', '2026-12-27T13:00:00+00:00', '2026-12-28T04:00:00+00:00'))
+check('"From 6 AM to noon", written on Sunday afternoon, does not announce Monday', not L.state(late, datetime(2026, 12, 27, 14, tzinfo=timezone.utc))['waiting'])
+s = L.state(ev(L.AIRPORT, ('telegram @a', '2026-12-27T06:30:00+00:00', '')))
+check('A report that waits for a second one is listed with its title and link', s['waiting_reports'] and set(s['waiting_reports'][0]) == {'title', 'url', 'published', 'source'}, s)
+
 SAT_NIGHT, SUN_AM = '2026-12-26T21:00:00+00:00', '2026-12-27T06:30:00+00:00'
 plan = ev(L.AIRPORT_PLANNED, ('arab news', SAT_NIGHT, SIX_AM))
 before = ev(L.AIRPORT, ('wam', SAT_NIGHT, 'protest'), ('daily beirut', SAT_NIGHT, ''), ('telegram @mtv', SAT_NIGHT, ''))

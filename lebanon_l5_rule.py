@@ -20,8 +20,8 @@ HOW A REPORT COUNTS
   - A closure with set hours ("closed until noon") counts once it is reported as a fact.
     It does not end by the clock: see HOW IT COMES DOWN.
   - An announced closure does not count before it starts. When a report names the day
-    ("suspends Sunday morning flights"), all closure reports from before that day are held.
-    Reports written once it has started count. "Now" and "today" are never held.
+    ("suspends Sunday morning flights") or the hours ("from 6 AM until noon", written the
+    evening before), all closure reports from before that start are held. Reports written once it has started count. "Now" and "today" are never held.
   - "The airport" with no city counts from a Lebanese outlet, or when the summary names Beirut.
   - A closure with another cause (a storm, a cyberattack, a technical fault, an Israeli
     strike) is a different story. It does not set L5, and it is named as what it is.
@@ -35,7 +35,7 @@ classify(headline, ...) and state(week_evidence, now) use no network. The clock 
 import re
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 LEVEL = 5
 AIRPORT, AIRPORT_OPEN, ARMED, ARMED_OVER = 'l5:airport_stopped', 'l5:airport_open', 'l5:armed_vs_army', 'l5:fighting_over'
@@ -138,11 +138,43 @@ _DAYS = (_rx(r"\bmondays?\b|\blundi\b|الاثنين|الإثنين|יום שנ�
          _rx(r"\bwednesdays?\b|\bmercredi\b|الأربعاء|الاربعاء|יום רביעי"), _rx(r"\bthursdays?\b|\bjeudi\b|الخميس|יום חמישי"),
          _rx(r"\bfridays?\b|\bvendredi\b|الجمعة|יום שישי"), _rx(r"\bsaturdays?\b|\bsamedi\b|السبت|בשבת"),
          _rx(r"\bsundays?\b|\bdimanche\b|الأحد|الاحد|יום ראשון"))
-_TOMORROW = _rx(r"\b(?:tomorrow|demain)\b|(?:^|\s)(?:غدا|غداً|الغد|מחר)(?=\s|$|[.,،])")
+_TOMORROW = _rx(r"\b(?:tomorrow|demain)\b|(?:^|\s)(?:غدا|غداً|غد|غدٍ|الغد|מחר)(?=\s|$|[.,،])")
 _SINCE = _rx(r"\b(?:since|after|last|until|till|through)\s+(?:last\s+|at least\s+)?$|(?:منذ|بعد|حتى|لغاية)\s+(?:يوم\s+|صباح\s+)?$|\b(?:depuis|jusqu['’][aà]u?)\s+$|(?:מאז|עד)\s+$")
 _TODAY = _rx(r"\b(?:now|today|currently|right now|this (?:morning|afternoon|evening)|tonight|aujourd['’]hui|actuellement)\b|(?:^|\s)(?:الآن|اليوم|حاليا|حالياً|עכשיו|היום|כעת)(?=\s|$|[.,،])")
 _DENIED = _rx(r"\b(?:den(?:y|ies|ied)|not|never|no|false|rumou?rs?|won['’]t|if|unless|threat\w*|dément)\b|\?|؟|(?:^|\s)(?:لا|لن|لم|نفي|ينفي|تنفي|نفى|نفت|شائعات|إذا)(?=\s|$)")
+_HOUR_WORDS = {'الواحدة': 1, 'الثانية': 2, 'الثالثة': 3, 'الرابعة': 4, 'الخامسة': 5, 'السادسة': 6, 'السابعة': 7,
+               'الثامنة': 8, 'التاسعة': 9, 'العاشرة': 10, 'الحادية عشرة': 11, 'الثانية عشرة': 12}
+_AR_HOUR = r"(?:%s|\d{1,2})" % '|'.join(sorted(_HOUR_WORDS, key=len, reverse=True))
+_FROM_TO = (
+    _rx(r"\b(?:from|between)\s+(?P<a>\d{1,2})(?::(?P<m>\d\d))?\s*(?P<x>[ap])?\.?m?\.?(?:\s+local time)?(?:\s*\([^)]{0,20}\))?\s*(?:to|until|till|and|-|–)\s*"
+        r"(?P<b>\d{1,2}|noon|midday|midnight)(?::\d\d)?\s*(?P<y>[ap])?\.?m?"),
+    _rx(r"من\s+(?:الساعة\s+)?(?P<a>" + _AR_HOUR + r")(?::(?P<m>\d\d))?\s*(?P<x>صباحا|صباحاً|فجرا|فجراً|ظهرا|ظهراً|مساء|مساءً|ليلا)?(?:\s*\([^)]{0,20}\))?\s*"
+        r"(?:و\s*)?(?:حتى|إلى|الى|لغاية|ولغاية)\s+(?:الساعة\s+)?(?P<b>" + _AR_HOUR + r"|الظهر|منتصف الليل)(?::\d\d)?\s*(?P<y>صباحا|صباحاً|ظهرا|ظهراً|مساء|مساءً|ليلا)?"))
 BEIRUT_WINTER = timedelta(hours=2)      # Beirut is UTC+2; +3 in summer moves a start by one hour
+
+
+def _hour(word, part, default=''):
+    """'6' + 'a' -> 6, 'السادسة' + 'مساء' -> 18, 'noon' -> 12."""
+    word, part = str(word or '').strip().lower(), str(part or default).strip().lower()
+    if word in ('noon', 'midday', 'الظهر'):
+        return 12
+    if word in ('midnight', 'منتصف الليل'):
+        return 24
+    h = _HOUR_WORDS.get(word) or int(word)
+    if part[:1] == 'p' or part.startswith(('مساء', 'ليلا')):
+        return h if h >= 12 else h + 12
+    return 0 if h == 12 and part[:1] == 'a' else h
+
+
+def _hours_named(text):
+    """(start hour, end hour) of "from 6:00 am until 12:00 pm", or None."""
+    for rx in _FROM_TO:
+        m = rx.search(text)
+        if m:
+            a, b = _hour(m['a'], m['x']), _hour(m['b'], m['y'])
+            if 0 <= a < b <= 24:
+                return a, b
+    return None
 
 
 def _planned_start(text, when):
@@ -161,10 +193,13 @@ def _planned_start(text, when):
             gap = (n - local.weekday()) % 7
             if 1 <= gap <= 3:          # a day further off is more often last week's
                 ahead = gap
+    hours = _hours_named(text)
+    if ahead is None and hours:        # "from 6 AM to noon", written that evening: the next 6 AM
+        ahead = 0 if local.hour < hours[0] else 1 if local.hour >= hours[1] else None
     if ahead is None:
         return None
     morning = re.search(r"\bmorning\b|\bmatin\b|صباح|בוקר", text, re.I)
-    day = local.replace(hour=6 if morning else 0, minute=0, second=0, microsecond=0) + timedelta(days=ahead)
+    day = local.replace(hour=hours[0] if hours else 6 if morning else 0, minute=0, second=0, microsecond=0) + timedelta(days=ahead)
     return day - BEIRUT_WINTER
 
 
@@ -231,7 +266,7 @@ def classify(headline, summary='', year=None, outlet='', when=None):
         if (has_airport or all_flights) and (shut or _CLOSED.search(t) or re.search(r'\bto (?:close|shut|suspend|halt)\b|\bwill (?:be closed|close|shut|suspend)\b|سيغلق|سيقفل', t, re.I)) \
                 and not _TODAY.search(t) and not _DENIED.search(t) and not _NOT_AIRPORT.search(t) \
                 and not _PART_ONLY.search(t) and (shut or not (_PARTIAL.search(t) or _ROUTE.search(t) or _AIRLINE.search(t))):
-            start = _planned_start(s, when) or _planned_start(summary[:400], when)
+            start = _planned_start(s, when) or _planned_start('%s %s' % (str(headline or '')[:500], summary[:500]), when)
             if start:
                 return AIRPORT_PLANNED, start.isoformat()
         if (has_airport or all_flights) and (shut or _CLOSED.search(t)) and not _NOT_NOW.search(t) and not _NOT_AIRPORT.search(t):
@@ -307,10 +342,12 @@ def state(week_ev, now=None):
     from the week's kept reports. One event sets the level once, however many reports."""
     week_ev = week_ev or {}
     out = {'on': False, 'event': '', 'reason': '', 'comes_down': '', 'outlets': [], 'reports': [],
-           'waiting': '', 'other_cause': '', 'version': __version__}
+           'waiting': '', 'waiting_reports': [], 'other_cause': '', 'version': __version__}
     stopped, _ = _after(_reports(week_ev, AIRPORT), _reports(week_ev, AIRPORT_OPEN))
     # Reports from before an announced closure starts are about the announcement.
     starts = sorted(i['cause'] for i in _reports(week_ev, AIRPORT_PLANNED).values() if i.get('cause'))
+    # "From 6 AM to noon", written that afternoon, looks like the next day. It is the same closure.
+    starts = [s for s in starts if (datetime.fromisoformat(s) - timedelta(days=1)).isoformat() not in starts]
     held = [o for o, i in stopped.items() if not i.get('now') and _before_start(i, starts)]
     stopped = {o: i for o, i in stopped.items() if o not in held}
     armed, _ = _after(_reports(week_ev, ARMED), _reports(week_ev, ARMED_OVER))
@@ -335,6 +372,8 @@ def state(week_ev, now=None):
                        reports=[{'title': i.get('title', ''), 'url': i.get('url', ''), 'published': i.get('pub', ''),
                                  'source': i.get('outlet_name') or o} for o, i in rows][:6])
         elif reports and not out['on'] and not out['waiting']:
+            out['waiting_reports'] = [{'title': i.get('title', ''), 'url': i.get('url', ''), 'published': i.get('pub', ''),
+                                       'source': i.get('outlet_name') or o} for o, i in sorted(reports.items())][:6]
             out['waiting'] = ('%s reports this: %s A second outlet is needed%s.'
                               % (', '.join(sorted(str(i.get('outlet_name') or o) for o, i in reports.items())[:3]), reason,
                                  '' if len(reports) == 1 else ', and it cannot be a Telegram channel'))
