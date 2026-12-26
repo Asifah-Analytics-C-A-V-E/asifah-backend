@@ -1,5 +1,15 @@
 """
-Lebanon Stability v4.0.1 -- served by the Middle East backend (app.py)
+Lebanon Stability v4.1.0 -- served by the Middle East backend (app.py)
+
+CHANGELOG v4.1.0 (Dec 26 2026):
+- REMOVED: the 0-100 stability score, its risk label and its trend word. No page
+  had shown them since Dec 21, and the score sat at 0 because it counted the same
+  strikes up to three times. Lebanon's level comes from the rhetoric tracker,
+  which never read the score.
+- FIXED: the Eurobond price is live and dated. A typed-in 28.5 cents and a
+  typed-in 45% yield had been shown as current. The yield is gone: nobody is
+  paid interest on a bond in default, so sites that work one out disagree (on
+  Dec 23 2026 three of them gave 35%, 36% and 54% for the same bond).
 
 CHANGELOG v4.0.1 (Dec 26 2026):
 - FIXED: gold is priced live and dated. A typed-in $2,750 had been shown as current.
@@ -26,10 +36,10 @@ CHANGELOG v2.9.0:
 
 Tracks:
 - Currency collapse (LBP/USD)
-- Bond yields (Eurobonds)
+- Eurobond price
 - Hezbollah activity
 - Gold reserves valuation
-- Political stability
+- Israeli presence, ceasefire, UNIFIL and Hezbollah leadership
 """
 
 from flask import jsonify, request
@@ -38,16 +48,10 @@ import json
 import os
 import time
 import re
+import html
 import threading
 from datetime import datetime, timezone, timedelta
-
-# Optional: BeautifulSoup for bond scraping
-try:
-    from bs4 import BeautifulSoup
-    BS4_AVAILABLE = True
-except ImportError:
-    BS4_AVAILABLE = False
-    print("[WARNING] beautifulsoup4 not installed - bond scraping will use fallback")
+from zoneinfo import ZoneInfo
 
 # Telegram signal source (v3.0.0)
 try:
@@ -224,101 +228,97 @@ def fetch_lebanon_currency():
         return None
 
 # ========================================
-# BOND SCRAPING
+# EUROBOND PRICE AND DEBT NEWS
 # ========================================
 
-def scrape_lebanon_bonds():
+# One bond stands for the rest: nearly all trade within about 3 cents of each other.
+# 7.25% due 23 March 2037, $750 million, 1,000-dollar pieces. Exchanges quote it
+# in percent of face value, which is the same number as cents on the dollar.
+EUROBOND_NAME = '7.25% due March 2037'
+EUROBOND_ISIN = 'XS1586230309'
+EUROBOND_PAGE = 'https://www.wallstreet-online.de/anleihen/a19e7p-libanon-staatsanleihe-7-25-bis-23-03-2037'
+
+
+def _parse_eurobond_page(page, now):
+    """(price, 'YYYY-MM-DD', exchange) from the bond's page, or None.
+
+    The page's price table reads "Börsenplatz Stuttgart, Letzter Kurs 24,68 %,
+    ... Kurszeit 23.12.26". On the day of a trade Kurszeit is a clock time; one
+    later than `now` (German time) is from the evening before.
     """
-    Enhanced Lebanon bond/debt tracking (v2.9.1)
-    
-    Tracks yield, bond price (cents/$), restructuring status,
-    and debt-related news via Google News RSS.
+    text = html.unescape(re.sub(r'<[^>]+>', ' ', re.sub(r'(?is)<(script|style)\b.*?</\1>', ' ', page)))
+    text = re.sub(r'\s+', ' ', text)
+    if EUROBOND_ISIN not in text:
+        return None
+    found = re.search(r'Börsenplatz (\w+).{0,60}?Letzter Kurs (\d{1,3},\d+) ?%.{0,80}?'
+                      r'Kurszeit (\d\d\.\d\d\.\d\d(?:\d\d)?|\d\d:\d\d)\b', text)
+    if not found:
+        return None
+    exchange, price, when = found.groups()
+    if ':' in when:
+        day = now.date() - timedelta(days=when > now.strftime('%H:%M'))
+    else:
+        d, m, y = when.split('.')
+        try:
+            day = datetime(int(y[-2:]) + 2000, int(m), int(d)).date()
+        except ValueError:
+            return None
+    price = float(price.replace(',', '.'))
+    if not 1 < price < 120 or day > now.date():
+        return None
+    return price, day.isoformat(), exchange
+
+
+def fetch_eurobond_price():
+    """The bond's last trade: {'price', 'price_date', 'exchange'}, or None.
+
+    A free public page. If the site turns this server away, that is a "no
+    price", never a reason to look for a way around it.
     """
     try:
-        print("[Lebanon Bonds] Starting enhanced scan...")
-        
-        # ── 1. Try to scrape yield from WorldGovernmentBonds.com ──
-        bond_yield = None
-        yield_source = 'Estimated'
-        
-        if BS4_AVAILABLE:
-            try:
-                url = "https://www.worldgovernmentbonds.com/country/lebanon/"
-                response = requests.get(url, timeout=10, headers={
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-                })
-                if response.status_code == 200:
-                    soup = BeautifulSoup(response.content, 'html.parser')
-                    # Look for yield data in the page
-                    for elem in soup.find_all(['td', 'span', 'div']):
-                        text = elem.get_text().strip()
-                        match = re.search(r'(\d+\.?\d+)\s*%', text)
-                        if match:
-                            val = float(match.group(1))
-                            if 10 <= val <= 200:  # Reasonable range for Lebanon
-                                bond_yield = val
-                                yield_source = 'WorldGovernmentBonds.com'
-                                print(f"[Lebanon Bonds] ✅ WGB yield: {bond_yield}%")
-                                break
-            except Exception as e:
-                print(f"[Lebanon Bonds] WGB scrape failed: {str(e)[:80]}")
-        
-        # Fallback: try Investing.com
-        if bond_yield is None and BS4_AVAILABLE:
-            try:
-                url = "https://www.investing.com/rates-bonds/lebanon-10-year-bond-yield"
-                response = requests.get(url, timeout=10, headers={
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-                })
-                if response.status_code == 200:
-                    soup = BeautifulSoup(response.content, 'html.parser')
-                    value_elem = soup.find('span', {'data-test': 'instrument-price-last'})
-                    if value_elem:
-                        text = value_elem.get_text().strip()
-                        match = re.search(r'(\d+\.?\d*)', text)
-                        if match:
-                            val = float(match.group(1))
-                            if 10 <= val <= 200:
-                                bond_yield = val
-                                yield_source = 'Investing.com'
-                                print(f"[Lebanon Bonds] ✅ Investing.com yield: {bond_yield}%")
-            except Exception as e:
-                print(f"[Lebanon Bonds] Investing.com failed: {str(e)[:80]}")
-        
-        # Final fallback
-        if bond_yield is None:
-            bond_yield = 45.0
-            yield_source = 'Estimated'
-            print("[Lebanon Bonds] Using fallback yield: 45.0%")
-        
-        # ── 2. Default timeline ──
+        response = requests.get(EUROBOND_PAGE, timeout=15, headers={'User-Agent': 'Mozilla/5.0'})
+        if response.status_code != 200:
+            print(f"[Lebanon Bonds] Price page answered {response.status_code}, no price read")
+            return None
+        found = _parse_eurobond_page(response.content.decode('utf-8', 'replace'),
+                                     datetime.now(ZoneInfo('Europe/Berlin')))
+    except Exception as e:
+        print(f"[Lebanon Bonds] Price not read: {str(e)[:100]}")
+        return None
+    if not found:
+        print("[Lebanon Bonds] Price page read, but no usable price on it")
+        return None
+    print(f"[Lebanon Bonds] ✅ {found[0]} cents, traded {found[1]} in {found[2]}")
+    return dict(zip(('price', 'price_date', 'exchange'), found))
+
+
+def eurobond_price_fields():
+    """The price part of the bond card. The last good price is kept and marked
+    last_good when a read fails. With neither, there is no price at all."""
+    bond, last_good = fetch_eurobond_price(), False
+    if not bond:
+        saved = (_redis_get(REDIS_CACHE_KEY) or {}).get('bonds') or {}
+        if saved.get('eurobond_price_cents') and saved.get('price_date'):
+            bond, last_good = {'price': saved['eurobond_price_cents'], 'price_date': saved['price_date'],
+                               'exchange': saved.get('exchange', '')}, True
+    fields = {'bond_name': EUROBOND_NAME, 'isin': EUROBOND_ISIN}
+    if bond:
+        fields.update(eurobond_price_cents=bond['price'], price_date=bond['price_date'],
+                      exchange=bond['exchange'], last_good=last_good)
+    return fields
+
+
+def scrape_lebanon_bonds():
+    """The Eurobond price, how long the default has lasted, and debt news."""
+    price = eurobond_price_fields()
+    try:
+        print("[Lebanon Bonds] Starting scan...")
+
+        # ── Default timeline ──
         default_date = datetime(2020, 3, 9, tzinfo=timezone.utc)
         days_in_default = (datetime.now(timezone.utc) - default_date).days
         
-        # ── 3. Bond price from cache comparison ──
-        # Track the price trend via cached yield data
-        yesterday_yield = bond_yield
-        try:
-            history = load_lebanon_history()
-            yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()
-            cached = history.get(yesterday, {})
-            if cached.get('bond_yield', 0) > 0:
-                yesterday_yield = cached['bond_yield']
-        except:
-            pass
-        
-        yield_change = round(bond_yield - yesterday_yield, 1)
-        if yield_change > 0.5:
-            yield_trend = 'rising'
-            yield_arrow = '↑'
-        elif yield_change < -0.5:
-            yield_trend = 'falling'
-            yield_arrow = '↓'
-        else:
-            yield_trend = 'stable'
-            yield_arrow = '→'
-        
-        # ── 4. Restructuring news scanner ──
+        # ── Restructuring news ──
         restructuring_articles = []
         restructuring_keywords = [
             'Lebanon Eurobond restructuring',
@@ -372,7 +372,7 @@ def scrape_lebanon_bonds():
                 unique_articles.append(a)
         restructuring_articles = unique_articles[:5]
         
-        # ── 5. Determine restructuring status ──
+        # ── Restructuring status ──
         has_imf_news = any('imf' in a['title'].lower() for a in restructuring_articles)
         has_creditor_news = any('creditor' in a['title'].lower() or 'restructur' in a['title'].lower() for a in restructuring_articles)
         
@@ -386,29 +386,15 @@ def scrape_lebanon_bonds():
             restructuring_status = 'Stalled'
             restructuring_icon = '🔴'
         
-        print(f"[Lebanon Bonds] Yield: {bond_yield}% | Default: {days_in_default}d | Restructuring: {restructuring_status}")
+        print(f"[Lebanon Bonds] Default: {days_in_default}d | Restructuring: {restructuring_status}")
         print(f"[Lebanon Bonds] Found {len(restructuring_articles)} restructuring articles")
         
         return {
-            'yield': bond_yield,
-            'source': yield_source,
+            **price,
             'date': datetime.now(timezone.utc).isoformat(),
             'note': 'Distressed debt (defaulted March 2020)',
-            # Enhanced fields (v2.9.1)
-            'yield_change': yield_change,
-            'yield_trend': yield_trend,
-            'yield_arrow': yield_arrow,
             'default_date': '2020-03-09',
             'days_in_default': days_in_default,
-            'eurobond_price_cents': 28.5,  # Latest known price — TODO: scrape dynamically
-            'price_note': 'Last updated from market reports',
-            'implied_recovery_pct': 28.5,
-            'comparison': {
-                'argentina_post_default': 35,
-                'sri_lanka': 50,
-                'venezuela': 8,
-                'lebanon': 28.5
-            },
             'restructuring': {
                 'status': restructuring_status,
                 'icon': restructuring_icon,
@@ -425,13 +411,9 @@ def scrape_lebanon_bonds():
     except Exception as e:
         print(f"[Lebanon Bonds] ❌ Error: {str(e)[:200]}")
         return {
-            'yield': 45.0,
-            'source': 'Estimated',
+            **price,
             'date': datetime.now(timezone.utc).isoformat(),
-            'note': 'Estimated - Lebanon defaulted March 2020',
-            'yield_change': 0,
-            'yield_trend': 'stable',
-            'yield_arrow': '→',
+            'note': 'Lebanon defaulted March 2020',
             'default_date': '2020-03-09',
             'days_in_default': (datetime.now(timezone.utc) - datetime(2020, 3, 9, tzinfo=timezone.utc)).days,
             'restructuring': {
@@ -539,10 +521,7 @@ def track_hezbollah_activity(days=7):
         strike_count = sum(1 for a in all_articles
             if any(kw in a['title'].lower() for kw in strike_keywords))
 
-        activity_score = min((rearmament_count * 5 + strike_count * 3), 100)
-
         print(f"[Hezbollah] Rearmament mentions: {rearmament_count}, Strike mentions: {strike_count}")
-        print(f"[Hezbollah] Activity score: {activity_score}/100")
 
         return {
             'articles': all_articles[:20],
@@ -554,8 +533,7 @@ def track_hezbollah_activity(days=7):
             },
             'total_articles': len(all_articles),
             'rearmament_mentions': rearmament_count,
-            'strike_mentions': strike_count,
-            'activity_score': activity_score
+            'strike_mentions': strike_count
         }
 
     except Exception as e:
@@ -564,8 +542,7 @@ def track_hezbollah_activity(days=7):
             'articles': [],
             'total_articles': 0,
             'rearmament_mentions': 0,
-            'strike_mentions': 0,
-            'activity_score': 0
+            'strike_mentions': 0
         }
 """
 Lebanon Security Situation Scanner v3.0.0
@@ -576,9 +553,6 @@ Adds dynamic scanning for:
 2. Ceasefire Status (dynamic, replaces hardcoded True)
 3. UNIFIL Status
 4. Hezbollah Leadership Status
-
-Paste this ENTIRE block into lebanon_stability.py
-ABOVE the existing calculate_lebanon_stability() function.
 """
 
 # ========================================
@@ -1309,219 +1283,22 @@ def scan_security_situation(days=7):
     return result
     
 # ========================================
-# STABILITY CALCULATION
+# GOVERNMENT
 # ========================================
 
-def calculate_lebanon_stability(currency_data, bond_data, hezbollah_data, security_data=None):
-    """
-    Calculate Lebanon stability score (0-100)
-    
-    v2.9.1 RECALIBRATED:
-    - Currency: penalizes RATE OF CHANGE, not absolute level (cap -15)
-    - Bonds: reduced cap to -10 (default is priced in since 2020)
-    - NEW: Ceasefire bonus +8
-    - NEW: Humanitarian floor -5 (chronic crisis baseline)
-    - President +10, Election +5, Hezbollah 0 to -20 unchanged
-    """
-    
-    base_score = 50
-    
-    print("[Lebanon Stability] Calculating score (v2.9.1 recalibrated)...")
-    
-    # ── Currency: rate of CHANGE, not absolute level ──
-    # Lebanon's 5900% devaluation is structural, not an ongoing shock.
-    # Penalize based on whether it's getting worse.
-    currency_impact = 0
-    if currency_data:
-        current_rate = currency_data.get('usd_to_lbp', 89500)
-        change_24h = abs(currency_data.get('change_24h', 0))
-        
-        if change_24h > 5:
-            currency_impact = 15   # Rapid deterioration
-        elif change_24h > 2:
-            currency_impact = 10   # Moderate deterioration
-        elif change_24h > 0.5:
-            currency_impact = 5    # Slow drift
-        else:
-            currency_impact = 2    # Stable (still some drag — it's Lebanon)
-        
-        print(f"[Lebanon Stability] Currency impact: -{currency_impact} (24h change: {change_24h:.2f}%)")
-    
-    # ── Bonds: reduced weight — default priced in since 2020 ──
-    bond_impact = 0
-    if bond_data:
-        bond_yield = bond_data.get('yield', 0)
-        if bond_yield > 80:
-            bond_impact = 10       # Extreme distress
-        elif bond_yield > 40:
-            bond_impact = 7        # Severe (current ~45%)
-        elif bond_yield > 20:
-            bond_impact = 4        # Elevated
-        else:
-            bond_impact = 2        # Recovering
-        print(f"[Lebanon Stability] Bond impact: -{bond_impact} (yield: {bond_yield}%)")
-    
-    # ── Hezbollah activity (unchanged) ──
-    hezbollah_impact = 0
-    if hezbollah_data:
-        activity_score = hezbollah_data.get('activity_score', 0)
-        hezbollah_impact = (activity_score / 100) * 20
-        print(f"[Lebanon Stability] Hezbollah impact: -{hezbollah_impact:.1f}")
-    
-    # ── Presidential bonus ──
-    presidential_bonus = 10
-    president_elected_date = datetime(2025, 1, 9, tzinfo=timezone.utc)
-    days_with_president = (datetime.now(timezone.utc) - president_elected_date).days
-    
-    # ── Election proximity bonus ──
-    election_bonus = 0
+def government_facts():
+    """Who governs, and how far away the next vote is."""
+    now = datetime.now(timezone.utc)
     # Parliament extended its term to May 2028 (vote of Mar 9, 2026; upheld Apr 7). No polling day
     # is set: the 10th is a placeholder for the month, so pages must show 'due May 2028', not a day.
-    election_date = datetime(2028, 5, 10, tzinfo=timezone.utc)
-    days_until_election = (election_date - datetime.now(timezone.utc)).days
-    
-    if 0 <= days_until_election <= 90:
-        election_bonus = 5
-    
-    # ── Ceasefire bonus (v3.0.0 — dynamic!) ──
-    if security_data and 'ceasefire' in security_data:
-        ceasefire_active = security_data['ceasefire'].get('active', False)
-        ceasefire_status = security_data['ceasefire'].get('status', 'unknown')
-    else:
-        ceasefire_active = False
-        ceasefire_status = 'unknown'
-    
-    if ceasefire_active:
-        ceasefire_bonus = 8
-    elif ceasefire_status == 'deteriorating':
-        ceasefire_bonus = 3  # Partial credit — still somewhat restraining
-    else:
-        ceasefire_bonus = 0  # Collapsed or unknown — no bonus
-    
-    # ── Israeli ground presence penalty (v3.3.0 — expanded ladder) ──
-    # Ladder: L5 full invasion, L4 occupation/5 points, L3 active ops, L2 incursions, L1 none
-    ground_ops_penalty = 0
-    if security_data and 'israeli_presence' in security_data:
-        presence_level = security_data['israeli_presence'].get('level', 1)
-        if presence_level >= 5:
-            ground_ops_penalty = 18  # Full invasion
-        elif presence_level >= 4:
-            ground_ops_penalty = 13  # Occupation / 5 points + buffer zone
-        elif presence_level >= 3:
-            ground_ops_penalty = 10  # Active ground ops
-        elif presence_level >= 2:
-            ground_ops_penalty = 5   # Limited incursions
-    
-    # ── UNIFIL penalty (v3.0.0) ──
-    unifil_penalty = 0
-    if security_data and 'unifil' in security_data:
-        unifil_status_val = security_data['unifil'].get('status', 'operational')
-        if unifil_status_val == 'withdrawn':
-            unifil_penalty = 8
-        elif unifil_status_val == 'under_attack':
-            unifil_penalty = 6
-        elif unifil_status_val == 'withdrawing':
-            unifil_penalty = 4
-    
-    # ── NEW: Humanitarian floor ──
-    # Chronic crisis drag: power, water, healthcare, brain drain
-    humanitarian_drag = -5
-
-    # ── Civil unrest / protest penalty (v3.2.0) ──
-    # Lebanon street protests are a leading indicator of political collapse
-    protest_penalty = 0
-    if security_data and 'protest_signals' in security_data:
-        protest_level = security_data['protest_signals'].get('level', 0)
-        if protest_level >= 3:
-            protest_penalty = 12   # Mass protests — systemic signal
-        elif protest_level >= 2:
-            protest_penalty = 7    # Significant demonstrations
-        elif protest_level >= 1:
-            protest_penalty = 3    # Scattered protests — watch signal
-        print(f"[Lebanon Stability] Protest penalty: -{protest_penalty} (level {protest_level})")
-
-    # ── Rhetoric penalty (v3.1.0) ──
-    RHETORIC_PENALTY = {0: 0, 1: -2, 2: -5, 3: -10, 4: -18, 5: -25}
-    rhetoric_penalty = 0
-    try:
-        from rhetoric_tracker import RHETORIC_CACHE_KEY, cache_get
-        rhetoric_cache = cache_get(RHETORIC_CACHE_KEY)
-        if rhetoric_cache:
-            theatre_level = rhetoric_cache.get('theatre_escalation_level', 0)
-            rhetoric_penalty = RHETORIC_PENALTY.get(theatre_level, 0)
-            print(f"[Lebanon Stability] Rhetoric penalty: {rhetoric_penalty} (level {theatre_level})")
-    except Exception as e:
-        print(f"[Lebanon Stability] Rhetoric penalty skipped: {e}")
-
-    # ── Final score (v3.1.0 — includes rhetoric penalty) ──
-    stability_score = (base_score 
-                      - currency_impact 
-                      - bond_impact 
-                      - hezbollah_impact 
-                      - ground_ops_penalty
-                      - unifil_penalty
-                      - protest_penalty
-                      + presidential_bonus 
-                      + election_bonus
-                      + ceasefire_bonus
-                      + humanitarian_drag
-                      + rhetoric_penalty)
-    
-    stability_score = max(0, min(100, stability_score))
-    stability_score = int(stability_score)
-    
-    # Risk level
-    if stability_score >= 70:
-        risk_level = "Stable"
-        risk_color = "green"
-    elif stability_score >= 40:
-        risk_level = "Moderate Risk"
-        risk_color = "yellow"
-    elif stability_score >= 20:
-        risk_level = "High Risk"
-        risk_color = "orange"
-    else:
-        risk_level = "Critical"
-        risk_color = "red"
-    
-    # Trend — smarter logic (v3.0.0)
-    trend = "stable"
-    if security_data and security_data.get('israeli_presence', {}).get('level', 1) >= 3:
-        trend = "worsening"
-    elif security_data and security_data.get('ceasefire', {}).get('status') == 'collapsed':
-        trend = "worsening"
-    elif hezbollah_data and hezbollah_data.get('activity_score', 0) > 50:
-        trend = "worsening"
-    elif currency_data and currency_data.get('change_24h', 0) > 2:
-        trend = "worsening"
-    elif days_until_election <= 90 and days_with_president > 180:
-        trend = "improving"
-    
-    print(f"[Lebanon Stability] ✅ Score: {stability_score}/100 ({risk_level})")
-    print(f"[Lebanon Stability] Components: base={base_score}, currency=-{currency_impact}, bonds=-{bond_impact}, hez=-{hezbollah_impact:.0f}, ground_ops=-{ground_ops_penalty}, unifil=-{unifil_penalty}, president=+{presidential_bonus}, election=+{election_bonus}, ceasefire=+{ceasefire_bonus}, humanitarian={humanitarian_drag}, rhetoric={rhetoric_penalty}")
-
     return {
-        'score': stability_score,
-        'risk_level': risk_level,
-        'risk_color': risk_color,
-        'trend': trend,
-        'components': {
-            'base': base_score,
-            'currency_impact': -currency_impact,
-            'bond_impact': -bond_impact,
-            'hezbollah_impact': round(-hezbollah_impact, 1),
-            'ground_ops_penalty': -ground_ops_penalty,
-            'unifil_penalty': -unifil_penalty,
-            'presidential_bonus': presidential_bonus,
-            'election_bonus': election_bonus,
-            'ceasefire_bonus': ceasefire_bonus,
-            'humanitarian_drag': humanitarian_drag,
-            'rhetoric_penalty': rhetoric_penalty
-        },
-        'days_with_president': days_with_president,
-        'days_until_election': days_until_election,
-        'ceasefire_active': ceasefire_active,
-        'version': '3.1.0-rhetoric'
+        'has_president': True,
+        'president': 'Joseph Aoun',
+        'days_with_president': (now - datetime(2025, 1, 9, tzinfo=timezone.utc)).days,
+        'president_elected_date': '2025-01-09',
+        'parliamentary_election_date': '2028-05-10',
+        'parliamentary_election_label': 'Due May 2028 (no date set)',
+        'days_until_election': (datetime(2028, 5, 10, tzinfo=timezone.utc) - now).days
     }
 
 # ========================================
@@ -1575,7 +1352,7 @@ def load_lebanon_history():
     return _redis_get(REDIS_HISTORY_KEY) or {}
 
 
-def update_lebanon_history(currency_data, bond_data, hezbollah_data, stability_score, gold_data=None):
+def update_lebanon_history(currency_data, bond_data, gold_data=None):
     """Write today's snapshot. Returns the number of days saved.
 
     If the saved history cannot be read, nothing is written: a failed read
@@ -1593,9 +1370,7 @@ def update_lebanon_history(currency_data, bond_data, hezbollah_data, stability_s
     today = datetime.now(timezone.utc).date().isoformat()
     history[today] = {
         'currency_rate': currency_data.get('usd_to_lbp', 0) if currency_data else 0,
-        'bond_yield': bond_data.get('yield', 0) if bond_data else 0,
-        'hezbollah_activity': hezbollah_data.get('activity_score', 0) if hezbollah_data else 0,
-        'stability_score': stability_score,
+        'bond_price_cents': bond_data.get('eurobond_price_cents') if bond_data else None,
         'gold_price_per_oz': gold_data.get('price_per_oz', 0) if gold_data else 0,
         'gold_value_billions': gold_data.get('total_value_billions', 0) if gold_data else 0,
         'timestamp': datetime.now(timezone.utc).isoformat()
@@ -1629,9 +1404,7 @@ def get_lebanon_trends(days=30):
         'trends': {
             'dates': dates,
             'currency': _series('currency_rate'),
-            'bonds': _series('bond_yield'),
-            'hezbollah': _series('hezbollah_activity'),
-            'stability': _series('stability_score'),
+            'bond_price': [history[d].get('bond_price_cents') for d in dates],   # None = no price that day
             'gold_price': _series('gold_price_per_oz'),
             'gold_value': _series('gold_value_billions')
         },
@@ -1657,7 +1430,7 @@ def _read_security_situation():
 
 
 def _build_lebanon_payload(security_data):
-    """Read every source, score, save today's snapshot. Returns the page's answer."""
+    """Read every source, save today's snapshot. Returns the page's answer."""
     currency_data = fetch_lebanon_currency()
     bond_data = scrape_lebanon_bonds()
     hezbollah_data = track_hezbollah_activity(days=30)
@@ -1667,27 +1440,16 @@ def _build_lebanon_payload(security_data):
         print(f"[Lebanon] ❌ Gold failed: {str(e)[:100]}")
         gold_data = None
 
-    stability = calculate_lebanon_stability(currency_data, bond_data, hezbollah_data, security_data)
-    days_saved = update_lebanon_history(
-        currency_data, bond_data, hezbollah_data, stability.get('score', 0), gold_data)
+    days_saved = update_lebanon_history(currency_data, bond_data, gold_data)
 
     return {
         'success': True,
-        'stability': stability,
         'currency': currency_data,
         'bonds': bond_data,
         'hezbollah': hezbollah_data,
         'gold_reserves': gold_data,
         'security_situation': security_data,
-        'government': {
-            'has_president': True,
-            'president': 'Joseph Aoun',
-            'days_with_president': stability.get('days_with_president', 0),
-            'president_elected_date': '2025-01-09',
-            'parliamentary_election_date': '2028-05-10',
-            'parliamentary_election_label': 'Due May 2028 (no date set)',
-            'days_until_election': stability.get('days_until_election', 0)
-        },
+        'government': government_facts(),
         'cache_status': {
             'storage': 'redis' if _redis_available() else 'none',
             'days_collected': days_saved,
@@ -1728,7 +1490,10 @@ def _refresh_now():
         print("[Lebanon] Refresh started")
         payload = _build_lebanon_payload(_read_security_situation())
         _redis_set(REDIS_CACHE_KEY, payload)
-        print(f"[Lebanon] ✅ Refresh complete: score {payload['stability'].get('score')}, "
+        bonds = payload['bonds']
+        bond = (f"bond {bonds['eurobond_price_cents']} cents on {bonds['price_date']}"
+                if bonds.get('eurobond_price_cents') else 'bond price not available')
+        print(f"[Lebanon] ✅ Refresh complete: {bond}, "
               f"{payload['cache_status']['days_collected']} days of history")
     except Exception as e:
         print(f"[Lebanon] ❌ Refresh failed: {str(e)[:200]}")

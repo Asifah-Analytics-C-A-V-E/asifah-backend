@@ -1,6 +1,8 @@
 """Lebanon on the Middle East backend: routes, history, one refresh at a time, read-only old service.
 Runs without Flask or the network: both are stood in for."""
+import contextlib
 import importlib
+import io
 import json
 import os
 import sys
@@ -56,7 +58,17 @@ RSS = ('<rss><channel>' + ''.join(
                            'UNIFIL withdrawal begins', 'Hezbollah leader Naim Qassem speech'])) + '</channel></rss>').encode()
 
 
+BOND_PAGE = '''<html><script>var x = "Letzter Kurs 99,99 %";</script><h1>Libanon Staatsanleihe</h1><span>ISIN: XS1586230309</span>
+<div><b>24,68</b><i>%</i> -0,76<i>%</i> Letzter Kurs <span>23.12.26</span> Stuttgart</div>
+<table><tr><td>B&ouml;rsenplatz</td><td>Stuttgart</td></tr><tr><td>Letzter Kurs</td><td><span>24,68&nbsp;%</span></td></tr>
+<tr><td>Performance</td><td>-0,76 <span>%</span></td></tr><tr><td>Kurszeit</td><td><span>23.12.26</span></td></tr>
+<tr><td>Vortageskurs</td><td>24,87 %</td></tr></table></html>'''
+bond = {'page': BOND_PAGE, 'status': 200}
+
+
 def fake_get(url, *a, **k):
+    if 'wallstreet-online' in url:
+        return Resp(status=bond['status'], content=bond['page'].encode())
     if 'exchangerate' in url:
         return Resp({'rates': {'LBP': 89500}, 'time_last_update_utc': 'x'})
     if 'news.google.com' in url:
@@ -85,8 +97,7 @@ import requests
 requests.get, requests.post = fake_get, fake_post
 sys.modules['telegram_signals'] = types.SimpleNamespace(fetch_telegram_signals=lambda hours_back=48: [])
 tracker = types.SimpleNamespace(
-    RHETORIC_CACHE_KEY='rhetoric:lebanon:latest', cache_get=lambda k: {'theatre_escalation_level': 4},
-    register_rhetoric_endpoints=lambda app: app.route('/api/rhetoric/lebanon')(lambda: {'ok': 1}))
+    RHETORIC_CACHE_KEY='rhetoric:lebanon:latest', register_rhetoric_endpoints=lambda app: app.route('/api/rhetoric/lebanon')(lambda: {'ok': 1}))
 sys.modules['rhetoric_tracker'] = tracker
 gold = {'spark': {'price': 3637.0, 'price_date': '2026-12-24'}}
 sys.modules['commodity_tracker'] = types.SimpleNamespace(_fetch_yahoo_sparkline=lambda t: gold['spark'])
@@ -143,7 +154,7 @@ check('lock released', m.REDIS_REFRESH_LOCK not in store)
 
 history = json.loads(store[m.REDIS_HISTORY_KEY])
 for i in range(1, 95):
-    history[(NOW - timedelta(days=i)).date().isoformat()] = {'currency_rate': 89000 + i, 'bond_yield': 44}
+    history[(NOW - timedelta(days=i)).date().isoformat()] = {'currency_rate': 89000 + i, 'bond_yield': 44, 'stability_score': 0}
 store[m.REDIS_HISTORY_KEY] = json.dumps(history)
 m._refresh_now()
 m._refresh_now()
@@ -175,7 +186,7 @@ del store[m.REDIS_REFRESH_LOCK]
 keep = store[m.REDIS_HISTORY_KEY]
 redis_up[0] = False
 m._refresh_now()
-m.update_lebanon_history({'usd_to_lbp': 1}, {}, {}, 5)
+m.update_lebanon_history({'usd_to_lbp': 1}, {})
 redis_up[0] = True
 check('Redis down: history is left alone', store[m.REDIS_HISTORY_KEY] == keep)
 
@@ -192,7 +203,61 @@ p['gold_reserves'] = {'price_per_oz': 2750, 'estimated': True}
 store[m.REDIS_CACHE_KEY] = json.dumps(p)
 g = m.calculate_lebanon_gold_reserves()
 check('gold: an old typed-in price is never reused', 'price_per_oz' not in g and 'display_value' not in g)
-check('gold: history survives a day with no price', m.update_lebanon_history({}, {}, {}, 1, g) == 90)
+check('gold: history survives a day with no price', m.update_lebanon_history({}, {}, g) == 90)
+
+# ── the score is gone, and nothing that only fed it is left ─────────────
+app.ask('/scan-lebanon-stability')
+body = json.loads(store[m.REDIS_CACHE_KEY])
+check('no score in the answer, and every card still has its data',
+      'stability' not in body and 'activity_score' not in body['hezbollah']
+      and {'currency', 'bonds', 'hezbollah', 'gold_reserves', 'security_situation', 'government'} <= set(body))
+check('president and election counts still there',
+      body['government']['days_with_president'] > 700 and body['government']['days_until_election'] > 0)
+check('trends: currency, gold and bond price; old days keep a gap, not a zero',
+      set(trends['trends']) == {'dates', 'currency', 'bond_price', 'gold_price', 'gold_value'}
+      and trends['trends']['bond_price'][-1] == 24.68 and trends['trends']['bond_price'][0] is None)
+
+
+
+def refresh_log():
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        m._refresh_now()
+    return out.getvalue()
+
+
+log = refresh_log()
+check('a refresh runs to its end: "Refresh complete", never "Refresh failed"',
+      'Refresh complete' in log and 'Refresh failed' not in log and 'bond 24.68 cents on 2026-12-23' in log)
+keep, bond['status'] = store.pop(m.REDIS_CACHE_KEY), 403
+log = refresh_log()
+check('also when no bond price was ever read', 'Refresh complete' in log and 'bond price not available' in log)
+store[m.REDIS_CACHE_KEY], bond['status'] = keep, 200
+
+# ── bond: live and dated, then last good and dated, never a typed-in price ──
+b = m.scrape_lebanon_bonds()
+check('bond: live price in cents, with its date, exchange and which bond',
+      (b['eurobond_price_cents'], b['price_date'], b['exchange'], b['last_good'], b['bond_name'])
+      == (24.68, '2026-12-23', 'Stuttgart', False, '7.25% due March 2037'))
+check('bond: no yield and no typed-in 28.5', 'yield' not in b and '28.5' not in json.dumps(b))
+at = lambda h: datetime(2026, 12, 28, h, 0)
+today = BOND_PAGE.replace('<td><span>23.12.26', '<td><span>15:40:12')
+check('bond: a clock time means today', m._parse_eurobond_page(today, at(16))[1] == '2026-12-28')
+check('bond: a clock time later than now means the evening before', m._parse_eurobond_page(today, at(1))[1] == '2026-12-27')
+check('bond: another bond\'s page, a missing price and a silly price are refused',
+      m._parse_eurobond_page(BOND_PAGE.replace('XS1586230309', 'XS0'), at(9)) is None
+      and m._parse_eurobond_page(BOND_PAGE.replace('24,68&nbsp;%', '-'), at(9)) is None
+      and m._parse_eurobond_page(BOND_PAGE.replace('24,68&nbsp;', '0,00&nbsp;'), at(9)) is None)
+bond['status'] = 403
+b = m.scrape_lebanon_bonds()
+check('bond: site refuses, last good price kept with its date and marked',
+      (b['eurobond_price_cents'], b['price_date'], b['last_good']) == (24.68, '2026-12-23', True))
+p = json.loads(store[m.REDIS_CACHE_KEY])
+p['bonds'] = {'eurobond_price_cents': 28.5, 'yield': 45.0}
+store[m.REDIS_CACHE_KEY] = json.dumps(p)
+b = m.scrape_lebanon_bonds()
+check('bond: the old typed-in 28.5 is never reused', 'eurobond_price_cents' not in b and b['days_in_default'] > 2400)
+bond['status'] = 200
 
 # ── humanitarian and events: their cache works, and new figures show at once ──
 for name in ('lebanon_humanitarian', 'lebanon_events'):
