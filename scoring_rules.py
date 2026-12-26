@@ -203,6 +203,15 @@ RULES += [
               'can still read L4.')},
 ]
 
+# Dec 26 2026: Rachel's call on Cuba (Americas, cuba_us_acts.py).
+RULES += [
+    {'id': '2026-12-26u', 'at': '2026-12-26T15:45:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['cuba'],
+     'what': ('US ships and troops at Cuba\u2019s coast read L3 when two outlets report them. A US strike on Cuba or a landing '
+              'there reads L4. Drills, plans and threats stop at L3.')},
+]
+
 
 def changed_between(start, end, scope=None, country=None, direction=None):
     """Rules that went live after `start` and up to `end`, oldest first.
