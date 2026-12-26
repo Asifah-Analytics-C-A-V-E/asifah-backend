@@ -1,6 +1,6 @@
 """
 scoring_rules.py -- Asifah Analytics -- the dated list of scoring-rule changes
-v1.2.0 -- 24 December 2026  |  ME backend (read by gpi_countries, gpi_delta)
+v1.3.0 -- 26 December 2026  |  ME backend (read by gpi_countries, gpi_delta)
 
 WHY THIS EXISTS
 When a scoring rule changes, levels move without anything happening in the
@@ -22,11 +22,13 @@ and one plain sentence. Never edit or remove an old line.
              (optional). A level that moved the other way was not the rule.
   until      the end of the go-live window, when the exact time isn't known
              (optional). Without it the change is taken as live at 'at'.
+             Once the real time is known, add the rule's id to _SEEN_LIVE at the
+             end of this file. An open window hides real news.
 """
 
 from datetime import datetime, timezone
 
-__version__ = '1.2.0'
+__version__ = '1.3.0'
 
 RULES = [
     {'id': '2026-12-17a', 'at': '2026-12-17T14:54:00+00:00', 'scope': ['world'], 'countries': None,
@@ -277,3 +279,19 @@ RULES += [
      'what': ('A scan whose Google News searches failed no longer lowers a level. The last good level stays, with '
               'its date, for 48 hours at most. A search that worked and found nothing still counts as quiet.')},
 ]
+
+
+# Go-live times read from the deploy logs (Dec 26 2026). These rules were written
+# before their pull requests were merged, so their windows ran to January 2. Until
+# then no level move anywhere could have counted as news. All five backends were
+# running them by 16:05 UTC on Dec 26. The lines above stay as written; when a
+# rule's real time is known, add its id here.
+_SEEN_LIVE = {
+    ('2026-12-26T15:16:00+00:00', '2026-12-26T16:10:00+00:00'): (
+        '2026-12-24k 2026-12-24m 2026-12-24n 2026-12-24o 2026-12-24p 2026-12-24q 2026-12-24r 2026-12-24s '
+        '2026-12-24t 2026-12-24u 2026-12-24v 2026-12-26a 2026-12-26b 2026-12-26s 2026-12-26t 2026-12-26u 2026-12-26v'),
+}
+for (_start, _end), _ids in _SEEN_LIVE.items():
+    for _rule in RULES:
+        if _rule['id'] in _ids.split():
+            _rule.update(at=_start, until=_end)
