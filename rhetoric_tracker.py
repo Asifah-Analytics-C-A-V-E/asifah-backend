@@ -2659,6 +2659,23 @@ def corroborated_evidence(week_ev, final_levels):
     return out
 
 
+def who_acted(week_ev, min_level=3):
+    """{'israeli_strike' / 'hizballah_attack': {'level', 'outlets', 'sources'}} from
+    every report kept this week. level_evidence shows only eight reports, so on a day
+    with many Israeli strikes it could leave out the one attack by Hizballah."""
+    out = {}
+    for by_level in (week_ev or {}).values():
+        for l, by_outlet in by_level.items():
+            for outlet, item in by_outlet.items():
+                kind = item.get('kind')
+                if kind and int(l) >= min_level:
+                    row = out.setdefault(kind, {'level': 0, 'sources': set()})
+                    row['level'] = max(row['level'], int(l))
+                    row['sources'].add(outlet)
+    return {k: {'level': v['level'], 'outlets': len(v['sources']), 'sources': sorted(v['sources'])[:6]}
+            for k, v in out.items()}
+
+
 def merge_week_evidence(scan_ev, stored, now=None):
     """scan_ev / stored: {thread: {level(str): {outlet: item}}}; item has 'pub',
     'seen', 'title', 'url', 'kind'. Returns the merged map with stories older than
@@ -4105,7 +4122,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.4.2',   # Dec 26 2026: threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.4.3',   # Dec 26 2026: who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 
@@ -4133,6 +4150,7 @@ def run_rhetoric_scan(days=3):
     level_evidence = [e for e in level_evidence
                       if not (e['title'] in _seen_titles or _seen_titles.add(e['title']))][:8]
     result['level_evidence'] = level_evidence
+    result['who_acted'] = who_acted(week_ev)     # read by the red line and the two-front test
     if level_evidence:
         result['top_headlines'] = level_evidence[:3]
     result['week_evidence'] = {
