@@ -1,8 +1,11 @@
 """Tests for network_spokes.py. Run: python3 tests/test_network_spokes.py
 Lines marked REAL are headlines published in 2026 (or, for the old-story trap, headlines that Google News
 re-dated to Dec 2026). The others are written for the test. Dates are set by the test."""
+import contextlib
+import io
 import os
 import sys
+import types
 import unittest
 from datetime import datetime, timezone, timedelta
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -84,6 +87,9 @@ class Threads(unittest.TestCase):
             ('attack', 'AQAP claims attack on southern forces in Abyan'),
             ('attack', 'مقتل جنود في هجوم لتنظيم القاعدة في أبين'),
             ('threat', 'AQAP leader threatens new attacks'),
+            ('presence', 'AQAP Exploits Houthi Escalation in Yemen for Recruitment'),                  # REAL, Daily Beirut
+            ('presence', 'A "Pragmatic Alliance" Despite Hostility: Al-Qaeda and the Houthis Cooperate in Yemen'),  # REAL
+            (None, 'Air strike hits Yemen fuel port as Houthis claim gains in Taiz'),                  # REAL, Al Jazeera
             ('crackdown', "Suspected US drone strike kills al-Qaeda members in Yemen's Marib"),
             (None, 'قصف القاعدة الأمريكية في اليمن'),                                                  # "the American base"
             (None, 'Al-Shabaab, al-Qaeda affiliate, gets Houthi weapons from Yemen'),
@@ -91,6 +97,8 @@ class Threads(unittest.TestCase):
         ])
         self.check('aq', 'afghanistan', [
             ('presence', 'UN report: al-Qaeda runs training camps in Afghanistan'),
+            ('presence', 'UN Report Finds Al-Qaeda and Other Militant Groups Afghanistan'),            # REAL, Khaama
+            ('crackdown', 'Al-Qaeda, Taliban intel operatives, Indian agent killed in retaliatory strikes over mine attack — Pakistan army'),  # REAL, Arab News
             (None, 'Accused 9/11 plotter trained by al-Qaeda in Afghanistan'),
         ])
 
@@ -179,10 +187,12 @@ class Levels(unittest.TestCase):
         arts = [art('Kataib Hezbollah threatens US embassy in Baghdad, day %d' % i, 'Outlet %d' % i) for i in range(9)]
         self.assertEqual(b('hizballah', 'iraq', *arts)['level'], 0)
 
-    def test_quiet_line_says_why(self):
+    def test_quiet_line_says_when_its_search_failed(self):
         p = b('aq', 'yemen', art('Houthis threaten Red Sea ships'))
         self.assertEqual(p['trajectory']['confidence'], 'no_evidence')
-        self.assertIn('hears less', p['top_signal'])
+        self.assertNotIn('search', p['top_signal'])
+        p = n.build('aq', 'yemen', [art('Houthis threaten Red Sea ships')], now=NOW, search_failed=True)
+        self.assertIn('did not answer', p['top_signal'])
 
     def test_telegram_post_is_quoted_by_the_sentence(self):
         post = ('Morning summary of the news from the region, with many items for our readers today. '
@@ -200,10 +210,68 @@ class Levels(unittest.TestCase):
     def test_page_text(self):
         for key, cfg in n.LINES.items():
             self.assertEqual(reader.HUB_REGISTRY[key[0]]['node_classes'][key[1]], cfg['node_class'])
-            for text in [cfg['why']] + list(cfg['plain'].values()) + [cfg.get('quiet', '')]:
+            for text in [cfg['why']] + list(cfg['plain'].values()):
                 self.assertLessEqual(len(text), 240)
                 self.assertNotIn('\u2014', text)
         self.assertNotIn('\u2014', __import__('pathlib').Path(n.__file__).read_text(encoding='utf-8'))
+
+
+class OwnSearch(unittest.TestCase):
+    """Each al-Qaeda line has one search. Its articles reach that line only."""
+    RSS = ('<?xml version="1.0"?><rss><channel>%s</channel></rss>' % ''.join(
+        '<item><title>AQAP claims attack in Abyan%s - %s</title><link>https://news.google.com/rss/articles/%s</link><pubDate>%s</pubDate>'
+        '<source url="https://x.y">%s</source></item>' % (x, o, o, (datetime.now(timezone.utc) - timedelta(days=1)).strftime('%a, %d %b %Y %H:%M:%S GMT'), o)
+        for x, o in (('', 'Reuters'), (' province', 'AP')))).encode()
+
+    def go(self, country, articles, status=200, store=None):
+        store, calls, saved = {} if store is None else store, [], {}
+
+        class Resp:
+            status_code, content = status, self.RSS
+
+        def get(url, **kw):
+            calls.append(kw['params']['q'])
+            return Resp()
+
+        def cmd(args):
+            if args[0] == 'GET':
+                return store.get(args[1])
+            store[args[1]] = args[2]
+            return 'OK'
+        fake, real = types.ModuleType('requests'), sys.modules.get('requests')
+        fake.get, keep = get, (n._us._cmd, n._hub.save)
+        sys.modules['requests'], n._us._cmd, n._hub.save = fake, cmd, lambda p: saved.update({p['hub']: p})
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                n.run(country, articles)
+        finally:
+            n._us._cmd, n._hub.save = keep
+            if real is None:
+                del sys.modules['requests']
+            else:
+                sys.modules['requests'] = real
+        return calls, saved, store
+
+    def test_one_search_and_the_tracker_never_sees_it(self):
+        articles = [art('Houthis threaten Red Sea ships')]
+        before = [dict(a) for a in articles]
+        calls, saved, store = self.go('yemen', articles)
+        self.assertEqual(calls, [n.LINES[('aq', 'yemen')]['search']])
+        self.assertEqual(articles, before)                       # nothing added to what sets Yemen's level
+        self.assertEqual(saved['aq']['level'], 3)
+        self.assertEqual(saved['hizballah']['read']['read'], 1)  # the other line did not read them
+        calls, saved, _ = self.go('yemen', articles, store=store)
+        self.assertEqual((calls, saved['aq']['level']), ([], 3))  # kept, so not asked again
+
+    def test_a_refused_search_is_not_kept(self):
+        calls, saved, store = self.go('yemen', [art('Houthis threaten Red Sea ships')], status=503)
+        self.assertEqual((len(calls), store), (1, {}))
+        self.assertIn('did not answer', saved['aq']['top_signal'])
+
+    def test_only_the_al_qaeda_lines_search(self):
+        self.assertEqual(sorted(k for k, c in n.LINES.items() if c.get('search')), [('aq', 'afghanistan'), ('aq', 'yemen')])
+        for country in ('iraq', 'syria'):
+            self.assertEqual(self.go(country, [])[0], [])
 
 
 class Precedents(unittest.TestCase):
