@@ -1,0 +1,226 @@
+"""Tests for network_spokes.py. Run: python3 tests/test_network_spokes.py
+Lines marked REAL are headlines published in 2026 (or, for the old-story trap, headlines that Google News
+re-dated to Dec 2026). The others are written for the test. Dates are set by the test."""
+import os
+import sys
+import unittest
+from datetime import datetime, timezone, timedelta
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import network_spokes as n
+import spoke_wheel_reader as reader
+
+NOW = datetime(2026, 12, 26, 21, 0, tzinfo=timezone.utc)
+
+
+def art(title, outlet='Outlet A', days=1, url=None, desc=''):
+    return {'title': '%s - %s' % (title, outlet), 'url': url or 'https://news.google.com/rss/articles/%s' % abs(hash(title + outlet)),
+            'published': (NOW - timedelta(days=days)).strftime('%a, %d %b %Y %H:%M:%S GMT') if days is not None else '',
+            'description': desc, 'source': 'gnews: test'}
+
+
+def b(hub, country, *arts):
+    return n.build(hub, country, list(arts), now=NOW)
+
+
+class Threads(unittest.TestCase):
+    def check(self, hub, country, rows):
+        for want, text in rows:
+            got = n.threads_in(hub, country, text)
+            want = None if want is None else set(want.split())
+            self.assertEqual(got, want, text)
+
+    def test_isis_syria(self):
+        self.check('isis', 'syria', [
+            ('attack', 'ISIS kills Syrian security force member in Deir ez-Zor suicide attack'),       # REAL, Rudaw
+            ('attack', 'تنظيم "داعش" يعلن مسؤوليته عن مقتل عنصر أمن وجرح آخر بريف دير الزور'),          # REAL, Syria TV
+            ('crackdown', 'سوريا تعلن تفكيك خلية لـ"داعش" نفذت سلسلة اغتيالات في دير الزور'),           # REAL, Arabi21
+            ('attack', '"داعش" يتبنى هجمات في دير الزور والرقة ويتوعد بهجمات جديدة'),                   # REAL, Al Khabour
+            ('attack', 'خلايا "داعش"... هجمات جديدة و"إتاوات" شرقي سوريا'),                             # REAL, Majalla
+            ('presence', '84 هجوماً لخلايا التنظيم في سوريا منذ مطلع 2026.. مقتل 71 شخصاً'),            # REAL, SOHR
+            ('crackdown', 'Syria arrests senior ISIS commander'),
+            ('crackdown', 'ISIS militants killed in raid near Palmyra, Syria'),
+            ('crackdown', 'US airstrikes kill ISIS leader in Syria'),
+            ('crackdown', 'مقتل 3 من داعش في ريف حمص'),
+            ('threat', "ISIS declares war on Sharaa's government in Syria"),
+            ('attack', "ISIS seizes village in Syria's Badia"),
+            ('presence', 'Syria fears ISIS attack on prisons'),
+            (None, 'Syrian man jailed over ISIS plot in Germany'),
+            (None, 'Afrin operation sees another area cleared of Daesh in Syria'),
+            (None, 'Five years after ISIS lost its last village in Syria'),
+        ])
+
+    def test_isis_iraq(self):
+        self.check('isis', 'iraq', [
+            ('crackdown', 'Iraqi warplanes strike suspected ISIS hideouts in Kirkuk'),                 # REAL, Rudaw
+            ('attack', "ISIS attack kills policeman in Iraq's Hawija"),
+            ('presence', 'Iraq hands over ISIS detainees to France'),
+            ('crackdown', 'Iraq dismantles alleged ISIS network in Kirkuk'),                           # REAL, Rudaw
+            ('crackdown', 'Two alleged ISIS members, one civilian killed in Kirkuk operation: Official'),  # REAL, The New Region
+            ('attack', 'Five members of Iraqi federal police killed in ISIS attack in Kirkuk'),        # REAL, Rudaw
+            ('presence', 'Kirkuk official warns of ISIS sleeper cells after attacks'),                 # REAL, Shafaq
+            (None, 'ISIS attack in Syria raises fears in Iraq'),
+            (None, 'Iraq condemns ISIS attack in Syria'),
+            (None, 'Iraq is ready for elections, PM says'),
+            (None, 'Iraq marks anniversary of victory over ISIS'),
+        ])
+
+    def test_isis_afghanistan(self):
+        self.check('isis', 'afghanistan', [
+            ('presence', 'ISKP’s Rise Under Taliban Governance'),                                      # REAL, Eurasia Review
+            (None, 'Islamic State Khorasan Province has been weakened, not destroyed'),                # REAL, LWJ: no country
+            ('attack', 'Islamic State claims responsibility for attack on Chinese restaurant in Kabul'),
+            ('crackdown', 'Taliban kill ISKP commander in Nangarhar'),
+            ('attack', 'حمله داعش در کابل'),
+            (None, 'Afghanistan says it struck ISIS hub in Pakistan'),
+            (None, 'Pakistani Taliban and ISIS clash in Bajaur'),
+            (None, 'Afghanistan hits Pakistan ISI-ISIS terror hub'),                                   # REAL, Organiser
+            (None, 'Afghan Taliban Claims Strike on ISI and ISIS Camp in Pakistan'),                   # REAL, Dainik Jagran
+            (None, 'Pakistan exposed by Taliban strike: ISI gave new lease of life to weakened Islamic State'),  # REAL
+            ('crackdown', 'Pakistani airstrikes kill ISKP commander in Nangarhar, Afghanistan'),
+        ])
+
+    def test_al_qaeda(self):
+        self.check('aq', 'yemen', [
+            ('attack', 'AQAP claims attack on southern forces in Abyan'),
+            ('attack', 'مقتل جنود في هجوم لتنظيم القاعدة في أبين'),
+            ('threat', 'AQAP leader threatens new attacks'),
+            ('crackdown', "Suspected US drone strike kills al-Qaeda members in Yemen's Marib"),
+            (None, 'قصف القاعدة الأمريكية في اليمن'),                                                  # "the American base"
+            (None, 'Al-Shabaab, al-Qaeda affiliate, gets Houthi weapons from Yemen'),
+            (None, 'Houthis attack ship near Yemen'),
+        ])
+        self.check('aq', 'afghanistan', [
+            ('presence', 'UN report: al-Qaeda runs training camps in Afghanistan'),
+            (None, 'Accused 9/11 plotter trained by al-Qaeda in Afghanistan'),
+        ])
+
+    def test_hizballah(self):
+        self.check('hizballah', 'iraq', [
+            ('backing', 'Iraqi armed factions rally in support of Lebanon’s Hezbollah'),               # REAL, New Arab
+            ('backing', 'Iran-backed Iraqi militias rally in support of Hezbollah in its anti-government riots'),  # REAL, Ya Libnan
+            (None, 'Iraq launches arrest campaign targeting Kataib Hezbollah leaders'),                # REAL, Iraqi News
+            (None, 'Iraq Puts Nationwide Security Forces on Highest Alert After Kataib Hezbollah Threat'),  # REAL, Asharq Al-Awsat
+            ('', 'Iraq arrests Hezbollah members'),                                                    # may mean Kataib Hizballah
+            ('backing', 'كتائب حزب الله: ندعم حزب الله في لبنان'),
+        ])
+        self.check('hizballah', 'syria', [
+            ('crackdown', 'Syria says it foiled Hezbollah plot on Homs refinery'),
+            ('crackdown', 'Hezbollah denies any presence in Syria'),
+            ('clash', 'Syrian army and Hezbollah exchange fire on Lebanon border'),
+            ('supply', "Can Syria's new leadership successfully eliminate Hezbollah’s weapons corridors?"),  # REAL, JPost
+            ('', 'Israel strikes Hezbollah weapons depot in Syria'),
+            ('crackdown', 'Syria intercepts ‘advanced weapons’ shipment bound for Lebanon’s Hezbollah'),  # REAL, Rudaw
+        ])
+        self.check('hizballah', 'yemen', [
+            ('backing', 'Houthi Supreme Leader Affirms Support for Hezbollah'),                        # REAL, This Is Beirut
+            ('joint', 'Houthis, Hezbollah launch joint attack on Israel'),
+            ('backing', 'Houthis say ready to join Hezbollah in war against Israel'),
+            ('', 'Israel strikes Houthis in Yemen and Hezbollah in Lebanon'),
+            (None, 'Houthis threaten Red Sea ships'),
+        ])
+
+
+class Levels(unittest.TestCase):
+    A = "ISIS attack kills policeman in Iraq's Hawija"
+
+    def test_one_outlet_is_quiet(self):
+        p = b('isis', 'iraq', art(self.A))
+        self.assertEqual(p['level'], 1)
+
+    def test_two_outlets_attack_is_l3(self):
+        p = b('isis', 'iraq', art(self.A), art('ISIS kills Iraqi policeman near Hawija', 'Rudaw'))
+        self.assertEqual((p['level'], p['lean']), (3, 'pressure'))
+        self.assertIn('"', p['top_signal'])
+        self.assertTrue(p['signal_url'].startswith('https://'))
+
+    def test_l4_needs_three_outlets_and_threats(self):
+        three = [art('ISIS ambush kills soldiers in Diyala, Iraq', o) for o in ('Rudaw', 'Shafaq', 'AP')]
+        three = [dict(a, title=a['title'].replace('soldiers', '%d soldiers' % i)) for i, a in enumerate(three, 3)]
+        self.assertEqual(b('isis', 'iraq', *three)['level'], 3)
+        more = [art('ISIS threatens new war on Iraq', 'Reuters'), art('ISIS vows to return, tells Iraq to prepare', 'AFP')]
+        self.assertEqual(b('isis', 'iraq', *(three + more))['level'], 4)
+
+    def test_crackdown_tops_out_at_l2(self):
+        arts = [art('Iraqi forces kill %d ISIS militants in Hamrin' % i, 'Outlet %d' % i) for i in range(2, 12)]
+        p = b('isis', 'iraq', *arts)
+        self.assertEqual((p['level'], p['lean']), (2, ''))
+        self.assertIn('not by it', p['plain'])
+
+    def test_same_outlet_twice_counts_once(self):
+        p = b('isis', 'iraq', art(self.A, 'Rudaw'), art('ISIS kills Iraqi policeman near Hawija', 'rudaw.net'))
+        self.assertEqual(p['level'], 1)
+
+    def test_one_outlet_volume_does_not_light(self):
+        arts = [art('Iraqi forces kill %d ISIS militants in Hamrin' % i, 'INA') for i in range(2, 12)]
+        self.assertEqual(b('isis', 'iraq', *arts)['level'], 1)
+
+    def test_old_and_undated_do_not_count(self):
+        p = b('isis', 'iraq', art(self.A, days=9), art('ISIS kills Iraqi policeman near Hawija', 'Rudaw', days=None))
+        self.assertEqual(p['level'], 0)
+
+    def test_redated_archive_is_dropped(self):
+        p = b('isis', 'syria', art('24 Daesh terrorists killed in Syria operation: Turkish military', 'Yeni Şafak English'),    # REAL, from Oct 13 2016
+              art("US says ex-Daesh leader killed in Syria's Daraa in October", 'Yeni Şafak English'))                          # REAL
+        self.assertEqual((p['level'], p['read']['redated']), (0, 2))
+
+    def test_background_sentence_is_not_an_attack(self):
+        d = "Talks go on. ISIS killed three Americans in Palmyra, Syria. The visit ends today."
+        p = b('isis', 'syria', art('Syria hosts envoy', desc=d), art('Syria welcomes delegation', 'Rudaw', desc=d))
+        self.assertLess(p['level'], 2)
+
+    def test_backing_tops_out_at_l2(self):
+        arts = [art('Houthis pledge support for Hezbollah, day %d' % i, 'Outlet %d' % i) for i in range(1, 9)]
+        p = b('hizballah', 'yemen', *arts)
+        self.assertEqual((p['level'], p['lean']), (2, 'support'))
+
+    def test_partner_acting_alone_is_quiet(self):
+        arts = [art('Houthis fire missile at Saudi airport, day %d' % i, 'Outlet %d' % i) for i in range(9)]
+        self.assertEqual(b('hizballah', 'yemen', *arts)['level'], 0)
+        arts = [art('Kataib Hezbollah threatens US embassy in Baghdad, day %d' % i, 'Outlet %d' % i) for i in range(9)]
+        self.assertEqual(b('hizballah', 'iraq', *arts)['level'], 0)
+
+    def test_quiet_line_says_why(self):
+        p = b('aq', 'yemen', art('Houthis threaten Red Sea ships'))
+        self.assertEqual(p['trajectory']['confidence'], 'no_evidence')
+        self.assertIn('hears less', p['top_signal'])
+
+    def test_telegram_post_is_quoted_by_the_sentence(self):
+        post = ('Morning summary of the news from the region, with many items for our readers today. '
+                "ISIS gunmen killed two soldiers in Syria's Raqqa. Weather: rain is expected in the north and on the coast.")
+        p = b('isis', 'syria', {'title': post, 'url': 'https://t.me/x/1', 'source': 'Channel X', 'published': (NOW - timedelta(days=1)).isoformat()})
+        self.assertIn('"ISIS gunmen killed two soldiers', p['top_signal'])
+
+    def test_reader_agrees(self):
+        lit = b('isis', 'iraq', art(self.A), art('ISIS kills Iraqi policeman near Hawija', 'Rudaw'))
+        quiet = b('aq', 'yemen', art('Houthis threaten Red Sea ships'))
+        for p, want in ((lit, 'lit'), (quiet, 'dark')):
+            p = dict(p, ts=datetime.now(timezone.utc).isoformat())
+            self.assertEqual(reader._spoke_state(p, 'spoke_key', 24, 2)['state'], want)
+
+    def test_page_text(self):
+        for key, cfg in n.LINES.items():
+            self.assertEqual(reader.HUB_REGISTRY[key[0]]['node_classes'][key[1]], cfg['node_class'])
+            for text in [cfg['why']] + list(cfg['plain'].values()) + [cfg.get('quiet', '')]:
+                self.assertLessEqual(len(text), 240)
+                self.assertNotIn('\u2014', text)
+        self.assertNotIn('\u2014', __import__('pathlib').Path(n.__file__).read_text(encoding='utf-8'))
+
+
+class Precedents(unittest.TestCase):
+    """The GPI's "retaliation abroad" precedent is about the Americas, not Baghdad. Middle East backend only."""
+
+    def test_the_front_is_not_abroad(self):
+        try:
+            import network_patterns as np
+        except ImportError:
+            self.skipTest('network_patterns is on the Middle East backend')
+        spoke = lambda c, cls: {'country': c, 'state': 'lit', 'node_class': cls}
+        home, near = spoke('lebanon', 'home_base'), [spoke('iraq', 'sister_network'), spoke('syria', 'ruptured'), spoke('yemen', 'sister_network')]
+        panel = lambda s: {'resident_wheels': [{'hub': 'hizballah', 'spokes': s}]}
+        self.assertEqual(np.match_patterns(panel([home] + near)), [])
+        got = np.match_patterns(panel([home, spoke('brazil', 'tri_border_finance')] + near))
+        self.assertEqual([m['lit_now'] for m in got], [['brazil', 'lebanon']])
+
+
+if __name__ == '__main__':
+    unittest.main()

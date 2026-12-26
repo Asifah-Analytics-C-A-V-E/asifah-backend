@@ -1813,6 +1813,12 @@ def run_houthi_rhetoric_scan(days=3):
         us_spoke_countries.run('yemen', articles)
     except Exception as _us_err:
         print(f"[US spokes] yemen skipped: {str(_us_err)[:80]}")
+    # Armed-group lines (Dec 26 2026): Islamic State, al-Qaeda, Hizballah. The same articles, no fetch.
+    try:
+        import network_spokes
+        network_spokes.run('yemen', articles)
+    except Exception as _net_err:
+        print(f"[Network spokes] yemen skipped: {str(_net_err)[:80]}")
     actor_results, theatre_summary = classify_articles(articles)
 
     # Post archive (Dec 19 2026): keep a copy of flagged Telegram / Bluesky / Lemmy posts
