@@ -311,6 +311,16 @@ RULES += [
               'counts as an import. Vietnam goes from L2 to L1. What the leader says about the sea still counts.')},
 ]
 
+# Dec 26 2026 (z): an attack next door is not an attack here (Africa tracker_discipline.py v1.2.0).
+RULES += [
+    {'id': '2026-12-26z', 'at': '2026-12-26T18:30:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'world'],
+     'countries': ['niger', 'mali', 'burkina_faso', 'drc', 'car', 'mozambique', 'rwanda', 'ghana', 'cote_d_ivoire'],
+     'moves': 'down',
+     'what': ('An attack in a neighboring country no longer sets a level. Boko Haram killed 56 soldiers in Chad, near '
+              'the Niger border, and that put Niger at L4. Niger goes from L4 to L2. No other level moves today.')},
+]
+
 
 # Dec 26 2026 (z1, z2): an act on Qatar holds L4 without heavy news (volume_hold.py v1.2.0);
 # drone debris in Moldova stops at L3 (Europe backend, moldova_signal_interpreter.py v1.3.0).
