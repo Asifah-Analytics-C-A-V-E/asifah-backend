@@ -2489,12 +2489,42 @@ def _first_pos(words, text):
     return best
 
 
-def kinetic_event(head):
+# v2.4.1 (Dec 26 2026): is Hizballah the TARGET of the strike? "Israel launches
+# new strikes on Hezbollah amid Lebanon protests" names Hizballah as the target;
+# "Israel launches strikes on Lebanon amid Hezbollah protests" does not. A name
+# counts when a strike word comes just before it, or a target word just after
+# it, and never when a protest word follows it.
+_HEZ_RX = r"(?:hezbollah|hizballah|hizbullah|hezballah|hizbollah|islamic resistance|حزب الله|חיזבאללה|חזבאללה)"
+_HIT_BEFORE_RX = re.compile(
+    r"(?:strike[sd]?|struck|striking|airstrikes?|air strikes?|raids?|raided|hit|hits|hitting|target(?:s|ed|ing)?|"
+    r"bomb(?:s|ed|ing)?|pound(?:s|ed)?|kill(?:s|ed|ing)?|attack(?:s|ed)?|on|against|"
+    r"غارة|غارات|قصف|استهدف|استهداف|ضربة|تقصف|תקיפה|תקיפות|תקף|הפציץ)"
+    r"\s+(?:\S+\s+){0,4}?(?:a\s+|an\s+|the\s+|two\s+|three\s+|several\s+|\d+\s+)?" + _HEZ_RX)
+_TARGET_AFTER_RX = re.compile(
+    _HEZ_RX + r"(?:'s|\u2019s)?\s+(?:\S+\s+)?(?:targets?|sites?|members?|operatives?|commanders?|fighters?|"
+    r"militants?|depots?|weapons|arms|infrastructure|positions?|facilit(?:y|ies)|storage|launchers?|"
+    r"launch sites?|cells?|units?|compound|tunnels?|warehouses?|missile|rocket|drone|official killed)")
+_PROTEST_AFTER_RX = re.compile(
+    _HEZ_RX + r"(?:'s|\u2019s)?\s+(?:protest\w*|rall(?:y|ies)|supporters|demonstrat\w*|march\w*|sit-in|crowds?|"
+    r"street|campaign\w*|تظاهر\S*|احتجاج\S*|مظاهر\S*|مناصر\S*|הפגנ\S*|מפגינ\S*)")
+
+
+def hez_targeted(text):
+    """True when `text` (lower-cased) names Hizballah as the target of a strike."""
+    if not text:
+        return False
+    t = _PROTEST_AFTER_RX.sub(' ', text)
+    return bool(_HIT_BEFORE_RX.search(t) or _TARGET_AFTER_RX.search(t))
+
+
+def kinetic_event(head, desc=''):
     """(level, kind, places) for a headline that reports a real strike or attack
     this week, or (0, None, []). `head` is the lower-cased headline without the
     publisher's name. Who acted is read from the headline's order: "Israel says
     it struck Hezbollah..." is an Israeli strike; "Hezbollah fires rockets at
-    Israel" is a Hizballah attack; "rockets fired from Lebanon" is an attack."""
+    Israel" is a Hizballah attack; "rockets fired from Lebanon" is an attack.
+    v2.4.1: an Israeli strike on Hizballah is L4. Hizballah must be the target
+    (hez_targeted) in the headline or in `desc`, the article's summary."""
     if not head or _has_any(_NOT_EVENT, head):
         return 0, None, []
     places = []
@@ -2514,14 +2544,19 @@ def kinetic_event(head):
         return (5 if _has_any(_BARRAGE_WORDS, head) else 4), 'hizballah_attack', places
     # An Israeli strike in Lebanon: Israel acts, on a Lebanese place, or on a
     # Hizballah target with no other country named.
-    if isr_at >= 0 and _has_any(_STRIKE_WORDS, head) and not elsewhere:
+    # v2.4.1: "Israel says it hit Hezbollah arms storage site" is a strike too;
+    # "Israel hit by rockets" is not.
+    struck = _has_any(_STRIKE_WORDS, head) or (_has_any(['hit', 'hits'], head) and 'hit by' not in head)
+    if isr_at >= 0 and struck and not elsewhere:
         if leb_place or (hez_at >= 0 and not _has_any(['syria', 'iraq', 'yemen', 'iran', 'gaza',
                                                        'سوريا', 'סוריה'], head)):
             m = _KILLED_RX.search(head)
             many = bool(m and int(m.group(1) or m.group(2)) >= 10) or _has_any(
                 ['dozens killed', 'kills dozens', 'massacre', 'مجزرة', 'טבח'], head)
-            # v2.4.1 (Rachel, Dec 26): an IDF strike on Hizballah is L4.
-            if 'beirut' in places or many or hez_at >= 0:
+            # v2.4.1 (Rachel, Dec 26): an IDF strike on Hizballah is L4. The
+            # target may be named in the headline or only in the summary.
+            on_hez = hez_targeted(head) or (bool(desc) and hez_targeted(desc) and not story_elsewhere(desc))
+            if 'beirut' in places or many or on_hez:
                 return 4, 'israeli_strike', places
             return 3, 'israeli_strike', places
     return 0, None, []
@@ -2861,7 +2896,7 @@ def score_escalation(article, actor_id=None, skip_peacekeeping=False, rules=True
         if trigger:
             break
     if rules:
-        k_lvl, k_kind, _places = kinetic_event(head)
+        k_lvl, k_kind, _places = kinetic_event(head, str(article.get('description') or '').lower())
         if k_lvl > raw_level:
             raw_level, trigger = k_lvl, k_kind.replace('_', ' ')
         if elsewhere:                      # a Golan / UNDOF / Syria story
@@ -3686,7 +3721,8 @@ def run_rhetoric_scan(days=3):
         actors = classify_actor(article)
         # v2.4.0: a real strike or attack belongs to the side that acted, even
         # when the headline does not use that actor's set phrases.
-        _kl, _kk, _kp = kinetic_event(_ER.headline_of(article).lower())
+        _kl, _kk, _kp = kinetic_event(_ER.headline_of(article).lower(),
+                                      str(article.get('description') or '').lower())
         if _kk == 'israeli_strike' and 'israel_lebanon' not in actors:
             actors.append('israel_lebanon')
         elif _kk == 'hizballah_attack' and 'hezbollah_military' not in actors:
@@ -3716,7 +3752,12 @@ def run_rhetoric_scan(days=3):
             vectors = {_vk: (0, None) for _vk in vectors}
         elif _elsewhere:                   # v2.4.0: a Golan / UNDOF / Syria story
             vectors = {_vk: (min(_l, 1), _k) for _vk, (_l, _k) in vectors.items()}
-        _k_lvl, _k_kind, _k_places = kinetic_event(_head) if _is_fresh and not _elsewhere else (0, None, [])
+        _k_lvl, _k_kind, _k_places = (kinetic_event(_head, desc) if _is_fresh and not _elsewhere
+                                      else (0, None, []))
+        # v2.4.1: the summary can name Hizballah as the strike's target when the
+        # headline does not, so the strike can read L4 here too.
+        if _k_lvl > vectors['rockets'][0]:
+            vectors['rockets'] = (_k_lvl, _k_kind.replace('_', ' '))
 
         # Recency decay -- old articles fade as live signals (stale != current)
         _rec_w = _recency_weight(article.get('publishedAt'))
