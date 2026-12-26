@@ -501,7 +501,10 @@ def _match_historical(scan_data):
     turkey_level = actors.get('turkey', {}).get('escalation_level', 0)
     sdf_level    = actors.get('sdf',    {}).get('escalation_level', 0)
     iran_level   = actors.get('iran_proxies', {}).get('escalation_level', 0)
-    druze        = len(scan_data.get('druze_signals', []))
+    # the news names the Druze every week: only an event in Suwayda makes a match
+    druze        = len(scan_data.get('druze_signals', [])) if any(
+        l.get('id') == 'suwayda' and l.get('status') in ('reported', 'active', 'breached')
+        for l in (scan_data.get('flashpoints') or {}).get('lines') or []) else 0
     hts_level    = actors.get('hts', {}).get('escalation_level', 0)
 
     gov_fragmented = factional >= 2      # v1.2.0: a quiet government is not a broken one
@@ -702,7 +705,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     for l in (live_flash or flash_lines)[:3]:
         n = (l.get('neighbors') or [{}])[0]
         indicators.append(f"{l.get('name', '')}: {l.get('this_week', '')} If it gets worse, "
-                          f"{n.get('name', '')} feels it first. {n.get('effect', '')}")
+                          f"{n.get('name', '')} {'feel' if str(n.get('name', '')).endswith('areas') else 'feels'} it first. {n.get('effect', '')}")
     if normalization_active:
         indicators.append('Syria-Israel talks are in the news. A deal would calm the south. While there is no deal, '
                           'Israeli raids go on.')

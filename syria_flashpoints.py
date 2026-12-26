@@ -1,6 +1,6 @@
 """
 syria_flashpoints.py -- Asifah Analytics -- Middle East backend
-v1.1.0 -- 26 December 2026
+v1.2.0 -- 26 December 2026
 
 A QUIET WEEK IN SYRIA IS NOT A LOW RISK.
 
@@ -40,7 +40,7 @@ from datetime import datetime, timezone, timedelta
 
 import evidence_rules as _ER
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 WINDOW_DAYS = 7
 GRAVE_DEATHS = 5
@@ -107,7 +107,10 @@ _NOT_WAR = _rx(
     r"سقوط (?:جدار|من)|انهيار|غرق|خلاف عائلي|صعق|ثلوج|زلزال|هزة أرضية|حريق|حرائق|سيول|فيضان|عاصفة|حادث|مخلفات|لغم|ألغام|كوليرا|تسمم|الدوري|مباراة|كأس|منتخب|محكمة|محاكمة|تشييع",
     r"רעידת אדמה|שריפ\w*|שיטפ\w*|סופה|תאונ\w*|משחק|נבחרת|בית המשפט|כתב אישום|נידון")
 _ARMED = _rx(r"\bshell(?:s|ed|ing)\b", r"\bmortars?\b", r"\bartillery\b", r"\bbombard\w*\b", r"\bair ?strikes?\b", r"\bdrone (?:strikes?|attacks?)\b", r"\bclash(?:es|ed)?\b", r"\bgun(?:fire|men)\b", r"\bshot down\b", r"\b(?:israeli|turkish) (?:strikes?|raids?|fire)\b", r"قصف|غارة|غارات|اشتباك", r"תקיפה|הפגזה")
-_OLD = _rx(r"\banniversary\b", r"\byears? (?:after|since|ago|on)\b", r"\bin (?:20[01]\d|202[0-5])\b", r"\bsince 20\d\d\b", r"\blook(?:ing)? back\b", r"\btimeline\b", r"\bso far this year\b", r"\bthis year\b", r"ذكرى")
+_OLD = _rx(r"\banniversary\b", r"\byears? (?:after|since|ago|on)\b", r"\bin (?:20[01]\d|202[0-5])\b", r"\bsince 20\d\d\b", r"\blook(?:ing)? back\b", r"\btimeline\b", r"\bso far this year\b", r"\bthis year\b", r"ذكرى",
+           # a review, a digest or a running count: old events, told again
+           r"\b(?:monthly|weekly|annual|yearly|year-end|quarterly) (?:review|report|round-?up|summary|update|recap|digest)\b", r"\b(?:round-?up|recap|year in review|in review)\b", r"^syria in 20\d\d\b", r"\bsince the (?:start|beginning)\b",
+           r"\b\d{2,} (?:attacks|operations|incidents)\b", r"\d{2,} (?:هجوماً|هجوما|عملية)", r"(?:ون|ين|عشر|مئة|مائة) (?:هجوماً|هجوما|عملية)", r"منذ (?:بداية|مطلع)|خلال (?:عام|العام|شهر|أشهر)|حصيلة")
 
 # ── Events ──────────────────────────────────────────────────────────────
 _CLASH = (r"\bclash\w*\b", r"\bfighting\b(?! (?:corruption|crime|fires?|poverty|drugs?))", r"\b(?:exchang\w*|trad(?:es?|ed|ing)) (?:of )?(?:gun)?fire\b", r"\bfire ?fights?\b", r"\bgun ?(?:fire|fight|battle)s?\b", r"\bskirmish\w*\b", r"اشتباك|مواجهات")
@@ -119,14 +122,23 @@ _RAID = _rx(
     r"\b(?:enters?|entered|advances?|advanced|push(?:es|ed)?|thrusts?|moves?|moved) (?:\w+ ){0,3}?(?:into|toward|towards|in|deeper)\b", r"\b(?:strikes?|struck|hits?|targets?)\b", r"\bdestroy\w*\b",
     r"توغل|اقتحام|تقتحم|تتوغل|اعتقال|تعتقل|(?:نصب|تنصب|ينصب|أقام\w*|تقيم) (?:\w+ )?حاجز|تجريف", r"פשיט\w*|פשט[הו]|תקיפ\w*|תקפ[הו]|תקף|עצר(?:ה|ו)?\b|ירי\b|הפציצ?\w*")
 _OFFENSIVE = _rx(
-    r"\b(?:launch(?:es|ed)?|begins?|began|starts?|started|widens?) (?:\w+ ){0,3}?(?:offensive|invasion|ground operation|assault)\b", r"\b(?:ground|major|military) offensive\b", r"\binvad(?:es?|ed)\b",
+    r"\b(?:launch(?:es|ed)?|begins?|began|starts?|started|widens?) (?:\w+ ){0,3}?(?:offensive|invasion|(?:ground|cross-border|military) operation|assault)\b", r"\b(?:ground|major|military) offensive\b", r"\b(?:in|with|as) (?:a |the )?(?:(?:new|fresh|major|ground|cross-border|surprise) )+(?:offensive|assault|incursion|invasion)\b", r"\binvad(?:es?|ed)\b",
     r"\b(?:captures?|captured|seizes? control|takes? control|took control|overruns?|overran)\b", r"هجوم بري|عملية برية|يسيطر على|تسيطر على")
 _MASSING = _rx(r"\b(?:mass|amass)(?:es|ed|ing)? (?:\w+ ){0,2}?(?:troops|forces|tanks|armou?r)\b", r"\btroops? mass(?:es|ed|ing)?\b", r"\bbuild(?:s|ing)?-?[ -]?up of (?:troops|forces)\b", r"\b(?:troop|military) build-?up\b", r"\breinforc(?:es|ed|ements)\b", r"حشود|تعزيزات")
 _SMUGGLING = _rx(r"\bsmuggl\w*\b", r"\bseiz\w*\b", r"\bintercept\w*\b", r"\bfoil\w*\b", r"\bthwart\w*\b", r"\bdeploy\w*\b", r"\breinforc\w*\b", r"\btighten\w*\b", r"\bclos(?:es|ed|ure)\b", r"\btunnels?\b", r"\barms\b", r"\bweapons?\b", r"تهريب|ضبط|إحباط|انتشار|أسلحة")
+# Police work against smugglers is talk. Hizballah in a fight, or a soldier who is hurt, is an event.
+_SMUGGLERS_FIGHT = _rx(r"\bhe[sz]bollah\b", r"\bhi[zs]b[aou]llah\b", r"\bclash\w*\b", r"\b(?:kills?|killed|wounds?|wounded|shoots?|shot) (?:[\w-]+ ){0,3}?(?:soldiers?|troops|border guards?|officers?)\b", r"\b(?:soldiers?|troops|border guards?|officers?) (?:\w+ ){0,2}?(?:killed|wounded|shot|dead)\b")
 _KURD_TALK = _rx(r"\bintegrat\w*\b", r"\bstall\w*\b", r"\bsuspend\w*\b", r"\bdeadline\b", r"\bcollapse\w*\b", r"\breject\w*\b", r"\bautonom\w*\b", r"\bfederal\w*\b", r"\bprotest\w*\b", r"\bdecentrali[sz]\w*\b", r"\bdissol\w*\b", r"دمج|اندماج|لامركزية")
 _SUWAYDA_TALK = _rx(r"\bautonom\w*\b", r"\bindependen\w*\b", r"\bseparat\w*\b", r"\bsecession\w*\b", r"\bself-determination\b", r"\btruce\b", r"\bceasefire\b", r"\bprotect\w*\b", r"\babandon\w*\b", r"\bblockade\b", r"\bsiege\b", r"\bagreement\b", r"انفصال|استقلال|هدنة|حصار")
 _TURKEY_TALK = _rx(r"\boperation\b", r"\bbases?\b", r"\btroops\b", r"\bforces\b", r"\bwithdraw\w*\b", r"\bair defen[cs]e", r"\boffensive\b", r"عملية|انسحاب|قواعد")
 _TURKEY_HOME = _rx(r"\b(?:in|near) (?:\w+ ){0,3}?(?:istanbul|kayseri|izmir|gaziantep|antalya|bursa|adana|hatay|kilis|konya)\b", r"\bsyrian (?:shops|businesses|homes|refugees?|students?|workers?)\b")
+# Turkish troops who cross the border are an incursion; a supply convoy, a patrol or a drill is routine.
+_TROOPS = r"(?:troops|forces|army|tanks|soldiers|commandos|armou?r|military|armou?red vehicles)"
+_TURKEY_ENTERS = _rx(
+    r"\b(?:turkish|turkey(?:['’]s)?|t[uü]rkiye(?:['’]s)?) (?:\w+ ){0,2}?" + _TROOPS + r"\b(?:(?!\b(?:as|while|when|says?|said|after|before|watch\w*|welcomes?|let|allow\w*)\b)[^.]){0,40}\b(?:cross(?:es|ed|ing)?|enter(?:s|ed|ing)?|advanc(?:es?|ed|ing)|push(?:es|ed|ing)?|roll(?:s|ed|ing)?|pour(?:s|ed|ing)?|mov(?:es?|ed|ing) (?:into|in on)|storm(?:s|ed|ing)?)\b[^.]{0,25}\b(?:syrian?|" + _SYRIA.pattern.split('|', 1)[1] + r")",
+    r"\bturkish (?:ground |military |cross-border |army )?(?:incursion|invasion)\b", r"توغل تركي|القوات التركية (?:تتوغل|تدخل|تتقدم)|الجيش التركي (?:يتوغل|يدخل|يتقدم)")
+_TURKEY_SENDS = _rx(r"\b(?:turkey|t[uü]rkiye|ankara) (?:sends?|sent|deploys?|deployed|moves?|moved|pushes|pushed|rolls?|rolled) (?:\w+ ){0,3}?" + _TROOPS + r"\b[^.]{0,15}\b(?:into|across|to)\b")
+_ROUTINE = _rx(r"\bconvoys?\b", r"\bsuppl(?:y|ies)\b", r"\blogistic\w*\b", r"\bpatrols?\b", r"\brotation\b", r"\baid\b", r"\btrucks?\b", r"\b(?:drills?|exercises?|training)\b", r"\bwithdraw\w*\b", r"\bpull(?:s|ed|ing)? (?:out|back)\b", r"\bleav(?:e|es|ing)\b", r"\bback into turkey\b", r"\btomb\b", r"\b(?:re-?build\w*|reconstruct\w*|humanitarian|relief)\b", r"رتل|دورية")
 _LEAVES_DEAL = _rx(
     r"\b(?:quits?|withdr[ae]w(?:s|n|ing|al)?|pull(?:s|ed|ing)?|walk(?:s|ed|ing)?|back(?:s|ed|ing)? (?:out|away)|exit(?:s|ed|ing)?|abandon(?:s|ed|ing)?|scrap(?:s|ped)?|tears? up|tore up|cancel(?:s|led|ed)?|annul(?:s|led)?|terminat(?:es|ed)|leaves?|left) (?:out of |out |away from |from )?"
     + _STEP + r"(?:deals?|agreements?|accords?|pacts?|merger|integration(?: (?:deal|agreement|process|talks|plan))?)\b(?! (?:deal|agreement|process|talks|plan|unfinished|incomplete|open|uncertain|unclear))(?!.{0,30}\b(?:in doubt|in limbo|at risk|hanging|on hold)\b)",
@@ -230,6 +242,7 @@ def headline(a):
     tail = str(a.get('title') or '').rsplit(' - ', 1)[-1].strip().lower()
     if tail and h.lower().endswith(' - ' + tail):
         h = h[:-(len(tail) + 3)]
+    h = re.sub(r"\s+[|｜]\s+[^|｜]{1,40}$", '', h)      # "... | Syria TV": the outlet's name is not the event's place
     h = re.sub(r"^(?:shafaq news|breaking|watch|video|exclusive)\s*(?:\.\.+|[:|])\s*", '', h, flags=re.I)
     return h[:240]
 
@@ -254,11 +267,11 @@ def classify(h):
 
     # The Lebanon border first: Syria, Lebanon or Hizballah, and a border, a force or weapons.
     if not israel_here and _LEBANON.search(h) and (_SMUGGLING.search(h) or _ACT.search(h) or re.search(r"\bborder\b|\binto lebanon\b|حدود", h, re.I)):
-        syrian = re.search(r"\bsyrian? (?:army|forces|troops|soldiers|border|security)\b|\bsyria\b|الجيش السوري|سوري", h, re.I)
+        syrian = re.search(r"\bsyrian? (?:army|forces|troops|soldiers?|officers?|guards?|patrol|border|security)\b|\bsyria\b|الجيش السوري|سوري", h, re.I)
         if syrian:
             if real and re.search(r"\bsyrian? (?:army|forces|troops|tanks)\b[^.]{0,25}\b(?:enter\w*|cross\w*|advance\w*|push\w*|move[sd]?) (?:\w+ ){0,2}?(?:into |in |to )?lebanon\b(?!['’]?s? (?:border|frontier))", h, re.I):
                 return 'lebanon_border', 'grave'
-            if real and _ACT.search(h) and not re.search(r"\bsmugglers?\b", h, re.I):
+            if real and _ACT.search(h) and (not re.search(r"\bsmugglers?\b", h, re.I) or _SMUGGLERS_FIGHT.search(h)):
                 return 'lebanon_border', 'grave' if n >= GRAVE_DEATHS else 'act'
             return 'lebanon_border', 'talk'
 
@@ -277,10 +290,18 @@ def classify(h):
         if not (_SUWAYDA.search(h) or _DRUZE.search(h)):
             return 'israel', 'talk'
 
-    if _TURKEY.search(h) and not _TURKEY_HOME.search(h) and not re.search(r"\bneutrali[sz]\w*\b", h, re.I):      # a ministry's running count is not an event
-        if real and (_OFFENSIVE.search(h) or re.search(r"\bturkish (?:troops|forces|army|tanks) (?:enter|advance)", h, re.I)):
+    # A ministry's running count ("neutralized 12") is not an event. An old strike story with a
+    # new date is caught later, by _one_day.
+    if _TURKEY.search(h) and (_TURKEY_HOME.search(h) or re.search(r"\bneutrali[sz]\w*\b", h, re.I)):
+        if not (_SUWAYDA.search(h) or _DRUZE.search(h)):
+            return None, None
+    elif _TURKEY.search(h):
+        routine = _ROUTINE.search(h)
+        if real and (_OFFENSIVE.search(h) or _TURKEY_ENTERS.search(h) and not routine):
             return 'turkey', 'grave'
-        if real and (_rx(*_FIRE).search(h) or _MASSING.search(h) or re.search(r"\b(?:turkish|turkey)\b[^.]{0,40}\b(?:strikes?|struck|hits?|kills?|attacks?|shells?)\b", h, re.I)):
+        if real and _TURKEY_SENDS.search(h) and not routine:
+            return 'turkey', 'act'
+        if real and (_rx(*_FIRE).search(h) or _MASSING.search(h) and not routine or re.search(r"\b(?:turkish|turkey)\b[^.]{0,40}\b(?:strikes?|struck|hits?|kills?|attacks?|shells?)\b|\bturkish (?:drones?|jets?|warplanes?|fire|army|forces|troops)\b[^.]{0,25}\bkilled\b", h, re.I)):
             return 'turkey', 'grave' if n >= GRAVE_DEATHS else 'act'
         if not _KURDS.search(h):
             return ('turkey', 'talk') if _TURKEY_TALK.search(h) else (None, None)
@@ -425,6 +446,7 @@ def read(articles, now=None):
         except Exception:
             continue
     lines = []
+    _one_day(ev['turkey'], now)
     for fid in ORDER:
         e, cfg = ev[fid], LINES[fid]
         status, level = _status(set(e['act']), set(e['grave']), set(e['talk']))
@@ -450,6 +472,24 @@ def read(articles, now=None):
     top = max([l['level'] for l in lines] + [0])
     return {'version': __version__, 'read': n_read, 'window_days': WINDOW_DAYS, 'checked': CHECKED,
             'level': top, 'lines': lines, 'other': other, 'top_line': top_line(lines)}
+
+
+def _one_day(e, now, hours=24):
+    """Google News often gives old Turkish strikes a new date, on a different day for each
+    outlet. A new strike is on many outlets within a day. So only the largest group of
+    outlets inside one day counts, and a report that is still alone after a day is left out."""
+    acts = [(datetime.fromisoformat(i['published']), i) for i in e['items'] if i['tier'] in ('act', 'grave')]
+    best = []
+    for t0, _ in acts:
+        group = [(t, i) for t, i in acts if t0 <= t <= t0 + timedelta(hours=hours)]
+        if len({i['outlet'] for _, i in group}) > len({i['outlet'] for _, i in best}):
+            best = group
+    if len({i['outlet'] for _, i in best}) < 2:
+        best = [(t, i) for t, i in acts if t > now - timedelta(hours=hours)]
+    keep = [i for _, i in best]
+    e['items'] = [i for i in e['items'] if i['tier'] == 'talk'] + keep
+    for tier in ('act', 'grave'):
+        e[tier] = {i['outlet'].lower(): i['title'][:140] for i in keep if i['tier'] == tier}
 
 
 def _neg(iso):
@@ -502,7 +542,7 @@ def for_level(flash):
     """What the country level takes from the flashpoints when USE_FOR_LEVEL is on: only
     events that two or more outlets report this week (L3, or L4 when a red line is crossed).
     {'level': 0 or 3 or 4, 'vectors': {...}, 'actors': {...}, 'reason': '...'}"""
-    out = {'level': 0, 'vectors': {}, 'actors': {}, 'reason': ''}
+    out = {'level': 0, 'vectors': {}, 'actors': {}, 'reason': '', 'headline': '', 'outlet': ''}
     if not USE_FOR_LEVEL:
         return out
     best = None
@@ -518,6 +558,7 @@ def for_level(flash):
     if best:
         h = (best.get('headlines') or [{}])[0]
         out['level'] = best['level']
+        out['headline'], out['outlet'] = h.get('title', ''), h.get('outlet', '')
         out['reason'] = '%d outlets report events this week (%s): "%s" (%s)' % (
             best['outlets'], best['name'], h.get('title', ''), h.get('outlet', ''))
     return out
