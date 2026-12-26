@@ -63,12 +63,18 @@ BOND_PAGE = '''<html><script>var x = "Letzter Kurs 99,99 %";</script><h1>Libanon
 <table><tr><td>B&ouml;rsenplatz</td><td>Stuttgart</td></tr><tr><td>Letzter Kurs</td><td><span>24,68&nbsp;%</span></td></tr>
 <tr><td>Performance</td><td>-0,76 <span>%</span></td></tr><tr><td>Kurszeit</td><td><span>23.12.26</span></td></tr>
 <tr><td>Vortageskurs</td><td>24,87 %</td></tr></table></html>'''
-bond = {'page': BOND_PAGE, 'status': 200}
+bond = {'page': BOND_PAGE, 'status': 200, 'refused': ()}
+OTHER_BONDS = {'195081': ('US922646AS37', '46,34'), 'a282bz': ('US040114HU71', '70,20'), 'a3l7k7': ('XS2966241445', '93,87')}
 
 
 def fake_get(url, *a, **k):
     if 'wallstreet-online' in url:
-        return Resp(status=bond['status'], content=bond['page'].encode())
+        page, status = bond['page'], bond['status']
+        for wkn, (isin, cents) in OTHER_BONDS.items():
+            if wkn in url:
+                page = BOND_PAGE.replace('XS1586230309', isin).replace('24,68', cents)
+                status = 403 if wkn in bond['refused'] else status
+        return Resp(status=status, content=page.encode())
     if 'exchangerate' in url:
         return Resp({'rates': {'LBP': 89500}, 'time_last_update_utc': 'x'})
     if 'news.google.com' in url:
@@ -258,6 +264,26 @@ store[m.REDIS_CACHE_KEY] = json.dumps(p)
 b = m.scrape_lebanon_bonds()
 check('bond: the old typed-in 28.5 is never reused', 'eurobond_price_cents' not in b and b['days_in_default'] > 2400)
 bond['status'] = 200
+
+# ── the other defaulters: same rules, each bond named and dated ─────────────
+rows = lambda b: [(x['country'], x.get('price'), x.get('price_date'), x.get('last_good')) for x in b['comparisons']]
+app.ask('/scan-lebanon-stability')
+m._refresh_now()
+b = json.loads(store[m.REDIS_CACHE_KEY])['bonds']
+check('others: three live, dated prices, and none of the typed-in 8, 35 and 50',
+      rows(b) == [('Venezuela', 46.34, '2026-12-23', False), ('Argentina', 70.2, '2026-12-23', False),
+                  ('Sri Lanka', 93.87, '2026-12-23', False)])
+check('others: every bond is named, and no page address is sent to the site',
+      all(x['bond_name'] and x['isin'] and x['history'] and 'page' not in x for x in b['comparisons']))
+bond['refused'] = ('a282bz',)
+b = m.scrape_lebanon_bonds()
+check('others: one refused page keeps its last good price and does not touch the rest',
+      rows(b)[1] == ('Argentina', 70.2, '2026-12-23', True) and rows(b)[0][3] is False and b['last_good'] is False)
+keep = store.pop(m.REDIS_CACHE_KEY)
+b = m.scrape_lebanon_bonds()
+check('others: refused with nothing saved means no price at all',
+      rows(b)[1] == ('Argentina', None, None, None) and rows(b)[2][1] == 93.87)
+store[m.REDIS_CACHE_KEY], bond['refused'] = keep, ()
 
 # ── humanitarian and events: their cache works, and new figures show at once ──
 for name in ('lebanon_humanitarian', 'lebanon_events'):
