@@ -33,6 +33,12 @@ Three threat vectors:
 3. ISIS RESURGENCE — Badia desert attack signals, sleeper cells
 
 CHANGELOG:
+  v2.1.0 (2026-12-26):
+    - Six flashpoints (syria_flashpoints.py): Suwayda, Israel in the south, ISIS, Turkey,
+      the Kurds, and Syrian forces on the Lebanon border. Read from this week's articles
+      (7 days; the older vectors still read 3 days).
+    - Eight searches that repeated others now look for the flashpoints. The number of
+      searches is the same.
   v2.0.0 (2026-03-21):
     - Multi-actor matching
     - Delta, specificity, baselines, silence anomalies, cross-theater
@@ -70,6 +76,7 @@ from email.utils import parsedate_to_datetime
 from flask import jsonify, request
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
 import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
+import syria_flashpoints       # Dec 26 2026: the six flashpoints, read from the same articles
 
 # ============================================
 # CONFIG
@@ -1116,23 +1123,23 @@ RHETORIC_RSS_FEEDS = [
     # HTS / Post-Assad governance
     ("https://news.google.com/rss/search?q=HTS+Syria+governance+Sharaa+2026&hl=en&gl=US&ceid=US:en", 1.0),
     ("https://news.google.com/rss/search?q=Ahmad+al-Sharaa+Syria+Jolani+2026&hl=en&gl=US&ceid=US:en", 1.0),
-    ("https://news.google.com/rss/search?q=Hayat+Tahrir+al-Sham+Syria+2026&hl=en&gl=US&ceid=US:en", 1.0),
-    ("https://news.google.com/rss/search?q=HTS+Syria+conflict+2026&hl=en&gl=US&ceid=US:en", 1.0),
-    ("https://news.google.com/rss/search?q=Syria+SDF+HTS+factions&hl=en&gl=US&ceid=US:en", 0.95),
+    ("https://news.google.com/rss/search?q=Syria+Lebanon+border+smuggling+weapons&hl=en&gl=US&ceid=US:en", 1.0),
+    ("https://news.google.com/rss/search?q=Suwayda+clashes+National+Guard+Syria&hl=en&gl=US&ceid=US:en", 1.0),
+    ("https://news.google.com/rss/search?q=Hasakah+Qamishli+Kurdish+forces+Damascus&hl=en&gl=US&ceid=US:en", 0.95),
     # Israeli strikes on Syria
-    ("https://news.google.com/rss/search?q=Israel+strikes+Syria+IDF+2026&hl=en&gl=US&ceid=US:en", 1.0),
+    ("https://news.google.com/rss/search?q=Israel+strikes+Syria&hl=en&gl=US&ceid=US:en", 1.0),
     ("https://news.google.com/rss/search?q=Israel+Hezbollah+weapons+Syria&hl=en&gl=US&ceid=US:en", 1.0),
-    ("https://news.google.com/rss/search?q=IDF+strikes+Syria+weapons+2026&hl=en&gl=US&ceid=US:en", 1.0),
-    ("https://news.google.com/rss/search?q=Israel+Hezbollah+arms+Syria+2026&hl=en&gl=US&ceid=US:en", 1.0),
+    ("https://news.google.com/rss/search?q=Israeli+forces+Quneitra+Daraa+Syria&hl=en&gl=US&ceid=US:en", 1.0),
+    ("https://news.google.com/rss/search?q=Syrian+army+Lebanon+border+Hezbollah&hl=en&gl=US&ceid=US:en", 1.0),
     ("https://news.google.com/rss/search?q=Golan+Heights+Israel+Syria+2026&hl=en&gl=US&ceid=US:en", 0.95),
     # Turkey / SDF / Kurdish
     ("https://news.google.com/rss/search?q=Turkey+SDF+Syria+Rojava&hl=en&gl=US&ceid=US:en", 0.9),
     ("https://news.google.com/rss/search?q=Turkey+SDF+Syria+Kurdish+2026&hl=en&gl=US&ceid=US:en", 1.0),
-    ("https://news.google.com/rss/search?q=Turkey+Syria+military+operation+2026&hl=en&gl=US&ceid=US:en", 1.0),
+    ("https://news.google.com/rss/search?q=Turkish+forces+northern+Syria&hl=en&gl=US&ceid=US:en", 1.0),
     ("https://news.google.com/rss/search?q=Syria+Kurdish+forces+2026&hl=en&gl=US&ceid=US:en", 0.85),
     ("https://news.google.com/rss/search?q=Erdogan+Syria+2026&hl=en&gl=US&ceid=US:en", 0.9),
     # ISIS resurgence
-    ("https://news.google.com/rss/search?q=ISIS+Syria+resurgence+2026&hl=en&gl=US&ceid=US:en", 0.95),
+    ("https://news.google.com/rss/search?q=Islamic+State+attack+Syria&hl=en&gl=US&ceid=US:en", 0.95),
     ("https://news.google.com/rss/search?q=ISIS+Deir+ez-Zor+Syria+desert+2026&hl=en&gl=US&ceid=US:en", 1.0),
     ("https://news.google.com/rss/search?q=Syria+war+2026+factions&hl=en&gl=US&ceid=US:en", 0.85),
     # Iran expulsion / re-entry
@@ -1264,8 +1271,11 @@ def _redis_set(key, value, ttl=RHETORIC_CACHE_TTL):
 # ============================================
 # ARTICLE FETCHING
 # ============================================
-def fetch_rhetoric_articles(days=3):
+def fetch_rhetoric_articles(days=3, week=None):
+    """This scan's articles. Stories older than `days` but inside the week go to the
+    `week` list when one is given: the flashpoints read 7 days, the vectors `days`."""
     articles = []
+    week_start = datetime.now(timezone.utc) - timedelta(days=7)
     since = datetime.now(timezone.utc) - timedelta(days=days)
 
     for feed_url, weight in RHETORIC_RSS_FEEDS:
@@ -1283,12 +1293,14 @@ def fetch_rhetoric_articles(days=3):
                     pub_dt = parsedate_to_datetime(pub)
                     if pub_dt.tzinfo is None:
                         pub_dt = pub_dt.replace(tzinfo=timezone.utc)
-                    if pub_dt < since:
+                    if pub_dt < since and (week is None or pub_dt < week_start):
                         continue
                     pub_str = pub_dt.isoformat()
+                    into = articles if pub_dt >= since else week
                 except Exception:
                     pub_str = pub
-                articles.append({
+                    into = articles
+                into.append({
                     'title': title,
                     'url': url,
                     'published': pub_str if isinstance(pub_str, str) else '',
@@ -1833,7 +1845,8 @@ def run_syria_rhetoric_scan(days=3):
     print(f"[Syria Rhetoric Scan] Starting v2.0 scan ({days}-day window)...")
     start = datetime.now(timezone.utc)
 
-    articles = fetch_rhetoric_articles(days)
+    week_only = []                      # 3 to 7 days old: for the flashpoints only
+    articles = fetch_rhetoric_articles(days, week=week_only)
     # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
     try:
         import us_spoke_countries
@@ -1847,6 +1860,13 @@ def run_syria_rhetoric_scan(days=3):
     except Exception as _net_err:
         print(f"[Network spokes] syria skipped: {str(_net_err)[:80]}")
     actor_results, theatre_summary = classify_articles(articles)
+    # The six flashpoints (Dec 26 2026): the same articles plus the rest of the week, no fetch.
+    flashpoints = {}
+    try:
+        flashpoints = syria_flashpoints.read(articles + _ER.fresh(week_only, 'Syria flashpoints')[0])
+        print('[Syria flashpoints] ' + ', '.join('%s %s (%d)' % (l['id'], l['status'], l['outlets']) for l in flashpoints['lines']))
+    except Exception as _fp_err:
+        print(f"[Syria flashpoints] skipped: {str(_fp_err)[:80]}")
 
     # ── TRAJECTORY (Jul 25 2026) ──────────────────────────────────────
     # Syria carries FOUR hubs. Post-Assad it is the platform's clearest case
@@ -1879,6 +1899,19 @@ def run_syria_rhetoric_scan(days=3):
     max_factional = theatre_summary['factional_max_level']
     max_strikes   = theatre_summary['israeli_strike_max_level']
     max_isis      = theatre_summary['isis_max_level']
+    # The site owner's rule of Dec 26 2026 (syria_flashpoints.USE_FOR_LEVEL): an event that two outlets
+    # report this week raises its own reading, its actor and the country level.
+    _fl = syria_flashpoints.for_level(flashpoints)
+    max_factional = max(max_factional, _fl['vectors'].get('factional', 0))
+    max_strikes   = max(max_strikes, _fl['vectors'].get('israeli_strike', 0))
+    max_isis      = max(max_isis, _fl['vectors'].get('isis', 0))
+    for _aid, _lv in _fl['actors'].items():
+        _ar = actor_results.get(_aid)
+        if _ar and _lv > _ar['max_level']:
+            _ar['max_level'] = _ar['escalation_level'] = _lv
+            _ar[{'israel': 'israeli_strike_score', 'isis': 'isis_score'}.get(_aid, 'factional_score')] = _lv   # the pill on its card
+            _ar['escalation_label'] = ESCALATION_LEVELS[_lv]['label']
+            _ar['escalation_color'] = ESCALATION_LEVELS[_lv]['color']
     max_level     = max(max_factional, max_strikes, max_isis)
 
     rhetoric_score = _calculate_rhetoric_score(actor_results, theatre_summary)
@@ -1921,6 +1954,7 @@ def run_syria_rhetoric_scan(days=3):
         'syria_lebanon_count': len(theatre_summary['syria_lebanon_signals']),
         # Signals
         'actors': actor_results,
+        'flashpoints': flashpoints,
         'coordination_signals': theatre_summary['coordination_signals'][:5],
         'druze_signals': theatre_summary['druze_signals'][:5],
         'hezbollah_nexus_signals': theatre_summary['hezbollah_nexus_signals'][:3],
@@ -1928,7 +1962,7 @@ def run_syria_rhetoric_scan(days=3):
         'foreign_fighter_signals': theatre_summary['foreign_fighter_signals'][:3],
         'syria_lebanon_signals': theatre_summary['syria_lebanon_signals'][:3],
         'scan_time_seconds': scan_time,
-        'version': '2.0.0-syria-rhetoric',
+        'version': '2.1.0-syria-rhetoric',
     }
 
     # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
@@ -1938,11 +1972,19 @@ def run_syria_rhetoric_scan(days=3):
     # result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'syria', ladder=ESCALATION_LEVELS)
+        result = level_gate.apply(result, 'syria', ladder=ESCALATION_LEVELS,
+                                  floor=_fl['level'] or None, floor_reason=_fl['reason'])
         max_level = result.get('theatre_escalation_level', max_level)
         result['theatre_escalation_description'] = ESCALATION_LEVELS.get(max_level, {}).get('description', '')
     except Exception as _lg_err:
         print(f"[Syria Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+    # The level sentence leads the page, so it also says that quiet is not the same as safe.
+    try:
+        _says = result.get('level_explainer') or {}
+        if _says.get('sentence') and max_level <= 2 and syria_flashpoints.QUIET_NOTE not in _says['sentence']:
+            result['level_explainer'] = dict(_says, sentence=_says['sentence'] + ' ' + syria_flashpoints.QUIET_NOTE)
+    except Exception as _qn_err:
+        print(f"[Syria Rhetoric] quiet note skipped: {str(_qn_err)[:80]}")
 
     # Save to both keys
     _redis_set(RHETORIC_CACHE_KEY, result)
@@ -2125,7 +2167,7 @@ def register_syria_rhetoric_routes(app):
                 'theatre_score': 0,
                 'theatre_escalation_level': 0,
                 'theatre_escalation_label': 'Scanning...',
-                'version': '2.0.0-syria-rhetoric',
+                'version': '2.1.0-syria-rhetoric',
             })
 
         result = run_syria_rhetoric_scan(days=days)

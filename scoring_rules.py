@@ -359,7 +359,7 @@ RULES += [
 
 # Dec 26 2026: old stories that Google News re-dates (redated.py, recency_gate 1.2.0, Syria interpreter 1.1.0).
 RULES += [
-    {'id': '2026-12-26z3', 'at': '2026-12-26T22:00:00+00:00',
+    {'id': '2026-12-26z4', 'at': '2026-12-26T22:00:00+00:00',
      'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
      'countries': ['syria'], 'moves': 'down',
      'what': ('Old stories that Google News re-dates are left out before scoring: Yeni Safak English, and '
@@ -378,6 +378,19 @@ RULES += [
               'against the federal government, or gang attacks on the state in several places. It goes to L4 when the US strikes in '
               'Brazil without the approval of its government, or when the army moves against the elected government. Its landing card '
               'also reads Portuguese news now, so its pressure score can move once.')},
+]
+
+# Dec 26 2026 (z5): Syria's six flashpoints (syria_flashpoints.py 1.1.0, Syria interpreter 1.2.0).
+# The site owner's rule for L3 and L4.
+RULES += [
+    {'id': '2026-12-26z5', 'at': '2026-12-26T22:30:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['syria'], 'moves': 'up',
+     'what': ('Syria is at L3 while two or more outlets report an event at one of its six flashpoints that week, also a small '
+              'one: Suwayda, Israel in the south, ISIS, Turkey, the Kurds, the Lebanon border. L4 needs two outlets on a '
+              'battle, a strike on the Syrian state, ground taken, or an attack that kills five or more. The old rules missed '
+              'the Israeli ground raids in the south. Loose words, and the number of times the Druze or Hizballah are named, '
+              'no longer raise a signal.')},
 ]
 
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written

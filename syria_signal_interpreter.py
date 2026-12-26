@@ -1,7 +1,13 @@
 """
 syria_signal_interpreter.py
 Asifah Analytics -- ME Backend Module
-v1.1.0
+v1.2.0
+
+v1.2.0 (Dec 26 2026): six flashpoints (syria_flashpoints.py) feed the red lines. A red
+line needs a headline that names the event: one outlet shows it as approaching, two
+outlets breach it. Loose words ("federal", "collapse", "appointed") and counts of mentions
+no longer light a line. New line: Syrian forces and Hizballah on the Lebanon border. The
+page says that a quiet week is not a low risk.
 
 v1.1.0 (Dec 26 2026): the Turkish-offensive red line needs a Turkish offensive in the
 headline, from two outlets. One word ("operation") no longer makes an offensive, and
@@ -22,18 +28,18 @@ TRANSITION STABILITY tracker. The key questions are:
   6. Will Syria normalize with Israel? (Abraham Accords angle)
   7. Is there a Kurdish political settlement or partition dynamic?
 
-The SILENCE is analytically significant. Syria at L0/Monitoring
-does NOT mean nothing is happening -- it means the transition is
-holding. Score DROP is often GOOD news here (unlike every other tracker).
+A QUIET WEEK IS NOT A LOW RISK. A low level means that this week's headlines
+carry no confirmed event. Six flashpoints stay open under it, and each one can
+start a wider conflict (syria_flashpoints.py).
 
 Key contextual factors:
   - HTS (Hayat Tahrir al-Sham) controls Damascus post-Assad Dec 2024
   - Ahmad al-Sharaa (Abu Mohammad al-Jolani) is interim leader
   - Israel has struck Syria 400+ times since Assad fell
-  - Turkey backs SNA factions vs SDF/Kurds in northeast
+  - The SDF dissolved in Aug 2026; its fighters are joining the state, unfinished
   - Druze in Suwayda historically sought autonomy
   - US sanctions partially lifted -- economic normalization signals
-  - Iran completely expelled from Syria -- supply corridor severed
+  - Iran's forces left Syria in Dec 2024; smuggling toward Lebanon goes on (seizures Nov 2026)
   - Russia base status uncertain (Tartus/Hmeimim)
 
 Author: RCGG / Asifah Analytics
@@ -51,7 +57,13 @@ except Exception:
     def _is_redated(_a):
         return False
 
-INTERPRETER_VERSION = '1.1.0'
+try:
+    import syria_flashpoints as _FP
+except Exception as _fp_err:            # no flashpoints: the red lines below read nothing, never a false breach
+    _FP = None
+    print('[Syria Interpreter] flashpoints not available: %s' % str(_fp_err)[:80])
+
+INTERPRETER_VERSION = '1.2.0'
 
 # Dec 26 2026 ruling: an offensive is a Turkish offensive named in a headline, from two
 # outlets. "Operation" alone also means police, de-mining and anti-ISIS raids, and
@@ -114,34 +126,34 @@ RED_LINES = [
     # ── Category B: Turkish/Kurdish escalation ────────────────
     {
         'id':       'turkish_major_offensive',
-        'label':    'Turkish Military Major Offensive Against SDF',
-        'detail':   'Turkey launches large-scale operation against SDF/AANES beyond current contact lines',
+        'label':    'New Turkish Offensive in Northern Syria',
+        'detail':   'Turkey starts a new ground offensive in northern Syria',
         'severity': 3,
         'color':    '#dc2626',
         'icon':     '🇹🇷',
         'category': 'turkey_trigger',
-        'source':   'NATO dynamics; CENTCOM Syria -- SDF is key US partner vs ISIS; Turkish offensive creates US-Turkey tension',
+        'source':   'Why it matters: the Kurdish areas would be the target, and the deal to join the Syrian army would probably fail',
     },
     {
         'id':       'kurdish_partition_declaration',
-        'label':    'Kurdish Autonomous Region Formal Declaration',
-        'detail':   'SDF/AANES formally declares autonomous region or seeks international recognition',
+        'label':    'Kurdish Deal With Damascus Breaks',
+        'detail':   'Government and Kurdish forces fight again, or Kurdish leaders leave the deal or declare autonomy',
         'severity': 2,
         'color':    '#f97316',
         'icon':     '🗺️',
         'category': 'kurdish_trigger',
-        'source':   'Political analysis -- formal declaration would trigger Turkish military response and HTS opposition',
+        'source':   'Why it matters: Turkey could use it as a reason to attack, and ISIS gains when the forces that hunt it fight each other',
     },
     # ── Category C: Israeli strikes ───────────────────────────
     {
         'id':       'israel_escalation_beyond_strikes',
-        'label':    'Israel Moves Beyond Strikes to Ground Presence',
-        'detail':   'IDF establishes ground presence in Syria beyond current buffer zone -- territorial signal',
+        'label':    'Israel Strikes the Syrian State or Pushes Deeper',
+        'detail':   'Israel strikes the Syrian army or Damascus, or its troops push past the southern border area',
         'severity': 2,
         'color':    '#f97316',
         'icon':     '🔷',
         'category': 'israel_trigger',
-        'source':   'IDF doctrine -- current strikes target weapons/infrastructure; ground presence = strategic shift',
+        'source':   'Why it matters: it can end the security talks, bring Israel and Turkey closer to a clash, and put pressure on Lebanon from the east',
     },
     {
         'id':       'iran_reentry_syria',
@@ -156,13 +168,13 @@ RED_LINES = [
     # ── Category D: Druze / minority signals ─────────────────
     {
         'id':       'druze_armed_uprising',
-        'label':    'Druze Armed Uprising in Suwayda',
-        'detail':   'Druze community takes up arms against HTS or central authority in Suwayda governorate',
+        'label':    'Battle for Suwayda',
+        'detail':   'Government and Druze forces start a real battle, or government troops enter Suwayda city',
         'severity': 2,
         'color':    '#f97316',
         'icon':     '🏔️',
         'category': 'druze_trigger',
-        'source':   'Minority rights analysis -- Druze have historically avoided armed conflict but have self-defense capacity',
+        'source':   'Why it matters: Israel says that it protects the Druze, and it struck Damascus over Suwayda in July 2025',
     },
     # ── Category E: Normalization signals (positive) ─────────
     {
@@ -215,6 +227,16 @@ RED_LINES = [
         'icon':     '🇱🇧',
         'category': 'regional_pressure_trigger',
         'source':   'Regional analysis -- historically precedes Syrian-Lebanese friction; Lebanon and Israel both oppose a Syrian security role in Lebanon',
+    },
+    {
+        'id':       'syria_lebanon_border',
+        'label':    'Syrian Forces and Hizballah Fight on the Lebanon Border',
+        'detail':   'Syrian forces and Hizballah fight on the border, or Syrian troops enter Lebanon',
+        'severity': 2,
+        'color':    '#f97316',
+        'icon':     '🇱🇧',
+        'category': 'border_trigger',
+        'source':   'Why it matters: Syrian forces are there to stop weapons for Hizballah. A fight would pull in the Lebanese army, and Israel strikes this border when it sees weapons move',
     },
 ]
 
@@ -304,25 +326,8 @@ def _score_red_lines(scan_data):
     """Evaluate Syria signal state against red lines."""
     actors = scan_data.get('actors', {})
 
-    hts_level    = actors.get('hts',          {}).get('escalation_level', 0)
-    isis_level   = actors.get('isis',         {}).get('escalation_level', 0)
-    turkey_level = actors.get('turkey',       {}).get('escalation_level', 0)
-    sdf_level    = actors.get('sdf',          {}).get('escalation_level', 0)
-    israel_level = actors.get('israel',       {}).get('escalation_level', 0)
-    iran_level   = actors.get('iran_proxies', {}).get('escalation_level', 0)
-    sna_level    = actors.get('sna',          {}).get('escalation_level', 0)
-    us_level     = actors.get('us_envoy',     {}).get('escalation_level', 0)
-
-    factional = scan_data.get('factional_level', 0)
-    isis_vec  = scan_data.get('isis_level',      0)
-    israel_vec= scan_data.get('israeli_strike_level', 0)
-    theatre   = scan_data.get('theatre_score',   0)
-
-    druze_signals = scan_data.get('druze_signals', [])
-    hezbollah_nexus = scan_data.get('hezbollah_nexus_count', 0)
-    gulf_contest_count   = scan_data.get('gulf_contest_count', 0)
-    foreign_fighter_count = scan_data.get('foreign_fighter_count', 0)
-    syria_lebanon_count  = scan_data.get('syria_lebanon_count', 0)
+    turkey_level = actors.get('turkey', {}).get('escalation_level', 0)
+    sdf_level    = actors.get('sdf',    {}).get('escalation_level', 0)
 
     def _scan(actor_ids, keywords):
         for aid in actor_ids:
@@ -332,29 +337,30 @@ def _score_red_lines(scan_data):
                     return True
         return False
 
-    gov_collapse = _scan(['hts'], [
-        'hts loses', 'collapse', 'infighting', 'fragmentation',
-        'loses control', 'coup', 'overthrow', 'damascus falls'
-    ])
-    iran_reentry = _scan(['iran_proxies'], [
-        'irgc returns', 'iran forces syria', 'hezbollah syria returns',
-        'iranian troops', 'iran reestablish', 'proxy returns syria'
-    ]) or hezbollah_nexus >= 3
+    # v1.2.0: every line below reads {outlet: headline}, from headlines that name the event.
+    flash = scan_data.get('flashpoints') or {}
+    _other = flash.get('other') or {}
+
+    def _flash(fid):
+        return _FP.line(flash, fid) if _FP is not None else {}
+
+    def _by(rid):
+        got = _other.get(rid) or {}
+        return got, len(got) >= BREACH_OUTLETS
+
+    def _says(got, what):
+        head = next(iter(got.values()))
+        return (f'{len(got)} outlets report {what}: "{head}"' if len(got) >= BREACH_OUTLETS else
+                f'one outlet reports {what}, not yet confirmed: "{head}"')
+
+    gov_by, gov_collapse = _by('hts_governance_collapse')
+    iran_by, iran_reentry = _by('iran_reentry_syria')
+    ff_by, ff_formalized = _by('foreign_fighter_integration')
+    leb_role_by, _ = _by('syria_lebanon_pressure')
     # v1.1.0: headline phrases only, two outlets to breach (see TURKEY_OFFENSIVE_PHRASES).
     turkey_offensive_by = turkey_offensive_outlets(actors)
-    turkey_offensive = len(turkey_offensive_by) >= BREACH_OUTLETS
-    kurd_declaration = _scan(['sdf'], [
-        'autonomous', 'independence', 'self-determination', 'federal',
-        'kurdish state', 'aanes declares', 'recognition'
-    ])
-    israel_ground = _scan(['israel'], [
-        'ground forces syria', 'idf enters syria', 'israeli troops',
-        'idf advances', 'buffer zone expand', 'israeli ground'
-    ])
-    druze_armed = len(druze_signals) >= 3 or _scan(['hts', 'sdf'], [
-        'druze armed', 'suwayda uprising', 'druze militia',
-        'druze rebellion', 'suwayda fighting'
-    ])
+    turkey_offensive = (len(turkey_offensive_by) >= BREACH_OUTLETS
+                        or _flash('turkey').get('status') == 'breached')
     normalization = _scan(['israel', 'us_envoy', 'hts'], [
         'normalize', 'normalization', 'peace deal', 'recognition israel',
         'abraham accords', 'syria israel talks', 'diplomatic relations',
@@ -369,76 +375,49 @@ def _score_red_lines(scan_data):
         'constitution', 'elections', 'minority protection',
         'reconciliation', 'governance', 'institution', 'legitimacy'
     ])
-    # v1.1.0 (Oct 5 2026) -- BREACHED now requires evidence of the EVENT this
-    # red line describes, not a volume reading.
-    #
-    # The old test was `isis_vec >= 3 or _scan(...)`. An L3 ISIS vector is ONE
-    # article containing a phrase like 'isis claims' or 'isis threat' -- the
-    # tracker takes a MAX, not a count. That alone was declaring "ISIS Major
-    # Resurgence / Territory Seizure" BREACHED, which Category 1 of
-    # build_top_signals then published at level = severity*2 = 6, the platform's
-    # top rung. A keyword hit was setting the global kinetic axis to L6.
-    #
-    # 'caliphate' is also dropped: it matches historical and analytical prose,
-    # which is not evidence of a seizure.
-    isis_major = _scan(['isis'], [
-        'isis seizes', 'islamic state captures', 'isis controls',
-        'isis attack city', 'isis overruns', 'isis captures town',
-    ]) or _scan(['isis'], ['mass casualty attack', 'mass casualty bombing'])
-
-    # Foreign-fighter / ex-AQ integration: APPROACHING on signal presence,
-    # BREACHED when formalization-into-state-security language is detected.
-    foreign_fighter_active = foreign_fighter_count >= 2
-    ff_formalized = _scan(['hts'], [
-        'defense ministry', 'integrated into', 'military rank',
-        'officer corps', 'appointed', 'national army', 'armed forces'
-    ]) and foreign_fighter_count >= 1
-
-    # Syria-into-Lebanon / Hezbollah disarmament: APPROACHING on signal presence,
-    # BREACHED when explicit Syrian-role / disarmament language is detected.
-    syria_lebanon_active = syria_lebanon_count >= 1
-    syrleb_explicit = _scan(['us_envoy', 'hts', 'israel'], [
-        'disarm hezbollah', 'syrian forces lebanon', 'syria enter lebanon'
-    ])
-
     triggered = []
 
     # ── HTS governance collapse ──
-    if gov_collapse or (factional >= 3 and hts_level <= 1):
+    if gov_by:
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'hts_governance_collapse'),
             'status':  'BREACHED' if gov_collapse else 'APPROACHING',
-            'trigger': f'Governance fragmentation signals + factional L{factional} -- HTS control under pressure',
+            'trigger': _says(gov_by, 'that the government is losing power'),
+            'outlets': sorted(gov_by),
         })
 
-    # ── ISIS major resurgence ──
-    # `observed` is what WAS SEEN; `label` stays the watch definition. Category 1
-    # of build_top_signals prefers `observed` when present, so a red line that
-    # has not actually breached never publishes the breach language.
-    if isis_major or isis_vec >= 2:
-        _isis_breached = bool(isis_major)
-        triggered.append({
-            **next(r for r in RED_LINES if r['id'] == 'isis_major_resurgence'),
-            'status':   'BREACHED' if _isis_breached else 'APPROACHING',
-            'observed': (
-                'ISIS territory seizure / mass-casualty attack reported'
-                if _isis_breached else
-                f'ISIS insurgent activity L{isis_vec} in ungoverned pockets'
-            ),
-            'trigger': (
-                f'Explicit seizure or mass-casualty language detected; ISIS vector L{isis_vec}.'
-                if _isis_breached else
-                f'ISIS vector L{isis_vec} -- insurgent-activity reporting concentrated in the '
-                f'Badiya desert, the Deir ez-Zor countryside and other areas outside effective '
-                f'HTS or SDF control. Consistent with a persistent low-level insurgency '
-                f'(cells, ambushes, IEDs) rather than territorial control. ISIS has held no '
-                f'significant territory in Syria since 2019.'
-            ),
-        })
+    # ── The flashpoints: Suwayda, Israel, ISIS, the Kurds, the Lebanon border ──
+    # `observed` is what WAS SEEN; `label` stays the watch definition. Category 1 of
+    # build_top_signals publishes `observed`, so breach words appear only after a breach.
+    for _fid, _rid, _seen in (
+            ('isis', 'isis_major_resurgence', 'ISIS takes ground, frees prisoners or kills five or more'),
+            ('israel', 'israel_escalation_beyond_strikes', 'Israel strikes the Syrian state or pushes deeper'),
+            ('suwayda', 'druze_armed_uprising', 'Battle in Suwayda'),
+            ('kurds', 'kurdish_partition_declaration', 'Kurdish deal with Damascus breaks'),
+            ('lebanon_border', 'syria_lebanon_border', 'Syrian forces fight on the Lebanon border')):
+        _f = _flash(_fid)
+        if _f.get('status') not in ('reported', 'active', 'breached'):
+            continue
+        _h = (_f.get('headlines') or [{}])[0]
+        _quote = f' "{_h.get("title", "")}" ({_h.get("outlet", "")}).' if _h.get('title') else ''
+        _crossed = _f['status'] == 'breached'
+        _line = {
+            **next(r for r in RED_LINES if r['id'] == _rid),
+            'status':  'BREACHED' if _crossed else 'APPROACHING',
+            'trigger': _f.get('this_week', '') + _quote + ('' if _crossed else f' The line is crossed when: {_f.get("spark", "")}'),
+        }
+        if _crossed:
+            _line['observed'] = _seen
+        triggered.append(_line)
 
     # ── Turkish offensive ──
-    if turkey_offensive or turkey_offensive_by or (turkey_level >= 3 and sdf_level >= 2):
-        if turkey_offensive:
+    _tf = _flash('turkey')
+    if (turkey_offensive or turkey_offensive_by or (turkey_level >= 3 and sdf_level >= 2)
+            or _tf.get('status') in ('reported', 'active', 'breached')):
+        if _tf.get('status') in ('reported', 'active', 'breached') and len(turkey_offensive_by) < BREACH_OUTLETS:
+            _th = (_tf.get('headlines') or [{}])[0]
+            _why = f'{_tf.get("this_week", "")} "{_th.get("title", "")}" ({_th.get("outlet", "")}).'
+        elif turkey_offensive:
             _why = (f'{len(turkey_offensive_by)} outlets report a Turkish offensive: '
                     f'"{next(iter(turkey_offensive_by.values()))}"')
         elif turkey_offensive_by:
@@ -453,56 +432,31 @@ def _score_red_lines(scan_data):
             'outlets': sorted(turkey_offensive_by),
         })
 
-    # ── Kurdish declaration ──
-    if kurd_declaration and sdf_level >= 2:
-        triggered.append({
-            **next(r for r in RED_LINES if r['id'] == 'kurdish_partition_declaration'),
-            'status':  'APPROACHING',
-            'trigger': 'Kurdish autonomy/recognition language detected -- would trigger Turkish response',
-        })
-
-    # ── Israel beyond strikes ──
-    if israel_ground or (israel_vec >= 4):
-        triggered.append({
-            **next(r for r in RED_LINES if r['id'] == 'israel_escalation_beyond_strikes'),
-            'status':  'BREACHED' if israel_ground else 'APPROACHING',
-            'trigger': f'IDF L{israel_level}, strike vector L{israel_vec} -- ground presence signals',
-        })
-
     # ── Iran re-entry ──
-    if iran_reentry or iran_level >= 3:
+    if iran_by:
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'iran_reentry_syria'),
             'status':  'BREACHED' if iran_reentry else 'APPROACHING',
-            'trigger': f'Iran proxy L{iran_level} + Hezbollah nexus signals ({hezbollah_nexus}) -- re-entry attempt',
-        })
-
-    # ── Druze armed uprising ──
-    if druze_armed:
-        triggered.append({
-            **next(r for r in RED_LINES if r['id'] == 'druze_armed_uprising'),
-            'status':  'APPROACHING',
-            'trigger': f'{len(druze_signals)} Druze/Suwayda signals -- armed mobilization language detected',
+            'trigger': _says(iran_by, 'Iranian or Iran-backed forces moving into Syria'),
+            'outlets': sorted(iran_by),
         })
 
     # ── Foreign-fighter / ex-AQ integration ──
-    if foreign_fighter_active or ff_formalized:
+    if ff_by:
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'foreign_fighter_integration'),
             'status':  'BREACHED' if ff_formalized else 'APPROACHING',
-            'trigger': (
-                f'{foreign_fighter_count} foreign-fighter/ex-AQ signals + formalization-into-state-security language'
-                if ff_formalized else
-                f'{foreign_fighter_count} foreign-fighter/ex-AQ integration signals -- legitimacy watch'
-            ),
+            'trigger': _says(ff_by, 'foreign fighters in the new army'),
+            'outlets': sorted(ff_by),
         })
 
     # ── Syria-into-Lebanon / Hezbollah disarmament ──
-    if syria_lebanon_active:
+    if leb_role_by:
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'syria_lebanon_pressure'),
-            'status':  'BREACHED' if syrleb_explicit else 'APPROACHING',
-            'trigger': f'{syria_lebanon_count} Syria-Lebanon / Hezbollah-disarmament signals -- regional friction watch',
+            'status':  'APPROACHING',      # pressure is words: only the border line can be breached
+            'trigger': _says(leb_role_by, 'a Syrian role in Lebanon or in disarming Hizballah'),
+            'outlets': sorted(leb_role_by),
         })
 
     # ── Normalization signal (blue -- informational) ──
@@ -550,7 +504,7 @@ def _match_historical(scan_data):
     druze        = len(scan_data.get('druze_signals', []))
     hts_level    = actors.get('hts', {}).get('escalation_level', 0)
 
-    gov_fragmented = factional >= 2 or hts_level <= 1
+    gov_fragmented = factional >= 2      # v1.2.0: a quiet government is not a broken one
     hts_governing  = hts_level >= 1
     iran_present   = iran_level >= 2
     us_engaged     = actors.get('us_envoy', {}).get('statement_count', 0) >= 3
@@ -599,6 +553,13 @@ def _match_historical(scan_data):
         if 'druze_signals' in sigs:
             check(druze >= 1, f'{druze} Druze signals', weight=1)
 
+        # v1.2.0: a signal that no check reads is a missing match, not a silent pass. Without
+        # this, any quiet week was a "100% match" to the fall of Assad.
+        for key in sigs:
+            if key in ('hts_offensive', 'russia_supporting', 'us_pressure_low'):
+                max_score += 2
+                missed.append(key.replace('_', ' ') + ': not seen')
+
         if max_score == 0:
             continue
         similarity = round((score / max_score) * 100)
@@ -623,24 +584,19 @@ def _match_historical(scan_data):
 def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     """
     Syria command node assessment.
-    Frame: TRANSITION STABILITY tracker -- silence can be good news.
-    Key questions: HTS consolidation, Turkey/Kurd, Israel strikes,
-    ISIS watch, Druze autonomy, normalization potential.
+    v1.2.0: answer first, in simple English. A quiet week is not a low risk, so the
+    six flashpoints and what each would mean lead the text (syria_flashpoints.py).
     """
     actors = scan_data.get('actors', {})
 
-    hts_level    = actors.get('hts',          {}).get('escalation_level', 0)
     isis_vec     = scan_data.get('isis_level',            0)
     factional    = scan_data.get('factional_level',       0)
     israel_vec   = scan_data.get('israeli_strike_level',  0)
     turkey_level = actors.get('turkey', {}).get('escalation_level', 0)
     iran_level   = actors.get('iran_proxies', {}).get('escalation_level', 0)
-    druze        = len(scan_data.get('druze_signals', []))
     theatre      = scan_data.get('theatre_score', 0)
-    hezbollah_nexus = scan_data.get('hezbollah_nexus_count', 0)
     gulf_contest_count    = scan_data.get('gulf_contest_count', 0)
     foreign_fighter_count = scan_data.get('foreign_fighter_count', 0)
-    syria_lebanon_count   = scan_data.get('syria_lebanon_count', 0)
 
     delta = scan_data.get('delta', {}) or {}
     delta_dir    = delta.get('direction', 'stable')
@@ -651,6 +607,10 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     top_match        = historical_matches[0] if historical_matches else None
 
     normalization_active = any(r['id'] == 'syria_israel_normalization' for r in red_lines_triggered)
+    flash        = scan_data.get('flashpoints') or {}
+    flash_lines  = flash.get('lines') or []
+    live_flash   = [l for l in flash_lines if l.get('status') in ('reported', 'active', 'breached')]
+    active_flash = [l for l in flash_lines if l.get('status') in ('active', 'breached')]
     sanctions_active     = any(r['id'] == 'us_sanctions_lift'          for r in red_lines_triggered)
     hts_consolidating    = any(r['id'] == 'hts_governance_consolidation' for r in red_lines_triggered)
     iran_expelled        = iran_level <= 1
@@ -664,153 +624,88 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
         if r['status'] == 'BREACHED' and r.get('severity', 0) >= 3
     )
     if sev3_breached >= 1 or breached_count >= 3 or factional >= 4 or isis_vec >= 4:
-        scenario       = 'CRITICAL -- Transition Collapse Risk'
+        scenario       = 'CRITICAL -- A Red Line Is Crossed'
         scenario_color = '#dc2626'
         scenario_icon  = '🔴'
     elif breached_count >= 1 or factional >= 2 or turkey_level >= 3:
-        scenario       = 'ELEVATED -- Transition Stress Signals'
+        scenario       = 'ELEVATED -- The Transition Is Under Stress'
         scenario_color = '#f97316'
         scenario_icon  = '🟠'
+    elif active_flash:
+        scenario       = 'WATCH -- Calmer Front, Live Flashpoints'
+        scenario_color = '#f59e0b'
+        scenario_icon  = '🟡'
     elif normalization_active or sanctions_active or hts_consolidating:
-        scenario       = 'POSITIVE -- Normalization / Consolidation Signals'
+        scenario       = 'IMPROVING -- Talks or Reforms in the News, Flashpoints Still Open'
         scenario_color = '#10b981'
         scenario_icon  = '🟢'
     elif theatre <= 10 and delta_dir in ('stable', 'falling'):
-        scenario       = 'MONITORING -- Transition Holding, Low Signal Environment'
+        scenario       = 'QUIET -- Not a Low Risk, Six Flashpoints Open'
         scenario_color = '#6b7280'
         scenario_icon  = '⚪'
     else:
-        scenario       = 'MONITORING -- Below Escalation Threshold'
+        scenario       = 'WATCH -- No Red Line Crossed, Six Flashpoints Open'
         scenario_color = '#3b82f6'
         scenario_icon  = '🔵'
 
     # ── Situation ──
     situation_parts = []
 
-    if theatre <= 10:
-        situation_parts.append(
-            'Syria is in a LOW SIGNAL environment -- analytically this is expected for a post-conflict '
-            'transition phase. Low score does NOT mean nothing is happening; it means the transition is '
-            'holding below the escalation threshold. The silence of HTS and Israeli actors is notable: '
-            'a de facto security understanding may be emerging between Jerusalem and Damascus.'
-        )
-    elif theatre <= 30:
-        situation_parts.append(
-            f'Syria below active escalation threshold -- transition phase signals. Monitor for ISIS exploitation '
-            f'of governance gaps and Turkish posture toward SDF.'
-        )
+    # Answer first: what this week shows, and that quiet is not the same as safe.
+    situation_parts.append(flash.get('top_line') or (
+        'A quiet week in Syria is not a low risk. The flashpoints could not be read in this scan.'))
 
     if iran_expelled:
         situation_parts.append(
-            'Iran has been effectively expelled from Syria -- a major Israeli strategic achievement. '
-            'The Syria-Lebanon weapons corridor that supplied Hezbollah for decades is severed. '
-            'Any Iranian re-entry attempt would immediately trigger Israeli strikes.'
-        )
-
-    if israel_vec >= 2:
-        situation_parts.append(
-            f'IDF strike activity at L{israel_vec} -- Israel has struck 400+ targets in Syria since '
-            f'Assad fell, systematically destroying military infrastructure. HTS has not retaliated, '
-            f'suggesting a tacit understanding: HTS accepts Israeli strikes on pre-Assad weapons; '
-            f'Israel accepts HTS governance.'
-        )
-
-    if turkey_level >= 2:
-        situation_parts.append(
-            f'Turkey at L{turkey_level} -- Ankara is the most active external power in Syria now. '
-            f'The SDF/Kurdish question is the primary unresolved conflict driver. '
-            f'US protection of SDF (key ISIS partner) creates persistent US-Turkey friction.'
-        )
-
-    if druze >= 1:
-        situation_parts.append(
-            f'{druze} Druze/Suwayda signals detected. The Druze question -- autonomy vs integration '
-            f'under HTS -- remains unresolved. Druze have historically avoided armed conflict '
-            f'but have self-defense capacity and Israeli sympathy.'
+            'Iran\'s forces left Syria when Assad fell in December 2024. That broke the main supply road to '
+            'Hizballah, but smuggling goes on: Syria reported seizures of weapons bound for Lebanon in November 2026.'
         )
 
     if delta_dir == 'falling':
-        situation_parts.append(
-            'Rhetoric falling against its recent average -- de-escalation trajectory. '
-            'In Syria context, falling rhetoric is analytically positive.'
-        )
+        situation_parts.append('The news volume is lower than its recent average. Lower volume is not proof of calm.')
 
     # ── Contested-arena synthesis (Turkey + Gulf + Israel + absent Iran) ──
     external_stakes = []
     if turkey_level >= 2:
-        external_stakes.append('Turkey most embedded (security establishment, anti-SDF posture)')
+        external_stakes.append('Turkey, with troops and bases in the north')
     if gulf_contest_count >= 1:
-        external_stakes.append(f'Gulf capital ({gulf_contest_count} signals) competing for reconstruction influence')
+        external_stakes.append('Gulf states, with money to rebuild')
     if israel_vec >= 2:
-        external_stakes.append('Israel holding the south and striking under a tacit understanding')
+        external_stakes.append('Israel, with troops in the south')
 
     if len(external_stakes) >= 2:
-        arena = ('Taken together, Syria reads as a CONTESTED post-Assad arena rather than a '
-                 'single-patron state -- ' + '; '.join(external_stakes) + '.')
-        if iran_expelled:
-            arena += ' Iran expelled.'
-        arena += (' These external stakes overlap and partly rival each other -- consistent with a '
-                  'transition whose external alignment is not yet settled.')
+        arena = ('Several outside powers want a say in Syria: ' + '; '.join(external_stakes) + '. '
+                 'Their aims clash, so an event with one of them can draw in another.')
         situation_parts.append(arena)
     elif gulf_contest_count >= 1:
-        situation_parts.append(
-            f'Gulf reconstruction engagement detected ({gulf_contest_count} signals) -- '
-            'Saudi/Qatari/Emirati capital competing with Turkish influence over the shape of '
-            'post-Assad Syria. Reconstruction financing is the primary lever of external '
-            'influence now that the military phase has receded.'
-        )
+        situation_parts.append('Gulf states are in the news this week with money to rebuild Syria. That money is '
+                               'also influence, and Turkey wants the same influence.')
 
     # ── Foreign-fighter / ex-AQ legitimacy ──
     if foreign_fighter_count >= 2:
         situation_parts.append(
-            f'Foreign-fighter / ex-AQ integration signals detected ({foreign_fighter_count}). '
-            'The HTS core emerged from the al-Qaeda Syrian affiliate; foreign fighters (Uyghur, '
-            'Central Asian, Arab) reportedly being folded into the new defense ministry would '
-            'institutionalize an ex-jihadist force as the state army -- the central legitimacy '
-            'question for Western recognition and sanctions relief.'
+            'Foreign fighters in the new Syrian army are in the news. Western states watch this closely, because '
+            'it affects recognition and sanctions relief.'
         )
 
-    # ── Syria-into-Lebanon / Hezbollah disarmament ──
-    if syria_lebanon_count >= 1:
+    # ── Syria's role in Lebanon ──
+    if any(r['id'] == 'syria_lebanon_pressure' for r in red_lines_triggered):
         situation_parts.append(
-            f'Syria-Lebanon / Hezbollah-disarmament signals detected ({syria_lebanon_count}). '
-            'US pressure for Syria to assist Hezbollah disarmament or assert a Lebanon role is '
-            'opposed by both Beirut and Jerusalem -- a dynamic that historically precedes '
-            'Syrian-Lebanese friction.'
+            'Pressure on Syria to help disarm Hizballah is in the news. Lebanon and Israel both oppose a Syrian '
+            'security role in Lebanon.'
         )
 
     # ── Key indicators ──
     indicators = []
 
-    indicators.append(
-        'TRANSITION STABILITY FRAME: Unlike other trackers, Syria L0/Monitoring is NOT a failure mode. '
-        'The key question is whether HTS is consolidating legitimate governance. '
-        'Watch: constitution drafting, minority protections, economic activity resumption.'
-    )
-
-    if not iran_expelled:
-        indicators.append(
-            'IRAN RE-ENTRY WATCH: Any confirmed IRGC or proxy return to Syria is the highest-priority '
-            'signal -- would immediately trigger Israeli escalation and collapse the tacit HTS-Israel understanding.'
-        )
-    else:
-        indicators.append(
-            'IRAN EXPELLED (positive): Iran-Syria corridor severed. Hezbollah resupply route eliminated. '
-            'This is a major regional shift -- sustaining Iranian exclusion is Syria\'s most important '
-            'contribution to regional stability right now.'
-        )
-
-    indicators.append(
-        'NORMALIZATION WATCH: Ahmad al-Sharaa has signaled pragmatism. '
-        'Syria-Israel normalization -- even tacit -- would be transformative. '
-        'Abraham Accords precedent: US economic incentives could accelerate this track.'
-    )
-
-    indicators.append(
-        'ISIS EXPLOITATION WINDOW: Post-Assad transition creates the governance vacuum ISIS '
-        'historically exploits. Deir ez-Zor, the Syrian desert, and areas outside HTS control '
-        'are the key watch zones. US CENTCOM and SDF partnership is the primary counter.'
-    )
+    # What each live flashpoint would mean for the neighbors; the page lists all six.
+    for l in (live_flash or flash_lines)[:3]:
+        n = (l.get('neighbors') or [{}])[0]
+        indicators.append(f"{l.get('name', '')}: {l.get('this_week', '')} If it gets worse, "
+                          f"{n.get('name', '')} feels it first. {n.get('effect', '')}")
+    if normalization_active:
+        indicators.append('Syria-Israel talks are in the news. A deal would calm the south. While there is no deal, '
+                          'Israeli raids go on.')
 
     # ── Assessment ──
     assessment_parts = []
@@ -818,43 +713,20 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     if top_match and top_match['similarity'] >= 50:
         assessment_parts.append(
             f'Current pattern shows {top_match["similarity"]}% similarity to {top_match["label"]}. '
-            f'In that case: {top_match["outcome"].lower()}'
+            f'In that case: {top_match["outcome"]}'
         )
 
-    if theatre <= 10:
-        assessment_parts.append(
-            'Low signal environment reflects early transition stability -- not complacency. '
-            'The most important near-term indicators are: (1) HTS governance delivery, '
-            '(2) Kurdish political settlement progress, (3) ISIS activity in desert zones, '
-            '(4) any Iranian re-entry attempt.'
-        )
+    assessment_parts.append(
+        'The level shows what happened this week. It does not show how fast things can change. Syria can go from '
+        'quiet to a regional crisis in days: in July 2025, local fighting in Suwayda led to Israeli strikes on '
+        'Damascus in the same week.'
+    )
 
     # ── Watch list (dynamic: active dimensions surface first) ──
-    watch_items = []
-    if foreign_fighter_count >= 2:
-        watch_items.append(
-            'Foreign-fighter integration -- folding of foreign jihadist units into the defense '
-            'ministry; legitimacy and Western-recognition risk'
-        )
-    if syria_lebanon_count >= 1:
-        watch_items.append(
-            'Syria-Lebanon pressure -- US push for a Syrian role in Hezbollah disarmament; '
-            'Beirut and Jerusalem both opposed'
-        )
-    if gulf_contest_count >= 1 or turkey_level >= 2:
-        watch_items.append(
-            'Gulf-Turkey reconstruction contest -- competing external influence over the '
-            'post-Assad order; reconstruction financing as the lever'
-        )
-    watch_items += [
-        'HTS governance delivery -- constitution, elections, minority rights signals',
-        'Iranian re-entry attempt -- any IRGC/proxy signals in Syria immediately escalatory',
-        'ISIS activity in Deir ez-Zor and Syrian desert -- primary exploitation zone',
-        'Turkey-SDF contact lines -- any Turkish offensive preparation language',
-        'Druze Suwayda signals -- autonomy vs HTS integration dynamic',
-        'Syria-Israel normalization signals -- tacit understanding becoming explicit?',
-        'US sanctions (Caesar Act) status -- economic normalization prerequisite',
-    ]
+    _rank = {'breached': 0, 'active': 1, 'reported': 2, 'talk': 3, 'quiet': 4}
+    watch_items = [f"{l.get('name', '')}. The line is crossed when: {l.get('spark', '')}"
+                   for l in sorted(flash_lines, key=lambda l: _rank.get(l.get('status'), 5))]
+    watch_items.append('Iran. The line is crossed when: Iranian or Iran-backed forces go back into Syria.')
 
     return {
         'scenario':                scenario,
@@ -863,16 +735,14 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
         'situation':               ' '.join(situation_parts),
         'key_indicators':          indicators[:4],
         'assessment':              ' '.join(assessment_parts),
-        'watch_list':              watch_items[:5],
+        'watch_list':              watch_items[:7],
         'iran_expelled':           iran_expelled,
         'normalization_active':    normalization_active,
-        'low_signal_is_positive':  theatre <= 15,
+        'low_signal_is_positive':  False,     # v1.2.0: quiet is not the same as safe (the page's old banner reads this)
         'generated_at':            datetime.now(timezone.utc).isoformat(),
         'confidence_note': (
-            'Syria assessment generated from open-source signal data. '
-            'IMPORTANT: Low score in Syria is analytically different from other trackers -- '
-            'it reflects transition stability, not absence of significance. '
-            'Not a prediction. Verify through official channels.'
+            'This text comes from open sources. It is not a prediction. The level shows what this week\'s news '
+            'confirms. A low level does not mean a low risk. Check with official channels.'
         ),
     }
 
@@ -922,11 +792,8 @@ def interpret_signals(scan_data):
 #   - ME Regional BLUF (me_regional_bluf.py)
 #   - Global Pressure Index (global_pressure_index.py)
 #
-# CRITICAL ARCHITECTURAL NOTE:
-# Syria is INVERTED-LOGIC compared to other ME trackers. Low scores here
-# mean the transition is HOLDING -- which is GOOD news. So instead of
-# spamming "theatre_high" signals when Syria is at L0/L1, we emit a
-# "diplomatic_active" / "transition_stable" positive-news signal.
+# NOTE (v1.2.0): a quiet Syria is not good news by itself. When nothing else
+# fires, the signal says that the week was quiet and that six flashpoints stay open.
 #
 # Signals are escalation-driven only when actual instability triggers fire.
 #
@@ -973,8 +840,6 @@ def build_top_signals(result):
     iran_proxies_lvl = actors.get('iran_proxies', {}).get('escalation_level', 0)
     us_envoy_lvl     = actors.get('us_envoy',     {}).get('escalation_level', 0)
 
-    druze_signal_count    = result.get('druze_signals_count', 0) or len(result.get('druze_signals', []))
-    hezbollah_nexus_count = result.get('hezbollah_nexus_count', 0)
 
     # Pull interpretation block
     interp = result.get('interpretation', {}) or {}
@@ -983,7 +848,11 @@ def build_top_signals(result):
 
     iran_expelled         = so_what.get('iran_expelled', False)
     normalization_active  = so_what.get('normalization_active', False)
-    low_signal_positive   = so_what.get('low_signal_is_positive', False)
+
+    # One event counts once: a live flashpoint has its own signal (Category 1 or 6), so
+    # the older signal for the same reading stays silent.
+    live = {l.get('id') for l in ((result.get('flashpoints') or {}).get('lines') or [])
+            if l.get('status') in ('active', 'breached')}
 
     # ============================================
     # CATEGORY 1: RED LINES BREACHED (highest priority)
@@ -995,7 +864,8 @@ def build_top_signals(result):
                 'priority':   12 if severity >= 3 else 11,
                 'category':   'red_line_breached',
                 'theatre':    'syria',
-                'level':      max(theatre_level, severity * 2),
+                # A policy fact (foreign fighters in the army) is not an act: L3 at most.
+                'level':      max(theatre_level, 3 if rl.get('category') == 'legitimacy_trigger' else severity * 2),
                 'icon':       rl.get('icon', '🚨'),
                 'color':      '#dc2626',
                 'short_text': (f'{SYRIA_FLAG} SYRIA: '
@@ -1008,7 +878,7 @@ def build_top_signals(result):
     # ============================================
     # CATEGORY 2: TURKEY-SDF KINETIC PRESSURE (Kurdish question)
     # ============================================
-    if turkey_lvl >= 3 and sdf_lvl >= 2:
+    if turkey_lvl >= 3 and sdf_lvl >= 2 and not live & {'turkey', 'kurds'}:
         signals.append({
             'priority':   11,
             'category':   'kinetic_pressure',
@@ -1025,7 +895,7 @@ def build_top_signals(result):
     # ============================================
     # CATEGORY 3: ISRAELI STRIKES (Iran prevention vector)
     # ============================================
-    if strikes_lvl >= 3:
+    if strikes_lvl >= 3 and 'israel' not in live:
         signals.append({
             'priority':   10,
             'category':   'kinetic_pressure',
@@ -1042,7 +912,7 @@ def build_top_signals(result):
     # ============================================
     # CATEGORY 4: ISIS RECONSTITUTION (governance vacuum exploitation)
     # ============================================
-    if isis_lvl >= 3:
+    if isis_lvl >= 3 and 'isis' not in live:
         signals.append({
             'priority':   10,
             'category':   'kinetic_pressure',
@@ -1065,7 +935,7 @@ def build_top_signals(result):
     # ============================================
     # CATEGORY 5: HTS FRAGMENTATION (regime fracture)
     # ============================================
-    if factional_lvl >= 4:
+    if factional_lvl >= 4 and not live & {'suwayda', 'turkey', 'kurds', 'lebanon_border'}:
         signals.append({
             'priority':   10,
             'category':   'regime_fracture',
@@ -1080,37 +950,26 @@ def build_top_signals(result):
         })
 
     # ============================================
-    # CATEGORY 6: DRUZE AUTONOMY MOVEMENT (Suwayda dynamics)
+    # CATEGORY 6: LIVE FLASHPOINTS (v1.2.0; before, three mentions of the Druze made an L3
+    # signal, and two of Hizballah's weapons made another)
     # ============================================
-    if druze_signal_count >= 3:
+    # Two outlets, an event this week: shown at L2 until the country level uses the
+    # flashpoints (syria_flashpoints.USE_FOR_LEVEL), then at the flashpoint's own level.
+    _use = bool(getattr(_FP, 'USE_FOR_LEVEL', False)) if _FP is not None else False
+    for _l in ((result.get('flashpoints') or {}).get('lines') or []):
+        if _l.get('status') != 'active':
+            continue                       # a breached one is in Category 1
+        _n = (_l.get('neighbors') or [{}])[0]
         signals.append({
             'priority':   9,
-            'category':   'regime_fracture',
+            'category':   'kinetic_pressure',
             'theatre':    'syria',
-            'level':      3,
-            'icon':       '🟣',
-            'color':      '#8b5cf6',
-            'short_text': f'{SYRIA_FLAG} SYRIA: Druze (Suwayda) autonomy signals',
-            'long_text':  (f'SYRIA: Druze community in Suwayda showing autonomy / '
-                           f'self-defense organizing signals ({druze_signal_count} signals). '
-                           f'Israel-Druze coordination dynamic active.'),
-        })
-
-    # ============================================
-    # CATEGORY 7: HEZBOLLAH-SYRIA NEXUS (cross-theater fingerprint)
-    # ============================================
-    if hezbollah_nexus_count >= 2:
-        signals.append({
-            'priority':   10,
-            'category':   'crosstheater_iran_syria',
-            'theatre':    'syria',
-            'level':      max(iran_proxies_lvl, 3),
-            'icon':       '🔗',
-            'color':      '#7c3aed',
-            'short_text': f'{SYRIA_FLAG} SYRIA: Hezbollah-Syria nexus active',
-            'long_text':  (f'SYRIA: Hezbollah cross-pollination signals ({hezbollah_nexus_count} '
-                           f'detections). Iran proxy network using Syria-Lebanon corridor; '
-                           f'cross-theater coordination fingerprint active.'),
+            'level':      _l.get('level', 0) if _use else min(2, _l.get('level', 0)),
+            'icon':       _l.get('icon', '⚠️'),
+            'color':      '#f59e0b',
+            'short_text': f'{SYRIA_FLAG} SYRIA: {_l.get("name", "")}, {_l.get("outlets", 0)} outlets'[:80],
+            'long_text':  (f'SYRIA: {_l.get("name", "")}. {_l.get("this_week", "")} Why it matters: '
+                           f'{_n.get("name", "")}. {_n.get("effect", "")}'),
         })
 
     # ============================================
@@ -1155,22 +1014,19 @@ def build_top_signals(result):
         })
 
     # ============================================
-    # CATEGORY 9: TRANSITION STABLE (Syria-specific INVERTED-LOGIC positive signal)
+    # CATEGORY 9: QUIET WEEK (only when nothing above fired)
     # ============================================
-    # Only emit if NO escalation signals already fired.
-    # This is the unique Syria pattern: low-signal IS positive.
-    if not signals and low_signal_positive and theatre_level <= 1:
+    if not signals and theatre_level <= 1:
         signals.append({
             'priority':   5,
             'category':   'diplomatic_active',
             'theatre':    'syria',
             'level':      0,
-            'icon':       '🕊️',
-            'color':      '#10b981',
-            'short_text': f'{SYRIA_FLAG} SYRIA: Transition holding (L0 monitoring)',
-            'long_text':  (f'SYRIA post-Assad transition stability holding. '
-                           f'HTS governance consolidation continuing; '
-                           f'no major fragmentation, kinetic, or proxy escalation detected.'),
+            'icon':       '👁️',
+            'color':      '#6b7280',
+            'short_text': f'{SYRIA_FLAG} SYRIA: quiet week, six flashpoints still open',
+            'long_text':  ('SYRIA: a quiet week is not a low risk. Six flashpoints stay open: Suwayda, Israel in the '
+                           'south, ISIS, Turkey, the Kurds and the Lebanon border.'),
         })
 
     # ============================================
@@ -1184,10 +1040,9 @@ def build_top_signals(result):
             'level':      0,
             'icon':       '✅',
             'color':      '#10b981',
-            'short_text': f'{SYRIA_FLAG} SYRIA: Iran expelled (structural positive)',
-            'long_text':  (f'SYRIA: Iranian Revolutionary Guard Corps (IRGC) and proxy '
-                           f'presence reduced post-Assad. Structural strategic shift -- '
-                           f'land-bridge to Hezbollah severed.'),
+            'short_text': f'{SYRIA_FLAG} SYRIA: Iran\'s forces are out, smuggling goes on',
+            'long_text':  ('SYRIA: Iran\'s forces left when Assad fell. That broke the main supply road to Hizballah. '
+                           'Smaller weapons shipments still move toward Lebanon.'),
         })
 
     # ============================================

@@ -649,8 +649,8 @@ def _synthesize_top_signals_legacy(theatre, raw_data, threat_int, influence_int,
         signals.append({
             'priority': 5, 'category': 'iran_expelled', 'theatre': 'syria',
             'level': threat_int, 'icon': '✅', 'color': '#10b981',
-            'short_text': '🇸🇾 SYRIA: Iran corridor severed',
-            'long_text':  'SYRIA: Iran expelled — Hezbollah resupply corridor severed. Transition holding.',
+            'short_text': "🇸🇾 SYRIA: Iran's forces are out, smuggling goes on",
+            'long_text':  "SYRIA: Iran's forces left when Assad fell. Smaller weapons shipments still move toward Lebanon.",
         })
 
     return signals
@@ -2391,12 +2391,13 @@ def _write_bluf_prose(trackers, levels, scores, max_level,
             'operational security or patron (Iran) direction to stand down.'
         )
 
-    # Syria positive note if transition holding
+    # Syria on a quiet week: quiet is not the same as safe (Dec 26 2026)
     syria_data = trackers.get('syria', {}) or {}
     syria_so   = syria_data.get('so_what', {}) or {}
     if syria_so.get('iran_expelled') and levels.get('syria', 0) <= 1:
         parts.append(
-            'Syria transition holding; Iran expelled and corridor severed.'
+            'Syria is one of the calmer fronts this week, but it is not a low risk: Suwayda, Israeli raids in '
+            'the south, ISIS, Turkey, the Kurds and the Lebanon border can each start a wider conflict.'
         )
 
     # v2.0 NEW: Oman / influence sentence — stability anchor pattern
