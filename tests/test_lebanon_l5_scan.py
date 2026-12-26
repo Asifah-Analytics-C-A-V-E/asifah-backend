@@ -81,6 +81,10 @@ if __name__ == '__main__':
     check('the next scan misses both reports: L5 holds, because the week is kept', r['theatre_level'] == 5, r['theatre_level'])
     r = scan(STRIKES + [art('Flights resume at Beirut airport', 'Naharnet', 0), art('Beirut airport reopens', 'Al Jazeera', 0)], keep=True)
     check('two outlets say flights resumed: back to L4', r['theatre_level'] == 4 and not r['l5_rule']['on'], r['l5_rule'])
+    r = scan(STRIKES + ROADS + [art('Beirut airport to suspend all flights tomorrow morning', 'Reuters', 1),
+                                art('Beirut airport suspends flights for six hours due to road closures', 'WAM', 1), art('Beirut airport closes: 36 flights cancelled', 'Naharnet', 1)])
+    check('announced for tomorrow: still L4, and the page says when it starts',
+          r['theatre_level'] == 4 and 'has announced' in r['interpretation']['so_what']['key_indicators'][0], (r['theatre_level'], r['l5_rule']))
     r = scan([art('Beirut airport suspends all flights as storm hits', 'Reuters', 1), art('Storm shuts Beirut airport', 'Naharnet', 1)])
     check('a storm: not L5, and the level line names the storm',
           r['theatre_level'] < 5 and 'bad weather' in r['level_explainer']['sentence'], (r['theatre_level'], r['level_explainer']['sentence']))

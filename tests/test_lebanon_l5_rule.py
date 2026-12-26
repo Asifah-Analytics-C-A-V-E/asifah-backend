@@ -163,5 +163,52 @@ check('An Israeli strike closes the airport: not this rule, and named', not s['o
 s = L.state(dict(ev(L.AIRPORT, ('naharnet', A, ''), ('mtv', B, '')), **ev(L.ARMED, ('reuters', A, ''), ('afp', B, ''))))
 check('Both at once: one event leads, the level is set once', s['on'] and s['event'] == 'armed_hizballah_vs_army', s)
 check('Nothing this week: off', not L.state({})['on'] and not L.state(None)['on'])
+# ── A closure announced for a later day (real headlines of Dec 26 2026) ──
+from datetime import datetime, timezone
+SAT, SUN = datetime(2026, 12, 26, 18, tzinfo=timezone.utc), datetime(2026, 12, 27, 5, tzinfo=timezone.utc)
+SIX_AM = '2026-12-27T04:00:00+00:00'       # 6 AM in Beirut
+for head, on_sat, on_sun in [
+        ('Beirut airport suspends Sunday morning flights due to Hezbollah protests', L.AIRPORT_PLANNED, L.AIRPORT),
+        ('Beirut Airport Suspends Sunday Morning Flights as Protesters Cut Roads', L.AIRPORT_PLANNED, L.AIRPORT),
+        ('مطار بيروت يعلن تعليق الرحلات صباح الأحد', L.AIRPORT_PLANNED, L.AIRPORT),
+        ('تعليق الرحلات الجوية في مطار بيروت الأحد إثر احتجاجات أنصار حزب الله', L.AIRPORT_PLANNED, L.AIRPORT),
+        ('Beirut airport to close tomorrow morning', L.AIRPORT_PLANNED, L.AIRPORT_PLANNED),
+        ('إقفال مطار بيروت غداً من السادسة صباحاً حتى الظهر', L.AIRPORT_PLANNED, L.AIRPORT_PLANNED),
+        ('Beirut airport suspends flights for six hours due to road closures', L.AIRPORT, L.AIRPORT),
+        ('Lebanon suspends Beirut airport flights for six hours over protests', L.AIRPORT, L.AIRPORT),
+        ("Israel kills Hezbollah's military chief; Beirut airport suspends flights", L.AIRPORT, L.AIRPORT),
+        ('Beirut airport closed until Sunday', L.AIRPORT, L.AIRPORT), ('Beirut airport closed since Friday', L.AIRPORT, L.AIRPORT),
+        ('إغلاق مطار بيروت حتى الأحد', L.AIRPORT, L.AIRPORT),
+        ('Beirut airport will not close tomorrow', None, None), ('لا إقفال لمطار بيروت غداً', None, None), ('Will Beirut airport close tomorrow?', None, None),
+        ('Beirut airport road closed tomorrow', None, None), ('Air France suspends Beirut airport flights until Sunday', None, None),
+        ('Lufthansa suspends Beirut airport flights', None, None), ('Beirut airport suspends some flights on Sunday', None, None),
+        ('Damascus airport suspends Sunday morning flights', None, None), ('Beirut airport to resume flights Sunday afternoon', None, None)]:
+    got = [L.classify(head, '', 2026, 'x', w)[0] for w in (SAT, SUN)]
+    check('  Sat/Sun: %s' % head, got == [on_sat, on_sun], got)
+check('A morning closure starts at 6 AM Beirut time', L.classify('Beirut airport suspends Sunday morning flights', '', 2026, 'x', SAT)[1] == SIX_AM)
+check('A strike elsewhere the same day does not rename the cause',
+      L.classify('Beirut airport suspends flights over protests as Israeli strike kills Hezbollah chief', '', 2026, 'x', SAT) == (L.AIRPORT, 'protest'))
+
+SAT_NIGHT, SUN_AM = '2026-12-26T21:00:00+00:00', '2026-12-27T06:30:00+00:00'
+plan = ev(L.AIRPORT_PLANNED, ('arab news', SAT_NIGHT, SIX_AM))
+before = ev(L.AIRPORT, ('wam', SAT_NIGHT, 'protest'), ('daily beirut', SAT_NIGHT, ''), ('telegram @mtv', SAT_NIGHT, ''))
+s = L.state(dict(before, **plan), SAT)
+check('Three outlets write about it the evening before: not L5, and the page says when it starts', not s['on'] and 'Sunday, December 27' in s['waiting'], s)
+s = L.state(dict(before, **plan), SUN)
+check('Those old reports alone do not set L5 once the hour has come', not s['on'], s)
+s = L.state(dict(ev(L.AIRPORT, ('wam', SUN_AM, 'protest'), ('daily beirut', SAT_NIGHT, '')), **plan), SUN)
+check('One new report after the start: waits for a second', not s['on'] and 'second outlet' in s['waiting'], s)
+s = L.state(dict(ev(L.AIRPORT, ('wam', SUN_AM, 'protest'), ('daily beirut', SUN_AM, '')), **plan), SUN)
+check('Two reports after the start: L5', s['on'], s)
+now = ev(L.AIRPORT, ('wam', SAT_NIGHT, 'protest'), ('daily beirut', SAT_NIGHT, ''))
+for item in now[L.AIRPORT]['5'].values():
+    item['now'] = True
+check('"Closed today" counts at once, even with a closure announced for tomorrow', L.state(dict(now, **plan), SAT)['on'])
+more = ev(L.AIRPORT_PLANNED, ('arab news', SAT_NIGHT, SIX_AM), ('mtv', SUN_AM, '2026-12-28T04:00:00+00:00'))
+s = L.state(dict(ev(L.AIRPORT, ('wam', SUN_AM, 'protest'), ('daily beirut', SUN_AM, '')), **more), SUN)
+check('Closed now, and a second closure announced for the next day: still L5', s['on'], s)
+s = L.state(dict(ev(L.AIRPORT, ('wam', '2026-12-28T08:00:00+00:00', 'protest'), ('daily beirut', '2026-12-28T08:00:00+00:00', '')),
+                 **ev(L.AIRPORT_PLANNED, ('arab news', SAT_NIGHT, '2026-12-29T04:00:00+00:00'))))
+check('Plan for a later day: reports before it are held', not s['on'], s)
 print('%d failed' % fails)
 sys.exit(1 if fails else 0)
