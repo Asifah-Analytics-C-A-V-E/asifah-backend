@@ -478,7 +478,7 @@ HISTORICAL_PRECEDENTS = [
 # CORE SCORING FUNCTIONS
 # ============================================================
 
-# v1.6.7 (Dec 26 2026, Rachel's yes): the "Military Wing Re-Activation" red line and
+# v1.6.7 (Dec 26 2026): the "Military Wing Re-Activation" red line and
 # the two-front alert need an ACT BY HIZBALLAH. Both had fired on Israeli strikes
 # alone, because a strike on Hizballah reads L4 in the same place as a rocket from
 # it. An act needs two outlets. One outlet, or a threat, is "approaching".
