@@ -35,8 +35,10 @@ except ImportError:
     print('[Lebanon Events] gdelt_gateway < 2.4.1 or missing -- GEO fetch disabled (no direct fallback)')
 from datetime import datetime, timezone, timedelta
 
-UPSTASH_URL = os.environ.get('UPSTASH_REDIS_REST_URL')
-UPSTASH_TOKEN = os.environ.get('UPSTASH_REDIS_REST_TOKEN')
+# Both spellings: Render has the short one, and reading only the long one meant
+# this cache was never used (found Dec 26 2026).
+UPSTASH_URL = os.environ.get('UPSTASH_REDIS_REST_URL') or os.environ.get('UPSTASH_REDIS_URL')
+UPSTASH_TOKEN = os.environ.get('UPSTASH_REDIS_REST_TOKEN') or os.environ.get('UPSTASH_REDIS_TOKEN')
 
 GDELT_EVENT_URL = "https://api.gdeltproject.org/api/v2/geo/geo"
 EVENTS_CACHE_KEY = "lebanon_events_v1"

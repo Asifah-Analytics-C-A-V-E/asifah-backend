@@ -4659,6 +4659,8 @@ def register_rhetoric_endpoints(app):
 
 def _trigger_rhetoric_scan():
     global _scan_running
+    if os.environ.get('RHETORIC_SCAN_DISABLED'):
+        return      # this service only reads the saved scan
     with _scan_lock:
         if _scan_running:
             print("[Rhetoric] Scan already in progress, skipping")

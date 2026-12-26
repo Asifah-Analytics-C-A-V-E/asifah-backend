@@ -87,29 +87,10 @@ import os
 # The marker itself fires at the BOTTOM of this file, because _CANON_AVAILABLE
 # does not exist yet up here -- printing it at import-time would NameError.
 # ════════════════════════════════════════════════════════════════════
-BLUF_VERSION = '2.6.6'   # Dec 24 2026: a finding with no confidence number no longer stops the rebuild. 2.6.5 Dec 6 2026: Lebanon's internal front named in the prose (was 'Hezbollah at L4'). 2.6.4 Dec 5 2026: Hizballah sub-hub resident (spoke_wheel_reader v1.7.0)
+BLUF_VERSION = '2.6.7'   # Dec 26 2026: Lebanon humanitarian read on this backend, not over HTTP. 2.6.6 Dec 24 2026: a finding with no confidence number no longer stops the rebuild. 2.6.5 Dec 6 2026: Lebanon's internal front named in the prose (was 'Hezbollah at L4'). 2.6.4 Dec 5 2026: Hizballah sub-hub resident (spoke_wheel_reader v1.7.0)
 
 UPSTASH_REDIS_URL   = os.environ.get('UPSTASH_REDIS_URL', '')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN', '')
-
-# ============================================================
-# LEBANON HUMANITARIAN BACKEND (cross-backend HTTP fetch)
-# ============================================================
-# lebanon_humanitarian module lives on a SEPARATE Render backend
-# (lebanon-stability-backend.onrender.com). ME BLUF fetches via HTTP
-# and caches in its own Redis to avoid hammering the Lebanon backend.
-#
-# Pattern mirrors commodity_proxy_europe.py:
-#   1. Try Redis cache (12hr TTL) — return if fresh
-#   2. On miss → HTTP fetch from Lebanon backend
-#   3. Write-through cache → return fresh data
-#   4. On Lebanon backend failure → return None (humanitarian signal omitted, BLUF still works)
-LEBANON_HUMANITARIAN_BACKEND = os.environ.get(
-    'LEBANON_HUMANITARIAN_BACKEND_URL',
-    'https://lebanon-stability-backend.onrender.com'
-)
-LEBANON_HUMANITARIAN_CACHE_KEY = 'me_bluf:lebanon_humanitarian'
-LEBANON_HUMANITARIAN_CACHE_TTL = 12 * 3600    # 12 hours — humanitarian data is structural, not minute-by-minute
 
 # ── v2.x (Oct 3 2026) PLAIN-LANGUAGE STATE VOCABULARY ────────────────
 # The prose used to say "peak escalation L4". L4 is legible to us and to
@@ -1089,67 +1070,24 @@ def _extract_key_signals(trackers):
     return deduped
 
 # ============================================================
-# LEBANON HUMANITARIAN — CROSS-BACKEND FETCH + CACHE
+# LEBANON HUMANITARIAN
 # ============================================================
 def _fetch_lebanon_humanitarian(force=False):
     """
-    Fetch Lebanon humanitarian data from lebanon-stability-backend with
-    Redis caching. Pattern mirrors commodity_proxy_europe.py.
+    Lebanon's humanitarian data (same answer as /api/lebanon/humanitarian).
 
-    force: propagate the caller's force flag ACROSS THE BACKEND BOUNDARY.
-    Without it a forced BLUF rebuild still served this 12-hour cache and never
-    busted the downstream one -- publishing April casualty figures for hours
-    after lebanon_humanitarian.py deployed correctly, with no error anywhere.
-    A force flag that stops at a process boundary is worse than no force flag:
-    it reports success while serving stale data.
+    Until Dec 26 2026 this went over HTTP to lebanon-stability-backend, with a
+    second 12-hour cache here. The module now runs on this backend, so it is
+    read directly and its own 6-hour cache is the only one. force skips it.
 
-    Returns:
-        dict — humanitarian data payload (matches /api/lebanon/humanitarian schema)
-        None — if backend unreachable AND no cache available (BLUF continues without humanitarian)
+    Returns None if the module fails; the BLUF then continues without it.
     """
-    # 1. Try cache first -- unless forced. `cached` is still read so it remains
-    #    the graceful-degradation fallback if the upstream call fails.
-    cached = _redis_get(LEBANON_HUMANITARIAN_CACHE_KEY)
-    if cached and not force:
-        try:
-            data = json.loads(cached) if isinstance(cached, str) else cached
-            cached_at_str = data.get('_cached_at')
-            if cached_at_str:
-                cached_at = datetime.fromisoformat(cached_at_str)
-                age = (datetime.now(timezone.utc) - cached_at).total_seconds()
-                if age < LEBANON_HUMANITARIAN_CACHE_TTL:
-                    print(f'[ME BLUF] Lebanon humanitarian: cache hit (age {age/3600:.1f}h)')
-                    return data
-        except Exception as e:
-            print(f'[ME BLUF] Lebanon humanitarian cache parse error: {e}')
-
-    # 2. Cache miss or stale — fetch from Lebanon backend
     try:
-        # Two caches sit between here and the data: ours above, and
-        # lebanon_humanitarian.get_humanitarian_data()'s own on that backend.
-        # The flag has to travel the whole way or the other one still serves stale.
-        url = (f'{LEBANON_HUMANITARIAN_BACKEND}/api/lebanon/humanitarian'
-               + ('?force=true' if force else ''))
-        # v2.2.0 (Jul 23 2026): was 15s. This call already degrades gracefully
-        # to stale cache below, so a long timeout buys nothing -- it only makes
-        # a rebuild drag. Kept short now that rebuilds run off the request path.
-        resp = requests.get(url, timeout=5)
-        if resp.status_code != 200:
-            print(f'[ME BLUF] Lebanon backend HTTP {resp.status_code}; using stale cache if any')
-            return cached  # may be stale but better than nothing
-        data = resp.json()
-        # Stamp cached_at and write through
-        data['_cached_at'] = datetime.now(timezone.utc).isoformat()
-        try:
-            _redis_set(LEBANON_HUMANITARIAN_CACHE_KEY, json.dumps(data, default=str),
-                       ttl=LEBANON_HUMANITARIAN_CACHE_TTL)
-            print(f'[ME BLUF] Lebanon humanitarian: fresh fetch + cached ({LEBANON_HUMANITARIAN_CACHE_TTL/3600:.0f}h TTL)')
-        except Exception as e:
-            print(f'[ME BLUF] Lebanon humanitarian cache write failed: {e}')
-        return data
+        from lebanon_humanitarian import get_humanitarian_data
+        return get_humanitarian_data(force_refresh=force)
     except Exception as e:
-        print(f'[ME BLUF] Lebanon humanitarian fetch failed: {e}; returning stale cache if any')
-        return cached  # graceful degradation
+        print(f'[ME BLUF] Lebanon humanitarian unavailable: {e}')
+        return None
 
 
 def _fetch_commodity_pressure(commodity_id):
@@ -1365,8 +1303,8 @@ except ImportError:
 # below that is not a signal it emits -- this is a guard, not a filter.
 _HUM_MIN_LEVEL = 3
 
-# Countries with their own richer, dedicated emitter. Lebanon is fetched live
-# from lebanon-stability-backend with casualties, DTM displacement, flash-appeal
+# Countries with their own richer, dedicated emitter. Lebanon is read from
+# lebanon_humanitarian.py with casualties, DTM displacement, flash-appeal
 # and food-security detail; this generic path must not shadow it.
 _HUM_DEDICATED = {'lebanon'}
 
@@ -1609,12 +1547,11 @@ def _build_humanitarian_country_signals():
 
 def _build_lebanon_humanitarian_signal(force=False):
     """
-    Build a high-priority humanitarian signal for Lebanon, sourced via HTTP
-    from lebanon-stability-backend.
+    Build a high-priority humanitarian signal for Lebanon, from
+    lebanon_humanitarian.py.
 
     Returns a dict matching the top_signals canonical schema, or None if:
-      - backend unreachable AND no cache
-      - data fetch fails
+      - data read fails
       - casualty/displacement counts below salience threshold
 
     Pressure type: humanitarian (purple #a855f7) — gets dedicated treatment in GPI.
@@ -2791,8 +2728,8 @@ def _build_fresh_impl(force=False):
     # Extract top 5 signals (was 3)
     top_signals = _extract_key_signals(trackers)
 
-    # Inject Lebanon humanitarian signal (cross-backend fetch — see _build_lebanon_humanitarian_signal).
-    # Function returns None if backend unreachable, data missing, or below salience threshold.
+    # Inject Lebanon humanitarian signal (see _build_lebanon_humanitarian_signal).
+    # Function returns None if data is missing or below salience threshold.
     humanitarian_sig = _build_lebanon_humanitarian_signal(force=force)
     if humanitarian_sig:
         # Insert at top — humanitarian crisis at this scale leads the analyst-prose BLUF.
@@ -3010,9 +2947,6 @@ def register_me_bluf_routes(app):
 
         return jsonify({
             'deploy_marker':         'v2.1.0',
-            'lebanon_humanitarian_backend': LEBANON_HUMANITARIAN_BACKEND,
-            'cache_key':             LEBANON_HUMANITARIAN_CACHE_KEY,
-            'cache_ttl_hours':       LEBANON_HUMANITARIAN_CACHE_TTL / 3600,
             'expected_new_functions': [
                 '_fetch_lebanon_humanitarian',
                 '_fetch_commodity_pressure',

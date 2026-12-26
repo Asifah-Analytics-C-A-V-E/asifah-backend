@@ -1658,6 +1658,23 @@ register_israel_stability_endpoints(app)
 register_saudi_stability_endpoints(app)   # v0.5.2 Jul 2026
 register_qatar_stability_endpoints(app)   # v1.0.0 Jul 2026
 register_uae_stability_endpoints(app)     # v1.0.0 Jul 2026
+# Lebanon (moved here Dec 26 2026 from its own service, lebanon-stability-backend).
+# The rhetoric tracker above already serves /api/rhetoric/lebanon.
+try:
+    from lebanon_stability import register_lebanon_stability_endpoints
+    register_lebanon_stability_endpoints(app)
+except Exception as e:
+    print(f"[ME Backend] WARNING: Lebanon stability unavailable ({e})")
+try:
+    from lebanon_humanitarian import register_humanitarian_endpoints as register_lebanon_humanitarian_endpoints
+    register_lebanon_humanitarian_endpoints(app)
+except Exception as e:
+    print(f"[ME Backend] WARNING: Lebanon humanitarian unavailable ({e})")
+try:
+    from lebanon_events import register_events_endpoints as register_lebanon_events_endpoints
+    register_lebanon_events_endpoints(app)
+except Exception as e:
+    print(f"[ME Backend] WARNING: Lebanon events unavailable ({e})")
 # Egypt Stability (v1.0.0 Nov 2026) -- conditions: pound, bread, gas, Suez, borders, social
 try:
     from egypt_stability import register_egypt_stability_endpoints

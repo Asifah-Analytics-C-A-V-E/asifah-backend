@@ -63,8 +63,10 @@ DTM_BASE_URL = 'https://dtmapi.iom.int/v3'
 import reliefweb_v2
 
 # Redis (shared with main lebanon_stability.py)
-UPSTASH_URL = os.environ.get('UPSTASH_REDIS_REST_URL')
-UPSTASH_TOKEN = os.environ.get('UPSTASH_REDIS_REST_TOKEN')
+# Both spellings: Render has the short one, and reading only the long one meant
+# this cache was never used (found Dec 26 2026).
+UPSTASH_URL = os.environ.get('UPSTASH_REDIS_REST_URL') or os.environ.get('UPSTASH_REDIS_URL')
+UPSTASH_TOKEN = os.environ.get('UPSTASH_REDIS_REST_TOKEN') or os.environ.get('UPSTASH_REDIS_TOKEN')
 HUMANITARIAN_CACHE_KEY = 'lebanon_humanitarian'
 
 # ========================================
@@ -687,6 +689,9 @@ def get_humanitarian_data(force_refresh=False):
             if data.get('result'):
                 cached = json.loads(data['result'])
                 cached_at = cached.get('fetched_at', '')
+                # Figures typed in since this was saved must show at once, not in 6 hours.
+                if cached.get('last_manual_update') != STATIC_HUMANITARIAN['last_manual_update']:
+                    cached_at = ''
                 if cached_at:
                     try:
                         cached_time = datetime.fromisoformat(cached_at.replace('Z', '+00:00'))
