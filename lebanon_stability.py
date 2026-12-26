@@ -1,6 +1,18 @@
 """
-Lebanon Stability Backend v2.9.0
-Standalone microservice for Lebanon Stability Index
+Lebanon Stability v4.0.0 -- served by the Middle East backend (app.py)
+
+CHANGELOG v4.0.0 (Dec 26 2026):
+- MOVED: this file used to be its own small Flask app on its own Render
+  service (lebanon-stability-backend). It is now a module like every other
+  country: app.py calls register_lebanon_stability_endpoints(app).
+- ONE READER OF THE NEWS: one refresh every 4 hours on the background leader,
+  plus one when a visitor opens the page and the data is over 30 minutes old.
+  A Redis lock keeps two servers from refreshing at the same time.
+- FIXED: the daily history now has its own Redis key. It used to sit inside
+  the payload key, which every refresh overwrote, so /api/lebanon-trends was
+  always empty.
+- The old service still starts from this file until it is deleted. It only
+  READS the saved data there (see the bottom of this file).
 
 CHANGELOG v2.9.0:
 - FIXED: Cache now uses Upstash Redis (persistent!) instead of /tmp (ephemeral)
@@ -17,25 +29,15 @@ Tracks:
 - Political stability
 """
 
-from flask import Flask, jsonify, request
-from flask_cors import CORS
+from flask import jsonify, request
 import requests
 import json
 import os
 import time
 import re
+import threading
 from datetime import datetime, timezone, timedelta
-from pathlib import Path
 
-# Rhetoric Tracker (lightweight — reads cached data only, no scan thread)
-try:
-    from rhetoric_tracker import register_rhetoric_endpoints
-    RHETORIC_AVAILABLE = True
-    print("[Lebanon] ✅ Rhetoric tracker module loaded")
-except ImportError:
-    RHETORIC_AVAILABLE = False
-    print("[Lebanon] ⚠️ Rhetoric tracker not available (rhetoric_tracker.py not found)")
-    
 # Optional: BeautifulSoup for bond scraping
 try:
     from bs4 import BeautifulSoup
@@ -46,72 +48,13 @@ except ImportError:
 
 # Telegram signal source (v3.0.0)
 try:
-    from telegram_signals import fetch_telegram_signals, get_telegram_status
+    from telegram_signals import fetch_telegram_signals
     TELEGRAM_AVAILABLE = True
     print("[Lebanon] ✅ Telegram signals module loaded")
 except ImportError:
     TELEGRAM_AVAILABLE = False
     print("[Lebanon] ⚠️ Telegram signals not available (telegram_signals.py not found)")
 
-# Humanitarian data module (DTM API + ReliefWeb + OCHA)
-try:
-    from lebanon_humanitarian import register_humanitarian_endpoints
-    try:
-        from lebanon_events import register_events_endpoints
-    except ImportError:
-        register_events_endpoints = None
-        print("[Lebanon] ⚠️ Events module not available (lebanon_events.py not found)")
-    HUMANITARIAN_AVAILABLE = True
-    print("[Lebanon] ✅ Humanitarian data module loaded")
-except ImportError:
-    HUMANITARIAN_AVAILABLE = False
-    print("[Lebanon] ⚠️ Humanitarian module not available (lebanon_humanitarian.py not found)")
-
-# ========================================
-# FLASK APP INITIALIZATION
-# ========================================
-app = Flask(__name__)
-
-# CORS Configuration
-CORS(app, resources={
-    r"/scan-lebanon-stability": {
-        "origins": [
-            "https://asifahanalytics.com",
-            "https://www.asifahanalytics.com",
-            "http://localhost:*"
-        ],
-        "methods": ["GET", "POST", "OPTIONS"],
-        "allow_headers": ["Content-Type"]
-    },
-    r"/api/*": {
-        "origins": [
-            "https://asifahanalytics.com",
-            "https://www.asifahanalytics.com",
-            "http://localhost:*"
-        ],
-        "methods": ["GET", "OPTIONS"],
-        "allow_headers": ["Content-Type"]
-    },
-    r"/health": {
-        "origins": [
-            "https://asifahanalytics.com",
-            "https://www.asifahanalytics.com",
-            "http://localhost:*"
-        ],
-        "methods": ["GET", "OPTIONS"],
-        "allow_headers": ["Content-Type"]
-    }
-})
-
-# Register rhetoric endpoints (cache-read only — no background scan thread)
-if RHETORIC_AVAILABLE:
-    register_rhetoric_endpoints(app)
-
-if HUMANITARIAN_AVAILABLE:
-    register_humanitarian_endpoints(app)
-    if register_events_endpoints:
-        register_events_endpoints(app)
-    
 # ========================================
 # CONFIGURATION
 # ========================================
@@ -120,37 +63,17 @@ if HUMANITARIAN_AVAILABLE:
 UPSTASH_URL = os.environ.get('UPSTASH_REDIS_REST_URL') or os.environ.get('UPSTASH_REDIS_URL')
 UPSTASH_TOKEN = os.environ.get('UPSTASH_REDIS_REST_TOKEN') or os.environ.get('UPSTASH_REDIS_TOKEN')
 
-REDIS_CACHE_KEY = 'lebanon_cache'
+REDIS_CACHE_KEY = 'lebanon_cache'                    # the whole page answer
+REDIS_HISTORY_KEY = 'lebanon_stability:history'     # {date: snapshot}, 90 days, for the trend lines
+REDIS_REFRESH_LOCK = 'lebanon_stability:refreshing'
 
-# Fallback to /tmp only if Redis is not configured
-CACHE_FILE = '/tmp/lebanon_stability_cache.json'
+REFRESH_INTERVAL_SECONDS = 4 * 3600   # the background read
+REVALIDATE_SECONDS = 30 * 60          # a visitor finds data older than this -> refresh behind them
+REFRESH_LOCK_SECONDS = 15 * 60        # a refresh takes about 2 minutes; the lock clears itself
 
-# ========================================
-# RATE LIMITING
-# ========================================
-
-RATE_LIMIT = 500           # Raised — cached responses no longer counted
-RATE_LIMIT_WINDOW = 86400  # 24 hours
-rate_limit_data = {
-    'requests': 0,
-    'reset_time': time.time() + RATE_LIMIT_WINDOW
-}
-
-def check_rate_limit():
-    """Check if rate limit has been exceeded"""
-    global rate_limit_data
-    
-    current_time = time.time()
-    
-    if current_time >= rate_limit_data['reset_time']:
-        rate_limit_data['requests'] = 0
-        rate_limit_data['reset_time'] = current_time + RATE_LIMIT_WINDOW
-    
-    if rate_limit_data['requests'] >= RATE_LIMIT:
-        return False
-    
-    rate_limit_data['requests'] += 1
-    return True
+# The old lebanon-stability-backend service only reads what the Middle East
+# backend saves. It never scans, so the news is read once, not twice.
+READ_ONLY = os.environ.get('RENDER_SERVICE_NAME') == 'lebanon-stability-backend'
 
 # ========================================
 # GOLD PRICE FETCHING (CASCADING FALLBACK)
@@ -315,8 +238,7 @@ def fetch_lebanon_currency():
                 # v2.9.0: Compare to yesterday's cached rate for real 24h change
                 yesterday_rate = current_rate  # Default: no change
                 try:
-                    cache = load_lebanon_cache()
-                    history = cache.get('history', {})
+                    history = load_lebanon_history()
                     yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()
                     cached_yesterday = history.get(yesterday, {})
                     if cached_yesterday.get('currency_rate', 0) > 0:
@@ -445,8 +367,7 @@ def scrape_lebanon_bonds():
         # Track the price trend via cached yield data
         yesterday_yield = bond_yield
         try:
-            cache = load_lebanon_cache()
-            history = cache.get('history', {})
+            history = load_lebanon_history()
             yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()
             cached = history.get(yesterday, {})
             if cached.get('bond_yield', 0) > 0:
@@ -1672,7 +1593,7 @@ def calculate_lebanon_stability(currency_data, bond_data, hezbollah_data, securi
     }
 
 # ========================================
-# CACHE MANAGEMENT (v2.9.0: Upstash Redis!)
+# CACHE MANAGEMENT (Upstash Redis)
 # ========================================
 
 def _redis_available():
@@ -1680,543 +1601,320 @@ def _redis_available():
     return bool(UPSTASH_URL and UPSTASH_TOKEN)
 
 
+def _redis_command(*parts):
+    """One Upstash command. Returns its result; raises if Redis cannot be read,
+    so "nothing saved" is never confused with "could not look"."""
+    response = requests.post(
+        UPSTASH_URL,
+        headers={"Authorization": f"Bearer {UPSTASH_TOKEN}"},
+        json=list(parts),
+        timeout=5
+    )
+    body = response.json()
+    if response.status_code != 200 or body.get('error'):
+        raise RuntimeError(f"Upstash: {body.get('error') or response.status_code}")
+    return body.get('result')
+
+
 def _redis_get(key):
-    """GET from Upstash Redis REST API"""
-    try:
-        response = requests.get(
-            f"{UPSTASH_URL}/get/{key}",
-            headers={"Authorization": f"Bearer {UPSTASH_TOKEN}"},
-            timeout=5
-        )
-        data = response.json()
-        if data.get('result'):
-            return json.loads(data['result'])
+    """The saved value, or None when there is none or Redis cannot be read."""
+    if not _redis_available():
         return None
+    try:
+        raw = _redis_command("GET", key)
+        return json.loads(raw) if raw else None
     except Exception as e:
-        print(f"[Redis] GET error: {str(e)[:100]}")
+        print(f"[Lebanon Redis] GET error: {str(e)[:100]}")
         return None
 
 
 def _redis_set(key, value):
-    """SET to Upstash Redis REST API"""
+    if not _redis_available():
+        return False
     try:
-        response = requests.post(
-            f"{UPSTASH_URL}",
-            headers={
-                "Authorization": f"Bearer {UPSTASH_TOKEN}",
-                "Content-Type": "application/json"
-            },
-            json=["SET", key, json.dumps(value)],
-            timeout=5
-        )
-        result = response.json()
-        if result.get('result') == 'OK':
-            print(f"[Redis] ✅ Saved key: {key}")
-            return True
-        else:
-            print(f"[Redis] SET response: {result}")
-            return False
+        return _redis_command("SET", key, json.dumps(value)) == 'OK'
     except Exception as e:
-        print(f"[Redis] SET error: {str(e)[:100]}")
+        print(f"[Lebanon Redis] SET error: {str(e)[:100]}")
         return False
 
 
-def load_lebanon_cache():
-    """Load cache from Redis (preferred) or /tmp (fallback)"""
-    
-    # Try Redis first
-    if _redis_available():
-        print("[Cache] Loading from Upstash Redis...")
-        data = _redis_get(REDIS_CACHE_KEY)
-        if data:
-            days = len(data.get('history', {}))
-            print(f"[Cache] ✅ Loaded from Redis ({days} days of history)")
-            return data
-        else:
-            print("[Cache] Redis returned empty - starting fresh")
-            initial_cache = {
-                'last_updated': datetime.now(timezone.utc).isoformat(),
-                'history': {},
-                'metadata': {
-                    'description': 'Daily Lebanon stability snapshots',
-                    'started': datetime.now(timezone.utc).date().isoformat(),
-                    'storage': 'upstash_redis'
-                }
-            }
-            _redis_set(REDIS_CACHE_KEY, initial_cache)
-            return initial_cache
-    
-    # Fallback to /tmp file (WARNING: ephemeral on Render!)
-    print("[Cache] ⚠️ Redis not configured, using /tmp (data will not persist!)")
+def load_lebanon_history():
+    """{date: snapshot} for the last 90 days; {} when there is none."""
+    return _redis_get(REDIS_HISTORY_KEY) or {}
+
+
+def update_lebanon_history(currency_data, bond_data, hezbollah_data, stability_score, gold_data=None):
+    """Write today's snapshot. Returns the number of days saved.
+
+    If the saved history cannot be read, nothing is written: a failed read
+    must never replace 90 days with one.
+    """
+    if not _redis_available():
+        return 0
     try:
-        if Path(CACHE_FILE).exists():
-            with open(CACHE_FILE, 'r') as f:
-                return json.load(f)
-        else:
-            initial_cache = {
-                'last_updated': datetime.now(timezone.utc).isoformat(),
-                'history': {},
-                'metadata': {
-                    'description': 'Daily Lebanon stability snapshots',
-                    'started': datetime.now(timezone.utc).date().isoformat(),
-                    'storage': 'tmp_file_WARNING_ephemeral'
-                }
-            }
-            with open(CACHE_FILE, 'w') as f:
-                json.dump(initial_cache, f, indent=2)
-            return initial_cache
+        raw = _redis_command("GET", REDIS_HISTORY_KEY)
+        history = json.loads(raw) if raw else {}
     except Exception as e:
-        print(f"[Cache] Error: {str(e)}")
-        return {'history': {}, 'last_updated': '', 'metadata': {}}
+        print(f"[Lebanon] History not read, so not written: {str(e)[:100]}")
+        return 0
 
+    today = datetime.now(timezone.utc).date().isoformat()
+    history[today] = {
+        'currency_rate': currency_data.get('usd_to_lbp', 0) if currency_data else 0,
+        'bond_yield': bond_data.get('yield', 0) if bond_data else 0,
+        'hezbollah_activity': hezbollah_data.get('activity_score', 0) if hezbollah_data else 0,
+        'stability_score': stability_score,
+        'gold_price_per_oz': gold_data.get('price_per_oz', 0) if gold_data else 0,
+        'gold_value_billions': gold_data.get('total_value_billions', 0) if gold_data else 0,
+        'timestamp': datetime.now(timezone.utc).isoformat()
+    }
+    for old_date in sorted(history)[:-90]:      # keep the last 90 days
+        del history[old_date]
 
-def save_lebanon_cache(cache_data):
-    """Save cache to Redis (preferred) or /tmp (fallback)"""
-    cache_data['last_updated'] = datetime.now(timezone.utc).isoformat()
-    
-    # Try Redis first
-    if _redis_available():
-        success = _redis_set(REDIS_CACHE_KEY, cache_data)
-        if success:
-            return
-        print("[Cache] ⚠️ Redis save failed, falling back to /tmp")
-    
-    # Fallback to /tmp
-    try:
-        with open(CACHE_FILE, 'w') as f:
-            json.dump(cache_data, f, indent=2)
-        print(f"[Cache] Saved to /tmp ({len(cache_data.get('history', {}))} days)")
-    except Exception as e:
-        print(f"[Cache] Error: {str(e)}")
-
-
-def update_lebanon_cache(currency_data, bond_data, hezbollah_data, stability_score, gold_data=None):
-    """Update cache with today's snapshot"""
-    try:
-        cache = load_lebanon_cache()
-        today = datetime.now(timezone.utc).date().isoformat()
-        
-        cache['history'][today] = {
-            'currency_rate': currency_data.get('usd_to_lbp', 0) if currency_data else 0,
-            'bond_yield': bond_data.get('yield', 0) if bond_data else 0,
-            'hezbollah_activity': hezbollah_data.get('activity_score', 0) if hezbollah_data else 0,
-            'stability_score': stability_score,
-            'gold_price_per_oz': gold_data.get('price_per_oz', 0) if gold_data else 0,
-            'gold_value_billions': gold_data.get('total_value_billions', 0) if gold_data else 0,
-            'timestamp': datetime.now(timezone.utc).isoformat()
-        }
-        
-        # Keep last 90 days
-        if len(cache['history']) > 90:
-            sorted_dates = sorted(cache['history'].keys())
-            for old_date in sorted_dates[:-90]:
-                del cache['history'][old_date]
-        
-        save_lebanon_cache(cache)
-        print(f"[Cache] ✅ Updated for {today} ({len(cache['history'])} total days)")
-        
-    except Exception as e:
-        print(f"[Cache] Error: {str(e)}")
+    _redis_set(REDIS_HISTORY_KEY, history)
+    print(f"[Lebanon] History updated for {today} ({len(history)} days)")
+    return len(history)
 
 
 def get_lebanon_trends(days=30):
-    """Get trend data for sparklines"""
-    try:
-        cache = load_lebanon_cache()
-        history = cache.get('history', {})
-        
-        if not history:
-            return {
-                'success': False,
-                'message': 'Building trend data...',
-                'days_collected': 0
-            }
-        
-        sorted_dates = sorted(history.keys(), reverse=True)[:days]
-        sorted_dates.reverse()
-        
-        trends = {
-            'dates': [],
-            'currency': [],
-            'bonds': [],
-            'hezbollah': [],
-            'stability': [],
-            'gold_price': [],
-            'gold_value': []
-        }
-        
-        for date in sorted_dates:
-            day_data = history[date]
-            trends['dates'].append(date)
-            trends['currency'].append(day_data.get('currency_rate', 0))
-            trends['bonds'].append(day_data.get('bond_yield', 0))
-            trends['hezbollah'].append(day_data.get('hezbollah_activity', 0))
-            trends['stability'].append(day_data.get('stability_score', 0))
-            trends['gold_price'].append(day_data.get('gold_price_per_oz', 0))
-            trends['gold_value'].append(day_data.get('gold_value_billions', 0))
-        
-        return {
-            'success': True,
-            'days_collected': len(sorted_dates),
-            'trends': trends,
-            'storage': 'redis' if _redis_available() else 'tmp_file'
-        }
-        
-    except Exception as e:
+    """Trend data for the page's small charts"""
+    history = load_lebanon_history()
+    if not history:
         return {
             'success': False,
-            'message': str(e),
+            'message': 'Building trend data...',
             'days_collected': 0
         }
+
+    dates = sorted(history)[-days:]
+
+    def _series(field):
+        return [history[d].get(field, 0) for d in dates]
+
+    return {
+        'success': True,
+        'days_collected': len(dates),
+        'trends': {
+            'dates': dates,
+            'currency': _series('currency_rate'),
+            'bonds': _series('bond_yield'),
+            'hezbollah': _series('hezbollah_activity'),
+            'stability': _series('stability_score'),
+            'gold_price': _series('gold_price_per_oz'),
+            'gold_value': _series('gold_value_billions')
+        },
+        'storage': 'redis'
+    }
+
+# ========================================
+# THE REFRESH
+# ========================================
+
+def _read_security_situation():
+    """Scan the security situation; keep the last good read if the scan comes back empty or fails."""
+    try:
+        security_data = scan_security_situation(days=7)
+        if security_data.get('total_articles_scanned', 0) > 0:
+            return security_data
+        print("[Lebanon] ⚠️ Security scan returned 0 articles -- keeping the last good read")
+    except Exception as e:
+        print(f"[Lebanon] ❌ Security scan failed: {str(e)[:150]}")
+        security_data = None
+    saved = (_redis_get(REDIS_CACHE_KEY) or {}).get('security_situation')
+    return saved or security_data
+
+
+def _build_lebanon_payload(security_data):
+    """Read every source, score, save today's snapshot. Returns the page's answer."""
+    currency_data = fetch_lebanon_currency()
+    bond_data = scrape_lebanon_bonds()
+    hezbollah_data = track_hezbollah_activity(days=30)
+    try:
+        gold_data = calculate_lebanon_gold_reserves()
+    except Exception as e:
+        print(f"[Lebanon] ❌ Gold failed: {str(e)[:100]}")
+        gold_data = None
+
+    stability = calculate_lebanon_stability(currency_data, bond_data, hezbollah_data, security_data)
+    days_saved = update_lebanon_history(
+        currency_data, bond_data, hezbollah_data, stability.get('score', 0), gold_data)
+
+    return {
+        'success': True,
+        'stability': stability,
+        'currency': currency_data,
+        'bonds': bond_data,
+        'hezbollah': hezbollah_data,
+        'gold_reserves': gold_data,
+        'security_situation': security_data,
+        'government': {
+            'has_president': True,
+            'president': 'Joseph Aoun',
+            'days_with_president': stability.get('days_with_president', 0),
+            'president_elected_date': '2025-01-09',
+            'parliamentary_election_date': '2028-05-10',
+            'parliamentary_election_label': 'Due May 2028 (no date set)',
+            'days_until_election': stability.get('days_until_election', 0)
+        },
+        'cache_status': {
+            'storage': 'redis' if _redis_available() else 'none',
+            'days_collected': days_saved,
+            'persistent': _redis_available()
+        },
+        'last_updated': datetime.now(timezone.utc).isoformat(),
+        'version': '3.0.0-lebanon'
+    }
+
+
+def _age_seconds(payload):
+    """How old a saved answer is; None when it carries no readable time."""
+    try:
+        saved_at = datetime.fromisoformat(payload['last_updated'])
+        return (datetime.now(timezone.utc) - saved_at).total_seconds()
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _claim_refresh():
+    """True if this server may refresh now. One refresh at a time across servers."""
+    if READ_ONLY:
+        return False
+    if not _redis_available():
+        return True
+    try:
+        return _redis_command("SET", REDIS_REFRESH_LOCK, "1", "NX", "EX", REFRESH_LOCK_SECONDS) == 'OK'
+    except Exception as e:
+        print(f"[Lebanon] Refresh lock could not be read, skipping this refresh: {str(e)[:100]}")
+        return False
+
+
+def _refresh_now():
+    """Run one full refresh, if nobody else is running one."""
+    if not _claim_refresh():
+        return
+    try:
+        print("[Lebanon] Refresh started")
+        payload = _build_lebanon_payload(_read_security_situation())
+        _redis_set(REDIS_CACHE_KEY, payload)
+        print(f"[Lebanon] ✅ Refresh complete: score {payload['stability'].get('score')}, "
+              f"{payload['cache_status']['days_collected']} days of history")
+    except Exception as e:
+        print(f"[Lebanon] ❌ Refresh failed: {str(e)[:200]}")
+    finally:
+        if _redis_available():
+            try:
+                _redis_command("DEL", REDIS_REFRESH_LOCK)
+            except Exception:
+                pass    # the lock clears itself after REFRESH_LOCK_SECONDS
+
+
+def _refresh_in_background():
+    if not READ_ONLY:
+        threading.Thread(target=_refresh_now, daemon=True, name='LebanonStabilityRefresh').start()
+
+
+def _background_loop():
+    """Keep the data under 4 hours old. Runs on the background leader only."""
+    time.sleep(240)     # let the backend finish starting
+    try:
+        from instance_lock import my_turn as _my_turn
+    except ImportError:
+        _my_turn = lambda job: True   # no lock module: run (fail-open)
+    while True:
+        if not _my_turn('lebanon_stability_refresh'):
+            continue
+        # A visitor may have refreshed it already: wait out what is left.
+        age = _age_seconds(_redis_get(REDIS_CACHE_KEY) or {})
+        if age is not None and age < REFRESH_INTERVAL_SECONDS:
+            time.sleep(max(60, REFRESH_INTERVAL_SECONDS - age))
+            continue
+        _refresh_now()
+        time.sleep(REVALIDATE_SECONDS)
 
 # ========================================
 # API ENDPOINTS
 # ========================================
 
-import threading
+def register_lebanon_stability_endpoints(app):
+    """Register Lebanon's stability routes on a Flask app and start the background read."""
 
-def _background_lebanon_refresh():
-    """Run a full Lebanon scan in the background and update Redis cache."""
-    try:
-        print("[Lebanon BG] Starting background refresh...")
-        currency_data = fetch_lebanon_currency()
-        bond_data = scrape_lebanon_bonds()
-        hezbollah_data = track_hezbollah_activity(days=30)
+    @app.route('/scan-lebanon-stability', methods=['GET'])
+    def scan_lebanon_stability():
+        """The stability page's answer: always the saved one, refreshed behind the visitor.
+
+        ?refresh=true asks for a refresh whatever the age. The answer is still
+        the saved one; the new one is ready about two minutes later.
+        """
         try:
-            gold_data = calculate_lebanon_gold_reserves()
-        except Exception:
-            gold_data = None
-        # v3.0.0: Security situation scan (with empty-result protection)
-        try:
-            security_data = scan_security_situation(days=7)
-            if security_data and security_data.get('total_articles_scanned', 0) == 0:
-                print(f"[Lebanon] ⚠️ Security scan returned 0 articles — checking Redis for previous data")
-                cached = _redis_get(REDIS_CACHE_KEY)
-                if cached and cached.get('security_situation') and cached['security_situation'].get('total_articles_scanned', 0) > 0:
-                    security_data = cached['security_situation']
-                    print(f"[Lebanon] ✅ Using cached security data ({security_data['total_articles_scanned']} articles)")
-                else:
-                    print(f"[Lebanon] ⚠️ No cached security data either — using empty scan")
-            else:
-                print(f"[Lebanon] ✅ Security: Israeli presence={security_data['israeli_presence']['label']}, Ceasefire={security_data['ceasefire']['label']}")
+            force = request.args.get('refresh', '').lower() == 'true'
+            # An uptime monitor asks with HEAD. It checks that the page is up;
+            # it must not set off a read of the news every half hour.
+            is_visit = request.method != 'HEAD'
+
+            saved = _redis_get(REDIS_CACHE_KEY)
+            age = _age_seconds(saved or {})
+            if saved and age is not None:
+                if is_visit and (force or age > REVALIDATE_SECONDS):
+                    _refresh_in_background()
+                saved['from_cache'] = True
+                saved['cache_age_minutes'] = int(age / 60)
+                return jsonify(saved)
+
+            if READ_ONLY or not is_visit:
+                return jsonify({'success': False, 'error': 'No saved data yet'}), 503
+
+            # Nothing saved at all: answer with a quick read, and run the full
+            # one (security scan included) behind it.
+            print("[Lebanon] Nothing saved -- quick read now, full read in the background")
+            payload = _build_lebanon_payload(None)
+            _refresh_in_background()
+            return jsonify(payload)
+
         except Exception as e:
-            print(f"[Lebanon] ❌ Security scan failed: {str(e)}")
-            # Try to recover from cache
-            try:
-                cached = _redis_get(REDIS_CACHE_KEY)
-                if cached and cached.get('security_situation'):
-                    security_data = cached['security_situation']
-                    print(f"[Lebanon] ✅ Recovered security data from cache")
-                else:
-                    security_data = None
-            except:
-                security_data = None
-        stability = calculate_lebanon_stability(currency_data, bond_data, hezbollah_data, security_data)
-        update_lebanon_cache(currency_data, bond_data, hezbollah_data, stability.get('score', 0), gold_data)
+            print(f"[Lebanon] ❌ Error: {str(e)[:200]}")
+            return jsonify({'success': False, 'error': str(e)[:200]}), 500
 
-        cache = load_lebanon_cache()
-        cache_days = len(cache.get('history', {}))
-        cache_storage = 'redis' if _redis_available() else 'tmp_file'
-
-        payload = {
-            'success': True,
-            'stability': stability,
-            'currency': currency_data,
-            'bonds': bond_data,
-            'hezbollah': hezbollah_data,
-            'gold_reserves': gold_data,
-            'security_situation': security_data,
-            'government': {
-                'has_president': True,
-                'president': 'Joseph Aoun',
-                'days_with_president': stability.get('days_with_president', 0),
-                'president_elected_date': '2025-01-09',
-                'parliamentary_election_date': '2028-05-10',
-                'parliamentary_election_label': 'Due May 2028 (no date set)',
-                'days_until_election': stability.get('days_until_election', 0)
-            },
-            'cache_status': {
-                'storage': cache_storage,
-                'days_collected': cache_days,
-                'persistent': cache_storage == 'redis'
-            },
-            'last_updated': datetime.now(timezone.utc).isoformat(),
-            'version': '3.0.0-lebanon'
-        }
-
-        if _redis_available():
-            _redis_set(REDIS_CACHE_KEY, payload)
-        print("[Lebanon BG] ✅ Background refresh complete")
-    except Exception as e:
-        print(f"[Lebanon BG] ❌ Background refresh failed: {str(e)}")
-
-
-@app.route('/scan-lebanon-stability', methods=['GET'])
-def scan_lebanon_stability():
-    """Main stability endpoint — stale-while-revalidate pattern."""
-    try:
-        force_refresh = request.args.get('refresh', '').lower() == 'true'
-        STALE_TTL = 14400   # 4 hours — serve cache without revalidating
-        REFRESH_TTL = 1800  # 30 min — trigger background refresh but still serve cache
-
-        # ── Stale-while-revalidate cache check (BEFORE rate limit) ──
-        if not force_refresh and _redis_available():
-            cached = _redis_get(REDIS_CACHE_KEY)
-            if cached and cached.get('last_updated'):
-                try:
-                    age = (datetime.now(timezone.utc) - datetime.fromisoformat(cached['last_updated'])).total_seconds()
-                    if age < STALE_TTL:
-                        cached['from_cache'] = True
-                        cached['cache_age_minutes'] = int(age / 60)
-                        if age > REFRESH_TTL:
-                            # Data is getting stale — serve immediately, refresh in background
-                            print(f"[Lebanon] Cache is {int(age/60)}m old — serving stale, triggering background refresh")
-                            t = threading.Thread(target=_background_lebanon_refresh, daemon=True)
-                            t.start()
-                        else:
-                            print(f"[Lebanon] ✅ Serving fresh cache ({int(age/60)}m old)")
-                        return jsonify(cached)
-                except Exception:
-                    pass  # Age check failed — fall through to live scan
-
-        # Only rate-limit live scans — cached responses are free
-        if not check_rate_limit():
-            return jsonify({'error': 'Rate limit exceeded'}), 429
-
-        print("[Lebanon] No fresh cache — running live scan...")
-        currency_data = fetch_lebanon_currency()
-        bond_data = scrape_lebanon_bonds()
-        hezbollah_data = track_hezbollah_activity(days=30)
-        
+    @app.route('/api/lebanon-trends', methods=['GET'])
+    def api_lebanon_trends():
+        """Daily history for the page's small charts. ?days=30 (1 to 90)"""
         try:
-            gold_data = calculate_lebanon_gold_reserves()
-            print(f"[Lebanon] ✅ Gold: {gold_data.get('display_value', 'N/A')}")
+            days = max(1, min(int(request.args.get('days', 30)), 90))
+            return jsonify(get_lebanon_trends(days))
         except Exception as e:
-            print(f"[Lebanon] ❌ Gold failed: {str(e)}")
-            gold_data = None
-        
-        # v3.0.0: Security situation — serve from cache on live requests, scan in background only
-        security_data = None
-        try:
-            cached = _redis_get(REDIS_CACHE_KEY)
-            if cached and cached.get('security_situation'):
-                security_data = cached['security_situation']
-                print(f"[Lebanon] ✅ Security data from cache ({security_data.get('total_articles_scanned', 0)} articles)")
-            else:
-                print(f"[Lebanon] ⚠️ No cached security data — triggering background scan")
-                def _bg_security_scan():
-                    try:
-                        sec = scan_security_situation(days=7)
-                        if sec and sec.get('total_articles_scanned', 0) > 0:
-                            existing = _redis_get(REDIS_CACHE_KEY)
-                            if existing:
-                                existing['security_situation'] = sec
-                                existing['last_updated'] = datetime.now(timezone.utc).isoformat()
-                                _redis_set(REDIS_CACHE_KEY, existing)
-                                print(f"[Lebanon] ✅ Background security scan saved ({sec['total_articles_scanned']} articles)")
-                    except Exception as e:
-                        print(f"[Lebanon] Background security scan error: {e}")
-                t = threading.Thread(target=_bg_security_scan, daemon=True)
-                t.start()
-        except Exception as e:
-            print(f"[Lebanon] ❌ Security cache read failed: {str(e)}")
-        
-        stability = calculate_lebanon_stability(currency_data, bond_data, hezbollah_data, security_data)
-        
-        update_lebanon_cache(
-            currency_data, 
-            bond_data, 
-            hezbollah_data, 
-            stability.get('score', 0),
-            gold_data
-        )
+            return jsonify({'success': False, 'message': str(e)[:200], 'days_collected': 0}), 500
 
-        # Save full response to Redis so security_situation persists
-        if _redis_available() and security_data:
-            full_payload = {
-                'success': True,
-                'stability': stability,
-                'currency': currency_data,
-                'bonds': bond_data,
-                'hezbollah': hezbollah_data,
-                'gold_reserves': gold_data,
-                'security_situation': security_data,
-                'government': {
-                    'has_president': True,
-                    'president': 'Joseph Aoun',
-                    'days_with_president': stability.get('days_with_president', 0),
-                    'president_elected_date': '2025-01-09',
-                    'parliamentary_election_date': '2028-05-10',
-                    'parliamentary_election_label': 'Due May 2028 (no date set)',
-                    'days_until_election': stability.get('days_until_election', 0)
-                },
-                'last_updated': datetime.now(timezone.utc).isoformat(),
-                'version': '3.0.0-lebanon'
-            }
-            _redis_set(REDIS_CACHE_KEY, full_payload)
-            print("[Lebanon] ✅ Full response with security_situation saved to Redis")
+    if READ_ONLY:
+        print("[Lebanon] Stability routes registered (read only)")
+        return
+    threading.Thread(target=_background_loop, daemon=True, name='LebanonStabilityBG').start()
+    print("[Lebanon] ✅ Stability routes registered, one refresh every "
+          f"{REFRESH_INTERVAL_SECONDS // 3600}h")
 
-        # Report cache status
-        cache = load_lebanon_cache()
-        cache_days = len(cache.get('history', {}))
-        cache_storage = 'redis' if _redis_available() else 'tmp_file'
-        
+
+# ========================================
+# THE OLD SERVICE (remove once lebanon-stability-backend is deleted)
+# ========================================
+# Its start command is `gunicorn lebanon_stability:app`, so this file must
+# still offer an `app` there. It serves the same routes from the same saved
+# data and scans nothing. On the Middle East backend this block does not run.
+if READ_ONLY:
+    os.environ['RHETORIC_SCAN_DISABLED'] = '1'
+    from flask import Flask
+    from flask_cors import CORS
+    from rhetoric_tracker import register_rhetoric_endpoints
+    from lebanon_humanitarian import register_humanitarian_endpoints
+    from lebanon_events import register_events_endpoints
+
+    app = Flask(__name__)
+    CORS(app)
+    register_rhetoric_endpoints(app)
+    register_humanitarian_endpoints(app)
+    register_events_endpoints(app)
+    register_lebanon_stability_endpoints(app)
+
+    @app.route('/', methods=['GET'])
+    def home():
         return jsonify({
-            'success': True,
-            'stability': stability,
-            'currency': currency_data,
-            'bonds': bond_data,
-            'hezbollah': hezbollah_data,
-            'gold_reserves': gold_data,
-            'security_situation': security_data,
-            'government': {
-                'has_president': True,
-                'president': 'Joseph Aoun',
-                'days_with_president': stability.get('days_with_president', 0),
-                'president_elected_date': '2025-01-09',
-                'parliamentary_election_date': '2028-05-10',
-                'parliamentary_election_label': 'Due May 2028 (no date set)',
-                'days_until_election': stability.get('days_until_election', 0)
-            },
-            'cache_status': {
-                'storage': cache_storage,
-                'days_collected': cache_days,
-                'persistent': cache_storage == 'redis'
-            },
-            'version': '3.0.0-lebanon'
+            'status': 'Retiring: read only',
+            'moved_to': 'https://asifah-backend.onrender.com'
         })
-        
-    except Exception as e:
-        print(f"[Lebanon] ❌ Error: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({'success': False, 'error': str(e)}), 500
-
-
-@app.route('/api/lebanon-trends', methods=['GET'])
-def api_lebanon_trends():
-    """Trends endpoint for sparklines"""
-    try:
-        days = int(request.args.get('days', 30))
-        days = min(days, 90)
-        
-        trends_data = get_lebanon_trends(days)
-        
-        return jsonify(trends_data)
-        
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'message': str(e),
-            'days_collected': 0
-        }), 500
-
-
-@app.route('/api/bey-flights', methods=['GET'])
-def api_bey_flights():
-    """
-    BEY flight data endpoint (stub for future integration)
-    Will support Aviation Edge, OpenSky, or ADS-B Exchange
-    """
-    # TODO: Integrate free flight data source
-    return jsonify({
-        'success': False,
-        'message': 'BEY flight tracking coming soon. Evaluating free data sources.',
-        'planned_sources': ['OpenSky Network', 'ADS-B Exchange', 'FlightAware AeroAPI'],
-        'airport': 'BEY',
-        'icao': 'OLBA'
-    })
-
-
-@app.route('/', methods=['GET'])
-def home():
-    """Root endpoint"""
-    return jsonify({
-        'status': 'Lebanon Stability Backend',
-        'version': '2.9.0',
-        'cache': 'redis' if _redis_available() else 'tmp_file',
-        'endpoints': {
-            '/scan-lebanon-stability': 'Lebanon stability scan',
-            '/api/lebanon-trends': 'Historical trends (30d sparklines)',
-            '/api/bey-flights': 'BEY flight data (coming soon)',
-            '/health': 'Health check'
-        }
-    })
-
-@app.route('/debug/rhetoric-scan', methods=['GET'])
-def debug_rhetoric_scan():
-    """Run rhetoric scan directly in request thread (bypasses background thread issues)."""
-    try:
-        from rhetoric_tracker import run_rhetoric_scan, cache_get, RHETORIC_CACHE_KEY
-        print("[DEBUG] Running rhetoric scan in request thread...", flush=True)
-        result = run_rhetoric_scan(days=3)
-        return jsonify({
-            'total_articles': result.get('total_articles', 0),
-            'articles_classified': result.get('articles_classified', 0),
-            'rhetoric_score': result.get('rhetoric_score', 0),
-            'theatre_label': result.get('theatre_escalation_label', ''),
-            'actors_summary': {k: v.get('statement_count', 0) for k, v in result.get('actors', {}).items()},
-        })
-    except Exception as e:
-        import traceback
-        return jsonify({'error': str(e), 'traceback': traceback.format_exc()})
-
-@app.route('/debug/telegram', methods=['GET'])
-def debug_telegram():
-    """Test Telegram connection directly."""
-    try:
-        from telegram_signals import fetch_telegram_signals, get_telegram_status
-        import sys
-        status = get_telegram_status()
-        print("[DEBUG] Telegram status:", status, flush=True)
-        print("[DEBUG] Attempting fetch...", flush=True)
-        msgs = fetch_telegram_signals(hours_back=1)
-        print(f"[DEBUG] Fetched {len(msgs)} messages", flush=True)
-        return jsonify({
-            'status': status,
-            'messages_fetched': len(msgs),
-            'sample': [{'title': m.get('title','')[:100], 'source': m.get('source','')} for m in msgs[:3]] if msgs else [],
-            'python_version': sys.version,
-        })
-    except Exception as e:
-        import traceback
-        return jsonify({'error': str(e), 'traceback': traceback.format_exc()})
-    """Health check with Redis status"""
-    redis_status = 'not_configured'
-    if _redis_available():
-        # Quick ping to verify Redis is reachable
-        try:
-            test = _redis_get('__health_check__')
-            redis_status = 'connected'
-        except:
-            redis_status = 'configured_but_unreachable'
-    
-    # Telegram status
-    telegram_status = {}
-    if TELEGRAM_AVAILABLE:
-        try:
-            telegram_status = get_telegram_status()
-        except:
-            telegram_status = {'error': 'status check failed'}
-
-    return jsonify({
-        'status': 'healthy',
-        'service': 'lebanon-stability',
-        'telegram': telegram_status,
-        'version': '2.9.0',
-        'cache_backend': redis_status,
-        'timestamp': datetime.now(timezone.utc).isoformat()
-    })
-
-
-if __name__ == '__main__':
-    # Trigger initial background refresh on startup
-    print("[Lebanon] Scheduling initial background refresh in 30s...")
-    def _delayed_startup_refresh():
-        time.sleep(30)
-        _background_lebanon_refresh()
-    t = threading.Thread(target=_delayed_startup_refresh, daemon=True)
-    t.start()
-    
-    port = int(os.environ.get('PORT', 5001))
-    app.run(host='0.0.0.0', port=port, debug=False)

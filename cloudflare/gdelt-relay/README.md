@@ -36,6 +36,3 @@ Save; Render redeploys. The boot log then shows
 `[GDELT Gateway] route: relay (gdelt-relay....workers.dev)`.
 
 To switch back, delete the two variables.
-
-Note: lebanon-stability-backend runs its own copy of the gateway and stays
-on the direct route until it gets v2.5.0.
