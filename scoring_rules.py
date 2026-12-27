@@ -473,6 +473,23 @@ RULES += [
               'attack that kills 10 or more people. The rules for L3 and L4 stay. Old coups and coups in neighboring countries do not count.')},
 ]
 
+# Dec 27 2026 (le to lh): a leader's exit gets the level of its ripple (leader_exit.py). No 'until': the
+# levels read on Dec 27 did not move under these rules, and an open window would hide a real exit.
+RULES += [
+    {'id': '2026-12-27le', 'at': '2026-12-28T04:00:00+00:00', 'scope': ['levels', 'pressure', 'world'], 'moves': 'up',
+     'countries': ['us', 'russia', 'china', 'iran', 'dprk', 'saudi_arabia', 'pakistan', 'israel', 'lebanon', 'syria', 'turkey', 'egypt', 'ukraine', 'belarus', 'taiwan', 'venezuela'],
+     'what': ('When two outlets report that one of these leaders died, was killed, resigned or was removed, or that the army took power, the country goes to the '
+              'level set for that event, L2 to L5, for seven days. Before, most of these events moved nothing.')},
+    {'id': '2026-12-27lf', 'at': '2026-12-28T04:00:00+00:00', 'scope': ['levels', 'pressure', 'world'],
+     'countries': ['chile', 'paraguay', 'peru', 'canada', 'uk', 'bulgaria', 'romania', 'finland', 'argentina', 'panama', 'honduras', 'bolivia', 'india', 'south_korea'], 'moves': 'down',
+     'what': ('A lawful exit, a lost vote or an early election is L2, not L3 or L4. One minister who quits, or a call to resign, is L1. For 30 days after the '
+              'exit, the level goes to L3 or L4 if two outlets report that the effects spread abroad.')},
+    {'id': '2026-12-27lg', 'at': '2026-12-28T04:00:00+00:00', 'scope': ['levels', 'pressure', 'world'], 'countries': ['haiti'], 'moves': 'down',
+     'what': 'When the government of Haiti falls, L5 lasts only until two outlets report that someone took over. Then the level is L4.'},
+    {'id': '2026-12-27lh', 'at': '2026-12-28T04:00:00+00:00', 'scope': ['levels', 'pressure', 'world'], 'countries': ['south_africa'], 'moves': 'down',
+     'what': 'In South Africa, a coalition that breaks or an early election stays at L2. It goes to L3 only if the effects reach other countries.'},
+]
+
 # Dec 27 2026 (za): South Africa joins the levels (Africa: south_africa_hold.py, rhetoric_tracker_south_africa.py;
 # this server: military_tracker.py 3.27.0). The site owner's rules.
 RULES += [
