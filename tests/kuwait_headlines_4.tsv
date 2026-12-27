@@ -1,0 +1,38 @@
+# Traps for the wider patterns (Dec 27 2026): lines that share words with an event and are none, plus a few events.
+# attack (harm, attack, claim, none; * = either) <tab> kind of event <tab> dead <tab> headline
+none	none	0	Iranian films take Kuwait festival by storm
+none	none	0	Iran holds talks with Kuwait on Durra gas field
+none	none	0	Iraq seizes drugs near Kuwaiti border post
+none	none	0	Iran and Kuwait take part in Failaka heritage event
+none	none	0	Kuwait plans luxury resort on Failaka island
+none	none	0	Iraqi trade minister lands in Kuwait for talks
+none	none	0	Kuwaiti police clash with bidoon protesters
+none	threat	0	Iran vows to seize Bubiyan if Kuwait lets US attack
+none	none	0	Kuwait tells ambassadors to leave politics out of schools
+none	none	0	Kuwait gives expats 30 days to leave after visa crackdown
+none	none	0	Kuwait asks Iranian ambassador to explain drone debris
+none	none	0	Saudi Arabia expels Iranian ambassador after Kuwait attack
+none	none	0	US embassy in Kuwait warns citizens of missile threat
+none	none	0	Kuwait closes embassy in Beirut
+none	none	0	US closes embassy in Baghdad, moves staff to Kuwait
+none	none	0	Kuwait cuts power subsidies across country
+none	none	0	Kuwait water consumption hits record across the country
+*	none	0	Kuwait power grid holds across country after drone strike
+none	none	0	OPEC+ hits pause on oil exports quota for Kuwait
+none	none	0	Kuwait to stop oil shipments to refinery during maintenance
+none	none	0	Saudi strike halts oil exports from Yemen port, Kuwait says
+none	none	0	Kuwait team down two men in friendly loss to Iraq
+none	none	0	Three Kuwaitis killed in Lebanon strike
+none	none	0	Kuwaiti dies fighting in Ukraine
+none	none	0	Iran executes man for killing Kuwaiti tourist
+none	none	0	12 dead in Kuwait building fire
+none	none	0	Iranian president says Iran never targeted Kuwait
+none	vague_threat	0	Iran warns Kuwait against hosting US forces
+none	none	0	Kuwait remembers 2 August, the day Iraq took the country
+none	none	0	إيران تفتتح معرضا في جزيرة فيلكا
+none	none	0	الكويت: مغادرة السفير الإيراني بعد انتهاء مهامه
+none	held	0	Iran's navy seizes control of Kuwait's Warbah island
+*	cutoff	0	Drone attack knocks out electricity to millions in Kuwait
+none	rupture	0	Tehran's envoy given 48 hours to quit Kuwait
+none	landing	0	Gunmen wade ashore on Failaka island, trade fire with Kuwaiti troops
+harm	none	20	Twenty killed in rocket attack on Kuwait

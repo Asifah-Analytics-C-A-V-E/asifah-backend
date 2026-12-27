@@ -1,6 +1,6 @@
 """
 iraq_launch.py -- Asifah Analytics -- Middle East backend
-v1.0.0 -- 27 December 2026
+v1.1.0 -- 27 December 2026 (Kuwait's own tracker writes Kuwait's lines)
 
 AN ATTACK FROM IRAQ ON ANOTHER COUNTRY: ITS LINES AND ITS MEANING
 
@@ -12,11 +12,9 @@ iraq_hold.py finds the event and sets Iraq's level. This file does the rest:
      damage, injuries or deaths make it L4. A line never lifts a country's own level.
      All lines go under one key, which spoke_wheel_reader.py reads beside each country's
      own line. The stronger one shows, so no tracker overwrites another.
-  2. KUWAIT. It has no tracker of its own yet, so its own two lines, from Iran and from the
-     US, are written here. They also read Iran's own attacks on Kuwait. Those never touch
-     Iraq's level. TO HAND OVER: when Kuwait gets a tracker, delete kuwait_lines() and its
-     loop in run(), let the tracker write spoke:iran:kuwait and spoke:us:kuwait, and let it
-     read launches from Iraq in iraq:launch_story.
+  2. KUWAIT. Its own tracker (rhetoric_tracker_kuwait.py, Dec 27 2026) writes its two lines,
+     from Iran and from the US, and sets its level. It reads the launches that iraq_hold.py
+     finds, so one launch counts once in each country.
   3. MEANING. Page text for Iraq, Iran, the US lines, Kuwait and the regional summary.
      "Reported" is what outlets report, with a source. "Means" is the site's own analysis.
      "Watch" is a list of what to watch. No statement is written for any government: an
@@ -33,7 +31,7 @@ from datetime import datetime, timezone
 
 import iraq_hold as _H
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 LINES_KEY = 'wheel:event_lines'
 STORY_KEY = 'iraq:launch_story'
 LINE_TTL = 30 * 3600
@@ -117,29 +115,6 @@ def lines(info, now=None):
     return out
 
 
-def kuwait_lines(info, articles, now=None):
-    """Kuwait's own two lines. They read Iran's own attacks and the ordinary US news."""
-    now, out = now or datetime.now(timezone.utc), {}
-    hit = ((info or {}).get('iran_hits') or {}).get('kuwait')
-    if hit:
-        out['iran:kuwait'] = dict(_line('iran', 'kuwait', hit, 'Iran itself attacks targets in Kuwait. %s it.' % _count(hit['outlets']), 'Kuwait hosts large US bases within reach of Iran, so Iran\u2019s fight with the US lands on Kuwaiti soil.', now, 'friction'), event='attack_from_iran')
-    else:
-        out['iran:kuwait'] = {'ts': now.isoformat(), 'hub': 'iran', 'country': 'kuwait', 'spoke': 'kuwait', 'node_class': 'friction', 'relationship': 'friction', 'level': 0, 'items': 0, 'lean': '', 'plain': '',
-                              'why': 'Kuwait hosts large US bases within reach of Iran, so Iran\u2019s fight with the US can land on Kuwaiti soil.', 'signal_url': '', 'evidence': [], 'source': SOURCE,
-                              'top_signal': 'Kuwait: no two outlets report an attack by Iran in the last seven days.', 'trajectory': {'direction': 'holding', 'level': 0, 'confidence': 'no_evidence'}}
-    try:
-        import us_spokes
-        p = us_spokes.build('kuwait', articles, node_class='base_host', why=_WHY_US['kuwait'], source=SOURCE, now=now)
-        if p['level'] > 3:                      # L4 on this line needs reported damage, and lines() gives that
-            p.update(level=3, trajectory=dict(p['trajectory'], level=3))
-        if hit and hit.get('us') and hit['level'] >= p['level']:
-            p = dict(_line('us', 'kuwait', hit, 'US forces in Kuwait are a target of Iran. %s an attack.' % _count(hit['outlets']), _WHY_US['kuwait'], now, 'base_host'), event='attack_from_iran')
-        out['us:kuwait'] = p
-    except Exception as err:
-        print('[Iraq Launch] US line to Kuwait skipped: %s' % str(err)[:100])
-    return out
-
-
 # ── What it means ───────────────────────────────────────────────────────
 def story(info, now=None):
     """Page text for the strongest attack that two outlets report, or None."""
@@ -196,7 +171,7 @@ def story(info, now=None):
                  'level': 'Iran\u2019s lines to Iraq and to %s are lit. The attack does not raise Iran\u2019s own level.' % name},
         'kuwait' if place == 'kuwait' else 'target': {
             'headline': '%s is a target in the conflict between Iran and the US.' % _cap(name), 'reported': lead, 'means': [means[3], means[2], means[4]], 'watch': [watch[0], watch[4], watch[3]],
-            'level': '%s has no level of its own on this site yet. The attack counts for Iraq.' % _cap(name) if place == 'kuwait' else 'The attack counts for Iraq. It does not raise the level of %s.' % name},
+            'level': 'This attack counts for Iraq here. Kuwait\u2019s own page reads it by its own rules.' if place == 'kuwait' else 'The attack counts for Iraq. It does not raise the level of %s.' % name},
         'region': '%s %s. %s For the region, it puts %s at risk from the north as well as from Iran, and it tests whether Baghdad can stop the next launch.' % (
             top, _did(e), damage, ('US bases in %s' % name) if us else name),
     }
@@ -207,18 +182,6 @@ def run(info, articles, redis_get, redis_set, now=None):
     try:
         now = now or datetime.now(timezone.utc)
         event = lines(info, now)
-        for key, p in kuwait_lines(info, articles, now).items():
-            both = event.get(key)
-            if both and p.get('event') == 'attack_from_iran':        # hit from two sides in one week
-                both['plain'] = 'Kuwait is hit from two sides: by Iran itself and by a militia in Iraq. ' + both['plain'].split('. ', 1)[1]
-                both['evidence'] = (both['evidence'][:2] + p['evidence'][:2])
-            if both and both['level'] >= p['level']:
-                p = dict(both)
-            was = redis_get('spoke:' + key)
-            was = was.get('level') if isinstance(was, dict) else None
-            if isinstance(was, (int, float)) and isinstance(p.get('trajectory'), dict):
-                p['trajectory']['direction'] = 'expanding' if p['level'] > was else 'contracting' if p['level'] < was else 'holding'
-            redis_set('spoke:' + key, p, ttl=LINE_TTL)
         redis_set(LINES_KEY, event, ttl=LINE_TTL)
         text = story(info, now)
         redis_set(STORY_KEY, text or {'ts': now.isoformat(), 'none': True}, ttl=LINE_TTL)

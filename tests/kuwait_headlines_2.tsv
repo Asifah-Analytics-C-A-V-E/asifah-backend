@@ -1,0 +1,96 @@
+# Invented headlines, written before the rule was changed (Dec 27 2026, second round).
+# attack (harm, attack, claim, none) <tab> kind of event <tab> dead <tab> headline
+# The attacker's own words: a launch at most
+claim	none	0	Iran's Guards say missiles destroyed Patriot at Kuwait air base
+claim	none	0	IRGC claims it destroyed US radar at Kuwait base
+claim	none	0	US drone hangar in Kuwait destroyed, IRGC says
+claim	none	0	Dozens of US troops killed in Kuwait strike, claims Iran's Guards
+claim	none	0	Kataib Hezbollah: we destroyed an American radar in Kuwait
+claim	none	0	Iranian state TV says Arifjan base in Kuwait set ablaze by missiles
+claim	none	0	According to the IRGC, its missiles wiped out a US command center in Kuwait
+claim	none	0	Militia boasts of killing 12 Americans at Kuwait camp
+claim	none	0	الحرس الثوري: دمرنا منظومة باتريوت في قاعدة علي السالم بالكويت
+claim	none	0	الحرس الثوري يعلن تدمير رادار أمريكي في الكويت
+claim	none	0	كتائب حزب الله تعلن مقتل جنود أمريكيين في هجوم على قاعدة بالكويت
+# Somebody else reports the harm, and the attacker claims the attack
+harm	none	2	Kuwait says two killed in drone attack, IRGC claims responsibility
+harm	none	3	Three soldiers dead in Kuwait base attack claimed by Kataib Hezbollah
+none	none	0	US says Iranian claim of destroyed Patriot in Kuwait is false
+# Deaths
+harm	none	27	At least 27 killed in Iranian attack on Kuwait
+harm	none	27	27 dead, scores wounded as missiles strike Kuwait City
+harm	none	31	Death toll from Kuwait missile strike rises to 31
+harm	none	5	Family of five killed by falling drone in Kuwait
+harm	none	14	Fourteen people were killed when a rocket hit a Kuwait market, health ministry says
+harm	none	22	Iranian missiles kill 22 in Kuwait, ministry says
+harm	none	2	Two airport workers die in drone strike on Kuwait
+harm	none	27	مقتل 27 شخصا في هجوم إيراني على الكويت
+harm	none	31	ارتفاع حصيلة قتلى القصف على الكويت إلى 31
+harm	none	2	مقتل شخصين وإصابة خمسة في هجوم بمسيرات على الكويت
+# Ground held
+none	held	0	Iran captures Bubiyan Island from Kuwait
+none	held	0	Kuwait's Failaka island falls to Iranian forces
+none	held	0	Bubiyan under Iranian control, Kuwait confirms
+none	held	0	Iranian marines take Warbah island
+none	held	0	Kuwait loses control of Bubiyan to Iran
+none	held	0	إيران تسيطر على جزيرة بوبيان الكويتية
+none	held	0	جزيرة فيلكا تحت سيطرة القوات الإيرانية
+# Armed men who land, and clashes
+none	landing	0	Armed Iranians land on Bubiyan Island, Kuwait says
+none	landing	0	Kuwait: boats carrying armed men came ashore on Failaka
+none	landing	0	Kuwaiti soldier wounded in gunfight with intruders on Bubiyan
+none	landing	0	Kuwaiti troops and Iranian speedboats trade fire off Bubiyan
+none	landing	0	الكويت: مسلحون نزلوا في جزيرة بوبيان
+none	landing	0	اشتباك بين خفر السواحل الكويتي وزوارق إيرانية
+# Broken ties. A recall is an early warning, because the ambassador can come back
+none	rupture	0	Kuwait orders Iran's ambassador to leave
+none	rupture	0	Kuwait gives Iranian ambassador 48 hours to leave
+none	rupture	0	Iranian envoy told to leave Kuwait within 72 hours
+none	rupture	0	Kuwait breaks off diplomatic relations with Iran
+none	rupture	0	Kuwait declares Iranian ambassador unwelcome
+none	rupture	0	Iran's ambassador thrown out of Kuwait
+none	rupture	0	Iraqi ambassador expelled by Kuwait over drone launches
+none	rupture	0	الكويت تمهل السفير الإيراني 48 ساعة للمغادرة
+none	rupture	0	الكويت تقطع علاقاتها مع إيران
+none	recall	0	Kuwait recalls ambassador from Tehran
+none	recall	0	الكويت تستدعي سفيرها من طهران
+none	none	0	Kuwait summons Iranian ambassador, hands him protest note
+# Oil, power or water stops
+*	cutoff	0	Iranian strikes cut power and water to most of Kuwait
+*	cutoff	0	Most of Kuwait without electricity after missile hits power plant
+*	cutoff	0	Kuwait's oil exports at a standstill after attack on Mina al-Ahmadi
+*	cutoff	0	Drone strikes leave three million people in Kuwait without water
+*	cutoff	0	No oil leaving Kuwait after missile strike on terminal
+*	cutoff	0	انقطاع الكهرباء والمياه عن معظم الكويت بعد قصف إيراني
+*	none	0	Kuwait restores power after drone strike blackout
+# The US embassy
+none	embassy	0	US suspends operations at Kuwait embassy
+none	embassy	0	Washington closes its embassy in Kuwait over security fears
+none	embassy	0	State Department shuts Kuwait embassy after attacks
+none	embassy	0	Operations at US Embassy Kuwait suspended until further notice
+none	embassy	0	واشنطن تعلق العمل في سفارتها بالكويت
+# Launches that are stopped
+attack	none	0	Kuwait air defenses down three missiles
+attack	none	0	Three drones brought down over Kuwait
+attack	none	0	Kuwait air defences bring down hostile drone
+attack	none	0	Missiles shot out of the sky over Kuwait, army says
+attack	none	0	Kuwait army stops drone swarm from Iraq
+# Traps
+none	none	0	Kuwait marks 1990 invasion, when Iraq seized the country
+none	none	0	Kuwait down Iraq 2-1 to reach Gulf Cup final
+none	none	0	Kuwait shoots down Oman's title hopes in Gulf Cup
+none	none	0	US and Kuwaiti troops land on Bubiyan in joint drill
+none	none	0	Kuwait condemns attack that killed 12 in Riyadh
+none	none	0	Kuwait denies two soldiers killed in drone attack
+none	none	0	Kuwait denies Iran captured Bubiyan
+none	none	0	Iran denies it ordered Kuwait's ambassador to leave
+none	none	0	Kuwait orders Iranian school to close
+none	none	0	Kuwait's ambassador to Iran leaves after four-year term
+none	none	0	Kuwait cuts water prices
+none	none	0	US embassy in Kuwait suspends visa interviews for holiday
+none	none	0	Kuwait offers condolences after 30 killed in Iraq bombing
+none	none	0	Kuwait power demand down three percent
+none	none	0	Iran captures smuggling boat off Kuwait
+none	none	0	Airline drops three Kuwait flights
+none	none	0	المنتخب الكويتي يسقط أمام إيران
+none	none	0	الكويت تدين هجوماً قتل عشرة في السعودية

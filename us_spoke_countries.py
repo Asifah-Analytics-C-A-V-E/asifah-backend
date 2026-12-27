@@ -48,6 +48,11 @@ COUNTRIES = {
         'why': ('Al Udeid is the largest US base in the Middle East and the forward headquarters for US Central '
                 'Command. Doha also talks to Hamas and Iran when Washington cannot.'),
     },
+    'kuwait': {
+        'node_class': 'base_host',
+        'why': ('US forces use Camp Arifjan, Camp Buehring and Ali Al Salem Air Base. The bases protect Kuwait, and they are '
+                'the reason that Iran and its partners in Iraq aim at it.'),
+    },
     'oman': {
         'node_class': 'mediation', 'mediates': True,
         'lines': {'talks': 'Oman is a channel for messages between Washington and Tehran.'},

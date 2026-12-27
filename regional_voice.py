@@ -120,7 +120,7 @@ REGION_NAMES = {
 # a Middle East read must not lead with Ebola in Kenya.
 REGION_EXTRA = {
     'me': {'gaza', 'palestine', 'west_bank', 'jordan', 'egypt', 'libya', 'tunisia',
-           'algeria', 'morocco', 'kuwait', 'bahrain'},
+           'algeria', 'morocco', 'bahrain'},
     'asia': set(), 'europe': set(), 'wha': set(), 'africa': set(),
 }
 

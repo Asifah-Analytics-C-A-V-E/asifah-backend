@@ -95,8 +95,8 @@ CARD_KEYS = {
 
 # region: (countries with a rhetoric tracker, countries with a landing card only)
 _ROSTER = {
-    'me': ('lebanon iran iraq israel syria yemen libya egypt oman qatar saudi_arabia uae',
-           'jordan kuwait bahrain algeria morocco tunisia hezbollah houthis'),
+    'me': ('lebanon iran iraq israel syria yemen libya egypt oman qatar saudi_arabia uae kuwait',
+           'jordan bahrain algeria morocco tunisia hezbollah houthis'),
     'europe': ('armenia azerbaijan baltics belarus bulgaria cyprus finland greece greenland hungary '
                'kazakhstan moldova poland romania russia turkey uk ukraine',
                'albania belgium lithuania latvia estonia turkmenistan'),
@@ -127,7 +127,7 @@ _WORDS = {
     'yemen': 'yemeni houthi houthis sanaa aden', 'libya': 'libyan tripoli benghazi haftar',
     'egypt': 'egyptian cairo sisi suez', 'oman': 'omani muscat', 'qatar': 'qatari doha',
     'saudi_arabia': 'saudi riyadh', 'uae': 'emirati emirates dubai|abu dhabi',
-    'jordan': 'jordanian amman', 'kuwait': 'kuwaiti', 'bahrain': 'bahraini manama',
+    'jordan': 'jordanian amman', 'kuwait': 'kuwaiti arifjan|ali al salem', 'bahrain': 'bahraini manama',
     'algeria': 'algerian algiers', 'morocco': 'moroccan rabat', 'tunisia': 'tunisian tunis',
     'hezbollah': 'hizballah hizbullah hizbollah', 'houthis': 'houthi ansarallah|ansar allah',
     'armenia': 'armenian yerevan pashinyan', 'azerbaijan': 'azerbaijani azeri baku aliyev',

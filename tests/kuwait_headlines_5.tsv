@@ -1,0 +1,37 @@
+# Unseen lines, written last and scored once before any change (Dec 27 2026).
+# attack (harm, attack, claim, none; * = either) <tab> kind of event <tab> dead <tab> headline
+claim	none	0	Revolutionary Guards announce destruction of US early-warning radar in Kuwait
+claim	none	0	Iran boasts its missiles levelled American barracks in Kuwait
+claim	none	0	US jets destroyed on the ground in Kuwait, Tehran claims
+claim	none	0	المقاومة الإسلامية في العراق: استهدفنا قاعدة أمريكية في الكويت
+harm	none	11	Eleven dead after drone slams into Kuwait hotel
+harm	none	30	Kuwait: 30 killed in overnight missile barrage
+harm	none	9	Kuwait says nine soldiers died in Iranian strike
+harm	none	1	Woman killed by drone debris in Kuwait City
+harm	none	40	Iran strikes Kuwait, at least 40 dead
+none	held	0	Iranian flag raised as Guards take over Failaka island
+none	held	0	Iran seizes Kuwaiti island in Gulf
+none	held	0	Iraqi troops cross into and occupy Kuwaiti town of Abdali
+none	landing	0	Kuwait repels armed landing on Bubiyan
+none	landing	0	Shootout between Kuwaiti guards and gunmen on Warbah island
+none	landing	0	Iranian commandos storm Kuwaiti coastguard post
+none	rupture	0	Kuwait boots Iranian ambassador
+none	rupture	0	Kuwait severs diplomatic ties with Iraq over drones
+none	rupture	0	Iranian ambassador declared persona non grata in Kuwait
+none	recall	0	Kuwait calls its ambassador home from Baghdad
+*	cutoff	0	Missile strike knocks out power across Kuwait
+*	cutoff	0	Entire country without water after Iran hits Kuwait plants
+*	cutoff	0	Kuwait oil exports halted by drone strike on Ahmadi terminal
+none	embassy	0	US pulls out of Kuwait embassy, suspends services
+none	embassy	0	US Embassy Kuwait shuts doors indefinitely
+attack	none	0	Kuwait brings down four Iranian drones
+attack	none	0	Interceptors destroy missile above Kuwait City
+attack	none	0	Kuwait repels drone attack from Iraqi territory
+none	none	0	Kuwait names new ambassador to Iran
+none	none	0	Iraq hands over remains of Kuwaitis missing since invasion
+none	none	0	Kuwait raises oil exports to China
+none	none	0	Kuwait opens water plant to serve entire country
+none	none	0	Kuwait downs shutters on illegal shops
+none	none	0	Iranian captured in Kuwait with forged passport
+none	none	0	Kuwait mourns victims of missile strike in Riyadh
+none	none	0	US embassy in Kuwait celebrates Marine Corps birthday
