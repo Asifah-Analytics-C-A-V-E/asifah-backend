@@ -533,6 +533,30 @@ RULES += [
               'Kuwait joins the Iran and US wheels, and its lines also read Iran\u2019s own attacks. These lines change no country\u2019s level.')},
 ]
 
+# Dec 27 2026 (ka to kc): Kuwait joins the levels (kuwait_hold.py, rhetoric_tracker_kuwait.py). The site owner's rules.
+RULES += [
+    {'id': '2026-12-27ka', 'at': '2026-12-27T21:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['levels', 'pressure', 'world'],
+     'countries': ['kuwait'],
+     'what': ('Kuwait now has a level. It rests at L2, because it hosts US forces across the Gulf from Iran and the war has no final deal. Two outlets are '
+              'needed for L3 and up, and an event stays for seven days after its newest report. L3: a launch at Kuwait that does no reported harm, a threat by '
+              'Iran or a named militia against a named target, a foiled armed plot with a foreign hand, an expelled ambassador or cut ties, a US embassy that '
+              'suspends work, or a naval standoff. L4: an attack that kills, injures or hits a working site, armed men who land or clash at sea, a strike abroad '
+              'that Kuwait confirms, or a third attack in 30 days. L5: a foreign force holds Kuwaiti ground, attacks stop most oil exports or cut power or water '
+              'to most of the country for three days, attacks kill 20 or more in a week, or open war with Iran or Iraq. L1: 30 quiet days. '
+              'The attacker\u2019s own words about damage do not count. Kuwait starts at L4 because of the attacks of Nov 26 and Dec 14, 22 and 24. They happened before the page existed.')},
+    {'id': '2026-12-27kb', 'at': '2026-12-27T21:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['wheels', 'world'],
+     'countries': ['kuwait', 'iran', 'iraq'],
+     'what': ('Kuwait\u2019s own tracker now writes its lines to Iran and to the US. They read attacks by Iran itself and by the armed groups in Iraq that it backs. '
+              'Two pairs join the Middle East actor matrix: Iran and its partners on Kuwait, and Iraqi armed factions on Kuwait. These lines change no other country\u2019s level.')},
+    {'id': '2026-12-27kc', 'at': '2026-12-27T21:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['pressure'],
+     'countries': ['kuwait'], 'moves': 'up',
+     'what': ('Kuwait\u2019s military card now reads the words that headlines use for an attack, such as "air defenses respond to drones". Before, it caught about one in '
+              'six. Kuwait also joins the oil producers on the commodity page. Both feed the pressure score, so the score can rise once with no new event.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were

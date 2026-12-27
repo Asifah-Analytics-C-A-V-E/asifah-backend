@@ -110,11 +110,11 @@ class Lines(unittest.TestCase):
             W._event_lines.update(at=time.time(), lines={})
         self.assertEqual((W._node_class('iran', 'kuwait'), W._node_class('us', 'kuwait')), ('friction', 'base_host'))
 
-    def test_kuwait_has_quiet_lines_and_reads_iran(self):
-        quiet = L.kuwait_lines(scan([])[1], [], NOW)
-        self.assertEqual((quiet['iran:kuwait']['level'], quiet['us:kuwait']['level']), (0, 0))
-        hit = L.kuwait_lines(scan(arts("Iran's IRGC says it hits US Patriot missile site at Kuwait military base", 'Kuwait intercepts Iranian drone, missiles'))[1], [], NOW)
-        self.assertEqual((hit['iran:kuwait']['level'], hit['us:kuwait']['level']), (3, 3))
+    def test_kuwaits_own_tracker_is_the_only_writer_of_its_lines(self):
+        store = {}
+        L.run(scan(arts(*CLAIM))[1], arts(*CLAIM), store.get, lambda k, v, ttl=None: store.__setitem__(k, v), NOW)
+        self.assertEqual(sorted(store), [L.STORY_KEY, L.LINES_KEY])       # no spoke:iran:kuwait, no spoke:us:kuwait
+        self.assertIn('iran:kuwait', store[L.LINES_KEY])                  # the event still lights the line on the wheel
 
 
 class Text(unittest.TestCase):

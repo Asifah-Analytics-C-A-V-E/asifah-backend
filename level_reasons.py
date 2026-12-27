@@ -182,6 +182,11 @@ TOPICS = {
     'qatar:iran_qatar': 'Iran and Qatar', 'qatar:al_udeid_us': 'the US air base at Al Udeid',
     'qatar:base_posture': 'foreign military bases in Qatar', 'qatar:turkey_qatar': 'T\u00fcrkiye\u2019s forces in Qatar',
     'qatar:gcc_relations': 'disputes among the Gulf states', 'qatar:gcc_cohesion': 'disputes among the Gulf states',
+    # Kuwait
+    'kuwait:iran': 'attacks and threats by Iran and its partners', 'kuwait:militias': 'armed groups in Iraq that Iran backs', 'kuwait:us': 'US forces in Kuwait',
+    'kuwait:answer': 'Kuwait\u2019s answer to the attacks', 'kuwait:baghdad': 'the border with Iraq', 'kuwait:gulf': 'the Gulf states and Kuwait\u2019s partners',
+    'kuwait:oil': 'Kuwait\u2019s oil, power and water', 'kuwait:home': 'the state at home in Kuwait',
+    'kuwait:pressure': 'attacks and threats on Kuwait', 'kuwait:response': 'Kuwait, its neighbors and its partners', 'kuwait:economy': 'Kuwait\u2019s oil, power and water',
     # Saudi Arabia
     'saudi_arabia:kinetic_inbound': 'attacks on Saudi Arabia', 'saudi_arabia:houthi_yemen': 'the Houthis and Saudi Arabia',
     'saudi_arabia:energy_infrastructure': 'attacks or threats to Saudi oil sites',

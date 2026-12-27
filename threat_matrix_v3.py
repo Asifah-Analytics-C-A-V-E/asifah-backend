@@ -99,7 +99,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-MATRIX_VERSION = '3.3.0'
+MATRIX_VERSION = '3.4.0'
 CACHE_KEY = 'threat_matrix_v3:latest'
 PREV_KEY = 'threat_matrix_v3:previous_levels'
 CACHE_SEC = 15 * 60
@@ -117,8 +117,8 @@ def _P(pid, actor, a_flag, target, t_flag, keys, sources, note=''):
             'target_flag': t_flag, 'keys': keys, 'sources': sources, 'note': note}
 
 
-ISR, LEB, IRN, USA, YEM, SYR, IRQ, SAU, EGY, TUR, GULF, SEA = (
-    '🇮🇱', '🇱🇧', '🇮🇷', '🇺🇸', '🇾🇪', '🇸🇾', '🇮🇶', '🇸🇦', '🇪🇬', '🇹🇷', '🌐', '🚢')
+ISR, LEB, IRN, USA, YEM, SYR, IRQ, SAU, EGY, TUR, GULF, SEA, KWT = (
+    '🇮🇱', '🇱🇧', '🇮🇷', '🇺🇸', '🇾🇪', '🇸🇾', '🇮🇶', '🇸🇦', '🇪🇬', '🇹🇷', '🌐', '🚢', '🇰🇼')
 
 PAIRS = [
     _P('israel>lebanon', 'Israel', ISR, 'Lebanon / Hizballah', LEB, ['israel', 'lebanon', 'hezbollah'],
@@ -146,6 +146,12 @@ PAIRS = [
        [('saudi_arabia', ['iran', 'iranian'], []), ('uae', ['iran', 'iranian', 'kinetic'], []),
         ('qatar', ['iran', 'iranian', 'gas'], []), ('oman', ['iran', 'iranian', 'hormuz'], [])],
        note='UAE "kinetic inbound" is read as Iran-led; Saudi inbound strikes are attributed to the Houthis by the Yemen tracker.'),
+    # Dec 27 2026: Kuwait has a tracker (rhetoric_tracker_kuwait.py), so its own reads feed two pairs.
+    _P('iran>kuwait', 'Iran & partners', IRN, 'Kuwait', KWT, ['iran', 'kuwait'],
+       [('actor', 'kuwait', 'iran')],
+       note='Iran\'s own attacks and threats, and those of the armed groups in Iraq that it backs.'),
+    _P('militias>kuwait', 'Iraqi armed factions', IRQ, 'Kuwait / US bases there', KWT, ['iraq', 'kuwait'],
+       [('actor', 'kuwait', 'militias')]),
     _P('houthis>shipping', 'Houthis', YEM, 'Red Sea shipping / Suez', SEA, ['yemen', 'houthis', 'egypt'],
        [('yemen', ['maritime', 'shipping', 'mandeb'], []),
         ('egypt', ['suez'], [])]),

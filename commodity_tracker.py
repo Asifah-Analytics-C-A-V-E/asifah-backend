@@ -462,7 +462,7 @@ COMMODITY_TYPES = {
             'baku-tbilisi-ceyhan', 'btc pipeline', 'sangachal terminal',
             'caspian sea', 'ceyhan terminal', 'cpc pipeline', 'tengiz',
         ],
-        'top_producers':  ['saudi_arabia', 'russia', 'iran', 'iraq', 'usa', 'uae', 'azerbaijan', 'kazakhstan', 'algeria', 'libya'],
+        'top_producers':  ['saudi_arabia', 'russia', 'iran', 'iraq', 'usa', 'uae', 'kuwait', 'azerbaijan', 'kazakhstan', 'algeria', 'libya'],
         'top_consumers':  ['china', 'usa', 'india', 'eu'],
     },
     'nitrogen': {
@@ -2277,6 +2277,10 @@ COUNTRY_COMMODITY_EXPOSURE = {
                          'note': "Significant silver producer (by-product of polymetallic mining); Kazzinc + Kazakhmys + KAZ Minerals primary operators."},
         'chromium':     {'role': 'producer',          'weight': 1.3, 'rank': 2,
                          'note': "World's #2 chromium producer (~15-18% global). Eurasian Resources Group (ERG) operates Donskoy GOK (Aktyubinsk Oblast) — one of the world's largest chrome ore mines. Vertically integrated into Kazchrome ferrochrome smelters (Aksu + Aktobe). KAZAKHSTAN-CHINA RAILWAY route exports significant volumes to Chinese stainless-steel sector. ERG is privately held (post-2013 ENRC delisting); financial transparency limited. Watch: ERG Donskoy output, Kazchrome smelter operational rates, Kazakhstan-China cross-border rail throughput."},
+    },
+    'kuwait': {   # Dec 27 2026: OPIS (Oct 5, 2026) for the fuel exports
+        'oil':          {'role': 'producer', 'weight': 1.2, 'data_as_of': '2026-10',
+                         'note': "A founding member of OPEC. It pumped just over 2 million barrels a day of crude and products in early October 2026, against about 2.6 million before the war. All of it leaves through the Strait of Hormuz, because no pipeline goes around it. The Al-Zour, Mina al-Ahmadi and Mina Abdullah refineries turn much of the crude into fuel. After Al-Zour opened, Kuwait became the largest supplier of jet fuel to Europe and the second-largest of diesel (OPIS). So a stop here shows at European airports and pumps, and in the price of crude in Asia. Watch: attacks on refineries, tanker traffic through Hormuz, and the Durra gas field that Iran also claims."},
     },
     'libya': {
         'natural_gas':  {'role': 'producer', 'weight': 0.7, 'data_as_of': '2026-06',

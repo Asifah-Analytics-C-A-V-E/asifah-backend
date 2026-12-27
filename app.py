@@ -415,6 +415,13 @@ except Exception as e:
     print(f"[ME Backend] ⚠️ UAE rhetoric module not available: {e}")
 
 try:
+    from rhetoric_tracker_kuwait import register_kuwait_rhetoric_routes
+    print("[ME Backend] ✅ Kuwait rhetoric (host under attack) module loaded")
+except Exception as e:
+    register_kuwait_rhetoric_routes = None
+    print(f"[ME Backend] ⚠️ Kuwait rhetoric module not available: {e}")
+
+try:
     from rhetoric_tracker_iran import register_iran_rhetoric_routes
     print("[ME Backend] ✅ Iran rhetoric (command node) module loaded")
 except Exception as e:
@@ -1893,6 +1900,8 @@ if register_qatar_rhetoric_routes:
     register_qatar_rhetoric_routes(app)
 if register_uae_rhetoric_routes:
     register_uae_rhetoric_routes(app)
+if register_kuwait_rhetoric_routes:          # Dec 27 2026
+    register_kuwait_rhetoric_routes(app)
 
 # ── IRAN STRIKE WINDOW endpoints (May 22 2026) ──
 # Endpoints registered:
@@ -2308,7 +2317,7 @@ TARGET_BASELINES = {
     },
     'kuwait': {
         'base_adjustment': +12,
-        'description': 'US embassy closed; Camp Arifjan under Iranian missile threat; troops at risk'
+        'description': 'Hosts US forces at Camp Arifjan and Ali Al Salem; attacked in 2026 by Iran and by a militia in Iraq'
     },
     'saudi_arabia': {
         'base_adjustment': +10,

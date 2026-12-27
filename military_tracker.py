@@ -358,6 +358,14 @@ NIGERIA_WAR_WORDS = (
     'boko haram', 'iswap', 'ambush', 'suicide bomb', 'military offensive', 'coup plot',
 )
 
+# Kuwait under attack, in the words that headlines use (Dec 27 2026). None names the country, so each one
+# counts only when the same text names Kuwait or a base there (NEEDS_COUNTRY_NAME).
+KUWAIT_WAR_WORDS = (
+    'drone attack', 'drone attacks', 'missile attack', 'missile attacks', 'missile and drone', 'hostile drone', 'hostile drones', 'hostile missile', 'drone strike', 'drone strikes',
+    'air defenses', 'air defences', 'air base', 'patriot missile', 'patriot system', 'us base', 'u.s. base', 'american base', 'iranian attack', 'iranian drone', 'iranian missile', 'iran attack', 'iran attacks',
+    'launches drones', 'launched drones', 'fires rockets', 'مسيرات معادية', 'بمسيرات', 'مسيّرات', 'الدفاعات الجوية', 'صواريخ',
+)
+
 # South Africa's army in the words that headlines use. None names the country, so each one counts only
 # when the same text names South Africa, its army or one of its cities (NEEDS_COUNTRY_NAME).
 SOUTH_AFRICA_ARMY_WORDS = (
@@ -1833,9 +1841,10 @@ MILITARY_ACTORS = {
             'kuwait under attack', 'kuwait hit', 'kuwait bombed',
             'kuwait war footing', 'kuwait high alert',
             'kuwait city sirens', 'kuwait incoming missile',
+            *KUWAIT_WAR_WORDS,
         ],
         'rss_feeds': [
-            'https://news.google.com/rss/search?q=kuwait+military+OR+arifjan+OR+ali+al+salem+OR+missile+OR+attack+OR+iran&hl=en&gl=US&ceid=US:en',
+            'https://news.google.com/rss/search?q=kuwait+(military+OR+arifjan+OR+%22ali+al+salem%22+OR+missile+OR+attack+OR+iran)+when:7d&hl=en&gl=US&ceid=US:en',
         ]
     },
 
@@ -5713,7 +5722,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.27.0'   # Dec 27 2026 (b): South Africa actor (Africa theatre, tier 3): soldiers beside the police at home, naval drills, troops abroad. (3.26.0) Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.28.0'   # Dec 27 2026 (c): Kuwait -- words that real headlines use (they count only beside a Kuwaiti name; Kuwait's words about attacks elsewhere, ships at sea and 1990 stay out), feeds limited to 7 days, a floor for this winter's attacks. (3.27.0) Dec 27 2026 (b): South Africa actor (Africa theatre, tier 3): soldiers beside the police at home, naval drills, troops abroad. (3.26.0) Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -5772,7 +5781,7 @@ FLOOR_EXPIRY_THRESHOLD = 3.0
 WAR_FOOTING_FLOORS_SEED = {
     'israel':       {'score': 75, 'half_life_days': 30, 'note': 'Active war, mass barrages'},
     'iraq':         {'score': 40, 'half_life_days': 30, 'note': 'IRI militia ops, US bases hit'},
-    'kuwait':       {'score': 35, 'half_life_days': 30, 'note': 'Iranian strikes confirmed; US Embassy ordered departure; USAF scrambled'},
+    'kuwait':       {'score': 35, 'half_life_days': 30, 'note': 'Attacked in November and December 2026 by Iran and by a militia in Iraq; US forces at Camp Arifjan and Ali Al Salem'},
     'saudi_arabia': {'score': 35, 'half_life_days': 30, 'note': 'Iranian strikes confirmed; drone shoot-downs; Ukraine technicians deployed'},
     'uae':          {'score': 25, 'half_life_days': 30, 'note': 'Struck; UAE air defense active; flights disrupted'},
     'jordan':       {'score': 25, 'half_life_days': 30, 'note': 'Missiles/drones transiting airspace; intercept operations'},
@@ -5796,6 +5805,7 @@ WAR_FOOTING_FLOORS_SEED = {
 # that it did, so a floor a human later deletes is never resurrected.
 WAR_FOOTING_SEED_MERGES = {
     '3.16.0': ['ukraine', 'russia'],
+    '3.28.0': ['kuwait'],        # Dec 27 2026: put back only if the floor of spring has expired
 }
 WAR_FOOTING_META_KEY = '_meta'
 
@@ -5868,7 +5878,7 @@ DEFENSE_RSS_FEEDS = {
     'NavalNews Movements': 'https://news.google.com/rss/search?q=site:navalnews.com+deployed+OR+transit+OR+arrives+OR+departs&hl=en&gl=US&ceid=US:en',
     'USNI Proceedings': 'https://news.google.com/rss/search?q=site:usni.org+navy+deployment+OR+fleet+OR+carrier&hl=en&gl=US&ceid=US:en',
     # v2.7.0 — War footing: all Gulf + regional actors
-    'Kuwait Military (Google)': 'https://news.google.com/rss/search?q=kuwait+military+OR+missile+OR+attack+OR+troops&hl=en&gl=US&ceid=US:en',
+    'Kuwait Military (Google)': 'https://news.google.com/rss/search?q=kuwait+(military+OR+missile+OR+attack+OR+troops+OR+drone)+when:7d&hl=en&gl=US&ceid=US:en',
     'Saudi Military (Google)': 'https://news.google.com/rss/search?q=saudi+arabia+military+OR+missile+OR+attack+OR+defense&hl=en&gl=US&ceid=US:en',
     'UAE Military (Google)': 'https://news.google.com/rss/search?q=UAE+OR+dubai+OR+abu+dhabi+military+OR+missile+OR+attack&hl=en&gl=US&ceid=US:en',
     'Jordan Military (Google)': 'https://news.google.com/rss/search?q=jordan+military+OR+intercept+OR+missile+OR+airspace&hl=en&gl=US&ceid=US:en',
@@ -9477,6 +9487,17 @@ NEEDS_COUNTRY_NAME = {
         'home': r"\bsouth africa(?:n|ns)?\b|\bsandf\b|\bpretoria\b|\bjohannesburg\b|\bdurban\b|\bcape town\b|\bkwazulu-?natal\b|\bgauteng\b",
         # An old story under a new date: earlier presidents in office.
         'past': r"(?<!former )(?<!ex )(?<!ex-)\bpresident (?:jacob |thabo )?(?:zuma|mbeki)\b|\bmarikana\b",
+    },
+    'kuwait': {
+        'names': r"\bkuwait(?:i|is)?\b|\bali al.?salem\b|\barifjan\b|\bbuehring\b|الكويت|كويتي",
+        'keywords': KUWAIT_WAR_WORDS,
+        # Kuwait speaks about an attack on somebody else, or a Kuwaiti ship is hit at sea.
+        'elsewhere': r"\b(?:attacks?|strikes?|drones?|missiles?)\b[^.]{0,30}\b(?:on|against|at|targeting|hits?) (?:the )?(?:saudi|riyadh|uae|emirat|qatar|bahrain|jordan|oman|israel|iraq)|"
+                     r"\bkuwaiti? (?:oil )?(?:tanker|vessel|ship)\b|(?:على|استهداف) (?:السعودية|الإمارات|البحرين|قطر|الأردن)",
+        'home': r"\b(?:on|in|at|against|over|targets?|hits?|strikes?) (?:\w+ ){0,3}?kuwait\b|\bkuwaiti? (?:air ?base|airbase|soil|territory|airspace|army|port|airport)\b|\bkuwait(?:i|'s|’s)? (?:\w+ ){0,2}?air defen[cs]es?\b|\bali al.?salem\b|\barifjan\b|"
+                r"\b(?:its|kuwait's) (?:territory|sovereignty)\b|(?:على|في|استهداف|ضد) الكويت|بالكويت",
+        # Old stories under a new date: the invasion of 1990 and its anniversaries.
+        'past': r"\bsaddam\b|\bliberation day\b|\bgulf war\b|\biraqi invasion\b|\bdesert storm\b|الغزو العراقي",
     },
     'mali': {
         'names': r"\bmali(?:an|ans)?\b|\bbamako\b|\btuareg|\bazawad\b",

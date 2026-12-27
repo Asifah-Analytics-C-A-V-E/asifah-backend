@@ -1,0 +1,139 @@
+# What kuwait_hold.py must read in a headline. Tab separated: what, headline.
+# A = Kuwait's own alarm, F = a report of the attack that Kuwait or another government confirms, f = an outlet's report,
+# C = only the attacker's claim, H = harm, - = no attack. Then the other kinds of event, by name ('none' for no event).
+# Most lines of the first part are real headlines of Nov 26 to Dec 27 2026. The others are invented.
+A	Kuwaiti air defences respond to hostile missile, drone attacks
+A	Kuwait says air defenses responding to hostile missile, drone attacks
+A	Kuwait intercepts Iranian drone, missiles over one week after last attack
+A	Kuwait intercepts missile and drone attacks
+A	Kuwaiti Air Defenses Intercept Hostile Missile and Drone Attacks
+A	Kuwait intercepts missile attack as Iran's Guards say targeted US Patriot system
+F	Kuwait condemns Iran attacks after IRGC says it hit US Patriot missile site
+f	Iran hits Kuwaiti air base, Iranians killed in Iraq strike
+C	Iran Reportedly Fired Missiles at US Defense Systems in Kuwait
+F	UAE strongly condemns hostile Iranian attack on Kuwait
+F	الكويت تدين بأشد العبارات تكرار الاعتداءات الإيرانية الآثمة عليها
+f	الغدر الإيراني يضرب الكويت بالمسيّرات والصواريخ
+f	«الحرس الثوري» يقصف قاعدة ومواقع «باتريوت» في الكويت.. وطهران تتوعد بـ«انتقام مؤلم»!
+A	Kuwait's air defenses respond to new drone attacks
+A	Kuwaiti air defenses counter hostile drone attacks
+A	Kuwait's air defenses engage hostile drones: Army
+A	Kuwait armed forces announce confronting hostile drone attacks
+F	Kuwait condemns drone attacks from Iraq, urges Baghdad to act
+F	Kuwait says Dec 24 drone attack launched from Iraq, condemns 'dangerous escalation'
+C	Kataib Hezbollah Claims Drone Attack on US Base in Kuwait
+C	Iraq's Kataib Hezbollah claims responsibility for drone attack on Kuwait
+C	Iran-Backed Iraqi Militia Says It Struck U.S. Base in Kuwait
+F	GCC Secretary-General condemns drone attacks on Kuwait from Iraqi territory
+C	Iraqi Delegation In Tehran As Militia Claims Attack On Kuwait
+-	Kuwait Ground Forces Deputy Commander Dies of Heart Attack
+A	الجيش الكويتي يعلن تصدي الدفاعات الجوية لهجمات بطائرات مسيرة معادية
+A	الدفاعات الكويتية تتصدى لهجمات بمسيرات معادية
+A	الكويت تعلن تصديها لهجمات طائرات مسيّرة معادية
+A	الجيش: الدفاعات الجوية الكويتية تتصدى لهجمات مسيرات معادية.. وأصوات الانفجارات نتيجة الاعتراض
+C	كتائب حزب الله العراقية تتبنى هجوماً بالمسيرات ضد الكويت
+F	الكويت تدين الهجوم على أراضيها وكتائب حزب الله العراقية تتبناه
+F	انتهاك صارخ وخرق جسيم الكويت تدين هجمات بمسيرات انطلقت من العراق
+F	السعودية والإمارات تدينان استهداف الكويت بمسيّرات من العراق
+F	الكويت تتهم فصائل مسلحة عراقية بـ استهداف أراضيها وتتمسك بحق الدفاع عن
+H	Two Italians killed by 'drone strike debris' in Kuwait
+H	Kuwait summons Iran's ambassador after drone attack kills two Italians
+H	Kuwait says Iranian drone attack killed two Italians
+H	Iran attack on Kuwait kills two Italian Rheinmetall workers
+F	Kuwait slams 'dangerous escalation' after Iranian drone attack at dawn
+A	Kuwait military says intercepting drone attacks
+C	Iran says it destroyed US drone communications center at Kuwaiti air base
+H	Kuwait downs 13 drones as attack hits power and desalination facility
+A	Kuwait Intercepts Iranian Drone Attack on Government Site, Vehicles Damaged but No Injuries Reported
+-	Kuwait says it foiled infiltration operation by Iran's IRGC
+-	Kuwait says security forces clash with boat-borne assailants linked to Iran
+-	Kuwait Condemns Drone Attack on Saudi Arabia Launched from Iraq
+-	Kuwaiti tanker Kaifan hit near Strait of Hormuz, crew injured
+-	Kuwaiti tanker 'Al Salmi' attacked by Iran drone off Dubai coast
+H	Kuwait defence ministry says drone attack hits al-Abdali border crossing with Iraq
+A	Passenger flights diverted as Kuwait army intercepts Iranian drone attack
+F	Bahrain, Saudi Arabia condemn drone strikes on Kuwait from Iraq
+-	Why has Iran struck Kuwait's airbase again?
+-	Kuwait expels two Iranian diplomats after missile strikes
+-	US strikes Iraqi militias after Kuwait attack
+-	Kuwait striker hits hat-trick in Gulf Cup win over Iraq
+-	Kuwait strikes deal with Shell over offshore drilling
+-	Iraqi football team strikes late to beat Kuwait
+-	Kuwait marks anniversary of 1990 Iraqi invasion
+-	Two Italians killed in Kuwait drone attack last month
+f	Kataib Hezbollah launches drones at US base in Kuwait
+f	Iranian drone hits Kuwaiti air base
+H	Drone hits Kuwait airport, two hurt
+A	Kuwait intercepts drones, no casualties or damage
+A	Kuwait shoots down drones; no one hurt, no damage to base
+-	Iran could attack Kuwait bases if war resumes
+-	Kataib Hezbollah denies launching drones at Kuwait
+-	Kuwait condemns Iranian attack on UAE oil terminal
+-	Kuwait condemns terrorist attack in Pakistan
+-	Kuwait Airways strike hits flights
+-	Kuwait hits out at Iraq over border remarks
+-	Kuwait's emir receives Iraqi prime minister
+-	Kuwait foils drone smuggling attempt
+-	Drone show lights up Kuwait skyline
+H	إصابة جنديين في هجوم بمسيرات على الكويت
+H	أضرار في قاعدة بالكويت جراء هجوم بمسيرات
+A	الكويت تعترض مسيرات معادية دون إصابات أو أضرار
+F	Kuwait accuses Iraqi militias of drone attack
+f	Rockets fired by Kataib Hezbollah land in Kuwait
+A	Sirens sound across Kuwait
+H	Falling debris from intercepted drone injures three in Kuwait City
+f	Debris from intercepted drone falls in Kuwait, nobody hurt
+-	Kuwait stocks fall as Iran attack fears mount
+# events
+plot	Kuwait says it foiled infiltration operation by Iran's IRGC
+landing	Kuwait says security forces clash with boat-borne assailants linked to Iran
+none	Kuwait expels two Iranian diplomats after missile strikes
+rupture	Kuwait expels Iran's ambassador after deadly drone attack
+rupture	Iraq cuts diplomatic ties with Kuwait
+rupture	الكويت تطرد السفير الإيراني
+none	Kuwait summons Iran's ambassador after drone attack kills two Italians
+threat	IRGC warns it will strike US bases in Kuwait
+threat	Kataib Hezbollah threatens Ali Al Salem base in Kuwait
+threat	كتائب حزب الله تهدد القواعد الأمريكية في الكويت
+vague_threat	Iran threatens Kuwait over US presence
+none	Iran warns of flood risk near Kuwait
+plot	Kuwait arrests cell linked to Hezbollah planning attacks
+plot	الكويت تحبط مخططا إرهابيا مرتبطا بالحرس الثوري
+none	Kuwait arrests five for funding Hezbollah
+none	Kuwait seizes weapons in hunting raid
+embassy	US embassy in Kuwait suspends operations
+embassy	السفارة الأمريكية في الكويت تعلق أعمالها
+none	US embassy in Kuwait closed for Christmas holiday
+none	US embassy in Kuwait reopens after months
+none	US embassy in Baghdad suspends operations
+standoff	Iraqi and Kuwaiti patrol boats in standoff in Khor Abdullah
+standoff	Iranian gunboats block Saudi survey vessel at Durra gas field
+talks	Iraq and Kuwait agree on joint patrols in Khor Abdullah
+held	Iranian forces seize Kuwait's Bubiyan island
+held	IRGC commandos occupy Failaka island in Kuwait
+none	Iran seizes Kuwaiti tanker in Gulf
+war	Kuwait declares war on Iran
+war	Iraqi and Kuwaiti forces in heavy fighting at border
+cutoff	Kuwait halts oil exports after drone strikes on Mina al-Ahmadi
+cutoff	Missile strikes cause blackout across most of Kuwait
+none	Kuwait power cuts in some areas for maintenance
+none	Kuwait oil exports to Asia fall
+strikes	Kuwait says it struck militia launch sites in Iraq
+strikes	Kuwait army announces air strikes on militia positions in Iraq
+reported_strike	Kuwaiti jets strike militia base in Basra
+launchpad	US strikes on Iran launched from Kuwait
+launchpad	Rockets fired from Kuwait hit Iraqi militia, sources say
+succession	Kuwait's emir Sheikh Mishal dies at 86
+landing	Gunmen land on Bubiyan island, Kuwait army says
+landing	Kuwait coast guard exchanges fire with Iranian boats
+none	Kuwait condemns Iran threats to shipping
+talks	Iraq and Kuwait agree to resume border demarcation talks
+talks_fail	Iraqi parliament rejects Khor Abdullah agreement with Kuwait
+leave	Britain urges citizens to leave Kuwait
+stand_down	Kataib Hezbollah orders halt to attacks on US targets, including Kuwait
+launchers	Iraq arrests group that launched drones at Kuwait
+us_iran_deal	US and Iran sign ceasefire deal
+none	Kuwait revokes citizenship of 2,000 people
+none	Kuwait ground forces take part in drill with US troops
+none	Kuwait's ambassador to Iran presents credentials
+none	Iraqi fishermen detained by Kuwait coast guard after shots fired

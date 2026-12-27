@@ -224,6 +224,7 @@ TRACKER_KEYS = {
     'qatar':        ('rhetoric:qatar:latest',        None),  # v1.0 Jul 2026: mediation class
     'saudi_arabia': ('rhetoric:saudi_arabia:latest', None),  # v1.0 Jul 2026: friction + detente shim
     'uae':          ('rhetoric:uae:latest',          None),  # v1.0 Jul 2026: aligned hub
+    'kuwait':       ('rhetoric:kuwait:latest',       None),  # Dec 27 2026: host of US bases, under attack
     'egypt':        ('rhetoric:egypt:latest',        None),  # v2.6.2 Nov 2026: six-front crossroads tracker
     # v2.6.2: Libya's cache key is not confirmed from its source file yet. The
     # primary/fallback pair covers both platform conventions; if neither is
@@ -242,6 +243,7 @@ THEATRE_FLAGS = {
     'qatar':        '\U0001f1f6\U0001f1e6',
     'saudi_arabia': '\U0001f1f8\U0001f1e6',
     'uae':          '\U0001f1e6\U0001f1ea',
+    'kuwait':       '\U0001f1f0\U0001f1fc',
     'egypt':        '\U0001f1ea\U0001f1ec',
     'libya':        '\U0001f1f1\U0001f1fe',
 }
@@ -1747,6 +1749,7 @@ THEATRE_DISPLAY_NAMES = {
     'saudi_arabia': 'Saudi Arabia',
     'qatar':      'Qatar',
     'uae':        'the UAE',
+    'kuwait':     'Kuwait',
     'jordan':     'Jordan',
     'turkey':     'Turkey',
     'egypt':      'Egypt',
@@ -2710,7 +2713,7 @@ def _level_reasons(trackers):
             if not top or r.get('basis') == 'scan_health' or held.get('floor') != entries[t][1]:
                 continue
             say, item = str(top.get('say') or ''), top.get('item') or {}
-            r['reason'] = '%s, and %d outlets report it. %s' % (say[:1].upper() + say[1:], top.get('outlets') or 2, held.get('line') or '')
+            r['reason'] = '%s, and %s. %s' % (say[:1].upper() + say[1:], top.get('reported') or '%d outlets report it' % (top.get('outlets') or 2), held.get('line') or '')
             r.update(headline=item.get('title', ''), outlet=item.get('outlet', ''), basis='event',
                      source='Source: \u201c%s\u201d (%s).' % (str(item.get('title') or '').rstrip('.'), item.get('outlet', '')),
                      url=item['url'] if str(item.get('url', '')).startswith('https://') and 'news.google.com' not in item['url'] else '')

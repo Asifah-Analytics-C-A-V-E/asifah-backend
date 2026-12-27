@@ -1,0 +1,208 @@
+"""kuwait_hold.py: the agreed level rules for Kuwait, on real headlines of December 2026 and on
+invented ones for each rule and each trap. Run: python3 -m unittest tests.test_kuwait_hold"""
+import os
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import kuwait_hold as K  # noqa: E402
+
+NOW = datetime(2026, 12, 27, 18, 0, tzinfo=timezone.utc)
+FAR = datetime(2027, 6, 1, 12, 0, tzinfo=timezone.utc)          # the first attacks have left the record
+
+
+def art(title, outlet, at=None, days=0.5, now=NOW):
+    at = at or now - timedelta(days=days)
+    return {'title': title, 'source': outlet, 'url': 'https://example.org/%d' % (abs(hash((title, outlet))) % 10 ** 9), 'published': at.isoformat()}
+
+
+def pair(*titles, days=0.5, now=FAR):
+    return [art(t, 'Outlet %d' % i, days=days, now=now) for i, t in enumerate(titles)]
+
+
+class Box(dict):
+    """A small stand-in for Redis."""
+    def read(self, key):
+        return self.get(key)
+
+    def write(self, key, value, ttl=None):
+        self[key] = value
+        return True
+
+
+def scan(arts, box=None, now=FAR):
+    box = Box() if box is None else box
+    return K.state(arts, box.read, box.write, now)
+
+
+def day(d, h):
+    return datetime(2026, 12, d, h, tzinfo=timezone.utc)
+
+
+WEEK = [
+    ('Kuwaiti air defences respond to hostile missile, drone attacks', 'Gulf News', day(22, 1)), ('Kuwait says air defenses responding to hostile missile, drone attacks', 'Anadolu', day(22, 1)),
+    ('Kuwait intercepts Iranian drone, missiles over one week after last attack', 'Khaleej Times', day(22, 4)), ("Kuwait intercepts missile attack as Iran's Guards say targeted US Patriot system", 'Ahram', day(22, 9)),
+    ('Kuwait condemns Iran attacks after IRGC says it hit US Patriot missile site', 'Al Jazeera', day(22, 14)), ('Iran hits Kuwaiti air base, Iranians killed in Iraq strike', 'The New Arab', day(23, 8)),
+    ('الكويت تدين بأشد العبارات تكرار الاعتداءات الإيرانية الآثمة عليها', 'Youm7', day(22, 15)), ('UAE strongly condemns hostile Iranian attack on Kuwait', 'WAM', day(22, 19)),
+    ("Kuwait's air defenses respond to new drone attacks", 'Shafaq', day(24, 20)), ("Kuwait's air defenses engage hostile drones: Army", 'Anews', day(24, 21)),
+    ('الدفاعات الكويتية تتصدى لهجمات بمسيرات معادية', 'Al Khaleej', day(24, 21)), ('Kataib Hezbollah Claims Drone Attack on US Base in Kuwait', 'Defense Post', day(25, 10)),
+    ('Iran-Backed Iraqi Militia Says It Struck U.S. Base in Kuwait', 'Haaretz', day(25, 12)), ('Kuwait condemns drone attacks from Iraq, urges Baghdad to act', 'AA', day(25, 13)),
+    ('كتائب حزب الله العراقية تتبنى هجوماً بالمسيرات ضد الكويت', 'Asharq', day(25, 9)), ('GCC Secretary-General condemns drone attacks on Kuwait from Iraqi territory', 'WAM', day(26, 9)),
+    ('Kuwait Ground Forces Deputy Commander Dies of Heart Attack', 'Arab Times', day(26, 9)), ('Kuwait Condemns Drone Attack on Saudi Arabia Launched from Iraq', 'Asharq Al-Awsat', day(26, 9)),
+]
+WEEK = [art(t, o, at) for t, o, at in WEEK]
+
+
+class Headlines(unittest.TestCase):
+    def test_every_headline_in_the_list(self):
+        rows, events, wrong = [], [], []
+        with open(os.path.join(ROOT, 'tests', 'kuwait_headlines.tsv'), encoding='utf-8') as f:
+            into = rows
+            for line in f:
+                if line.startswith('# events'):
+                    into = events
+                if line.strip() and not line.startswith('#'):
+                    into.append(line.rstrip('\n').split('\t', 1))
+        self.assertGreater(len(rows), 80)
+        self.assertGreater(len(events), 45)
+        for want, h in rows:
+            r = K.attack_in(h)
+            got = '-' if not r else 'H' if r['harm'] else 'A' if r['alarm'] else 'C' if r['claim'] else 'F' if r['firm'] else 'f'
+            if got != want:
+                wrong.append((want, got, h))
+        for want, h in events:
+            if (K.classify(h) or 'none') != want:
+                wrong.append((want, K.classify(h), h))
+        self.assertEqual(wrong, [])
+
+    def test_who_attacked(self):
+        for h, side in (('Iran-Backed Iraqi Militia Says It Struck U.S. Base in Kuwait', 'iraq'), ('Iran hits Kuwaiti air base, Iranians killed in Iraq strike', 'iran'), ('Kuwait intercepts drones', ''),
+                        ('Iraqi Delegation In Tehran As Militia Claims Attack On Kuwait', 'iraq'), ('الغدر الإيراني يضرب الكويت بالمسيّرات والصواريخ', 'iran'), ('السعودية والإمارات تدينان استهداف الكويت بمسيّرات من العراق', 'iraq')):
+            self.assertEqual(K.attack_in(h)['side'], side, h)
+
+    def test_tolls(self):
+        for h, n in (("Two Italians killed by 'drone strike debris' in Kuwait", 2), ('Iranian missile attack on Kuwait kills 23', 23), ('Missile strike on Kuwait port leaves 12 dead, 30 wounded', 12), ('Drone attack injures five in Kuwait', 0),
+                     ('Kuwait downs 13 drones as attack hits power and desalination facility', 0)):
+            self.assertEqual(K.attack_in(h)['dead'], n, h)
+
+
+class ThisWeek(unittest.TestCase):
+    def test_december_reads_l4_through_the_third_attack(self):
+        out = scan(WEEK, now=NOW)
+        self.assertEqual((out['level'], out['info']['trigger']), (4, 'campaign'))
+        top = out['info']['events'][0]
+        self.assertEqual((top['n'], top['days'], top['sides']), (4, 'November 26, December 14, December 22 and December 24', ['iran', 'iraq']))
+        self.assertNotIn('harm', [e['id'] for e in out['info']['events']])
+        self.assertEqual([(a['first'][:10], a['side'], a['confirmed'], a['harm']) for a in out['info']['attacks']],
+                         [('2026-12-24', 'iraq', True, False), ('2026-12-22', 'iran', True, False), ('2026-12-14', 'iran', True, False), ('2026-11-26', 'iran', True, True), ('2026-11-17', 'iran', True, False)])
+
+    def test_the_same_scan_twice_counts_nothing_twice(self):
+        box = Box()
+        first = scan(WEEK, box, NOW)
+        again = scan(WEEK, box, NOW + timedelta(hours=8))
+        self.assertEqual([(a['first'], a['outlets']) for a in first['info']['attacks']], [(a['first'], a['outlets']) for a in again['info']['attacks']])
+        self.assertEqual(again['info']['events'][0]['n'], 4)
+
+    def test_reports_from_the_iraq_scan_are_not_a_new_attack(self):
+        box = Box({'iraq:hold_state': {'launches': [{'place': 'kuwait', 'items': [{'title': 'Kataib Hezbollah Claims Drone Attack on US Base in Kuwait', 'outlet': 'Defense Post', 'url': 'https://example.org/x', 'published': day(25, 10).isoformat()},
+                                                                                    {'title': 'Iraqi militia launches drones at Kuwait', 'outlet': 'Rudaw', 'url': 'https://example.org/y', 'published': day(25, 11).isoformat()}]}]}})
+        out = scan(WEEK, box, NOW)
+        self.assertEqual((out['info']['events'][0]['n'], len(out['info']['attacks'])), (4, 5))
+
+    def test_it_falls_after_seven_quiet_days(self):
+        box = Box()
+        scan(WEEK, box, NOW)
+        self.assertEqual(scan([], box, day(31, 12))['level'], 4)
+        later = scan([], box, datetime(2027, 1, 4, 12, tzinfo=timezone.utc))
+        self.assertEqual((later['level'], later['reason']), (2, K.REST))
+
+    def test_the_two_lines(self):
+        info = scan(WEEK, now=NOW)['info']
+        line = K.iran_line(info, {'level': 3}, NOW)
+        self.assertEqual((line['level'], line['trajectory']['direction'], line['node_class']), (4, 'expanding', 'friction'))
+        self.assertIn('two sides', line['plain'])
+        us = K.us_line(info, {'level': 1, 'trajectory': {}}, None, NOW)
+        self.assertEqual((us['level'], us['node_class']), (4, 'base_host'))
+        quiet = scan([])['info']
+        self.assertEqual((K.iran_line(quiet)['level'], K.us_line(quiet, {'level': 5, 'trajectory': {'confidence': 'reported'}})['level']), (0, 3))
+
+
+class Rules(unittest.TestCase):
+    def check(self, level, trigger, *titles, **kw):
+        out = scan(pair(*titles), **kw)
+        self.assertEqual((out['level'], out['info']['trigger']), (level, trigger), titles)
+        return out
+
+    def test_one_outlet_is_not_enough(self):
+        self.check(2, '', 'Drone attack on Kuwait kills five')
+        self.assertEqual(scan([art('Drone attack on Kuwait kills five', 'A', now=FAR), art('Drone attack on Kuwait kills five', 'B', now=FAR)])['level'], 2)       # one agency story in two places
+
+    def test_l3(self):
+        self.check(3, 'launch', 'Kuwait intercepts hostile drones', 'Kuwaiti air defences shoot down drones, no casualties')
+        self.check(3, 'launch', 'Kataib Hezbollah claims drone attack on US base in Kuwait', 'Iraqi militia says it struck US base in Kuwait, destroying radar')
+        self.check(3, 'threat', 'IRGC warns it will strike US bases in Kuwait', 'Iran threatens Ali Al Salem base in Kuwait')
+        self.check(3, 'plot', 'Kuwait foils plot by cell linked to Iran', 'Kuwait arrests armed cell linked to Hezbollah planning attacks')
+        self.check(3, 'rupture', "Kuwait expels Iran's ambassador", 'Kuwait orders Iranian ambassador to leave, expels envoy')
+        self.check(3, 'embassy', 'US embassy in Kuwait suspends operations', 'US closes embassy in Kuwait: American embassy suspends work')
+        self.check(3, 'standoff', 'Iraqi and Kuwaiti patrol boats in standoff in Khor Abdullah', 'Kuwait navy confronts Iraqi boats in Khor Abdullah')
+
+    def test_l4(self):
+        self.check(4, 'harm', 'Drone attack injures two in Kuwait', 'Falling debris from intercepted drone injures three in Kuwait City')
+        self.check(4, 'harm', 'Drone hits Kuwait airport', 'Iranian drones struck a refinery in Kuwait')
+        self.check(4, 'landing', 'Gunmen land on Bubiyan island, Kuwait army says', 'Kuwait says security forces clash with boat-borne assailants linked to Iran')
+        self.check(4, 'strikes', 'Kuwait says it struck militia launch sites in Iraq', 'Kuwait army announces air strikes on militia positions in Iraq')
+        self.check(4, 'cutoff', 'Kuwait halts oil exports after drone strikes on Mina al-Ahmadi', 'Attack stops Kuwait crude exports')
+
+    def test_l5(self):
+        self.check(5, 'held', "Iranian forces seize Kuwait's Bubiyan island", 'IRGC commandos occupy Failaka island in Kuwait')
+        self.check(5, 'war', 'Kuwait declares war on Iran', 'Iraqi and Kuwaiti forces in heavy fighting at border')
+        self.check(5, 'mass', 'Iranian missile attack on Kuwait kills 23', 'Missile strike on Kuwait kills at least 21')
+        long = pair('Kuwait halts oil exports after drone strikes', 'Attack stops Kuwait crude exports', days=5) + pair('Kuwait crude exports still halted after strikes', 'Drone attack keeps Kuwait oil exports suspended', days=1)
+        self.assertEqual((scan(long)['level'], scan(long)['info']['trigger']), (5, 'cutoff'))
+
+    def test_the_higher_toll_needs_a_second_outlet(self):
+        self.check(4, 'harm', 'Iranian missile attack on Kuwait kills 40', 'Missile strike on Kuwait kills three')
+
+    def test_claims_alone_do_not_make_a_campaign(self):
+        box, t = Box(), FAR
+        for i in range(3):
+            out = scan(pair('Kataib Hezbollah claims drone attack on US base in Kuwait', 'Iraqi militia says it struck US base in Kuwait', now=t), box, t)
+            t += timedelta(days=9)
+        self.assertEqual((out['level'], out['info']['trigger']), (3, 'launch'))
+
+    def test_three_confirmed_attacks_make_a_campaign_and_two_do_not(self):
+        box, got = Box(), []
+        for i in range(3):
+            t = FAR + timedelta(days=9 * i)
+            got.append(scan(pair('Kuwait intercepts hostile drones', 'Kuwaiti air defences engage drones', now=t), box, t)['info']['trigger'])
+        self.assertEqual(got, ['launch', 'launch', 'campaign'])
+
+    def test_l2_things(self):
+        for titles in (('Kuwait revokes citizenship of 2,000 people', 'Kuwait strips citizenship from hundreds'), ("Kuwait's emir Sheikh Mishal dies at 86", 'Emir of Kuwait dead, crown prince succeeds him'),
+                       ('Iraq and Kuwait agree to resume border demarcation talks', 'Iraq, Kuwait joint committee meets on border'), ('Iran threatens Kuwait over US presence', 'Tehran warns Kuwait'),
+                       ('Kuwait condemns drone attack on Saudi Arabia', 'Kuwait condemns Iranian attack on UAE oil terminal'), ('Kuwaiti tanker hit near Strait of Hormuz, crew injured', 'Drone strikes Kuwaiti tanker off Oman')):
+            self.assertEqual(scan(pair(*titles))['level'], 2, titles)
+        self.assertIn('succession', scan(pair("Kuwait's emir Sheikh Mishal dies at 86", 'Emir of Kuwait dead, crown prince succeeds him'))['info']['watch'])
+
+    def test_l1_needs_thirty_watched_days(self):
+        box, t = Box(), FAR
+        for _ in range(16):
+            out = scan([], box, t)
+            t += timedelta(days=2)
+        self.assertEqual(out['level'], 1)
+        self.assertEqual(scan([], box, t + timedelta(days=10))['level'], 2)          # ten days with no scan are not quiet days
+
+    def test_redis_down_fails_closed(self):
+        def broken(*a, **k):
+            raise RuntimeError('down')
+        self.assertEqual(K.state(WEEK, broken, broken, NOW)['level'], 2)
+
+    def test_social_posts_and_old_stories_do_not_count(self):
+        arts = [art('Kuwait intercepts hostile drones', 'Telegram', now=FAR), art('Kuwaiti air defences engage drones', 'r/worldnews', now=FAR), art('Kuwait air defences respond to drones', 'BBC', days=9, now=FAR)]
+        self.assertEqual(scan(arts)['level'], 2)
+
+
+if __name__ == '__main__':
+    unittest.main()
