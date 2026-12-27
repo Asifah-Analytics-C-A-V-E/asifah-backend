@@ -198,15 +198,14 @@ RED_LINES = [
     },
     {
         'id':       'iran_ceasefire_iraq_effect',
-        'label':    'Iran Ceasefire Effect on PMF Posture',
-        'detail':   "Trump Iran ceasefire (Apr 7) holding -- PMF factions standing down from Iran direction",
+        'label':    'The Militias Stand Down',
+        'detail':   'A militia stops its attacks, or Iran and Iraq agree a truce',
         'severity': 1,
         'color':    '#10b981',
         'icon':     '🕊️',
         'category': 'deescalation_signal',
-        'source':   'April 7, 2026 -- Trump announced 2-week Iran ceasefire; '
-                    'if Iran stands down, IRGC-directed factions (Kata\'ib) should follow; '
-                    'but independent PMF factions may continue operations',
+        'source':   'The US and Iran agreed a ceasefire in April 2026, and it broke down in July. '
+                    'A pause by one militia does not bind the others',
     },
 ]
 
@@ -376,12 +375,12 @@ def _score_red_lines(scan_data):
         'saraya al-salam mobilize', 'mahdi army', 'sadr movement march',
     ])
     sudani_deescalate = _scan(['iraqi_gov'], [
-        'sudani calls for calm', 'sudani sovereignty', 'iraq will not',
+        'zaidi calls for calm', 'zaidi urges restraint', 'sudani calls for calm', 'sudani sovereignty', 'iraq will not',
         'sudani condemns', 'iraqi government urges', 'iraq mediates',
         'sudani restraint', 'sudani dialogue',
     ])
     ceasefire_effect = _scan(['iran_iraq', 'iraqi_gov', 'us_centcom'], [
-        'ceasefire', 'iran ceasefire', 'pmf stands down', 'de-escalation iraq',
+        'pmf stands down', 'militias stand down', 'de-escalation iraq', 'suspends attacks', 'suspend attacks', 'halts attacks',
         'kataib suspends', 'iran iraq truce',
     ])
     pmf_iran_coord = (pmf_level >= 2 and iran_level >= 2) or \
@@ -485,7 +484,7 @@ def _score_red_lines(scan_data):
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'iran_ceasefire_iraq_effect'),
             'status':  'APPROACHING',
-            'trigger': 'Iran ceasefire language in Iraq context -- PMF posture shift signal',
+            'trigger': 'A headline reports that a militia stops its attacks',
         })
 
     # Sort: breached first, then by severity, deescalation last
@@ -619,7 +618,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
         scenario_color = '#f59e0b'
         scenario_icon  = '🟡'
     elif ceasefire_active or sudani_deesc:
-        scenario       = 'MONITORING -- Ceasefire Effect / Diplomatic Activity'
+        scenario       = 'MONITORING -- Talks and Calls for Calm'
         scenario_color = '#3b82f6'
         scenario_icon  = '🔵'
     else:

@@ -1,6 +1,6 @@
 """
 iraq_hold.py -- Asifah Analytics -- Middle East backend
-v1.0.1 -- 27 December 2026
+v1.1.0 -- 27 December 2026 (after the first live scan: no withdrawn reports, no fact-checks, better sources first)
 
 IRAQ'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
 
@@ -67,7 +67,7 @@ from datetime import datetime, timezone, timedelta
 import evidence_rules as _ER
 import syria_flashpoints as _sf          # the shared readers of dates, outlets and links
 
-__version__ = '1.0.1'
+__version__ = '1.1.0'
 KEY = 'iraq:hold_state'
 RESTING_LEVEL = 2
 LANES_MAX = 3              # the tracker's own phrase lanes can still show L3, never L4
@@ -133,10 +133,10 @@ _STATE_SITE = _rx(r"\bembassy\b|\bgreen zone\b|\bparliament\b|\bministry\b(?! (?
                   r"السفارة|المنطقة الخضراء|البرلمان|مجلس النواب|وزارة|القصر|المطار|مطار|(?:مبنى|ديوان|مقر|مكتب) (?:ال)?(?:محافظ\w*|حكوم\w*|الشرطة|شرطة)|مجلس (?:ال)?محافظة|مبنى حكومي")
 
 # ── What is not an event ────────────────────────────────────────────────
-_MAYBE = _rx(r"\b(?:could|would|will|may|might|if|weigh\w*|mull\w*|eye[sd]?|eyeing|urg(?:e|es|ed|ing)|calls? for (?:\w+ ){0,2}?(?:strikes?|attacks?|action)|votes?|options?|plans?|plann\w+|plot\w*|prepar\w+|consider\w*|fears?|risk\w*|possible|potential|ready to|threat\w*|warn\w*|vow\w*|avert\w*|foil\w*|thwart\w*|den(?:y|ies|ied)|intercept\w*|reject\w* (?:\w+ )?(?:claims?|accusations?|responsibility|reports?)|not behind|no (?:role|link|hand|part)|disavow\w*|distanc\w+)\b",
-             r"قد |ربما|يهدد|تهدد|تهديد|تحذر|تحذير|تتوعد|مخاوف|احتمال|إحباط|تنفي(?!ذ)|ينفي|نفي(?!ذ)|نفت|نفى|لا علاقة|تتبرأ")
-_OLD = _rx(r"\b(?:anniversar\w+|years? (?:ago|after|since|on)|last (?:year|month)|19\d\d|20[01]\d|202[0-5]|timeline|explained|explainer|history|what (?:is|we know)|who (?:is|are)|opinion|analysis|exercise|drills?|film|documentary)\b|^(?:why|how|what)\b|\?|\b(?:courts?|judges? (?:rules?|orders?|sentences?|dismiss\w*)|trial|sentenc\w+|convict\w+|charg(?:es|ed) (?:with|over|in)|indict\w*|prosecut\w*|extradit\w*|lawsuit|sued|sanctions?|sanctioned|jailed)\b",
-           r"ذكرى|قبل (?:عام|سنوات|أعوام)|(?<!\d)(?:19\d\d|20[01]\d|202[0-5])(?!\d)|تحليل|محاكمة|محكمة|القضاء|عقوبات|من هي|من هو|ما هي|لماذا|كيف|؟|مناورات|تمرين")
+_MAYBE = _rx(r"\b(?:could|would|will|may|might|if|weigh\w*|mull\w*|eye[sd]?|eyeing|urg(?:e|es|ed|ing)|calls? for (?:\w+ ){0,2}?(?:strikes?|attacks?|action)|votes?|options?|plans?|plann\w+|plot\w*|prepar\w+|consider\w*|fears?|risk\w*|possible|potential|ready to|threat\w*|warn\w*|vow\w*|avert\w*|foil\w*|thwart\w*|den(?:y|ies|ied)|intercept\w*|reject\w* (?:\w+ )?(?:claims?|accusations?|responsibility|reports?)|not behind|no (?:role|link|hand|part)|disavow\w*|distanc\w+|backtrack\w*|retract\w*|walks? back|withdr(?:aws?|ew) (?:its |the |a )?(?:claims?|statements?|reports?))\b",
+             r"قد |ربما|يهدد|تهدد|تهديد|تحذر|تحذير|تتوعد|مخاوف|احتمال|إحباط|تنفي(?!ذ)|ينفي|نفي(?!ذ)|نفت|نفى|(?:ت|ي)?تراجع عن|تراجعت عن|لا علاقة|تتبرأ")
+_OLD = _rx(r"\b(?:anniversar\w+|years? (?:ago|after|since|on)|last (?:year|month)|19\d\d|20[01]\d|202[0-5]|timeline|explained|explainer|history|what (?:is|we know)|who (?:is|are)|opinion|analysis|fact[- ]?check\w*|debunk\w*|old (?:video|footage|photos?|images?|clip)|(?:video|footage|photos?|images?|clip) (?:does|do) not|(?:does|do) not (?:depict|show)|falsely|fake|misleading|ai-generated|exercise|drills?|film|documentary)\b|^(?:why|how|what)\b|\?|\b(?:courts?|judges? (?:rules?|orders?|sentences?|dismiss\w*)|trial|sentenc\w+|convict\w+|charg(?:es|ed) (?:with|over|in)|indict\w*|prosecut\w*|extradit\w*|lawsuit|sued|sanctions?|sanctioned|jailed)\b",
+           r"ذكرى|قبل (?:عام|سنوات|أعوام)|(?<!\d)(?:19\d\d|20[01]\d|202[0-5])(?!\d)|تحليل|محاكمة|محكمة|القضاء|عقوبات|من هي|من هو|ما هي|لماذا|كيف|؟|(?:فيديو|مقطع|صورة|صور) (?:قديم|قديمة|مضلل|مفبرك)\w*|لا يظهر|لا يوثق|مضلل|مفبرك|مناورات|تمرين")
 _ISIS = _rx(r"\bisis\b|\bislamic state\b|\bisil\b|\bdaesh\b", r"داعش|تنظيم الدولة")
 _APPROVED = _rx(r"\bjoint(?:ly)?\b|\bin coordination with (?:iraq|baghdad)|\bat (?:iraq|baghdad)(?:['\u2019]s)? request|(?<!without )(?<!without the )\b(?:baghdad|iraq|zaidi)(?:['\u2019]s|i)? (?:government )?(?:approval|consent|permission)\b|\b(?:iraq|baghdad|zaidi) (?:approved|authori[sz]ed|agreed to|requested)\b|\bwith (?:the )?(?:approval|consent) of (?:iraq|baghdad)",
                 r"بالتنسيق مع (?:بغداد|العراق|الحكومة)|(?<!دون )(?<!بدون )بموافقة|عملية مشتركة|بطلب من (?:بغداد|الحكومة|العراق)")
@@ -145,7 +145,13 @@ _NO_APPROVAL = _rx(r"\bwithout (?:the )?(?:\w+ )?(?:approval|consent|permission|
                    r"^(?:\W*)(?:iraq|iraqi (?:pm|leader|government|prime minister|president|foreign ministry|military|army)|baghdad|zaidi|al-zaidi)\b(?:\s+\S+){0,2}?\s+(?:condemns?|condemned|denounce[sd]?|slams?|protests?|summons|rejects?|warns? (?:the )?u\.?s|tells (?:the )?u\.?s)",
                    r"انتهاك\w* (?:\S+ )?(?:ل?ل?سيادة|لسيادته|سيادة)|انتهاك\w* لل?سياد\w*|(?:دون|بدون|من دون) (?:موافقة|علم|تنسيق|إذن)|(?:العراق|بغداد|الحكومة العراقية|حكومة بغداد) (?:يدين|تدين|يستنكر|تستنكر|يندد|تندد)")
 _CALM = _rx(r"\bstand(?:s|ing)? down\b|\bcalm\w*|\bde-?escalat\w+|\bwithdraws?\b|\b(?:truce|deal|agreement) (?:reached|signed)|\bagree[sd]? to disarm\b", r"تهدئة|انسحاب|اتفاق|وقف التصعيد")
-_SOCIAL = re.compile(r"(?:^|\W)(?:t\.me|telegram|reddit|youtube|x\.com|twitter|bsky|bluesky|facebook|instagram)(?:\W|$)|^@|^r/", re.I)
+_SOCIAL = re.compile(r"(?:^|\W)(?:t\.me|telegram|reddit|youtube|x\.com|twitter|bsky|bluesky|facebook|instagram|snopes|politifact|misbar|full fact|fatabyyano)(?:\W|$)|مسبار|فتبينوا|^@|^r/", re.I)
+
+# Of the reports of one event, the page quotes one from a widely read newsroom when there is one.
+_KNOWN = _rx(r"\b(?:reuters|associated press|ap news|afp|bbc|cnn|nbc news|cbs news|abc news|npr|pbs|bloomberg|axios|politico|al jazeera|al arabiya|the national|asharq al-awsat|arab news|the new arab|middle east eye|al-monitor|"
+             r"rudaw|kurdistan ?24|shafaq news|france 24|dw|the guardian|financial times|new york times|washington post|wall street journal|euronews|sky news|the times of israel|haaretz|the jerusalem post|anadolu\w*|the defense post|khaleej times|gulf news|voa|rfe/rl|alhurra)\b|^ap$",
+             r"الجزيرة|العربية|الشرق الأوسط|العربي الجديد|رويترز|فرانس 24|الحرة|سكاي نيوز")
+_LATIN = re.compile(r"[\x00-\u024f\u2010-\u2030]+$")
 
 KINDS = ('fighting', 'takeover', 'strike', 'abroad', 'militia', 'clash', 'standoff', 'threat')      # the strongest first
 LEVEL_OF = {'fighting': 5, 'takeover': 5, 'strike': 4, 'abroad': 3, 'militia': 4, 'clash': 4, 'standoff': 3, 'threat': 3}
@@ -200,8 +206,12 @@ _IRAN_DID = _rx(r"\biran(?:ian)?\b(?!-)|\birgc\b|\brevolutionary guards?\b", r"�
 _PRO_IRAN = _rx(r"\b(?:pro.?iran\w*|iran[- ](?:backed|aligned|linked|allied))\b", r"(?:موالية|المدعومة|الموالية|مدعومة) (?:من |ل)?إيران")
 _OWN_CLAIM = re.compile(r"\b(?:claims?|claimed|says?|said|boasts?)\b|تعلن|أعلنت|تتبن\w*|تبن\w*", re.I)
 _ANSWERS = re.compile(r"\s+(?:\S+\s+){0,9}?(?:condemn\w*|denounc\w*|summon\w*)\b|\s+(?:\S+\s+){0,3}?(?:protest\w*|(?:retains?|reserves?|has) (?:\w+ ){0,2}?right|urg\w+|calls? on|demand\w*|warn\w*|reserv\w+|vow\w*|expel\w*|recall\w*|clos\w+|tells?|blame\w*)\b", re.I)
+_OWN_SOIL = _rx(r"\bits (?:soil|territory|sovereignty|airspace)\b|\bself-defen[cs]e\b|\bright to (?:respond|defend)\b", r"أراضيها|سيادتها|أجوائها|الدفاع عن النفس|حق الرد")
 _ANSWERS_AR = _rx(r"(?:تدين|تستنكر|تستدعي|تحتج|تطالب|تدعو|تحذر|تتوعد|تحتفظ|أدانت|استدعت|طالبت|تحمل)")
-_AIMED = r"(?:\b(?:on|at|in|into|towards?|against|near|hits?|targets?|strikes?|attacks?|attacked|struck)\s+(?:(?!after|over|says?|as\b)\S+\s+){0,4}?|(?:على|في|نحو|باتجاه|تستهدف|استهداف|استهدفت|تهاجم|تقصف|تضرب)\s+(?:\S+\s+){0,3}?)"
+_AIMED = r"(?:\b(?:on|at|in|into|towards?|against|near|hits?|targets?|strikes?|attacks?|attacked|struck)\s+(?:(?!after|over|says?|as\b)[^\s;]+\s+(?<!; )){0,4}?|(?:على|في|نحو|باتجاه|تستهدف|استهداف|استهدفت|تهاجم|تقصف|تضرب)\s+(?:\S+\s+){0,3}?)"
+# "Jordan stands with Kuwait after the drone attack" names one target, and it is not Jordan.
+_WAS_HIT = r"\s+(?:(?:is|was|comes?|came)\s+)?(?:attacked|hit|struck|targeted|under attack)\b"
+_STANDS_WITH = r"(?:\b(?:stands?|solidarity|sides?|sympathy|support(?:s|ed)?|backs?|calls?|phones?|assures?)\s+(?:(?:with|for|to|by|alongside|the)\s+)*|(?:تضامن\w*|وقوف\w*|يقف|تقف)\s+(?:\S+\s+){0,2}?(?:مع|إلى جانب)\s+(?:دولة\s+)?)"
 HARM_NEAR = (timedelta(hours=12), timedelta(hours=36))       # before and after the first report of the attack
 
 
@@ -210,8 +220,11 @@ def targets_of(h):
     found = [c for c, rx in PLACES.items() if rx.search(h)]
     if len(found) < 2:
         return found
-    aimed = [c for c in found if re.search(_AIMED + '(?:' + PLACES[c].pattern + ')', h, re.I)]
-    return aimed or found
+    for before, after in ((_AIMED, ''), ('', _WAS_HIT), (_STANDS_WITH, '')):
+        aimed = [c for c in found if re.search(before + '(?:' + PLACES[c].pattern + ')' + after, h, re.I)]
+        if aimed:
+            return aimed
+    return found
 
 
 def harm_in(h, place):
@@ -232,9 +245,6 @@ def harm_in(h, place):
 
 
 _FACT_CHECK = _rx(r"\b(?:old|fake|doctored|ai-generated|unrelated) (?:video|footage|photos?|images?|clips?)\b|\b(?:video|footage|photos?|images?|clips?)\W+(?:does|do|did|is|are|was)(?: not|n['\u2019]t)\b|\bfact.?check\w*|\bmisleading\b|\bdebunk\w*", r"(?:فيديو|مقطع|صورة|صور) قديم\w*|فيديو مضلل|تدقيق|لا (?:يظهر|يوثق|يصور)")
-# An answer to an attack in one of these places is not an answer to an attack on the speaker.
-_ELSEWHERE = _rx(r"\b(?:chad|sudan\w*|niger\w*|mali|somali\w*|libya\w*|egypt\w*|yemen\w*|leban\w+|syria\w*|gaza|palestin\w*|west bank|israel\w*|pakistan\w*|afghan\w*|ukrain\w*|turkey|t\u00fcrkiye|houthis?)\b",
-                 r"تشاد|السودان|النيجر|نيجيريا|مالي|الصومال|ليبيا|مصر|اليمن|لبنان|سوريا|غزة|فلسطين|الضفة|إسرائيل|باكستان|أفغانستان|أوكرانيا|تركيا|الحوثي\w*")
 
 
 def answer_of(h, place):
@@ -243,8 +253,8 @@ def answer_of(h, place):
     m = PLACES[place].match(h)
     if not m or _OLD.search(h) or not (_STRIKE.search(h) or _FIRE.search(h) or _IRAQ.search(h)):
         return False
-    if not (_IRAQ.search(h) or _MILITIA.search(h)) and (_FOREIGN.search(_SITE_OF_F.sub(' ', h)) or len(targets_of(h)) > 1 or _ELSEWHERE.search(PLACES[place].sub(' ', h))):
-        return False                                # it answers somebody else
+    if not (_IRAQ.search(h) or _MILITIA.search(h) or (_OWN_SOIL.search(h) and not _FOREIGN.search(_SITE_OF_F.sub(' ', h)))):
+        return False                                # "Kuwait condemns attack in Chad" answers somebody else
     rest = re.sub(r"^['\u2019]s", '', h[m.end():])
     return bool(_ANSWERS.match(rest) or _ANSWERS_AR.match(rest.lstrip(' :')))
 
@@ -269,7 +279,7 @@ def classify(head):
     h = re.sub(r"[\u064b-\u0652\u0640]", '', str(head or ''))          # Arabic vowel marks
     h = re.sub(r"\s+", ' ', h).strip()
     militia, named = _MILITIA.search(h), _NAMED_MILITIA.search(h)
-    if not (_IRAQ.search(h) or named) or _OLD.search(h):
+    if not (_IRAQ.search(h) or named) or _OLD.search(h) or _NOT_US.search(h):
         return ''
     fact = _BACKGROUND.sub(' ', h)                  # "after threats" does not make the attack a threat
     sure, isis = not _MAYBE.search(fact), _ISIS.search(h)
@@ -286,6 +296,8 @@ def classify(head):
                 return 'clash'
     if (_ABROAD.search(h) or _ISRAELI_PLACE.search(h)) and not isis:
         # An interception is still an attack. When a state accuses a militia, that is a report of who did it.
+        if militia and _CLAIMS_HIT.search(h) and not _MAYBE.search(fact):
+            return 'abroad'             # a claimed launch; harm_in() never takes the attacker's word for damage
         if militia and act and not _MAYBE.search(_STOPPED.sub(' ', fact)) and (_by_militia(h) or _ACCUSED.search(h)):
             return 'abroad'
         if _FROM_IRAQ.search(h) and not _DOUBT.search(h):
@@ -328,7 +340,7 @@ def _is_strike(h):
 
 # "Could", "denies" and "foils" as in _MAYBE, but a warning or an interception is no doubt that it happened.
 _AT_SEA = _rx(r"\b(?:tankers?|vessels?|ships?|shipping|(?:oil|crude) shipments?)\b", r"ناقلة|ناقلات|سفينة|سفن")      # the Hormuz page reads attacks on ships
-_DOUBT = _rx(r"\b(?:could|would|will|may|might|if|weigh\w*|mull\w*|eye[sd]?|eyeing|urg(?:e|es|ed|ing)|calls? for (?:\w+ ){0,2}?(?:strikes?|attacks?|action)|votes?|options?|plans?|plann\w+|plot\w*|prepar\w+|consider\w*|fears?|risk\w*|possible|potential|ready to|threaten\w*|vow\w*|avert\w*|foil\w*|thwart\w*|den(?:y|ies|ied))\b", r"قد |ربما|يهدد|تهدد|مخاوف|احتمال|إحباط|تنفي(?!ذ)|ينفي|نفي(?!ذ)|نفت|نفى|لا علاقة|تتبرأ")
+_DOUBT = _rx(r"\b(?:could|would|will|may|might|if|weigh\w*|mull\w*|eye[sd]?|eyeing|urg(?:e|es|ed|ing)|calls? for (?:\w+ ){0,2}?(?:strikes?|attacks?|action)|votes?|options?|plans?|plann\w+|plot\w*|prepar\w+|consider\w*|fears?|risk\w*|possible|potential|ready to|threaten\w*|vow\w*|avert\w*|foil\w*|thwart\w*|den(?:y|ies|ied)|backtrack\w*|retract\w*|walks? back|withdr(?:aws?|ew) (?:its |the |a )?(?:claims?|statements?|reports?))\b", r"قد |ربما|يهدد|تهدد|مخاوف|احتمال|إحباط|تنفي(?!ذ)|ينفي|نفي(?!ذ)|نفت|نفى|(?:ت|ي)?تراجع عن|تراجعت عن|لا علاقة|تتبرأ")
 _FROM_IRAQ = _rx(r"\b(?:drones?|missiles?|rockets?|attacks?)\b[^.]{0,30}\b(?:launched|fired|came|coming|originat\w+)?\s*from (?:\w+ )?iraq(?:i (?:territory|soil))?\b", r"(?:مسيرات|مسيّرات|مسيرة|صواريخ|هجوم)[^.]{0,30}(?:من العراق|من الأراضي العراقية)")
 _SOVEREIGN = _rx(r"\bsovereignty\b", r"سياد")
 _VERB = _rx(r"\b(?:condemn\w*|denounce\w*|slam\w*|protest\w*|summons|reject\w*|warns?|tells)\b", r"يدين|تدين|يستنكر|تستنكر|يندد|تندد")      # who speaks stands before it
@@ -348,6 +360,11 @@ _DOES = r"(?:claims?|claimed|says? it|says?|said|asserts?|attacks?|kills?|launch
 _DOES_AR = r"(?:تتبن\w*|تبن\w*|تعلن|تستهدف|استهدف\w*|تقصف|قصف(?:ت|نا)|تهاجم|هاجم(?:ت|نا)|تقتل|قتلت|تضرب|ضربت|تطلق|أطلق(?:ت|نا)|نفذت|ترسل|أرسلت|(?:ت|ي)فتح(?:ون)?|يطلقون|يهاجمون|يستهدفون|يقصفون|يقتلون|(?:ت|ي)غتال)"
 _BY_M = re.compile(_M + r"(?:['\u2019]s)?" + _GAP + r"{0,3}?\s+" + _DOES + r"\b|\b(?:by|blamed on|claimed by)\s+(?:(?!" + _HITS + r"\b)\S+\s+){0,3}?" + _M
                    + r"|" + _M + r"[\"\u00bb:]*" + _GAP + r"{0,3}?\s+" + _DOES_AR + r"|(?:تتبن\w*|تبن\w*|تعلن)\s+(?:\S+\s+){0,2}?(?:كتائب|عصائب|فصائل)|(?:هجوم|قصف|بنيران|أطلقتها?|نفذتها?|شنتها?|أرسلتها)\s+(?:\S+\s+){0,2}?(?:كتائب|عصائب|ميليشيا|مليشيا|فصائل)", re.I)
+# "Says the attack was not its work" is a denial. "Claims it destroyed a radar" and "claims damage to" are claims of an attack.
+_NOT_US = re.compile(_M + r"(?:\s+\S+){0,3}?\s+(?:says?|said|insists?|claims?|claimed)\b[^.;]{0,60}?(?:\b(?:was|were|is|did|had|has|have)(?:\s+not|n['\u2019]t)\b|\bnot (?:its|their)\b|\bnot (?:carried out|launched|done|made) by\b|\bnothing to do with\b|\bno (?:part|role|hand) in\b)"
+                     r"|" + _M + r"[\"\u00bb:]*(?:\s+\S+){0,8}?\s+(?:لم (?:نهاجم|نستهدف|نقصف|نطلق|تهاجم|تستهدف|تقصف|تطلق|ننفذ|تنفذ)|ليس(?:ت)? من (?:عمل|فعل|تنفيذ)\S*|لا صلة ل\S+)", re.I)
+_CLAIMS_HIT = re.compile(_M + r"(?:\s+\S+){0,2}?\s+(?:claims?|claimed|says?|said|boasts?)\s+(?:(?:that\s+)?(?:it|they|its \w+)\s+(?:has\s+|have\s+)?(?:destroyed|hit|struck|damaged|targeted|attacked|killed|wounded|bombed)|(?:to have (?:destroyed|hit|struck|damaged|targeted|attacked|killed|wounded|bombed)|(?:of )?(?:destroying|hitting|striking|damaging|targeting|attacking|bombing))|(?:damage|destruction|hits?|casualties)\s+(?:to|at|on|of|among))\b"
+                         r"|" + _M + r"[\"\u00bb:]*(?:\s+\S+){0,2}?\s+(?:تعلن|أعلنت|تتبنى|تبنت)\s+(?:تدمير|إصابة|استهداف|ضرب|قصف)", re.I)
 _ACCUSED = re.compile(r"\b(?:accuse[sd]?|blame[sd]?)\s+(?:(?!of\b|for\b|" + _HITS + r"\b)\S+\s+){0,3}?" + _M + r"|(?:(?:ت|ي)تهم|اتهمت?|(?:ت|ي)حمل)\s+(?:\S+\s+){0,1}?" + _M, re.I)
 # The militia must be the one who takes the building: the army also storms and seizes.
 _TAKER = re.compile(_M + _GAP + r"{0,3}?\s+" + _TAKES + r"\b(?!\s+by\b)|\b" + _TAKES + r"\s+(?:\w+\s+)?by\s+(?:\S+\s+){0,2}?" + _M + r"|" + _M + r"[\"\u00bb]?" + _GAP + r"{0,3}?\s+" + _TAKES_AR + r"|(?:من قبل|على يد|على أيدي)\s+(?:\S+\s+){0,2}?" + _M, re.I)
@@ -438,6 +455,10 @@ def read(articles, now=None):
     return got
 
 
+def _quote_order(i):
+    return (not i['url'], not _LATIN.match(i['title']), not _KNOWN.search(i['outlet']), -i['when'].timestamp())
+
+
 def _backed(rows):
     """The newest report that a second outlet confirms, or None."""
     rows = sorted(rows, key=lambda r: r['when'], reverse=True)
@@ -447,8 +468,8 @@ def _backed(rows):
             if abs(o['when'] - r['when']) <= timedelta(days=SAME_EVENT_DAYS):
                 near.setdefault(o['outlet'].lower(), o)
         if len(near) >= 2:
-            pool = sorted(near.values(), key=lambda i: (not i['url'], not re.match(r"[\x00-\u024f\u2010-\u2030]+$", i['title']), -i['when'].timestamp()))
-            return {'last': r['when'], 'outlets': len(near), 'item': {k: pool[0][k] for k in ('title', 'outlet', 'url')},
+            pool = sorted(near.values(), key=_quote_order)
+            return {'last': r['when'], 'first': min(i['when'] for i in near.values()), 'outlets': len(near), 'item': {k: pool[0][k] for k in ('title', 'outlet', 'url')},
                     'items': [dict({k: i[k] for k in ('title', 'outlet', 'url')}, published=i['when'].isoformat()) for i in pool[:4]]}
     return None
 
@@ -466,10 +487,10 @@ def launches(got):
         hurt = [r for r in got['harm'] if r['place'] == place and (r['named'] or first - HARM_NEAR[0] <= r['when'] <= first + HARM_NEAR[1])]
         harm = _backed(hurt) if any(r['named'] for r in hurt) else None
         hit = _backed(rows)
-        newest = max(rows, key=lambda r: r['when'])
+        newest = min(rows, key=_quote_order)
         one = {k: newest[k] for k in ('title', 'outlet', 'url')}
         base = hit or {'last': newest['when'], 'outlets': 1, 'item': one, 'items': [dict(one, published=newest['when'].isoformat())]}
-        answer = max((r for r in got['answers'] if r['place'] == place and r['when'] >= first - timedelta(hours=12)), key=lambda r: r['when'], default=None)
+        answer = min((r for r in got['answers'] if r['place'] == place and r['when'] >= first - timedelta(hours=12)), key=_quote_order, default=None)
         out.append(dict(base, place=place, us=any(r['us'] for r in rows), since=first, level=2 if not hit else HARM_LEVEL if harm else LEVEL_OF['abroad'],
                         harm=harm['item'] if hit and harm else None, answer={k: answer[k] for k in ('title', 'outlet', 'url')} if answer else None))
     return sorted(out, key=lambda e: (-e['level'], -e['last'].timestamp()))
@@ -530,13 +551,16 @@ def state(articles, redis_get, redis_set, now=None, lanes=0):
         record = record if isinstance(record, dict) else {}
         got = read(articles, now)
         fresh = {k: _backed(got[k]) for k in KINDS}
-        away = _merge_launches(record.get('launches'), launches(got), now)
+        away = _merge_launches(record.get('launches') if record.get('version') == __version__ else None, launches(got), now)
         backed = [e for e in away if e['level'] >= 3]
-        fresh['abroad'] = dict({k: backed[0][k] for k in ('outlets', 'item', 'items')}, last=max(_ts(e['last']) for e in backed)) if backed else None
+        fresh['abroad'] = dict({k: backed[0][k] for k in ('outlets', 'item', 'items')}, last=max(_ts(e['last']) for e in backed), first=min(_ts(e['since']) for e in backed)) if backed else None
         refused, approved = _backed(got['refused']), _backed(got['approved'])
         if approved and not refused:
             fresh['strike'] = None                       # Baghdad agreed: that is support
-        kept = record.get('events') if isinstance(record.get('events'), dict) else {}
+        if fresh['strike'] and refused:                  # quote the reports that show Baghdad's "no"
+            fresh['strike'].update(item=refused['item'], items=(refused['items'] + [i for i in fresh['strike']['items'] if i not in refused['items']])[:4])
+        same = record.get('version') == __version__      # after a change of the rules, the week is read again from the start
+        kept = record.get('events') if same and isinstance(record.get('events'), dict) else {}
         live = {}
         for k in KINDS:
             row, hit = kept.get(k) if isinstance(kept.get(k), dict) else None, fresh[k]
@@ -544,7 +568,7 @@ def state(articles, redis_get, redis_set, now=None, lanes=0):
                 row = None
             if hit:
                 when = max([hit['last']] + ([_ts(row['last'])] if row else []))
-                row = {'since': (row or {}).get('since') or hit['last'].isoformat(), 'last': when.isoformat(), 'item': hit['item'], 'items': hit['items'], 'outlets': hit['outlets'],
+                row = {'since': min([hit.get('first', hit['last']).isoformat()] + ([row['since']] if row and row.get('since') else [])), 'last': when.isoformat(), 'item': hit['item'], 'items': hit['items'], 'outlets': hit['outlets'],
                        'refused': bool(k == 'strike' and (refused or (row or {}).get('refused'))), 'harm': backed[0]['harm'] if k == 'abroad' and backed else None, 'place': backed[0]['place'] if k == 'abroad' and backed else None}
             if row:
                 live[k] = row
