@@ -1,6 +1,7 @@
 """
 direct_feeds.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 backends)
 v1.0.0 -- 27 December 2026
+v1.1.0 -- 27 December 2026: notes what fill() read, so that scan_health.py can judge the scan.
 
 NEWS STRAIGHT FROM THE OUTLETS WHEN GOOGLE REFUSES A SEARCH.
 
@@ -37,6 +38,7 @@ It never raises. If anything here breaks, the tracker gets an empty list.
 PUBLIC API
   fill(tracker, articles, days=7, named_source=False, pool=False) -> list of new stories
   searches(pool=False)                                            -> (made, refused)
+  take_filled()                    -> {'outlets', 'stories'} of this scan's fill(), or None
 
 To switch it off without a new version: set DIRECT_FEEDS=0 on the server.
 """
@@ -57,7 +59,7 @@ try:
 except ImportError:
     feedparser = None
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 USER_AGENT = 'Mozilla/5.0 (compatible; AsifahAnalytics/1.0; +https://asifahanalytics.com)'
 TIMEOUT = (5, 10)
@@ -73,6 +75,7 @@ CHECKS_PER_SCAN = 2
 
 _lock = threading.Lock()
 _checked = {}                   # feed address -> time of its last read in this process
+_filled = {}                    # thread -> (time, outlets with news of the country, stories added)
 
 
 # ── Text ────────────────────────────────────────────────────────────────
@@ -260,9 +263,29 @@ def _check_some(feeds, download=None):
 
 
 # ── For the trackers ────────────────────────────────────────────────────
+def _note_fill(outlets, stories):
+    now = time.time()
+    with _lock:
+        for k in [k for k, v in _filled.items() if now - v[0] > WINDOW]:
+            del _filled[k]
+        _filled[threading.get_ident()] = (now, outlets, stories)
+
+
+def take_filled():
+    """What fill() read in place of this scan's refused searches: {'outlets': outlets with
+    fresh news of the country, 'stories': new stories added}, or None. Clears the note. Never raises."""
+    try:
+        with _lock:
+            got = _filled.pop(threading.get_ident(), None)
+        return {'outlets': got[1], 'stories': got[2]} if got and time.time() - got[0] <= WINDOW else None
+    except Exception:
+        return None
+
+
 def fill(tracker, articles, days=7, named_source=False, pool=False, download=None, now=None, refused=None):
     """New stories for this scan, or an empty list. `named_source`: the tracker keeps
     its source as {'name': ...}. Never raises."""
+    take_filled()                       # nothing is left from this thread's last scan
     try:
         if os.environ.get('DIRECT_FEEDS') == '0':
             return []
@@ -289,7 +312,7 @@ def fill(tracker, articles, days=7, named_source=False, pool=False, download=Non
                     keys.add(_key(form))
                 said.append(_words(t.rsplit(' - ', 1)[0]))
                 urls.add(a.get('url') or a.get('link'))
-        started, per_feed = time.time(), []
+        started, per_feed, answered = time.time(), [], set()
         for f in feeds:
             if time.time() - started > TOTAL_SECONDS:
                 break
@@ -297,8 +320,10 @@ def fill(tracker, articles, days=7, named_source=False, pool=False, download=Non
             for s in _read(f, download, now):
                 text = s['title'] if f.get('region') else s['title'] + ' ' + s['summary'][:300]
                 k, w = _key(s['title']), _words(s['title'])
-                if (s['when'] < oldest or len(k) < 8 or k in keys or s['url'] in urls or len(rows) >= MAX_PER_FEED
-                        or not _about(country, text, f.get('region')) or _same_story(w, said)):
+                if s['when'] < oldest or len(k) < 8 or not _about(country, text, f.get('region')):
+                    continue
+                answered.add(_brand(outlet))        # this outlet has news of the country, new to us or not
+                if k in keys or s['url'] in urls or len(rows) >= MAX_PER_FEED or _same_story(w, said):
                     continue
                 keys.add(k)
                 urls.add(s['url'])
@@ -311,6 +336,7 @@ def fill(tracker, articles, days=7, named_source=False, pool=False, download=Non
             out += [r[turn] for _, r in per_feed if len(r) > turn]
             turn += 1
         out = out[:room]
+        _note_fill(len(answered), len(out))
         print('[Direct Feeds] %s: Google refused %d search(es); %d stories added (%s)'
               % (tracker, lost, len(out), ', '.join('%s %d' % (n, len(r)) for n, r in per_feed) or 'no feed read'))
         return out

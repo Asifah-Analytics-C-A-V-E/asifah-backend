@@ -9,6 +9,8 @@ v1.3.0 -- 26 December 2026 (an attack inside the country that two outlets
           confirm holds the level alone, up to L4: confirmed_act.py)
 v1.4.0 -- 27 December 2026 (a leader's exit that two outlets report sets the
           country's own level for it: leader_exit.py)
+v1.4.1 -- 27 December 2026 (a level does not fall on a scan that lost a news search:
+          scan_health.py v1.4.0)
 
 ONE LEVEL RULE FOR EVERY RHETORIC TRACKER.
 
@@ -94,7 +96,7 @@ import os
 import sys
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.4.0'
+__version__ = '1.4.1'
 
 LEVEL_KEYS = ('theatre_level', 'theatre_escalation_level', 'overall_level',
               'escalation_level', 'theater_level')
@@ -533,7 +535,8 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
             health = scan_health.assess(result, tracker, now, code=scan_health.code_of(sys._getframe(1)))
         except Exception:
             scan_health, health = None, {'state': 'unknown'}
-        changed, week_ago = _changed_vs_week(tracker, raw, now, record=health['state'] not in ('thin', 'failed'))
+        changed, week_ago = _changed_vs_week(tracker, raw, now,
+                                             record=scan_health is None or scan_health.week_ago_fit(health, raw))
         trend_rising = _rising(result)
         changed_any = bool(changed) or (changed is None and trend_rising)
         corroborated = _corroborated(result)

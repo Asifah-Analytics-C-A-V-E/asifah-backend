@@ -165,6 +165,42 @@ def behaviour():
             sys.modules.pop('feed_health', None)
 
 
+def note_for_the_level():
+    """scan_health.py asks how many outlets had news of the country."""
+    old, saved = sys.modules.get('feed_health'), dict(PAGES)
+    sys.modules['direct_feeds_list'] = FAKE
+    sys.modules['feed_health'] = types.SimpleNamespace(record_fetch=lambda *a, **k: None)
+    try:
+        home, two, region = (FAKE.FEEDS[k]['url'] for k in ('home', 'two', 'region'))
+        PAGES.clear()
+        PAGES[home] = (200, rss(('Army retakes a district in Khartoum', 'https://sudanpost.example/a', 5, '')))
+        PAGES[two] = (200, rss(('Sudan army says it holds El Obeid airport', 'https://nile.example/b', 6, '')))
+        PAGES[region] = (200, rss(('Kenya votes on a new budget today', 'https://wire.example/c', 6, '')))
+        d.fill('sudan', [], refused=1, download=download, now=NOW)
+        check('a regional outlet with no news of the country does not count', d.take_filled(), {'outlets': 2, 'stories': 2})
+        check('the note is used once', d.take_filled(), None)
+        d.fill('sudan', [{'title': 'Army retakes a district in Khartoum - Sudan Post', 'source': 'Sudan Post'}],
+               refused=1, download=download, now=NOW)
+        check('a story we already had still shows that the outlet answered', d.take_filled(), {'outlets': 2, 'stories': 1})
+        PAGES[two] = (200, rss(('Sudan army says it holds El Obeid airport', 'https://nile.example/b', 900, '')))
+        d.fill('sudan', [], refused=1, download=download, now=NOW)
+        check('an old story does not count', d.take_filled(), {'outlets': 1, 'stories': 1})
+        PAGES.clear()
+        d.fill('sudan', [], refused=1, download=download, now=NOW)
+        check('every feed is dead', d.take_filled(), {'outlets': 0, 'stories': 0})
+        d.fill('sudan', [], refused=1, download=download, now=NOW)
+        d.fill('sudan', [], refused=0, download=download, now=NOW)
+        check('no refused search: no note, and none left over', d.take_filled(), None)
+    finally:
+        PAGES.clear()
+        PAGES.update(saved)
+        sys.modules['direct_feeds_list'] = real
+        if old is not None:
+            sys.modules['feed_health'] = old
+        else:
+            sys.modules.pop('feed_health', None)
+
+
 def refused_searches():
     import search_health as sh
     now, me = time.time(), threading.get_ident()
@@ -220,6 +256,7 @@ def this_servers_list():
 
 def main():
     behaviour()
+    note_for_the_level()
     refused_searches()
     this_servers_list()
     print('ALL PASS' if OK else 'SOME FAILED')
