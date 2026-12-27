@@ -114,7 +114,7 @@ EVENT_LINE = {'held': 'iran', 'war': 'iran', 'landing': 'iran', 'plot': 'iran', 
 MEANING = {
     'iran': {'kuwait': 'A small state has to absorb attacks that are aimed at its guest. Each one makes neutrality harder to claim.',
              'region': 'What works against Kuwait can be tried on Bahrain, Qatar and the UAE, which host US forces too.',
-             'world': 'Iran shows that it can reach US forces without closing Hormuz. That keeps the price of risk in oil high.'},
+             'world': 'Iran shows that it can reach US forces from two directions, its own coast and southern Iraq. That keeps the price of risk in oil high.'},
     'militias': {'kuwait': 'The threat now comes over the land border too, from a neighbor that invaded in 1990.',
                  'region': 'Baghdad has to answer for groups that it does not control. If it cannot, Kuwait looks for help elsewhere.',
                  'world': 'Tehran can press the US through others and deny an order. A truce with Iran alone would not stop it.'},
