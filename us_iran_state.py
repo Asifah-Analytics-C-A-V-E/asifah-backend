@@ -135,7 +135,7 @@ _SIDE_SAYS_TRUCE = _rx(
     _SIDE + r"(?:\s*:|(?:\W+[\w'\u2019-]+){0,3}?\W+(?:says?|said|claims?|claimed)\b)[^.;]*?\b(?:accept(?:s|ed)?|agree[sd]?|reached|signed|in effect|in force|holds?|holding)\b[^.;]*?" + _STOP,
     _SIDE + r"(?:\s*:|(?:\W+[\w'\u2019-]+){0,3}?\W+(?:says?|said|claims?|claimed)\b)[^.;]*?" + _STOP + r"[^.;]*?\b(?:accepted|agreed|reached|signed|in effect|in force|holds?|holding|starts?|started|begins?|began)\b")
 _OVER = _rx(
-    r"(?:" + _STOP + r"|\bmemorandum\b|\bmou\b)(?:\W+[\w'\u2019-]+){0,3}?\W+(?:over|collaps(?:es|ed|ing)|ends|ended|(?:breaks?|broke|broken) down|(?:falls?|fell) apart|dead|expire[sd]?|in tatters|finished|terminated|scrapped)\b",
+    r"(?:" + _STOP + r"|\bmemorandum\b|\bmou\b)(?:\W+[\w'\u2019-]+){0,3}?\W+(?:over|collaps(?:es|ed|ing)|ends|ended|(?:breaks?|broke|broken) down|(?:falls?|fell) apart|dead|expire[sd]?|in tatters|finished|terminated|scrapped|broken)\b",
     r"\b(?:ends?|ended|scraps?|scrapped|terminat(?:es|ed)|abandon(?:s|ed)?|tears? up|tore up|quits?|withdr(?:aws?|ew) from)\W+(?:\w+\W+){0,3}?" + _STOP + r"\b(?!\W+(?:talks?|negotiat\w*))", r"(?:انهيار|انتهاء) (?:وقف إطلاق النار|الهدنة)")
 _OTHER_WAR = _rx(r"\b(?:leban\w+|he[sz]bollah|hi[zs]b[ao]llah|gaza|hamas|ukrain\w*|russia\w*|putin|zelensk\w*|houthis?|yemen\w*|saudi\w*|syria\w*|sdf|kurd\w*|sudan\w*|congo|pakistan-india|india|thai\w*|cambodia\w*|armenia\w*|azerbaijan\w*)\b", r"لبنان|حزب الله|غزة|حماس|أوكرانيا|روسيا|الحوثي\w*|اليمن|السعودية|سوريا|السودان")
 _OTHER_PAIR = _rx(r"\bisrael(?:i)?\W+(?:and\W+)?iran\w*\W+(?:\w+\W+){0,2}?" + _STOP, r"\biran(?:ian)?\W+(?:and\W+)?israel\w*\W+(?:\w+\W+){0,2}?" + _STOP, _STOP + r"\W+between\W+(?:iran\W+and\W+israel|israel\W+and\W+iran)")
