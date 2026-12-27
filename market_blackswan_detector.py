@@ -35,13 +35,12 @@ F1  valuation_stretch    CAPE above 90th pct of trailing 30y (1929/1999/2021)
 F2  parabolic_momentum   SPX 24m return z>1.5 (1999 blow-off)
 F3  concentration        IXIC/GSPC ratio 24m z>1.5 (dot-com tech share)
 F4  breadth_divergence   SPX near highs while RSP/SPY under 12m mean
-                         (narrow leadership: 1999, 2007, 2021; data 2004+)
+                         (narrow leadership: 2006-07; data 2004+)
 F5  vol_complacency      VIX 6m mean in bottom quintile (2006-07, 2017)
 F6  curve_inversion      10y-2y inverted within 12m (1999/2006/2022 -- FRED,
                          Yahoo TNX-IRX fallback)
 F7  leader_rollover      boom-leader ratio -10% off its high while SPX
-                         within 5% of its high (financials 2007,
-                         homebuilder analog; tech 2000)
+                         within 5% of its high (technology 2000)
 F8  credit_stress        BAA-10Y spread widening >40bps over 6m (2007-08;
                          FRED, absent = feature unavailable)
 F9  thematic_fever       AI basket SMH/SPY 24m z>2 (the data-center /
@@ -56,11 +55,10 @@ DATA SOURCES (free; data-honesty fields in every payload)
   (query1 -> query2 failover + Chrome UA, platform canon)
 - FRED (api.stlouisfed.org) via FRED_API_KEY env var: T10Y2Y, BAA10Y,
   FEDFUNDS. Module degrades gracefully when key absent.
-- Shiller CAPE: embedded ANNUAL anchors (Robert Shiller, Yale,
-  online data ie_data), linearly interpolated to monthly; current
-  month approximated by drifting the latest anchor with SPX price
-  change. Honest approximation, flagged in payload; anchors are a
-  10-line dict to update quarterly.
+- Shiller CAPE: the published monthly series (Robert Shiller's data, kept
+  current at github.com/datasets/s-and-p-500, free, no key). The last good
+  copy stays in Redis. Only when neither can be read are the embedded yearly
+  anchors used, and the payload then says "estimate".
 
 ENDPOINTS
 ---------
@@ -97,7 +95,7 @@ except Exception as _lens_err:               # pragma: no cover
     LENS_AVAILABLE = False
     print(f'[Market BlackSwan] analog lens unavailable ({_lens_err})')
 
-VERSION = '1.7.1'   # Dec 19 2026: traders' odds on the 1973 and 1990 war-oil chains (war_oil_watch, added at request time) | Dec 5 2026: library review -- ai_unwind_2026 confirmed (credit HELD: filed beside 2018/2022, not 2008) and kept out of matching until 2027-03 via match_after; + four GEOPOLITICAL episodes (Gulf War 1990, Lebanon 2019, Ukraine 2022, SVB 2023) | v1.6.1 Nov 22 2026: PROVISIONAL episode 'ai_unwind_2026' (the week of Nov 16-20) -- carried, but excluded from matching and backtests until reviewed (Dec 5) | v1.6.0 Nov 11 2026 (pm): week-on-week match trend + who-carried-it to the GPI | v1.5.2 Nov 11 2026: + Paraguay ueno bank failure episode; library reseeds on a version change | v1.5.1 Nov 4 2026: the UK 10-year gilt reaches the lens (read from the Europe backend's
+VERSION = '1.8.0'   # Dec 27 2026: published CAPE instead of typed-in yearly figures; no match with an episode under a year old; a match needs two shared conditions (three for "strong"); the backtest reports its own hit and false-alarm rates; one scheduled scan a day | v1.7.1 Dec 19 2026: traders' odds on the 1973 and 1990 war-oil chains (war_oil_watch, added at request time) | Dec 5 2026: library review -- ai_unwind_2026 confirmed (credit HELD: filed beside 2018/2022, not 2008) and kept out of matching until 2027-03 via match_after; + four GEOPOLITICAL episodes (Gulf War 1990, Lebanon 2019, Ukraine 2022, SVB 2023) | v1.6.1 Nov 22 2026: PROVISIONAL episode 'ai_unwind_2026' (the week of Nov 16-20) -- carried, but excluded from matching and backtests until reviewed (Dec 5) | v1.6.0 Nov 11 2026 (pm): week-on-week match trend + who-carried-it to the GPI | v1.5.2 Nov 11 2026: + Paraguay ueno bank failure episode; library reseeds on a version change | v1.5.1 Nov 4 2026: the UK 10-year gilt reaches the lens (read from the Europe backend's
                     # uk_city_pulse via shared Redis) | v1.5.0 Nov 3 2026: market-by-market reads (each market on its own index + currency, matched
                     # against every episode) and the analog lens (chain, interval, effects, live checks)
                     # via market_analog_lens.py | v1.4.0 Oct 5 2026: +4 majors (HSI/KOSPI/BVSP/TA35), +8 episodes
@@ -176,8 +174,69 @@ CAPE_ANCHORS = {
     2020: 29.0, 2021: 37.5, 2022: 31.0, 2023: 30.0, 2024: 34.5,
     2025: 37.5,
 }
-CAPE_DATA_AS_OF = '2025 annual anchors (Shiller/Yale); current month '\
-                  'approximated by SPX drift from the latest anchor'
+CAPE_URL = 'https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv'
+CAPE_KEY = 'blackswan:market:cape'      # last good copy of the published series
+CAPE_MAX_GAP_MONTHS = 4                 # older than this, the valuation test reads "unavailable"
+_cape_info = {'source': 'none', 'as_of': None}
+
+
+def _parse_cape(text):
+    """{'YYYY-MM': CAPE} from the published table (columns Date ... PE10)."""
+    import csv
+    out = {}
+    for row in csv.DictReader((text or '').splitlines()):
+        try:
+            v = float(row.get('PE10') or 0)
+        except ValueError:
+            continue
+        if 1.0 < v < 100.0 and len(row.get('Date') or '') >= 7:
+            out[row['Date'][:7]] = v
+    return out
+
+
+def _published_cape():
+    """The published monthly series, or the last good copy, or None."""
+    try:
+        r = requests.get(CAPE_URL, timeout=(6, 25))
+        got = _parse_cape(r.text) if r.status_code == 200 else {}
+        if len(got) > 1000:
+            _redis_set(CAPE_KEY, got)
+            return got
+        print(f'[Market BlackSwan] published CAPE not usable (HTTP {r.status_code}, {len(got)} months)')
+    except Exception as e:
+        print(f'[Market BlackSwan] published CAPE not read: {str(e)[:120]}')
+    return _redis_get(CAPE_KEY) or None
+
+
+def _months_between(a, b):
+    return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:7]) - int(a[5:7])
+
+
+def _cape_monthly(spx, published=None):
+    """Monthly CAPE for the valuation test.
+
+    Dec 27 2026: this used typed-in yearly figures and let the last one drift
+    with price. By December 2026 it said 43.96 while the published figure was
+    38.33, and that alone held the band at Elevated. A month that is not
+    published yet moves the newest published figure by the index. After
+    CAPE_MAX_GAP_MONTHS the value is left out, never guessed."""
+    if published:
+        out = dict(published)
+        last = max(out)
+        for m in sorted(spx):
+            if m > last and spx.get(last) and _months_between(last, m) <= CAPE_MAX_GAP_MONTHS:
+                out[m] = round(out[last] * spx[m] / spx[last], 2)
+        _cape_info.update(source='published', as_of=last)
+        return out
+    _cape_info.update(source='estimate', as_of=str(max(CAPE_ANCHORS)))
+    return _cape_series(sorted(spx), spx)
+
+
+def _cape_method():
+    if _cape_info['source'] == 'published':
+        return 'Shiller CAPE, published monthly series, newest month %s' % _cape_info['as_of']
+    return ('ESTIMATE: the published series could not be read. Yearly figures through %s, '
+            'moved with the index price' % max(CAPE_ANCHORS))
 
 
 def _cape_series(months, spx_by_month):
@@ -239,7 +298,7 @@ TICKERS = {
     # usually where it starts. Each of these four is a market the platform
     # already tracks a country for: China and Korea are rhetoric theatres,
     # Brazil anchors the Western Hemisphere, Israel carries a financial pulse.
-    'hsi': '^HSI', 'kospi': '^KS11', 'bovespa': '^BVSP', 'ta35': '^TA35.TA',
+    'hsi': '^HSI', 'kospi': '^KS11', 'bovespa': '^BVSP', 'ta35': 'TA35.TA',
 }
 
 
@@ -372,8 +431,7 @@ def _gather_all_series():
     for name, sid in FRED_SERIES.items():
         data[name] = _fetch_fred_monthly(sid)
     if data.get('spx'):
-        months = sorted(data['spx'].keys())
-        data['cape'] = _cape_series(months, data['spx'])
+        data['cape'] = _cape_monthly(data['spx'], _published_cape())
     else:
         data['cape'] = None
     return data
@@ -472,13 +530,13 @@ FEATURE_PRECEDENTS = {
     'valuation_stretch': 'CAPE >90th pct of trailing 30y -- 1929, 1999, 2021',
     'parabolic_momentum': '24m SPX return z>1.5 -- the 1999 blow-off signature',
     'concentration': 'Nasdaq/SPX ratio 24m z>1.5 -- dot-com tech-share surge',
-    'breadth_divergence': 'index at highs on narrow leadership -- 1999, 2007, 2021',
+    'breadth_divergence': 'index at highs on narrow leadership -- 2006-07 (data starts in 2004)',
     'vol_complacency': 'VIX 6m mean in bottom quintile -- 2006-07, 2017',
     'curve_inversion': '10y-2y inverted within 12m -- preceded 2000, 2008 recessions',
-    'leader_rollover': 'boom leader -10% off high while index holds -- financials mid-2007',
+    'leader_rollover': 'boom leader -10% off high while index holds -- technology, March 2000',
     'credit_stress': 'BAA-Treasury spread widening >40bps/6m -- 2007-08 onset',
     'thematic_fever': 'semis/SPX 24m z>2 -- AI/data-center capex thermometer (Lucent vendor-financing echo, 1999)',
-    'global_sync': '3+ global majors within 5%% of 24m highs -- synchronized late-cycle 2007, 2021',
+    'global_sync': '3+ global majors within 5% of 24m highs -- synchronized late-cycle 2007, 2021',
 }
 
 
@@ -1150,12 +1208,29 @@ def seed_episode_library(data):
     return library
 
 
-def similarity_matches(current_active, library, top_n=3):
+SELF_MATCH_MONTHS = 12
+MIN_SHARED = 2          # one shared condition is a reading, not a pattern
+STRONG_SHARED = 3
+
+
+def _too_recent(ep, now_month):
+    """An episode is scored on US conditions in its anchor month. When that month
+    is less than a year back, the market is being compared with itself: in
+    December 2026 the "closest episode" was Paraguay's bank failure, whose
+    conditions are those of the US market in October 2026."""
+    a = ep.get('anchor') or ep.get('event_month') or ''
+    return len(a) >= 7 and _months_between(a[:7], now_month) < SELF_MATCH_MONTHS
+
+
+def similarity_matches(current_active, library, top_n=3, now_month=None):
+    now_month = now_month or datetime.now(timezone.utc).strftime('%Y-%m')
     scored = []
     for ep in library:
         if ep.get('provisional'):
             continue                     # v1.6.1: unreviewed / still unfolding -- never a match
-        if ep.get('match_after') and datetime.now(timezone.utc).strftime('%Y-%m') < ep['match_after']:
+        if _too_recent(ep, now_month):
+            continue
+        if ep.get('match_after') and now_month < ep['match_after']:
             continue                     # v1.7.0: reviewed but too recent -- the market would match itself
         j = _jaccard(current_active, ep.get('active_features', []))
         scored.append({'id': ep['id'], 'label': ep['label'],
@@ -1170,7 +1245,11 @@ def similarity_matches(current_active, library, top_n=3):
                        'source_url': ep.get('source_url'),
                        'data_spine': ep.get('data_spine', 'full'),
                        'note': ep.get('note')})
-    scored.sort(key=lambda x: -x['similarity_pct'])
+    # Dec 27 2026: 1 shared condition out of 1 is "100%". Matches on at least
+    # MIN_SHARED conditions come first, whatever the percentage says.
+    _cur = set(current_active or [])
+    _n = lambda x: len(_cur & set(x.get('episode_features') or []))
+    scored.sort(key=lambda x: (-(_n(x) >= MIN_SHARED), -x['similarity_pct'], -_n(x)))
 
     # OVERLAP DETAIL (Jul 26 2026). The percentage alone is not legible: 33%
     # tells a reader nothing about WHICH features matched. Emitting the shared
@@ -1197,6 +1276,44 @@ def similarity_matches(current_active, library, top_n=3):
 # per-episode lead times COMPUTED (first month the band reached
 # elevated/high before each labeled event); control months verified.
 # ------------------------------------------------------------
+def _track_record(timeline, spx):
+    """How often the index fell after elevated months, beside normal months.
+
+    Dec 27 2026. The backtest listed lead times for the episodes it knew and
+    never counted false alarms. Elevated here means elevated, high or critical.
+    Falls are measured from that month's close to the lowest monthly close in
+    the window, so a short dip inside a month is missed."""
+    months = [t['month'] for t in timeline]
+
+    def share(rows, horizon, cut):
+        hit = n = 0
+        for m in rows:
+            after = [spx.get(_month_shift(m, i)) for i in range(1, horizon + 1)]
+            if None in after or not spx.get(m):
+                continue                    # the window is not over yet
+            n += 1
+            hit += min(after) <= spx[m] * (1 - cut / 100.0)
+        return {'months': n, 'fell': hit, 'pct': round(100.0 * hit / n) if n else None}
+
+    up = [t['month'] for t in timeline if t['band'] != 'normal']
+    calm = [t['month'] for t in timeline if t['band'] == 'normal']
+    windows = {}
+    for key, horizon, cut in (('fall_10_in_12m', 12, 10), ('fall_20_in_24m', 24, 20)):
+        windows[key] = {'after_elevated': share(up, horizon, cut), 'after_normal': share(calm, horizon, cut)}
+    a, b = windows['fall_10_in_12m'], windows['fall_20_in_24m']
+    text = ''
+    if all(w[k]['pct'] is not None for w in (a, b) for k in w):
+        gap = a['after_elevated']['pct'] - a['after_normal']['pct']
+        text = ('Record since %s: the S&P 500 fell 10%% or more within a year after %d%% of elevated months '
+                'and %d%% of normal months. It fell 20%% or more within two years after %d%% and %d%%. %s'
+                % (months[0][:4], a['after_elevated']['pct'], a['after_normal']['pct'],
+                   b['after_elevated']['pct'], b['after_normal']['pct'],
+                   'An elevated reading alone has said little about the next year.' if gap < 10 else
+                   'Most elevated months were still not followed by a fall within a year.'
+                   if a['after_elevated']['pct'] < 50 else ''))
+    return {'elevated_months': len(up), 'normal_months': len(calm), 'windows': windows, 'text': text.strip()}
+
+
 def run_backtest(data, start='1992-01'):
     spx = data.get('spx') or {}
     months = [m for m in _months_range(spx) if m >= start]
@@ -1296,7 +1413,7 @@ def run_backtest(data, start='1992-01'):
         if m in by_month:
             t = by_month[m]
             control_reads.append({'month': m, 'band': t['band'], 'score': t['score'],
-                                  'pass': t['band'] in ('normal', 'elevated')})
+                                  'pass': t['band'] == 'normal'})
 
     # Compact per-year band strip: worst band each year (N/E/H/C)
     strip = {}
@@ -1319,6 +1436,7 @@ def run_backtest(data, start='1992-01'):
                      'direction, not magnitude.'),
         'episode_reads': episode_reads,
         'control_reads': control_reads,
+        'track_record': _track_record(timeline, spx),
         'band_strip_by_year': band_strip,
         'timeline': timeline,
         'disclaimer': DISCLAIMER,
@@ -1328,13 +1446,17 @@ def run_backtest(data, start='1992-01'):
 # ------------------------------------------------------------
 # LAG-STATEMENT PROSE (the canonical template, locked Jun 12 2026)
 # ------------------------------------------------------------
+def _shared_n(m):
+    return ((m or {}).get('overlap') or {}).get('shared_n', 0)
+
+
 def _lag_prose(matches, backtest):
     if not matches:
         return None
     leads = {e['id']: e for e in (backtest or {}).get('episode_reads', [])}
     lines = []
     for mt in matches:
-        if mt['similarity_pct'] < 40 or mt['type'] not in ('bubble_burst', 'crash'):
+        if mt['similarity_pct'] < 40 or _shared_n(mt) < MIN_SHARED or mt['type'] not in ('bubble_burst', 'crash'):
             continue
         lead = leads.get(mt['id'], {}).get('lead_months_at_elevated_plus')
         if lead:
@@ -1426,14 +1548,13 @@ def _build_so_what(matches, backtest, active_features, band):
 
     # Below 30% overlap the "closest" analog is closest by default, not by
     # resemblance. Saying so is more useful than naming it.
-    if sim < 30:
+    if sim < 30 or _shared_n(top) < MIN_SHARED:
         return {
             'headline': 'No close historical analog this cycle.',
-            'body': (f'The nearest match ({top.get("label")}) shares only '
-                     f'{sim:.0f}% of active features -- closest by default '
-                     f'rather than by resemblance. Present conditions are not '
-                     f'well described by anything in a ~100-year library, which '
-                     f'is itself worth noting rather than smoothing over.'),
+            'body': (f'The nearest episode ({top.get("label")}) shares '
+                     f'{_shared_n(top)} condition(s) with today. That is too '
+                     f'little for a comparison. Present conditions are not well '
+                     f'described by anything in the library.'),
             'mechanism': None, 'watch': None, 'confidence': 'no_analog',
         }
 
@@ -1582,7 +1703,7 @@ _MAJOR_META = {
                'note': 'Sao Paulo. Commodity-levered and the Western Hemisphere\'s '
                        'emerging-market benchmark; moves on China demand and the '
                        'dollar as much as on domestic politics.'},
-    'ta35':   {'name': 'TA-35',        'ticker': '^TA35.TA', 'region': 'me',
+    'ta35':   {'name': 'TA-35',        'ticker': 'TA35.TA', 'region': 'me',
                'note': 'Tel Aviv. The only equity market inside the Middle East '
                        'theatre with continuous pricing through its own conflict '
                        'episodes -- a direct read on how local capital prices them.'},
@@ -1697,7 +1818,7 @@ def _match_trend(matches, active):
         s += ' Started matching: %s.' % ', '.join(gained)
     if n < p_:
         s += ' A falling match means today looks less like this episode -- not that the risk has passed.'
-    elif n > p_ and n >= 60:
+    elif n > p_ and n >= 60 and _shared_n(top) >= STRONG_SHARED:
         s += ' A strong match is a reason to read the episode closely, not a forecast.'
     return {'available': True, 'now_pct': n, 'prev_pct': p_, 'prev_date': when,
             'top_label': point['top_label'], 'prev_top_label': prev.get('top_label'),
@@ -1714,15 +1835,21 @@ def _match_strength(matches):
         return {'level': 'none', 'color': '#6b7280',
                 'text': 'No historical analogs computed this cycle.'}
     top = matches[0].get('similarity_pct', 0)
-    n_over_30 = sum(1 for m in matches if m.get('similarity_pct', 0) >= 30)
+    shared = _shared_n(matches[0])
+    n_over_30 = sum(1 for m in matches if m.get('similarity_pct', 0) >= 30 and _shared_n(m) >= MIN_SHARED)
 
-    if top >= 60:
-        return {'level': 'strong', 'color': '#dc2626', 'top_pct': top,
-                'text': (f'STRONG RESEMBLANCE -- the closest episode shares {top:.0f}% '
-                         f'of active features. Read the analog seriously.')}
+    if shared < MIN_SHARED:
+        return {'level': 'no_analog', 'color': '#6b7280', 'top_pct': top, 'shared_n': shared,
+                'text': (f'NO CLOSE ANALOG -- the nearest episode shares {shared} condition(s) with '
+                         f'today. One shared condition is a reading, not a pattern.')}
+
+    if top >= 60 and shared >= STRONG_SHARED:
+        return {'level': 'strong', 'color': '#dc2626', 'top_pct': top, 'shared_n': shared,
+                'text': (f'STRONG RESEMBLANCE -- the closest episode shares {shared} conditions '
+                         f'with today ({top:.0f}% overlap). Read the analog seriously.')}
     if top >= 40:
-        return {'level': 'moderate', 'color': '#f97316', 'top_pct': top,
-                'text': (f'MODERATE RESEMBLANCE -- {top:.0f}% feature overlap with the '
+        return {'level': 'moderate', 'color': '#f97316', 'top_pct': top, 'shared_n': shared,
+                'text': (f'MODERATE RESEMBLANCE -- {shared} shared conditions, {top:.0f}% overlap with the '
                          f'closest episode, and {n_over_30} episode(s) above the 30% '
                          f'threshold. Suggestive rather than diagnostic.')}
     if top >= 30:
@@ -1741,8 +1868,8 @@ def _match_strength(matches):
 # ------------------------------------------------------------
 # CURRENT SCAN
 # ------------------------------------------------------------
-def run_scan():
-    data = _gather_all_series()
+def run_scan(data=None):
+    data = data or _gather_all_series()
     if not data.get('spx'):
         return None
     latest = _months_range(data['spx'])[-1]
@@ -1757,7 +1884,7 @@ def run_scan():
     # for the 7-day backtest refresh -- reseed when the stored version is older
     if not library or (lib_payload or {}).get('version') != VERSION:
         library = seed_episode_library(data)
-    matches = similarity_matches(active, library)
+    matches = similarity_matches(active, library, now_month=latest)
     backtest = _redis_get(BACKTEST_KEY)
 
     # v1.5.0 -- every market on its own index + currency, and the lens on the
@@ -1823,7 +1950,8 @@ def run_scan():
         'data_honesty': {
             'sources': sources_ok,
             'fred_key_present': bool(FRED_API_KEY),
-            'cape_method': CAPE_DATA_AS_OF,
+            'cape_method': _cape_method(),
+            'cape_as_of': _cape_info['as_of'],
             'resolution': 'monthly closes',
         },
         'analytical_frame': ('Fragility, not prophecy: this module measures how '
@@ -1891,6 +2019,7 @@ def run_scan():
         'match_strength': {
             'level':   _ms.get('level'),
             'top_pct': _ms.get('top_pct'),
+            'shared_n': _ms.get('shared_n'),
             'text':    _ms.get('text'),
         },
         # The analyst read: mechanism + what would confirm or deny it.
@@ -1928,11 +2057,60 @@ def run_scan():
 
 def _is_fresh(payload, ttl_hours):
     try:
+        if payload.get('version') != VERSION:
+            return False                 # a result from older code is not served as current
         then = datetime.fromisoformat(payload.get('last_updated')
                                       or payload.get('generated_at'))
         return (datetime.now(timezone.utc) - then).total_seconds() / 3600 < ttl_hours
     except Exception:
         return False
+
+
+# ------------------------------------------------------------
+# ONE SCAN A DAY (Dec 27 2026)
+# Until now a scan ran only when somebody opened Market Watch, while the GPI
+# read the stored result every cycle. The leader instance looks every three
+# hours and scans only when the stored result is over 20 hours old, so a visit
+# to the page is not followed by a second scan.
+# ------------------------------------------------------------
+SCHEDULE_HOURS = 20
+_sched = {'started': False}
+
+
+def refresh_if_due():
+    """True when it scanned. Rebuilds the backtest from the same download when due."""
+    if _is_fresh(_redis_get(CACHE_KEY) or {}, SCHEDULE_HOURS):
+        return False
+    data = _gather_all_series()
+    if not data.get('spx'):
+        print('[Market BlackSwan] scheduled scan: index not read, stored result kept')
+        return False
+    if not _is_fresh(_redis_get(BACKTEST_KEY) or {}, BACKTEST_TTL_HOURS):
+        seed_episode_library(data)
+        _redis_set(BACKTEST_KEY, run_backtest(data))
+    payload = run_scan(data)
+    if payload:
+        payload['cached'] = False
+        _redis_set(CACHE_KEY, payload)
+        print(f"[Market BlackSwan] scheduled scan: {payload['band']} ({payload['composite']})")
+    return bool(payload)
+
+
+def _schedule_loop():
+    import time
+    try:
+        from instance_lock import my_turn
+    except ImportError:
+        my_turn = lambda job: True
+    time.sleep(300)
+    while True:
+        try:
+            if not my_turn('market_blackswan'):
+                continue
+            refresh_if_due()
+        except Exception as e:
+            print(f'[Market BlackSwan] scheduled scan failed: {str(e)[:150]}')
+        time.sleep(3 * 3600)
 
 
 # ------------------------------------------------------------
@@ -2021,7 +2199,12 @@ def register_market_blackswan_endpoints(app):
             'library_episodes': len((lib or {}).get('episodes', [])),
             'backtest_cached': bool(bt),
             'tickers': TICKERS, 'fred_series': FRED_SERIES,
+            'cape_source': dict(_cape_info),
             'cape_anchors_through': max(CAPE_ANCHORS.keys()),
         })
 
-    print(f'[Market BlackSwan] Endpoints registered (v{VERSION})')
+    if not _sched['started']:
+        _sched['started'] = True
+        import threading
+        threading.Thread(target=_schedule_loop, daemon=True).start()
+    print(f'[Market BlackSwan] Endpoints registered (v{VERSION}); one scan a day')
