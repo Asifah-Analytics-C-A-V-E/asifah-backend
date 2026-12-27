@@ -7,6 +7,11 @@ v1.2.0 -- 26 December 2026: one log line per scan: Google News searches made,
           refused, retried, and whether the scan's level was held.
 v1.3.0 -- 26 December 2026: year-end lists that look_back.py left out still count as
           articles that came in, so they never make a scan look thin.
+v1.4.0 -- 27 December 2026: a level never falls on a scan that lost even one Google
+          News search. On Dec 27 Google refused Afghanistan's main search, one of five.
+          That is under a third, so the scan passed as healthy and L4 fell to L2.
+v1.5.0 -- 27 December 2026: a scan that direct_feeds.py filled is judged on the news it
+          holds. Only a real gap holds a level.
 
 A FAILED SCAN IS NOT A QUIET COUNTRY.
 
@@ -28,6 +33,14 @@ median of its good scans in the last 10 days):
           more of them failed), whatever its article count. A search that
           worked and found nothing is not a failure. If such a scan finds the
           last good level again, that level stands and its date is refreshed.
+
+  partial v1.4.0: any other scan that lost one or more Google News searches. A lower
+          level waits for the next scan with every search read, for about a day at
+          most (PART_HOURS). Then the lower level stands, because most searches worked.
+          v1.5.0: not when the gap is filled. It is filled when two or more of the
+          country's own outlets had news of it in place of the refused search (direct_feeds.py)
+          and the scan holds 90% of its usual number of articles or more (FULL_SHARE).
+          A search that Google answered on the second try is not a refused search.
 
 While a scan is thin or failed, the tracker keeps its last good level, and its
 level sentence says when that reading was taken.
@@ -57,6 +70,7 @@ PUBLIC API
   assess(result, tracker, now)                       -> health
   settle(result, tracker, health, level, keys, floor, now, name) -> result
   keep_words(result, tracker, level)                 -> result (trackers with word levels)
+  week_ago_fit(health, level)                        -> bool (level_gate's weekly record)
   no_reading(result)                                 -> bool
   reading_time(result)                               -> ISO time of a kept level, or None
 """
@@ -66,11 +80,13 @@ import os
 import re
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.3.0'
+__version__ = '1.5.0'
 
 FAILED_SHARE = 0.35
 THIN_SHARE = 0.50
 KEEP_HOURS = 48
+PART_HOURS = 26         # two scans of a 12-hour tracker: how long a partial scan can hold a level
+FULL_SHARE = 0.9        # v1.5.0: a scan this close to its usual size has no gap left
 THIN_SCANS, THIN_HOURS = 3, 12
 NEW_CODE_SCANS, NEW_CODE_HOURS = 2, 1       # small scans that settle a new size after the tracker's file changed
 LONG_SCANS, LONG_HOURS = 3, 96              # and after any other lasting drop
@@ -169,23 +185,36 @@ def searches_lost(result, now=None, check=None):
         return None
 
 
-def _scan_line(tracker, searches, held):
+def _scan_line(tracker, searches, held, direct=None):
     """One log line per scan, so the logs show how often Google refuses us. Never raises."""
     try:
         if not isinstance(searches, dict) or not searches.get('searches'):
             return
-        print('[Scan Health] %s: %d Google News searches, %d refused, %d retried (%d worked on retry)%s; held: %s'
+        print('[Scan Health] %s: %d Google News searches, %d refused, %d retried (%d worked on retry)%s%s; held: %s'
               % (tracker, searches.get('searches', 0), searches.get('failed', 0), searches.get('retried', 0),
                  searches.get('recovered', 0), '' if searches.get('scope') == 'own' else ' [backend, same minutes]',
+                 '; %d stories from %d outlets\' own feeds' % (direct['stories'], direct['outlets']) if direct else '',
                  held))
     except Exception:
         pass
 
 
-def assess(result, tracker, now=None, read=None, code=None, searches=None):
+def _direct(searches, take=None):
+    """v1.5.0: what direct_feeds.py read in place of this scan's refused searches, or None."""
+    try:
+        if take is None:
+            import direct_feeds
+            take = direct_feeds.take_filled
+        got = take()
+        return got if got and isinstance(searches, dict) and searches.get('failed') else None
+    except Exception:
+        return None
+
+
+def assess(result, tracker, now=None, read=None, code=None, searches=None, direct=None):
     """Was this a healthy scan? Never raises. state: 'ok', 'thin', 'failed' or 'unknown'.
     `code` identifies the tracker's file: a changed file may read news differently.
-    `searches` (tests) stands in for search_health.check."""
+    `searches` and `direct` (tests) stand in for search_health.check and direct_feeds.take_filled."""
     health = {'state': 'unknown', 'articles': None, 'usual': None, 'memo': None}
     try:
         now = now or datetime.now(timezone.utc)
@@ -195,6 +224,7 @@ def assess(result, tracker, now=None, read=None, code=None, searches=None):
             n += look_backs
         lost = searches_lost(result, now, searches)
         health['searches'] = lost
+        health['direct'] = _direct(lost, direct)
         lost = bool(lost and lost.get('lost'))
         if n is None:
             _scan_line(tracker, health['searches'], 'no (no article count)')
@@ -272,10 +302,51 @@ def when_words(iso):
                                        'AM' if t.hour < 12 else 'PM', zone)
 
 
-def _kept_sentence(who, good, ladder, lost=False):
+def _gap_filled(health):
+    """v1.5.0: did the country's own outlets fill what the refused searches left out?
+    Two outlets, because one outlet alone can't confirm an event."""
+    direct, n, usual = health.get('direct'), health.get('articles'), health.get('usual')
+    return bool(isinstance(direct, dict) and (direct.get('outlets') or 0) >= 2
+                and n and usual and n >= FULL_SHARE * usual)
+
+
+def _part_lost(health):
+    """v1.4.0: some of this scan's Google News searches failed, but not enough to call it failed.
+    v1.5.0: and nothing else filled the gap."""
+    searches = (health or {}).get('searches')
+    return bool(isinstance(searches, dict) and (searches.get('failed') or 0) >= 1 and not health.get('lost')
+                and health.get('state') in ('ok', 'unknown') and not _gap_filled(health))
+
+
+def _good_level(health):
+    good = ((health or {}).get('memo') or {}).get('good')
+    return _num(good.get('level')) if isinstance(good, dict) else None
+
+
+def week_ago_fit(health, level):
+    """Can this scan serve as "a week ago" later? Not when it is thin or failed, and not when
+    it reads lower than the last good level with a search missing. Never raises."""
+    try:
+        if health.get('state') in ('thin', 'failed'):
+            return False
+        good = _good_level(health)
+        return not (_part_lost(health) and good is not None and int(level) < int(good))
+    except Exception:
+        return True
+
+
+def _part_words(searches):
+    if searches.get('scope') == 'own':
+        n, bad = searches.get('searches', 0), searches.get('failed', 0)
+        return 'Google News refused %d of our %d searches in the newest scan' % (bad, n)
+    return 'Google News refused some of our searches in the newest scan'
+
+
+def _kept_sentence(who, good, ladder, lost=False, part=None):
     lv = max(0, min(6, int(good['level'])))
     word = ladder[lv][0].lower()
-    why = ('Some news searches failed in the newest scan, so it did not change the level.' if lost
+    why = ('%s, so the level did not fall. It can fall when a scan reads every search.' % _part_words(part) if part
+           else 'Some news searches failed in the newest scan, so it did not change the level.' if lost
            else 'The newest scan found too few articles to change it.')
     text = ('%s stays at L%d, %s %s posture. This reading is from %s. %s'
             % (who, lv, 'an' if word[0] in 'aeiou' else 'a', word, when_words(good['at']), why))
@@ -310,14 +381,21 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
         # true, so it stands and refreshes the good reading's date.
         again = bool(health.get('lost') and good and _num(good.get('level')) is not None
                      and int(level) == int(good['level']))
-        if weak and floor is None and good and not again and _time(good.get('at')) \
+        # v1.4.0: one refused search can hide the story that set the level.
+        part = bool(_part_lost(health) and floor is None and good and _good_level(health) is not None
+                    and int(level) < int(good['level']) and _time(good.get('at'))
+                    and now - _time(good['at']) <= timedelta(hours=PART_HOURS))
+        if part:
+            state = 'partial'
+        if (weak or part) and floor is None and good and not again and _time(good.get('at')) \
                 and int(level) <= int(good['level']):
             if now - _time(good['at']) > timedelta(hours=KEEP_HOURS):
                 shown, note, reading_at = 'no_reading', _blank_sentence(who, good, health.get('lost')), good['at']
                 says = dict(says, label='No reading', meaning='no current reading', sentence=note, no_reading=True)
             elif int(level) < int(good['level']):
                 shown, note, reading_at = 'kept', _kept_sentence(who, good, level_gate.PLATFORM_LADDER,
-                                                                 health.get('lost')), good['at']
+                                                                 health.get('lost'),
+                                                                 health['searches'] if part else None), good['at']
                 for k, v in (good.get('fields') or {}).items():
                     if k in result:
                         result[k] = v
@@ -327,7 +405,7 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
                     gate.update(level=int(good['level']), held=False, kept_from=good['at'],
                                 basis=('Kept from the last good scan. %d of this scan\'s %d Google News searches '
                                        'failed.' % (searches.get('failed', 0), searches.get('searches', 0)))
-                                if health.get('lost') else
+                                if health.get('lost') or part else
                                 'Kept from the last good scan. This scan read %s articles; %s.'
                                 % (health['articles'], '%s is usual' % health['usual']
                                    if health.get('usual') is not None else 'no usual size is known yet'))
@@ -338,16 +416,18 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
             if shown != 'current':
                 print('[Scan Health] %s: %s scan (%s articles, usual %s%s). %s' % (
                     tracker, state, health['articles'], health['usual'],
-                    ', searches failed' if health.get('lost') else '',
+                    ', searches failed' if health.get('lost') or part else '',
                     'Kept L%d from %s' % (good['level'], good['at']) if shown == 'kept' else 'No reading for 48 h'))
         _scan_line(tracker, health.get('searches'),
                    'yes, kept L%d' % int(good['level']) if shown == 'kept' else
-                   'yes, no reading' if shown == 'no_reading' else 'no')
+                   'yes, no reading' if shown == 'no_reading' else 'no', health.get('direct'))
         info = {'state': shown, 'scan': state, 'articles': health['articles'], 'usual': health['usual'],
                 'reading_at': reading_at, 'note': note, 'version': __version__}
         if health.get('searches'):
             info['searches'] = {k: health['searches'].get(k)
                                 for k in ('searches', 'failed', 'retried', 'recovered', 'scope', 'lost')}
+        if health.get('direct'):
+            info['direct'] = dict(health['direct'], filled=_gap_filled(health))
         # Kept inside level_explainer: the regional summaries read a tracker's other
         # blocks for a 'state' or a 'level', and would take this one for a thread.
         result['level_explainer'] = dict(says, scan_health=info)
