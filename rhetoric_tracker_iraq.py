@@ -44,6 +44,7 @@ Endpoints: GET /api/rhetoric/iraq
 
 import os
 import json
+import re
 import threading
 import time
 import requests
@@ -508,7 +509,7 @@ ISIS_RESURGENCE_TRIGGERS = {
     2: [
         'isis activity iraq', 'isis presence iraq',
         'isis threat iraq', 'counter-isis', 'isis movement',
-        'نشاط داعش', 'تهديد داعش', 'مكافحة الإرهاب',
+        'نشاط داعش', 'تهديد داعش',
     ],
     1: [
         'isis iraq', 'daesh iraq', 'islamic state iraq', 'isil iraq',
@@ -572,6 +573,33 @@ def _iraq_trigger(kw, level, text, head, head_iraq):
     if level >= 4 and not _ER.phrase_in(kw, head):
         return False
     return True
+
+
+# Dec 27 2026: the ISIS lane counts only stories that name the group. "Counter-
+# terrorism" is also the name of an Iraqi force: on Dec 27 it was sent against
+# Kataib Hizballah, and that alone set ISIS to L2, a red line to "approaching"
+# and Iraq to L2, with no ISIS story in the scan. A place (Anbar, Diyala) is not
+# the group either.
+_ISIS_NAME = re.compile(
+    r"(?<![a-z])(?:isis|isil|is-linked|daesh|da['\u2019]esh|islamic state)(?![a-z])"
+    r"|\u062f\u0627\u0639\u0634|\u062a\u0646\u0638\u064a\u0645 \u0627\u0644\u062f\u0648\u0644\u0629|\u0627\u0644\u062f\u0648\u0644\u0629 \u0627\u0644\u0625\u0633\u0644\u0627\u0645\u064a\u0629", re.I)
+
+
+def _isis_story(article, text, head, head_iraq):
+    """0 when the story does not name the group. 1 when it only names it, or when
+    the headline is a running total or a find of old weapons (network_spokes.py,
+    the reader behind the wheel's ISIS line). 5 when its own trigger may count."""
+    if not _ISIS_NAME.search(text):
+        return 0
+    if not (head_iraq and _ISIS_NAME.search(head)):
+        return 1
+    try:
+        import network_spokes
+        if network_spokes.threads_in('isis', 'iraq', _ER.headline_of(article)) == set():
+            return 1
+    except Exception:
+        pass
+    return 5
 
 
 COORDINATION_PAIRS = [
@@ -1232,9 +1260,13 @@ def classify_articles(articles):
         # Check for reporting language (used for downgrade below)
         is_reporting_context = any(_ER.phrase_in(phrase, text) for phrase in REPORTING_LANGUAGE)
 
+        isis_cap = _isis_story(article, text, head, head_iraq)
         matched_actors = []
         for actor_id, keywords in ACTOR_KEYWORDS.items():
-            if any(_ER.phrase_in(kw, text) for kw in keywords):
+            # The ISIS card lists every story that names the group and Iraq, so the
+            # card and the ISIS lane read the same stories.
+            if any(_ER.phrase_in(kw, text) for kw in keywords) or (
+                    actor_id == 'isis_iraq' and isis_cap and head_iraq):
                 matched_actors.append(actor_id)
                 actor_results[actor_id]['statement_count'] += 1
                 if pub_date:
@@ -1316,7 +1348,7 @@ def classify_articles(articles):
                     break
 
             # ISIS resurgence
-            for kw in ISIS_RESURGENCE_TRIGGERS.get(level, []):
+            for kw in (ISIS_RESURGENCE_TRIGGERS.get(level, []) if level <= isis_cap else ()):
                 if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level

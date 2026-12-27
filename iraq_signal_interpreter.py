@@ -370,11 +370,9 @@ def _score_red_lines(scan_data):
     isis_baghdad = _scan(['isis_iraq'], [
         'isis baghdad', 'daesh baghdad', 'islamic state baghdad',
         'isis mosul', 'isis attack city', 'isis urban', 'mass casualty isis',
-    ])
-    isis_sinjar = _scan(['isis_iraq'], [
-        'sinjar', 'nineveh', 'anbar isis', 'diyala isis', 'salah al-din',
-        'desert isis', 'isis resurgence', 'daesh desert',
-    ]) or isis_vec >= 2
+    ]) and isis_vec >= 3               # Dec 27 2026: L3 = an attack that two outlets report
+    # Dec 27 2026: a place name in an ISIS story (a trial in Nineveh) is not a resurgence.
+    isis_sinjar = isis_vec >= 2
     sadr_mobilize = _scan(['sadr'], [
         'sadr mobilizes', 'sadr calls', 'sadr warns', 'sadr declares',
         'saraya al-salam mobilize', 'mahdi army', 'sadr movement march',
