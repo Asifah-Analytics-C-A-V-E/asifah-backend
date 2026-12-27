@@ -1421,6 +1421,12 @@ def run_oman_rhetoric_scan(force=False):
             us_spoke_countries.run('oman', articles)
         except Exception as _us_err:
             print(f"[US spokes] oman skipped: {str(_us_err)[:80]}")
+        # China's line (Dec 27 2026): the articles above and one search of its own. It never moves this country's level.
+        try:
+            import china_gulf_lines
+            china_gulf_lines.run('oman', articles)
+        except Exception as _cn_err:
+            print(f"[China lines] oman skipped: {str(_cn_err)[:80]}")
         articles_classified = _classify_articles(articles)
 
         cross_signals = _read_cross_theater_signals()

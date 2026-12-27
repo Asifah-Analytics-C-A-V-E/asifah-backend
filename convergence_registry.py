@@ -542,7 +542,8 @@ CONVERGENCE_REGISTRY = [
         'watch_priority':          6,
         'watch_headline_template': 'China-Hormuz oil structural exposure -- standing watch (global oil {alert}, no fresh Hormuz escalation this cycle)',
         'detail': (
-            'China imports approximately 50% of its crude oil through the Strait of Hormuz. '
+            'About half of China\'s crude oil came through the Strait of Hormuz before the 2026 war. '
+            'In October 2026 about 4.3 million barrels a day still did: 42% of all the crude that passed the strait (Kpler). '
             'When Iran posture (theatre_score) reaches operational levels (L3+) or IRGC '
             'fingerprint shows Hormuz/Persian Gulf in named_targets, China faces direct '
             'pressure on its energy security. This explains why China consistently pushes '
@@ -555,7 +556,7 @@ CONVERGENCE_REGISTRY = [
             'and Sino-Iranian strategic partnership timelines.'
         ),
         'facts': {
-            'china_oil_dep':       '~50% crude imports through Hormuz',
+            'china_oil_dep':       'about 4.3 million barrels a day through Hormuz in October 2026, 42% of the crude that passed (Kpler)',
             'iran_threshold':      'theatre_score >= 60 OR irgc_level >= 3 OR hormuz in named_targets',
             'oil_threshold':       'elevated, high, or surge',
             'china_response':      'MFA de-escalation rhetoric, BRI/CPEC investment, RU/Central Asia substitution',
@@ -563,8 +564,8 @@ CONVERGENCE_REGISTRY = [
         },
         'enrichment_text_template': (
             '\u26a0\ufe0f HORMUZ-CHINA OIL CONVERGENCE: Global oil at {alert} '
-            '({signals} signals) AND Iran posture elevated. China imports ~50% of crude '
-            'through Hormuz; Iran pressure on Hormuz directly stresses Chinese energy '
+            '({signals} signals) AND Iran posture elevated. China takes about 42% of the crude that '
+            'passes Hormuz (Kpler, October 2026); Iran pressure on Hormuz directly stresses Chinese energy '
             'security. Watch China MFA "stability" framing, BRI/CPEC investment '
             'announcements, RU/Central Asia substitution moves, yuan settlement deal news.'
         ),
