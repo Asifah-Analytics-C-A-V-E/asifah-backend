@@ -1,6 +1,6 @@
 """
 kuwait_hold.py -- Asifah Analytics -- Middle East backend
-v1.1.1 -- 27 December 2026
+v1.1.2 -- 27 December 2026
 
 KUWAIT'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
 
@@ -61,9 +61,10 @@ from datetime import datetime, timezone, timedelta
 import evidence_rules as _ER
 import syria_flashpoints as _sf          # the shared readers of dates, outlets and links
 
-__version__ = '1.1.1'
+__version__ = '1.1.2'
 KEY = 'kuwait:hold_state'
 RESTING_LEVEL = 2
+KUWAIT_TIME = timezone(timedelta(hours=3))
 KEEP_DAYS = 7
 SAME_EVENT_DAYS = 3        # two outlets confirm each other when they report at most this far apart
 SAME_ATTACK = timedelta(hours=36)
@@ -102,7 +103,7 @@ _OTHER = {k: re.compile(v, re.I) for k, v in _OTHER.items()}
 _SOCIAL = re.compile(r"(?:^|\W)(?:t\.me|telegram|reddit|youtube|x\.com|twitter|bsky|bluesky|facebook|instagram|tiktok)(?:\W|$)|^@|^r/", re.I)
 _NOT_NEWS = _rx(
     r"\bheart attacks?\b|\bshark attacks?\b|\bpanic attacks?\b|\bcyber ?-?attacks?\b|\bhack(?:s|ed|ers?|ing)\b|\bransomware\b|\bphishing\b",
-    r"\b(?:football|soccer|striker|midfielder|goalkeeper|qualifiers?|gulf cup|asian cup|world cup|afc|fifa|semi-?finals?|friendly match|handball|cricket|squad|coach|league|tennis|padel|fencing|shooting (?:team|championship|medal))\b|\bmatch\b(?!es)",
+    r"\b(?:(?:emir|amir|crown prince|super) cup|kuwait sc|football|soccer|striker|midfielder|goalkeeper|qualifiers?|gulf cup|asian cup|world cup|afc|fifa|semi-?finals?|friendly match|handball|cricket|squad|coach|league|tennis|padel|fencing|shooting (?:team|championship|medal))\b|\bmatch\b(?!es)",
     r"\b(?:shares|stocks?|bourse|index|ipo|bond|profit|dividend|earnings|revenue|market cap|gdp)\b(?!.*\b(?:attack|drone|missile)s?\b)|\b(?:strikes?|struck|seals?|hits?) (?:\w+ ){0,3}?(?:deal|agreement|balance|record|high|low|milestone|partnership)\b|\bstrikes? oil\b|\bhits? (?:out|back|pause|snag|a (?:snag|wall|roadblock))\b|\b(?:drone|missile) (?:show|race|racing|deal|sale|order|contract|exhibition|delivery|deliveries)\b",
     r"\b(?:road|traffic|car|bus|truck|boat) (?:\w+ )?(?:crash|accident|collision)\b|\bgas leak\b|\b(?:building|apartment|warehouse|camp) fire\b|\bshort circuit\b|\bheat ?wave\b|\bstray dogs?\b|\bdrills?\b|\bexercises?\b|\bsmuggl\w*|\b(?:airways|airlines?|workers?|staff|pilots?|teachers|unions?|labou?r|hunger) (?:\w+ )?strikes?\b|\bstrike action\b|\bon strike\b|\blaunch(?:es|ed)? (?:(?:a|an|new|the|its) )*(?:\w+ )?(?:campaign|channel|probe|investigation|app|project|initiative|service|website|bid)\b",
     r"\b(?:court|tribunal|trial|sentenc\w+|verdict|convict\w+|appeal)\b|\bdrugs?\b|\bnarcotics?\b|\bfalcon\w*\b|\bbox office\b|\bseries\b|\bfilm\b",
@@ -174,6 +175,18 @@ _RULED_OUT = re.compile(r"\b(?:no|not|nor|without|isn't|wasn't|aren't|weren't)\W
 _ACCIDENT = _rx(r"\b(?:accident(?:al|ally)?|(?:technical|electrical|mechanical|engine) (?:\w+ )?(?:faults?|failures?|malfunctions?|glitch\w*|problems?|errors?)|malfunction\w*|short.?circuits?|(?:during|routine|scheduled) (?:\w+ )?maintenance|gas (?:tank|cylinder|leak|canister)|controlled (?:detonation|explosion|blast)|by mistake|in error|mistaken(?:ly)?|false alarm|human error|test(?:ing)? of sirens)\b",
                 r"عرضي\w*|خلل|عطل|تماس كهربائي|ماس كهربائي|حادث|بالخطأ|إنذار كاذب|تفجير مسيطر|أعمال صيانة|تسرب غاز")
 _NO_ACCIDENT = _rx(r"\b(?:not|no|never|wasn't|isn't|rul(?:es?|ed) out)\W+(?:\w+\W+){0,2}?(?:accident\w*|(?:technical|electrical|mechanical) \w+|malfunction\w*)\b", r"(?:ليس|وليس|لا|(?:ت|ي)ستبعد)\s+(?:\S+\s+)?(?:حادث\w*|عرضي\w*|خلل\w*|عطل\w*)")
+
+
+# ── Old attacks, looked at again ────────────────────────────────────────
+# An inquiry, a funeral or a lawsuit comes after an attack that is known already, often by months.
+_ASKED = r"(?<!first )(?<!initial )(?<!preliminary )(?:investigat(?:ion|ors)|inquiry|probe|review|report|documents?|records|emails?|audit|inspector general)"
+_LOOKED_AT = _rx(r"\b" + _ASKED + r"\W+(?:obtained|finds?|found|concludes?|concluded|faults?|faulted|reveals?|revealed|details|detailed|blames?|blamed|describes?|described)\b|\b" + _ASKED + r"\W+(?:(?:on|into|of)\W+)(?:[\w'-]+\W+){0,7}?(?:finds?|found|concludes?|concluded|faults?|faulted|reveals?|revealed|obtained|blames?|describes?)\b|"
+                 r"\bevery effort\W+(?:\w+\W+)?to (?:prevent|protect|stop)\b|\b(?:what went wrong|could have been prevented|warnings? (?:\w+ )?(?:missed|ignored)|missed warnings?|lessons (?:from|of)|months before)\b|"
+                 r"\b(?:widows?|famil(?:y|ies)|parents|mother|father|wife|relatives) of\b(?!\W+(?:two|three|four|five|six|seven|eight|nine|ten|\d+)\b)(?=.*\b(?:killed|died|dead|fallen)\b)(?!.*\bnotified\b)|\b(?:sues?|sued|lawsuits?|laid to rest|funerals?|buried(?! (?:under|beneath|in (?:the )?(?:rubble|debris)))|burial|memorial service|honou?r(?:s|ed|ing)?|remembered|remembers|purple hearts?|medals?|awarded|court.?martial|congressional hearing)\b",
+                 r"(?:تقرير|تحقيق|وثائق|مراجعة)\s+(?:\S+\s+){0,2}?(?:يكشف|تكشف|كشف|خلص|يخلص|أظهر\w*)|جنازة|تشييع")
+
+
+_FACT_CHECK = _rx(r"\b(?:old|fake|doctored|ai-generated|unrelated) (?:video|footage|photos?|images?|clips?)\b|\b(?:video|footage|photos?|images?|clips?)\W+(?:does|do|did|is|are|was)(?: not|n['\u2019]t)\b|\bfact.?check\w*|\bmisleading\b|\bdebunk\w*", r"(?:فيديو|مقطع|صورة|صور) قديم\w*|فيديو مضلل|تدقيق|لا (?:يظهر|يوثق|يصور)")
 
 
 def no_attack(h):
@@ -248,7 +261,7 @@ _CLASH_SEA = re.compile(r"\b(?:kuwait\w*)\b(?=.*\b(?:coast ?guards?|navy|naval|p
 _KW_STRIKES = re.compile(r"\bkuwait(?:i)?(?:['\u2019]s)?\b(?:\W+[\w'\u2019-]+){0,4}?\W+(?:says? it (?:has )?(?:struck|hit|bombed|attacked|carried out (?:air ?)?strikes)|(?:launch|carr(?:y|ies|ied)|conduct|announce|confirm)\w*(?:\W+out)?\W+(?:\w+\W+){0,3}?(?:air ?)?(?:strikes?|raids?)\b(?:\W+[\w'\u2019-]+){0,4}?\W+(?:in|on|inside|against)\W+(?:\w+\W+){0,3}?(?:iraq\w*|iran\w*|militia\w*|basra|kataib|launch))|\bkuwait(?:i)? (?:jets|warplanes|air force|forces|army|military)\b(?:\W+[\w'\u2019-]+){0,2}?\W+(?:strikes?|struck|bombs?|bombed|hits?|hit)\b(?:\W+[\w'\u2019-]+){0,5}?\W+(?:iraq\w*|iran\w*|basra|militia\w*)"
                          r"|(?:الكويت|الجيش الكويتي|سلاح الجو الكويتي)(?:\s+\S+){0,3}?\s+(?:تقصف|يقصف|قصف|شن غارات|(?:ت|ي)شن|(?:ت|ي)ستهدف)(?:\s+\S+){0,5}?\s+(?:في العراق|داخل العراق|في إيران|داخل إيران|في البصرة)", re.I)
 _CONFIRMS = _rx(r"\b(?:says?|said|announces?|announced|confirms?|confirmed|statement)\b", r"(?:ت|ي)علن|أعلن\w*|(?:ت|ي)ؤكد|بيان")
-_FROM_KUWAIT = _rx(r"\b(?:strikes?|attacks?|missiles?|rockets?|drones?|jets|himars|sorties|launch(?:es|ed)?|fired)\b(?:\W+[\w'\u2019-]+){0,5}?\W+from (?:\w+ ){0,3}?(?:kuwait\b(?!i (?:says|condemn))|kuwaiti (?:soil|territory|bases?|land))", r"(?:انطلقت|أطلقت|انطلاق\w*|ضربات|صواريخ)(?:\s+\S+){0,4}?\s+من (?:الأراضي الكويتية|الكويت|داخل الكويت)")
+_FROM_KUWAIT = _rx(r"\b(?:strikes?|attacks?|missiles?|rockets?|drones?|jets|himars|sorties|launch(?:es|ed)?|fired)\b(?:\W+[\w'\u2019-]+){0,5}?\W+from (?:(?:the|a|an|its|their|inside|within|in|at|of|us|u\.s\.|american|air|military|bases?|camps?|sites?|launchers|northern|southern|western|eastern|desert|(?:the )?ali al.?salem|camp \w+) ){0,6}?(?:kuwait\b(?!i (?:says|condemn))|kuwaiti (?:soil|territory|bases?|land))", r"(?:انطلقت|أطلقت|انطلاق\w*|ضربات|صواريخ)(?:\s+\S+){0,4}?\s+من (?:الأراضي الكويتية|الكويت|داخل الكويت)")
 _FORCE = r"(?:iran(?:ian)?|irgc|iraqi|foreign|militia\w*|kataib \w+|revolutionary guards?)"
 _HOLDS = re.compile(r"\b" + _FORCE + r"\b(?:\W+(?:troops|forces|army|marines|commandos|fighters|soldiers|guards|navy|units?|militia\w*))?(?:\W+[\w'\u2019-]+){0,2}?\W+(?:seiz(?:e|es|ed)|captur(?:e|es|ed)|occup(?:y|ies|ied)|hold(?:s|ing)?|takes? (?:over|control of)|took (?:over|control of)|take|takes|control(?:s|led)?|invad(?:e|es|ed))\W+(?:[\w'\u2019-]+\W+){0,4}?(?:kuwait(?:i)?(?: (?:island|border|town|post|territory|soil|city|land))?|bubiyan|failaka|warbah|abdali|umm al.?maradim|miskan)\b"
                     r"|\b(?:bubiyan|failaka|warbah|kuwaiti island)\b.{0,30}\b(?:occupied|captured|seized|held|overrun) by\b|(?:القوات|قوات|الحرس الثوري|الجيش)(?:\s+(?:ال)?(?:إيراني|عراقي)\w*)?\s+(?:(?:ت|ي)حتل|احتلت?|(?:ت|ي)سيطر على|سيطرت? على)(?:\s+\S+){0,3}?\s+(?:بوبيان|فيلكا|وربة|العبدلي|الكويت|أراض كويتية)", re.I)
@@ -276,7 +289,8 @@ _BACK_OR_NOT = _rx(r"\b(?:restor\w*|resum\w*|returns?|returned|repair\w*|reopen\
 _HIT_WORD = _rx(r"\battack\w*|\bstrikes?\b|\bstruck\b|\bhits?\b|\bdrones?\b|\bmissiles?\b|\bbomb\w*", r"هجوم|هجمات|قصف|ضربات|ضربة")
 _PARTLY = _rx(r"\b(?:some|partial\w*|slightly|briefly|minutes|planned|scheduled|maintenance|rolling|asia|india|discount|hormuz)\b", r"جزئي|صيانة|مبرمج")
 _EMIR = _rx(r"\bkuwait(?:['\u2019]s|i)? (?:\w+ ){0,2}?emir\b|\bemir of kuwait\b|\bsheikh mishal\b|\bemir sheikh\b", r"أمير (?:دولة )?الكويت|الشيخ مشعل")
-_EMIR_GONE = _rx(r"\b(?:dies|died|dead|death of|passes away|passed away|abdicat\w+|steps? down|succeeds?|sworn in as emir|new emir)\b", r"وفاة|توفي|رحيل|يتنازل|مبايعة")
+_EMIR_KNOWN = _rx(r"\bmishal\b.*\b(?:ascends?|ascended|new emir|sworn in|named|becomes?|succeeds?|takes? over)\b|\b(?:names?|swears in|gets|new emir)\b.*\bmishal\b", r"مبايعة (?:الشيخ )?مشعل")   # emir since December 2023: an old story with a new date
+_EMIR_GONE = _rx(r"\b(?:becomes? (?:the )?(?:new )?emir|named (?:new )?emir|dies|died|dead|death of|passes away|passed away|abdicat\w+|steps? down|succeeds?|sworn in as emir|new emir)\b", r"وفاة|توفي|رحيل|يتنازل|مبايعة")
 _LEAVE = _rx(r"\b(?:urges?|tells?|told|advis\w+|orders?|calls? on)\b(?:\W+[\w'\u2019-]+){0,4}?\W+(?:citizens|nationals|families|staff|personnel|americans|britons|dependents)\b(?:\W+[\w'\u2019-]+){0,3}?\W+(?:to )?(?:leave|depart|evacuate|avoid|shelter)\b|\bordered departure\b", r"(?:ت|ي)دعو (?:مواطنيها|رعاياها)(?:\s+\S+){0,3}?\s+(?:مغادرة|لمغادرة|إلى مغادرة)")
 _DEAL_NO = _rx(r"\b(?:reject\w*|scrap\w*|annul\w*|void\w*|walks? out|withdraws? from|collaps\w+|suspend\w*)\b", r"(?:ت|ي)رفض|إلغاء|(?:ت|ي)لغي|انهيار|بطلان")
 _BORDER_TALKS = _rx(r"\b(?:border|maritime|demarcation|khor abdull?ah|joint committee)\b", r"الحدود|ترسيم|خور عبد ?الله|اللجنة المشتركة|بحرية")
@@ -354,7 +368,7 @@ def attack_in(h):
     h = _norm(h)
     if not _KUWAIT.search(h) or _NOT_NEWS.search(h) or _OLD.search(h):
         return None
-    if no_attack(h):
+    if no_attack(h) or _LOOKED_AT.search(h) or _FACT_CHECK.search(h):
         return None
     quoted, rest = their_words(h)
     if quoted:
@@ -481,7 +495,7 @@ def classify(head):
         return 'launchpad'
     if _THREAT_BY.search(h) and not re.search(r"\b(?:condemn\w*|den(?:y|ies|ied)|flood|storm|weather)\b|\b(?:citizens|nationals)\b.*\bleave\b", h, re.I) and not attack_in(h):
         return 'threat' if _TARGET.search(re.sub(r"\b(?:host|harbou?r|shelter)\w*\W+(?:\w+\W+){0,2}?(?:u\.?s\.?|american|foreign)\W+\w+", ' ', h, flags=re.I)) and not re.search(r"\bif\b.*\bjoin", h, re.I) and not re.search(r"\bthreat(?:s)? (?:to|against) (?:shipping|hormuz)\b", h, re.I) else 'vague_threat'
-    if _EMIR.search(h) and _EMIR_GONE.search(h) and sure:
+    if _EMIR.search(h) and _EMIR_GONE.search(h) and sure and not _EMIR_KNOWN.search(h):
         return 'succession'
     if _LEAVE.search(h) and not re.match(r"\W*kuwait\w*(?: \w+){0,3}? (?:urges?|tells?|told|advis\w+|orders?|calls?|asks?)\b", h, re.I):
         return 'leave'
@@ -606,6 +620,12 @@ def _load(record, now):
     for s in SEEDS:
         if not any(abs(_ts(a['first']) - _ts(s['first'])) < SAME_ATTACK for a in log):
             log.append(dict(s, items=list(s['items']), harm=dict(s['harm']), firm=list(s['firm']), seen=list(s['seen'])))
+    for a in log:                                       # a report of harm that today's rules read in another way
+        old = (a.get('harm_item') or {}).get('title')
+        if old and len(a.get('harm') or {}) == 1 and not (attack_in(old) or {}).get('harm'):
+            a['harm'] = {}
+            a.pop('harm_item'), a.pop('harm_last', None)
+            a['items'] = [i for i in a['items'] if i.get('title') != old]
     return sorted((a for a in log if now - _ts(a['first']) <= timedelta(days=LOG_DAYS)), key=lambda a: a['first'])
 
 
@@ -665,6 +685,8 @@ def _confirmed(a):
 
 
 def _day(t):
+    """The date in Kuwait, three hours ahead of UTC: an attack at 1 AM there is on the day before in UTC."""
+    t = t.astimezone(KUWAIT_TIME)
     return '%s %d' % (t.strftime('%B'), t.day)
 
 
@@ -679,7 +701,7 @@ def _days_text(attacks):
 
 def _public(a):
     """One attack as the page shows it."""
-    return {'first': a['first'], 'last': a['last'], 'side': a.get('side') or '', 'us': bool(a.get('us')), 'outlets': len([o for o in a['seen']]), 'confirmed': _confirmed(a),
+    return {'first': a['first'], 'last': a['last'], 'day': _ts(a['first']).astimezone(KUWAIT_TIME).strftime('%Y-%m-%d'), 'side': a.get('side') or '', 'us': bool(a.get('us')), 'outlets': len([o for o in a['seen']]), 'confirmed': _confirmed(a),
             'harm': len(a.get('harm') or {}) >= 2, 'dead': a.get('dead') or 0, 'item': a['items'][0] if a['items'] else None, 'items': a['items'][:4], 'harm_item': a.get('harm_item')}
 
 

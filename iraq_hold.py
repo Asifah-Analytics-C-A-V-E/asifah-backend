@@ -1,6 +1,6 @@
 """
 iraq_hold.py -- Asifah Analytics -- Middle East backend
-v1.0.0 -- 27 December 2026
+v1.0.1 -- 27 December 2026
 
 IRAQ'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
 
@@ -67,7 +67,7 @@ from datetime import datetime, timezone, timedelta
 import evidence_rules as _ER
 import syria_flashpoints as _sf          # the shared readers of dates, outlets and links
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'
 KEY = 'iraq:hold_state'
 RESTING_LEVEL = 2
 LANES_MAX = 3              # the tracker's own phrase lanes can still show L3, never L4
@@ -231,13 +231,19 @@ def harm_in(h, place):
     return False
 
 
+_FACT_CHECK = _rx(r"\b(?:old|fake|doctored|ai-generated|unrelated) (?:video|footage|photos?|images?|clips?)\b|\b(?:video|footage|photos?|images?|clips?)\W+(?:does|do|did|is|are|was)(?: not|n['\u2019]t)\b|\bfact.?check\w*|\bmisleading\b|\bdebunk\w*", r"(?:فيديو|مقطع|صورة|صور) قديم\w*|فيديو مضلل|تدقيق|لا (?:يظهر|يوثق|يصور)")
+# An answer to an attack in one of these places is not an answer to an attack on the speaker.
+_ELSEWHERE = _rx(r"\b(?:chad|sudan\w*|niger\w*|mali|somali\w*|libya\w*|egypt\w*|yemen\w*|leban\w+|syria\w*|gaza|palestin\w*|west bank|israel\w*|pakistan\w*|afghan\w*|ukrain\w*|turkey|t\u00fcrkiye|houthis?)\b",
+                 r"تشاد|السودان|النيجر|نيجيريا|مالي|الصومال|ليبيا|مصر|اليمن|لبنان|سوريا|غزة|فلسطين|الضفة|إسرائيل|باكستان|أفغانستان|أوكرانيا|تركيا|الحوثي\w*")
+
+
 def answer_of(h, place):
     """True when the target's own government answers the attack: it condemns, summons or warns."""
     h = str(h or '').lstrip(' "\u201c\u00ab')
     m = PLACES[place].match(h)
     if not m or _OLD.search(h) or not (_STRIKE.search(h) or _FIRE.search(h) or _IRAQ.search(h)):
         return False
-    if not (_IRAQ.search(h) or _MILITIA.search(h)) and (_FOREIGN.search(_SITE_OF_F.sub(' ', h)) or len(targets_of(h)) > 1):
+    if not (_IRAQ.search(h) or _MILITIA.search(h)) and (_FOREIGN.search(_SITE_OF_F.sub(' ', h)) or len(targets_of(h)) > 1 or _ELSEWHERE.search(PLACES[place].sub(' ', h))):
         return False                                # it answers somebody else
     rest = re.sub(r"^['\u2019]s", '', h[m.end():])
     return bool(_ANSWERS.match(rest) or _ANSWERS_AR.match(rest.lstrip(' :')))
@@ -251,7 +257,7 @@ def _host_reports(place):
 
 def iran_hits(h, place):
     """True when Iran itself, and not a militia, attacks a target in that place."""
-    if not PLACES[place].search(h) or _MILITIA.search(_PRO_IRAN.sub(' ', h)) or _OLD.search(h) or _MAYBE.search(_STOPPED.sub(' ', h)):
+    if not PLACES[place].search(h) or _FACT_CHECK.search(h) or _MILITIA.search(_PRO_IRAN.sub(' ', h)) or _OLD.search(h) or _MAYBE.search(_STOPPED.sub(' ', h)):
         return False
     if _host_reports(place).search(h):
         return True                                 # "Kuwait intercepts Iranian missiles", "Kuwait accuses Iran of an attack"

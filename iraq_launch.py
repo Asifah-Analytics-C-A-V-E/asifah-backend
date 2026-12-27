@@ -1,6 +1,6 @@
 """
 iraq_launch.py -- Asifah Analytics -- Middle East backend
-v1.1.0 -- 27 December 2026 (Kuwait's own tracker writes Kuwait's lines)
+v1.1.1 -- 27 December 2026 (Kuwait's own tracker writes Kuwait's lines)
 
 AN ATTACK FROM IRAQ ON ANOTHER COUNTRY: ITS LINES AND ITS MEANING
 
@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 
 import iraq_hold as _H
 
-__version__ = '1.1.0'
+__version__ = '1.1.1'
 LINES_KEY = 'wheel:event_lines'
 STORY_KEY = 'iraq:launch_story'
 LINE_TTL = 30 * 3600
@@ -133,7 +133,7 @@ def story(info, now=None):
     own = ((info or {}).get('iran_hits') or {}).get(place)
     also = ' In the same week, Iran itself is reported to have attacked %s: %s.' % (name, _cite(own['item'])) if own else ''
     doubt = ' That a US site was the target is the group\u2019s own claim.' if us and claims else ''
-    lead = '%s.%s %s the attack, first on %s. %s%s%s' % (_did(e), doubt, _count(e['outlets']), day, damage, before, also)
+    lead = '%s.%s %s an attack from Iraq, and the first of these reports is from %s. %s%s%s' % (_did(e), doubt, _count(e['outlets']), day, damage, before, also)
     answer = '%s\u2019s answer, as reported: %s.' % (_cap(name), _cite(e['answer'])) if e.get('answer') else 'The scan found no headline with an answer from the government of %s.' % name
 
     in_iraq = 'Inside Iraq, the question is who decides on war. An armed group acted across a border, and the elected government has to answer for it. If Baghdad acts against the group, it risks a fight at home. If it does not, its neighbors will doubt that it controls its own territory.'

@@ -78,9 +78,9 @@ class Headlines(unittest.TestCase):
         self.assertEqual(wrong, [])
 
     def test_the_second_round_of_headlines(self):
-        """Six files of lines, with the attacker's own words, deaths, ground held, landings, broken ties, cuts, accidents and traps."""
+        """Eight files of lines, with the attacker's own words, deaths, ground held, landings, broken ties, cuts, accidents and traps."""
         wrong, n = [], 0
-        for k in (2, 3, 4, 5, 6, 7):
+        for k in (2, 3, 4, 5, 6, 7, 8, 9):
             with open(os.path.join(ROOT, 'tests', 'kuwait_headlines_%d.tsv' % k), encoding='utf-8') as f:
                 for line in f:
                     if line.startswith('#') or not line.strip():
@@ -160,6 +160,23 @@ class ThisWeek(unittest.TestCase):
         # Twelve days later, with no attack near, such words open nothing.
         later = [art('Kuwait condemns repeated Iranian attacks', o, NOW + timedelta(days=20)) for o in ('KUNA', 'Arab Times')]
         self.assertEqual([a['first'][:10] for a in scan(later, now=NOW + timedelta(days=20, hours=4))['info']['attacks']][0], '2026-12-24')
+
+    def test_days_are_days_in_kuwait(self):
+        # The first alarms of December 22 came at 1 AM in Kuwait. In UTC that was still December 21.
+        out = scan(WEEK + [art('Kuwait says air defenses responding to hostile missile, drone attacks', 'Anadolu', day(21, 22))], now=NOW)
+        self.assertEqual(out['info']['events'][0]['days'], 'November 26, December 14, December 22 and December 24')
+        self.assertEqual([a['day'] for a in out['info']['attacks']][:2], ['2026-12-24', '2026-12-22'])
+
+    def test_an_inquiry_into_old_deaths_is_no_new_harm(self):
+        # The record of the first live scan held this line as a report of deaths on December 22.
+        old = "Army made \u2018every effort\u2019 to prevent deaths from Iranian drone in Kuwait, report obtained by AP says"
+        box = Box()
+        scan(WEEK, box, NOW)
+        a = next(a for a in box[K.KEY]['attacks'] if a['first'][:10] == '2026-12-22')
+        a.update(harm={'newsbreak': 1}, harm_item={'title': old, 'outlet': 'NewsBreak', 'url': 'https://example.org/n', 'published': day(26, 18).isoformat()}, harm_last=day(26, 18).isoformat())
+        out = scan(WEEK + [art(old, 'Another Outlet', day(27, 8))], box, NOW)
+        self.assertNotIn('harm', [e['id'] for e in out['info']['events']])
+        self.assertEqual(next(a for a in box[K.KEY]['attacks'] if a['first'][:10] == '2026-12-22')['harm'], {})
 
     def test_the_same_scan_twice_counts_nothing_twice(self):
         box = Box()
