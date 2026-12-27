@@ -55,6 +55,10 @@ class Level(unittest.TestCase):
         self.assertEqual(scan(hurt)[0], 3)                                  # one outlet reports harm
         self.assertEqual(scan(hurt + [art('Kuwait airport damaged in drone attack', 'Y')])[0], 4)
 
+    def test_the_attackers_word_is_a_launch_and_never_harm(self):
+        for t in ('Kataib Hezbollah claims it destroyed US radar in Kuwait drone attack', 'Kataib Hezbollah claims damage to US base in Kuwait', 'كتائب حزب الله تعلن تدمير رادار أمريكي في الكويت'):
+            self.assertEqual(scan([art(t, 'A'), art(t, 'B')])[0], 3, t)
+
     def test_harm_must_belong_to_this_attack(self):
         old = [art('Kuwait airport damaged in drone attack', 'X', 5), art('Drone attack wounds two in Kuwait', 'Y', 5)]
         self.assertEqual(scan(arts(*CLAIM) + old)[0], 3)                    # four days earlier, no attacker named

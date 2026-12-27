@@ -263,7 +263,7 @@ def classify(head):
     h = re.sub(r"[\u064b-\u0652\u0640]", '', str(head or ''))          # Arabic vowel marks
     h = re.sub(r"\s+", ' ', h).strip()
     militia, named = _MILITIA.search(h), _NAMED_MILITIA.search(h)
-    if not (_IRAQ.search(h) or named) or _OLD.search(h):
+    if not (_IRAQ.search(h) or named) or _OLD.search(h) or _NOT_US.search(h):
         return ''
     fact = _BACKGROUND.sub(' ', h)                  # "after threats" does not make the attack a threat
     sure, isis = not _MAYBE.search(fact), _ISIS.search(h)
@@ -280,6 +280,8 @@ def classify(head):
                 return 'clash'
     if (_ABROAD.search(h) or _ISRAELI_PLACE.search(h)) and not isis:
         # An interception is still an attack. When a state accuses a militia, that is a report of who did it.
+        if militia and _CLAIMS_HIT.search(h) and not _MAYBE.search(fact):
+            return 'abroad'             # a claimed launch; harm_in() never takes the attacker's word for damage
         if militia and act and not _MAYBE.search(_STOPPED.sub(' ', fact)) and (_by_militia(h) or _ACCUSED.search(h)):
             return 'abroad'
         if _FROM_IRAQ.search(h) and not _DOUBT.search(h):
@@ -342,6 +344,11 @@ _DOES = r"(?:claims?|claimed|says? it|says?|said|asserts?|attacks?|kills?|launch
 _DOES_AR = r"(?:تتبن\w*|تبن\w*|تعلن|تستهدف|استهدف\w*|تقصف|قصف(?:ت|نا)|تهاجم|هاجم(?:ت|نا)|تقتل|قتلت|تضرب|ضربت|تطلق|أطلق(?:ت|نا)|نفذت|ترسل|أرسلت|(?:ت|ي)فتح(?:ون)?|يطلقون|يهاجمون|يستهدفون|يقصفون|يقتلون|(?:ت|ي)غتال)"
 _BY_M = re.compile(_M + r"(?:['\u2019]s)?" + _GAP + r"{0,3}?\s+" + _DOES + r"\b|\b(?:by|blamed on|claimed by)\s+(?:(?!" + _HITS + r"\b)\S+\s+){0,3}?" + _M
                    + r"|" + _M + r"[\"\u00bb:]*" + _GAP + r"{0,3}?\s+" + _DOES_AR + r"|(?:تتبن\w*|تبن\w*|تعلن)\s+(?:\S+\s+){0,2}?(?:كتائب|عصائب|فصائل)|(?:هجوم|قصف|بنيران|أطلقتها?|نفذتها?|شنتها?|أرسلتها)\s+(?:\S+\s+){0,2}?(?:كتائب|عصائب|ميليشيا|مليشيا|فصائل)", re.I)
+# "Says the attack was not its work" is a denial. "Claims it destroyed a radar" and "claims damage to" are claims of an attack.
+_NOT_US = re.compile(_M + r"(?:\s+\S+){0,3}?\s+(?:says?|said|insists?|claims?|claimed)\b[^.;]{0,60}?(?:\b(?:was|were|is|did|had|has|have)(?:\s+not|n['\u2019]t)\b|\bnot (?:its|their)\b|\bnot (?:carried out|launched|done|made) by\b|\bnothing to do with\b|\bno (?:part|role|hand) in\b)"
+                     r"|" + _M + r"[\"\u00bb:]*(?:\s+\S+){0,8}?\s+(?:لم (?:نهاجم|نستهدف|نقصف|نطلق|تهاجم|تستهدف|تقصف|تطلق|ننفذ|تنفذ)|ليس(?:ت)? من (?:عمل|فعل|تنفيذ)\S*|لا صلة ل\S+)", re.I)
+_CLAIMS_HIT = re.compile(_M + r"(?:\s+\S+){0,2}?\s+(?:claims?|claimed|says?|said|boasts?)\s+(?:(?:that\s+)?(?:it|they|its \w+)\s+(?:has\s+|have\s+)?(?:destroyed|hit|struck|damaged|targeted|attacked|killed|wounded|bombed)|(?:damage|destruction|hits?|casualties)\s+(?:to|at|on|of|among))\b"
+                         r"|" + _M + r"[\"\u00bb:]*(?:\s+\S+){0,2}?\s+(?:تعلن|أعلنت|تتبنى|تبنت)\s+(?:تدمير|إصابة|استهداف|ضرب|قصف)", re.I)
 _ACCUSED = re.compile(r"\b(?:accuse[sd]?|blame[sd]?)\s+(?:(?!of\b|for\b|" + _HITS + r"\b)\S+\s+){0,3}?" + _M + r"|(?:(?:ت|ي)تهم|اتهمت?|(?:ت|ي)حمل)\s+(?:\S+\s+){0,1}?" + _M, re.I)
 # The militia must be the one who takes the building: the army also storms and seizes.
 _TAKER = re.compile(_M + _GAP + r"{0,3}?\s+" + _TAKES + r"\b(?!\s+by\b)|\b" + _TAKES + r"\s+(?:\w+\s+)?by\s+(?:\S+\s+){0,2}?" + _M + r"|" + _M + r"[\"\u00bb]?" + _GAP + r"{0,3}?\s+" + _TAKES_AR + r"|(?:من قبل|على يد|على أيدي)\s+(?:\S+\s+){0,2}?" + _M, re.I)
