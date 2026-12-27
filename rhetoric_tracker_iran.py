@@ -94,6 +94,10 @@ import json
 import threading
 import time
 import requests
+try:
+    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 import xml.etree.ElementTree as ET
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
@@ -3221,6 +3225,8 @@ def fetch_rhetoric_articles(days=3):
 
     print(f"[Iran Rhetoric] GDELT: {gdelt_count} articles")
 
+    if direct_feeds:
+        articles += direct_feeds.fill('iran', articles, days)
     # Deduplicate
     seen = set()
     unique = []

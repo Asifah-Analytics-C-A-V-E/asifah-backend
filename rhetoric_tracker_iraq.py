@@ -48,6 +48,10 @@ import re
 import threading
 import time
 import requests
+try:
+    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 import xml.etree.ElementTree as ET
 import urllib.parse
 from datetime import datetime, timezone, timedelta
@@ -1208,6 +1212,8 @@ def fetch_rhetoric_articles(days=3, week=None):
     except Exception as e:
         print(f"[Iraq Rhetoric] Reddit error: {e}")
 
+    if direct_feeds:
+        articles += direct_feeds.fill('iraq', articles, days)
     seen = set()
     unique = []
     for a in articles:

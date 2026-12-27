@@ -27,6 +27,10 @@ import json
 import threading
 import time
 import requests
+try:
+    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 from datetime import datetime, timezone, timedelta
 from flask import jsonify, request
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
@@ -1022,6 +1026,8 @@ def fetch_rhetoric_articles(days=3):
     except Exception as e:
         print(f"[Yemen Rhetoric] Reddit fetch error: {e}")
 
+    if direct_feeds:
+        articles += direct_feeds.fill('yemen', articles, days)
     # Deduplicate by URL
     seen = set()
     unique = []
