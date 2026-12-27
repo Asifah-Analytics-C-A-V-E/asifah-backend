@@ -64,6 +64,15 @@ class Headlines(unittest.TestCase):
                 wrong.append((line, level, head, got))
         self.assertEqual(wrong, [])
 
+    def test_parts_for_the_houthis_are_not_arms_for_riyadh(self):
+        """The first live scan, Dec 27 2026. A stored report is read again by today's rules."""
+        head = art('Khalid bin Salman\u2019s Smile in Beijing: Saudi Oil Flows to China, Missile Parts Flow to the Houthis', 'Yemen Online', 1)
+        box = Box({C.REPORTS_KEY % 'saudi_arabia': {'rows': [{'line': 'saudi_arabia', 'kind': 'arms', 'title': head['title'].rpartition(' - ')[0], 'outlet': 'Yemen Online', 'url': '', 'when': head['published']}]}})
+        p = scan('saudi_arabia', WEEK + [head], box)
+        self.assertEqual((p['level'], p['live_threads']), (2, ['military']))
+        self.assertNotIn('Houthis', p['top_signal'])
+        self.assertEqual(scan('yemen', [head], box)['level'], 2)
+
     def test_a_long_headline_does_not_stall_the_scan(self):
         t = time.time()
         for w in ('China Saudi missiles deal ', 'Chinese ship hit by drone Houthi tanker ', 'US warns UAE over Chinese port base chips '):

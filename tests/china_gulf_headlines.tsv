@@ -194,3 +194,119 @@ none	0	Iraq tells Chinese firms output must rise
 none	0	India orders Huawei out of Oman cable project
 iraq	4	China tells Chinese firms to leave Iraq
 iraq	4	Beijing orders Chinese companies to leave Iraq as attacks mount
+# From the first live scan, Dec 27 2026: who gets the arms. The first line is the real headline that was read wrong; the next 27 were written with the rule in view.
+yemen	2	Khalid bin Salman’s Smile in Beijing: Saudi Oil Flows to China, Missile Parts Flow to the Houthis
+yemen	2	China sells missile parts to the Houthis as Saudi minister visits Beijing
+yemen+saudi_arabia	2	Saudi Arabia presses China over drone parts for the Houthis
+yemen	2	Chinese missile components bound for Houthis seized off Saudi coast
+yemen	2	Saudi oil goes to China while Chinese missile parts reach the Houthis
+saudi_arabia	2	Riyadh seeks Chinese drones after Houthi strikes
+saudi_arabia	3	Saudi Arabia buys Chinese air defence system to stop Houthi missiles
+saudi_arabia	2	Saudi Arabia in talks for Chinese missiles as Houthis advance
+yemen+saudi_arabia	2	China supplies missile parts to Houthis, sells drones to Saudi Arabia
+yemen+saudi_arabia	2	China arms both sides: drones for Riyadh, missile parts for Houthis
+yemen	3	UAE says Chinese weapons reached the Houthis
+yemen	3	Chinese weapons reach Houthis through Oman, UN panel says
+iraq	2	Iraqi militia gets Chinese drone parts from Iran
+saudi_arabia	2	Saudi Arabia intercepts Houthi drones with Chinese laser
+yemen	2	Houthis launch drones with Chinese engines at Saudi Arabia
+yemen	3	Houthi missiles fired at Riyadh contain Chinese parts, researchers say
+yemen+saudi_arabia	3	Saudi Arabia blames China for Houthi missile parts
+uae	2	UAE deploys Chinese drones against Houthis in Yemen
+saudi_arabia	2	Saudi Arabia uses Chinese drones in strikes on Houthi launch sites
+yemen	2	Houthis receive Chinese missile parts through Oman
+none	0	Saudi defence minister visits Beijing as Houthis fire missiles at Riyadh
+yemen	2	الصين تزود الحوثيين بقطع صواريخ والسعودية تحتج
+saudi_arabia	2	السعودية تشتري مسيرات صينية بعد هجمات الحوثيين
+saudi_arabia	3	Saudi Arabia receives Chinese HQ-9 missiles to defend against Houthis
+yemen	2	Beijing trades missile parts with Houthis for safe passage as Saudi oil flows
+iraq	3	Iraq signs deal for Chinese air defence system
+saudi_arabia	2	Saudi Arabia uses Chinese drones in fight with Houthis
+uae	2	UAE buys Chinese drones with Houthi threat in mind
+none	0	Chinese refinery staff told of pay cut by Iraqi contractor
+none	0	Huawei staff ordered to work extra shifts by Omani operator
+none	0	Chinese tanker delivers crude to UAE port
+none	0	China sends envoy to Saudi Arabia over missile strikes
+none	0	China ships rice to Iraq as drone attacks continue
+# Invented lines on who gets the arms and who sends firms out, written without sight of the code. First try: 20 of 40.
+saudi_arabia	3	Saudi Arabia takes delivery of Chinese HQ-17 air defence batteries after Houthi drones hit Jizan
+yemen	3	UN panel finds Chinese-made guidance parts in Houthi missiles fired at Saudi Arabia
+yemen	2	Chinese drone engines bound for Houthis slip past Saudi patrols, Red Sea traders say
+yemen+saudi_arabia	3	Riyadh publicly accuses Beijing of arming Houthis with missile components
+yemen+uae	3	UAE blames China for supplying weapons to Houthis after strike near Abu Dhabi
+iraq	4	Baghdad orders PetroChina staff out of Iraq as Iran-backed militias threaten oilfields
+oman	4	Huawei engineers expelled by Oman, Muscat tells Beijing
+none	0	India orders ZTE out of its telecom network while Riyadh deepens ties with Chinese firms
+none	0	Iraq denies ordering Sinopec to leave country, tells Beijing contracts stand
+none	0	Saudi Arabia orders Huawei to roll out 5G network along Omani border
+iraq	2	Iraqi lawmakers urge Baghdad to expel ZTE over alleged links to Iran
+yemen+saudi_arabia	2	Small arms from China's Norinco sold to both Houthis and Saudi Arabia, dealers say
+none	0	Yemen's Aden government receives Chinese armoured vehicles for fight against Houthis
+none	0	Pakistan takes delivery of Chinese J-35 fighter jets as Saudi officers look on
+uae	3	Chinese-made fighter jets delivered to UAE despite US objections
+yemen	3	US State Department: Chinese firm supplied Houthis with missile parts used against UAE
+iraq	2	Iraq buys Chinese armoured vehicles from Norinco after US delays spare parts
+saudi_arabia	2	Riyadh in talks with Beijing to buy Chinese J-10C fighter jets, Pakistani officials say
+none	0	UK orders Huawei equipment removed from embassy sites in Riyadh and Muscat
+uae	4	Abu Dhabi gives Huawei advisers 30 days to leave UAE under US pressure
+yemen	3	Weapons researchers trace fuel cells in Houthi drones to Chinese suppliers, Oman route not proven
+saudi_arabia	3	Saudi forces fire Chinese-made air defence missiles to down Houthi drones over Najran
+none	0	Turkey expels ZTE staff, Baghdad says it will keep Chinese contractor
+oman	2	Muscat weighs ordering Huawei out of telecom network after Washington warning
+none	0	Oman denies it told COSCO to leave Duqm port, Chinese embassy welcomes statement
+yemen	2	Ansar Allah buys Chinese drone motors through front companies, Sanaa merchants say
+yemen+saudi_arabia	3	China is to blame for Houthi missile arsenal, Saudi defence minister says
+iraq	3	Chinese FK-3 air defence missiles arrive in Baghdad as Iraq turns away from Washington
+none	0	Baghdad tells Sinopec to carry out repairs at oilfield after US firm quits
+uae	2	Emirati army receives Chinese ammunition as Saudi Arabia sticks with US suppliers
+oman	3	Oman commissions Chinese-built frigate as Houthi attacks threaten Red Sea shipping
+iran	3	Iran receives Chinese air defence missiles, alarming Riyadh and Abu Dhabi
+saudi_arabia	4	Saudi Arabia expels ZTE staff, Beijing protests to Riyadh
+yemen	3	Germany says Chinese missile parts reached Houthis, briefs Riyadh and Muscat
+yemen	3	خبراء الأمم المتحدة: قطع صينية الصنع في صواريخ الحوثيين التي استهدفت السعودية
+yemen+saudi_arabia	3	الرياض تتهم بكين علنا بتزويد الحوثيين بأجزاء صواريخ
+iraq	4	بغداد تأمر موظفي شركة بتروتشاينا الصينية بمغادرة العراق
+none	0	سلطنة عمان تنفي طرد شركة هواوي الصينية من مسقط
+uae	3	الإمارات تتسلم مقاتلات صينية رغم اعتراض واشنطن
+none	0	الهند تطرد شركة هواوي الصينية والرياض تتابع القرار
+# Invented lines on who gets the arms and who sends firms out, written without sight of the code. First try: 32 of 40.
+saudi_arabia	3	Saudi Arabia takes delivery of second batch of Chinese ballistic missiles, defence ministry confirms
+uae	3	First Chinese-built fighter jets handed over to Emirati air force at Al Dhafra
+iraq	3	Baghdad receives Chinese FK-3 air defence batteries, Iraqi defence ministry says
+oman	3	Chinese shipyard delivers guided-missile corvette to Royal Navy of Oman
+saudi_arabia	2	Riyadh in talks with Beijing over purchase of long-range air defence system, sources say
+iraq	2	Iraq eyes China's J-10C fighters as F-16 spares run short
+uae	2	Norinco wins order to supply armoured vehicles to UAE land forces
+oman	2	Assault rifles made in China issued to Omani border guards
+saudi_arabia	3	Saudi army fires Chinese-made air defence missiles at Houthi drones over Jazan
+yemen	2	Dhow carrying Chinese drone engines to Houthis stopped in Arabian Sea
+yemen	3	UN panel finds Chinese guidance parts in Houthi missiles
+yemen	3	Chinese firm shipped missile components to Houthis, US Treasury says
+yemen	3	Chinese-made engines power Houthi cruise missiles fired at Saudi Arabia, weapons researchers find
+yemen	2	Smugglers move Chinese drone kits through Oman to Houthi workshops
+yemen+saudi_arabia	2	Houthis get Chinese drone motors while Saudi Arabia buys Chinese armoured vehicles
+yemen+saudi_arabia	3	Saudi Arabia publicly accuses China of arming Houthis with drone parts
+yemen+uae	3	'Beijing is feeding Houthi arsenal': UAE minister blames China for rebels' missile parts
+saudi_arabia	4	Riyadh orders Chinese surveying firm to leave kingdom within 72 hours
+iraq	4	Chinese oil company's staff ordered out of Basra field by Iraqi government
+oman	4	OUT BY FRIDAY: Oman kicks out Chinese port contractor in spying row
+uae	2	UAE plans to expel Chinese telecoms advisers from military sites, officials say
+iraq	2	Iraqi lawmakers urge government to throw out Chinese drilling contractor
+uae	4	Abu Dhabi expels Chinese port company's engineers after US pressure
+none	0	Oman denies ordering Chinese port operator to leave Duqm
+none	0	Panama orders Chinese port operator out as UAE's DP World waits in wings
+none	0	Iraq orders Chinese oil company to cut gas flaring at Halfaya field
+none	0	Pakistan receives Chinese stealth fighters as Saudi air chief looks on
+none	0	Yemen's Aden-based government takes delivery of Chinese-made armoured vehicles
+none	0	China objects as US ships Patriot missiles to Saudi Arabia
+none	0	Chinese contractor pulls its own workers from southern Iraq after rocket attack
+yemen	3	Houthi missile strikes Chinese-owned tanker off Hodeidah
+none	0	Kuwait expels Chinese telecoms firm; Iraq says its own contracts are unaffected
+none	0	Egypt buys Chinese air defence system, beating rival bid from Emirati arms maker
+none	0	Sinopec signs gas pipeline contract with Saudi Aramco
+none	0	Oman tells Chinese builder to finish Sohar road repairs before summer
+saudi_arabia	3	السعودية تتسلم دفعة جديدة من الصواريخ الباليستية الصينية
+yemen	3	خبراء الأمم المتحدة: مكونات صينية في صواريخ الحوثيين التي استهدفت السعودية
+iraq	4	بغداد تأمر شركة صينية بمغادرة العراق فورا
+uae	2	الإمارات تتفاوض مع الصين لشراء مقاتلات
+none	0	سلطنة عمان تنفي طرد شركة صينية من ميناء الدقم

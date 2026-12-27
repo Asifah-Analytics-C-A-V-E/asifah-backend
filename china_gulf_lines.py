@@ -58,7 +58,7 @@ from datetime import datetime, timedelta, timezone
 
 import us_spokes as _us
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'
 LINES = ('saudi_arabia', 'yemen', 'uae', 'iraq', 'oman')
 TRACKERS = LINES + ('kuwait', 'iran')            # whose scans hand over reports
 REPORTS_KEY = 'china_gulf:reports:%s'
@@ -118,16 +118,16 @@ _NO_HIT = _rx(r"\b(?:could|would|may|might|threat\w*|warn\w*|den(?:y|ies|ied)|av
 _ACCIDENT = _rx(r"\b(?:accident\w*|crash\w*|collaps\w+|collision\w*|collid\w+|traffic|heat ?stroke|electrocut\w*|workplace|industrial|poison\w*|leak\w*|falls?|fell|fishing|storm|flood\w*|earthquake|covid|virus|pay|wages?|unpaid|walkout|sanction\w*|tariffs?|cyber\w*|hack\w*|lawsuit|fraud|fine[sd]?)\b", r"حادث|انهيار|تسرب|حريق|عقوبات|سيول|زلزال")
 
 # ── What ────────────────────────────────────────────────────────────────
-_WEAPON = (r"(?:arms|weapons?|weaponry|missiles?|ballistic|drones?|uavs?|(?:fighter|combat|stealth|war) ?(?:jets?|planes?|aircraft)|fighters?|jets?|warplanes?|j-?\d\d\w*|jf-?17\w*|hq-?\d+\w*|df-?\d+\w*|dongfeng\w*|cm-?\d+\w*|(?:air|missile)[- ]defen[cs]es?|munitions?|ammunition|frigates?|destroyers?|submarines?|radars?|lasers?|dual-use"
-           r"|guidance|satellite (?:images?|imagery|data|intelligence)|military (?:equipment|technology|hardware|tech|gear|aircraft)|rocket (?:fuel|motors?)|sodium perchlorate|procurement|أسلحة|الأسلحة|سلاح|صواريخ|الصواريخ|صاروخ|مسيرات|مقاتلات|طائرات|(?:ال)?دفاع (?:ال)?جوي\w*|ذخائر|قطع (?:غيار|أسلحة|سلاح))")
-_MAJOR = _rx(r"\b(?:missiles?|ballistic|(?:fighter|combat|stealth|war) ?(?:jets?|planes?|aircraft)|fighters?|jets?|warplanes?|j-?\d\d\w*|jf-?17\w*|hq-?\d+\w*|df-?\d+\w*|dongfeng\w*|(?:air|missile)[- ]defen[cs]es?|frigates?|destroyers?|submarines?)\b", r"صواريخ|صاروخ|مقاتلات|(?:ال)?دفاع (?:ال)?جوي")
+_WEAPON = (r"(?:arms|weapons?|weaponry|missiles?|ballistic|drones?|uavs?|(?:fighter|combat|stealth|war) ?(?:jets?|planes?|aircraft)|fighters?|jets?|warplanes?|j-?\d\d\w*|jf-?17\w*|hq-?\d+\w*|df-?\d+\w*|dongfeng\w*|cm-?\d+\w*|(?:air|missile)[- ]defen[cs]es?|munitions?|ammunition|frigates?|corvettes?|destroyers?|submarines?|radars?|lasers?|dual-use"
+           r"|guidance|satellite (?:images?|imagery|data|intelligence)|military (?:equipment|technology|hardware|tech|gear|aircraft)|rocket (?:fuel|motors?)|armou?red vehicles?|battle tanks?|howitzers?|artillery|rifles?|sodium perchlorate|procurement|أسلحة|الأسلحة|سلاح|صواريخ|الصواريخ|صاروخ|مسيرات|مقاتلات|طائرات|(?:ال)?دفاع (?:ال)?جوي\w*|ذخائر|قطع (?:غيار|أسلحة|سلاح))")
+_MAJOR = _rx(r"\b(?:missiles?|ballistic|(?:fighter|combat|stealth|war) ?(?:jets?|planes?|aircraft)|fighters?|jets?|warplanes?|j-?\d\d\w*|jf-?17\w*|hq-?\d+\w*|df-?\d+\w*|dongfeng\w*|(?:air|missile)[- ]defen[cs]es?|frigates?|corvettes?|destroyers?|submarines?)\b", r"صواريخ|صاروخ|مقاتلات|(?:ال)?دفاع (?:ال)?جوي")
 _PARTS = _rx(r"\b(?:parts?|components?|engines?|materials?|fuel|chemicals?|dual-use|technology|tech)\b", r"قطع|مكونات")
 _NOT_SUPPLY = r"(?!\s+(?:condemn\w*|says?|urg\w+|warn\w*|oppos\w+|calls?|critici[sz]\w+|denounc\w+|slams?|deplor\w+|fears?|concerns?|voic\w+))"
 _SUPPLY = (r"(?:suppl\w+|sell\w*|sold|sales?|deals?|buy\w*|bought|purchas\w+|acqui\w+|orders?|ordered|deliver\w*|ship(?:s|ped|ments?|ping)|transfer\w*|export\w*|provid\w+|sen(?:d|ds|t|ding)|procur\w+|receiv\w+|gets?|got|obtain\w*|seek\w*|eye(?:s|ing)|trad(?:e|es|ed|ing)|smuggl\w+|arm(?:s|ing|ed)|co-?produc\w+|mull\w*|weigh\w*|consider\w*|offer\w*|interest\w*"
            r"|turn(?:s|ed|ing)? to|intercept\w*|seiz\w+|use[sd]?|using|permit\w*|let|lets|allow\w*|eas(?:e|es|ed)|fir(?:es|ed|ing)|launch\w*|deploy\w*|unveil\w*|sign\w*|swap\w*|flow\w*|reach\w*|found|finds?|confirm\w*|arriv\w+|show\w*|display\w*|parad\w+|field(?:s|ed)|induct\w*|build\w*|built|swapped|brought down|shot down|down(?:s|ed)|haggl\w+|(?:ت|ي)?شراء|(?:ت|ي)شتري|اشترت|صفقة|(?:ت|ي)زود|تزويد|(?:ت|ي)بيع|بيع|(?:ت|ي)ستلم|تسلمت|(?:ت|ي)تسلم|حصل\w*|تهريب|توريد|مقابل|نشر\w*|(?:ت|ي)نشر|أطلقت|مرور|الخدمة|منظومة)")
 _ARMS_NEAR = _rx(_CN + r"(?:-\w+)?" + r"(?:" + _NOT_SUPPLY + r"\s+(?!(?:as|while|after|but|amid)\b)[^\s;|]+){0,6}?\s+" + _WEAPON + r"\b", r"\b" + _WEAPON + _w(5) + r"(?:from|by|of|with|to|via|through|من|مع)\s+(?:\w+\s+)?" + _CN, r"\b" + _WEAPON + r"\s+(?:\S+\s+){0,2}?" + _CN)
 _SUPPLYRX = re.compile(r"(?<!\w)" + _SUPPLY + r"(?!\w)", re.I)
-_CONFIRMED = _rx(r"\b(?:confirm\w*|fir(?:es|ed)|launch(?:es|ed)|deploy(?:s|ed|ment)?|receiv(?:es|ed)|deliver(?:s|ed|y|ies)|unveil(?:s|ed)|parad(?:es|ed)|show(?:s|ed|cases?|cased|n)|display(?:s|ed)|use[sd]?|arriv(?:es?|ed)|operational|in service|sign(?:s|ed)|buys?|bought|purchase[sd]?|acquire[sd]?|induct(?:s|ed)|field(?:s|ed)|gets|sells?|sold|shoots? down|shot down|brought down|down(?:s|ed)|reveals?|takes? delivery|enters? service)\b",
+_CONFIRMED = _rx(r"\b(?:confirm\w*|fir(?:es|ed)|launch(?:es|ed)|deploy(?:s|ed|ment)?|receiv(?:es|ed)|deliver(?:s|ed|y|ies)|unveil(?:s|ed)|parad(?:es|ed)|show(?:s|ed|cases?|cased|n)|display(?:s|ed)|use[sd]?|arriv(?:es?|ed)|operational|in service|sign(?:s|ed)|buys?|bought|purchase[sd]?|acquire[sd]?|induct(?:s|ed)|field(?:s|ed)|gets|sells?|sold|shoots? down|shot down|brought down|down(?:s|ed)|reveals?|takes? delivery|enters? service|commission(?:s|ed)|handed over|fire(?= chinese))\b",
                  r"(?:ت|ي)ؤكد|أكدت?|(?:ت|ي)ستلم|تسلمت|(?:ت|ي)تسلم|(?:ت|ي)نشر|نشرت|أطلقت|(?:ت|ي)وقع|وقعت|(?:ت|ي)شتري|اشترت|(?:دخول|تدخل|دخلت)\b.*\bالخدمة")
 _MIL = _rx(r"\bdefen[cs]e(?:[- ]industr\w+)? (?:ministers?|chiefs?|ministry|ministries|ties|cooperation|talks|officials?|pact|agreement|deal|delegation|relations|partnership)\b", r"\bmilitary (?:ties|cooperation|talks|relations|delegation|chiefs?|exchanges?|agreement|pact|training|officials?|drills?|exercises?|partnership|commission)\b",
            r"\b(?:joint|naval|air|anti-\w+|live-fire|special forces|combat) (?:\w+ )?(?:drills?|exercises?|training|patrols?)\b|\bport calls?\b", r"\b(?:navy|naval|warships?|destroyers?|frigates?|fleet|flotilla|task force)\b.*\b(?:visit\w*|dock\w*|arriv\w*|resuppl\w+|calls? at|moor\w*|stops?)\b",
@@ -138,9 +138,13 @@ _PASSAGE = _rx(r"\b(?:safe|free|secure|special) (?:passage|transit)\b|\bpassage\
 _NAMES = re.compile(_CN + _w(5) + r"(?:condemn\w*|denounc\w+|urg\w+|calls? (?:on|for|out)|warns?|warned|oppos\w+|critici[sz]\w+|slams?|speaks? out|tells?|told|press\w*|asks?|abstain\w*|veto\w*|backs?|rejects?|meets?|met|contacts?|engag\w+|hosts?|receiv\w+|talks?|deplor\w+|rebuk\w+|تدين|تدعو|تحث|تعارض|ترفض|تندد|تنفي|تنتقد|تطالب)(?!\w)(.*?)" + _P['yemen'], re.I)
 _ON_THEM = re.compile(r"\b(?:strikes?|raids?|attacks?|campaign|war|operations?|sanctions)\s+(?:on|against)\s+(?:\w+\s+)?$|\b(?:saudi|israeli?|usa|american|coalition)(?:-led)?\s+(?:\w+\s+)?(?:air ?)?(?:strikes?|raids?|bombing|bombardment|campaign|offensive)\b|(?:ضربات|غارات|القصف)[^.]{0,20}(?:على|ضد)", re.I)
 _CONTACT = _rx(r"\b(?:direct )?(?:talks|contacts?|negotiat\w+|envoys?|delegation|deal|understanding|agreement|coordinat\w+|backchannel)\b", r"محادثات|اتصالات|مفاوضات|اتفاق|تفاهم|وفد")
+_ADEN_BUYS = re.compile(r"\b(?:aden|yemen(?:'s|i)?)\s+(?:\w+\s+)?(?:government|army|military|forces|council)\s+(?:\w+\s+)?(?:receiv\w+|gets?|buys?|acquires?|takes delivery)\b", re.I)
+_IN_THEIRS = re.compile(r"(?:\b(?:parts?|components?|engines?|cells?|chips?|electronics)\b|قطع|مكونات)(?:\s+[^\s;|]+){0,5}?\s+(?:in|inside|from|في|داخل)\s+(?:\S+\s+){0,2}?(?:(?:missiles?|drones?|rockets?)\s+(?:of\s+)?(?:the\s+)?|صواريخ\s+|مسيرات\s+)?" + _P['yemen'], re.I)
 _DENIES = re.compile(_CN + _w(4) + r"(?:den(?:y|ies|ied)|rejects?|dismiss\w*|refut\w+|oppos\w+|slams?|(?:ت|ي)نفي|نفت|ترفض)(?!\w)", re.I)
-_SAYS_SO = re.compile(r"(?:\bu_n\b|\bunited nations\b|\bpanel\b|\bexperts?\b|\binvestigat\w+|\bstudy\b|\bresearchers?\b|\binspectors?\b|\bisrael\w*|\byemen(?:'s|i)? (?:government|army|minister|council)\b|\bcentcom\b|" + _USA + "|" + _P['saudi_arabia'] + r"|الأمم المتحدة|خبراء|الحكومة اليمنية)"
-                      + _w(6) + r"(?:says?|said|finds?|found|confirm\w*|accus\w+|blam\w+|conclud\w+|sanctions|sanctioned|penali[sz]\w+|charg(?:es|ed)|indict\w*|documents?|trace[sd]?|identif\w+|warns?|links?|linked|shows?|rounds? on|lambasts?|blasts|(?:ت|ي)تهم|اتهمت?|(?:ت|ي)ؤكد|(?:ت|ي)فرض|(?:ت|ي)كشف)(?!\w)", re.I)
+_SAYERS = (r"(?:\b(?:germany|berlin|france|paris|britain|uk|london|italy|rome|india|japan|egypt|jordan|australia|canada|netherlands)\b|\bu_n\b|\bunited nations\b|\bpanel\b|\bexperts?\b|\binvestigat\w+|\bstudy\b|\bresearchers?\b|\binspectors?\b|\bisrael\w*|\byemen(?:'s|i)? (?:government|army|minister|council)\b|\bcentcom\b|" + _USA + "|" + "|".join(_P[x] for x in ('saudi_arabia', 'uae', 'iraq', 'oman')) + r"|الأمم المتحدة|خبراء|الحكومة اليمنية)")
+# "UN panel: ..." has a comma here, because _tidy() writes a colon as one.
+_SAYS_SO = re.compile(r"^(?:[^\s,]+\s+){0,3}?" + _SAYERS + r"\s,\s(?!(?:and|" + _USA + "|" + "|".join(_P.values()) + r")\b)|" + _SAYERS
+                      + r"(?:\s+(?!(?:as|while|after|but|amid|before|when)\b)[^\s;|,]+){0,6}?\s+" + r"(?:says?|said|finds?|found|confirm\w*|accus\w+|blam\w+|conclud\w+|sanctions|sanctioned|penali[sz]\w+|charg(?:es|ed)|indict\w*|documents?|trace[sd]?|identif\w+|warns?|links?|linked|shows?|rounds? on|lambasts?|blasts|(?:ت|ي)تهم|اتهمت?|(?:ت|ي)ؤكد|(?:ت|ي)فرض|(?:ت|ي)كشف)(?!\w)", re.I)
 _FOR_TIE = _rx(r"\b(?:over|for|aid(?:s|ed|ing)|arm(?:s|ing)|suppl\w+|help(?:s|ed|ing)?|support\w*|sell\w*|sent|send\w*|provid\w+|ship\w*|parts?|components?|satellite|passage|feed(?:s|ing)|arsenal)\b", r"بسبب|تزويد|دعم|تسليح|لدعم|لتزويد")
 _ESCORT = re.compile(_CN + _w(3) + r"(?:navy|naval|warships?|frigates?|destroyers?|fleet|flotilla|task force)\b.*\b(?:escort\w*|protect\w*|guard\w*|accompan\w+|convoy\w*)\b|(?:سفن|بوارج|فرقاطات?|مدمرات?) (?:\S+ )?صيني\w*.*(?:ترافق|تحمي|مرافقة|حماية)", re.I)
 _BASE = r"(?:(?:military|naval|navy|pla|army|spy|intelligence|surveillance|air)(?:\s+\w+)?\s+(?:bases?|sites?|facilit(?:y|ies)|outposts?|presence|installations?|hub|foothold|personnel|staff|troops|access|rights)|bases?|outposts?|listening post|قاعدة|القاعدة|وجود عسكري)"
@@ -184,6 +188,8 @@ _SEIZE = re.compile(r"(?<!\w)(?:seiz(?:e|es|ed)|tak(?:e|es|en|ing) (?:over|back|
 # "Orders Huawei out", "gives Huawei a month to leave", "Huawei expelled from": the name stands between the verb and "out", or in front.
 _WHOM = r"(?:the\s+)?(?:" + _CN + r"\s+(?:\w+\s+){0,2}?(?:" + _CO + r"|advis\w+|officers?|engineers?|staff|personnel|instructors?)|" + _FIRM + r")(?:\s+(?:staff|personnel|workers|teams?|engineers?))?"
 _AWAY = r"(?:out(?=\s*(?:$|[,;.])|\s+(?:within|by|after|over|in)\b|\s+of\s+(?:the\s+|its\s+)?(?:country|kingdom|sultanate|emirates|market|%s))|to\s+(?:leave|depart|quit|pull out|get out)\b)"
+_OUT_BY = r"(?:" + _CN + r"\s+(?:\w+\s+){0,2}?" + _CO + r"|" + _FIRM + r")(?:'s)?\s+(?:\w+\s+)?(?:(?:is|are|was|were)\s+)?(?:(?:ordered|told|kicked|thrown|forced)\s+(?:out|to\s+leave|home)|expelled|evicted|ousted)\b(?:\s+[^\s;|,]+){0,5}?\s+by\s+(?:the\s+)?%s"
+_OUT_ARABIC = r"%s\s+(?:تأمر|أمرت|يأمر|تطلب من|طلبت من|تمهل|أمهلت)\s+(?:\S+\s+){0,4}?(?:ال)?صيني\S*\s+(?:\S+\s+){0,2}?(?:ب|على )?مغادرة"
 _OUT_ACTIVE = r"%s(?:\s+[^\s;|]+){0,2}?\s+(?:orders?|ordered|tells?|told|gives?|gave|kick(?:s|ed)?|throws?|threw|forc(?:e|es|ed)|push(?:es|ed)?|boot(?:s|ed)?)\s+" + _WHOM + r"\s+(?:(?:a|\d+|one|two|three|six|until)\s+\w+\s+)?" + _AWAY
 _OUT_PASSIVE = _WHOM + r"\s+(?:(?:is|are|was|were|being|gets?|(?:has|have) been)\s+)?(?:(?:ordered|told|kicked|thrown|forced|pushed|booted)\s+(?:out\s+of|to\s+leave)|(?:expelled|evicted|ousted|kicked out)\s+(?:from|by))\s+(?:the\s+)?%s(?!\s+(?:\w+\s+)?(?:fair|expo|show|summit|conference|cup|league|tender|auction|index)\b)"
 _NOT_SO = re.compile(r"\b(?:den(?:y|ies|ied)|refus(?:e|es|ed)|rejects?|rejected|never|false(?:ly)?)\b|(?:ت|ي)نفي", re.I)
@@ -193,8 +199,10 @@ _TOLD_BY = re.compile(r"(?:" + _USA + r"|" + _OTHER.pattern + r")(?:\s+[^\s;|]+)
 
 def _sent_out(q, h):
     """The state tells a Chinese firm or team to go, and no other state is the one that says so."""
-    m = re.search(_OUT_ACTIVE % (q, q) + "|" + _OUT_PASSIVE % q, h, re.I)
-    return bool(m and not _NOT_SO.search(h) and not _OTHER.search(m.group(0)))
+    m = re.search(_OUT_ACTIVE % (q, q) + "|" + _OUT_PASSIVE % q + "|" + _OUT_ARABIC % q + "|" + _OUT_BY % q, h, re.I)
+    if not m or _NOT_SO.search(h) or _OTHER.search(m.group(0)):
+        return ''
+    return 'review' if _HEDGE.search(h[:m.end()]) else 'expel'
 
 
 _LEAVE = re.compile(r"(?:" + _CN + _w(3) + _CO + r"|\b" + _FIRM + r")(?:\s+\S+){0,2}?\s+(?:pull(?:s|ed|ing)? out|quits?|exit(?:s|ed)?|leav(?:e|es|ing)|left|withdr[ae]w\w*|abandon(?:s|ed)?|walks? away)\b|" + r"(?:انسحاب|تنسحب|(?:ت|ي)غادر)\s+(?:\S+\s+){0,2}?(?:شركات?|الشركات)\s+(?:\S+\s+)?(?:ال)?صيني\w*|(?:شركات?|الشركات)\s+(?:\S+\s+)?(?:ال)?صيني\w*\s+تنسحب", re.I)
@@ -321,17 +329,20 @@ def _yemen(h):
     h = _AMID.sub('', h)                             # "visits Beijing amid Houthi attacks" is not about the Houthis
     if not _PRX['yemen'].search(h):
         return ''
+    to_them = bool(_TO_THEM.search(h) or _THEY_GET.search(h))
+    if _ADEN_BUYS.search(h) or not to_them and (_STATE_BUYS.search(h) or _ARMS_NEAR.search(h) and not _MADE_FROM.search(h) and not _PRX['yemen'].search(_FIRE_ONLY.sub(' ', h))):
+        return ''
     hedged = bool(_HEDGE.search(h))
-    arms = bool(_ARMS_NEAR.search(h)) or bool(_PARTS.search(h) and _SUPPLYRX.search(h))
+    arms = bool(_ARMS_NEAR.search(h)) or bool(_PARTS.search(h) and (_SUPPLYRX.search(h) or _IN_THEIRS.search(h)))
     if _ESCORT.search(h) and not hedged:
         return 'escort'
     if _CUTS.search(h) and re.search(_CN + r".*" + _P['yemen'], h, re.I):
         return 'leverage' if hedged else 'cutoff'
     if _DENIES.search(h) and (arms or _FOR_TIE.search(h) or _PASSAGE.search(h)):
         return 'arms' if arms else 'names'
-    if _SAYS_SO.search(h) and (arms or _FOR_TIE.search(h)) and not re.search(r"\b(?:could|may|might|if|den(?:y|ies|ied)|not)\b", h, re.I) and not _PRESSES_CN.search(h):
+    if _SAYS_SO.search(h) and (arms or _FOR_TIE.search(h)) and not re.search(r"\b(?:could|may|might|if|den(?:y|ies|ied)|(?:did|does|do|has|have|is|are|was|were|will) not)\b", h, re.I) and not _PRESSES_CN.search(h):
         return 'proof'
-    if arms and _SUPPLYRX.search(h):
+    if arms and (to_them or _SUPPLYRX.search(h) or _IN_THEIRS.search(h)):
         return 'arms'
     if _PASSAGE.search(h):
         return 'passage'
@@ -349,6 +360,30 @@ _PRESSES_CN = re.compile(r"\b(?:press\w*|urg\w+|asks?|calls? on|tells?)\s+(?:\w+
 
 _PASSED = re.compile(r"\b(?:provid\w+|pass(?:es|ed|ing)?|transfer\w*|sold|sells?|suppl(?:y|ies|ied)|leak(?:s|ed)?|gave|gives?|shar(?:e|es|ed)|export(?:s|ed)?|smuggl\w+|hand(?:s|ed))\b.*\b(?:technology|tech|secrets?|chips?|data|know-how)\b.*\b(?:to|with|for)\s+" + _CN, re.I)
 _THEIR_ROLE = re.compile(_CN + r"\s+(?:\w+\s+)?(?:hands|control|dominance|grip|role|presence|influence|ties|links)\b|\b" + _FIRM + r"\b", re.I)
+
+
+# Who gets the arms. "Missile parts flow to the Houthis" is not a sale to Riyadh, and "Riyadh buys
+# Chinese drones after Houthi strikes" is not a sale to the Houthis.
+_THEIR_FIRE = r"(?!(?:'s)?\s+(?:(?!(?:after|as|while|over|in|for|to)\b)\w+\s+)?(?:missiles?|drones?|attacks?|strikes?|threats?|fire|war|rockets?|barrages?|salvos?|raids?|offensive|advance)\b)"
+_TO_THEM = re.compile(r"(?:" + _CN + r"\s+)?(?:[\w-]+\s+)?" + _WEAPON + r"\b(?:\s+[^\s;|,:]+){0,5}?\s+(?:to|for|reach\w*|into|إلى|لل?)\s*(?:the\s+|yemen's\s+|both\s+)*" + _P['yemen'] + _THEIR_FIRE
+                      + r"|(?:" + _CN + r"\s+)?(?:[\w-]+\s+)?" + _WEAPON + r"\s+(?:\w+\s+)?with\s+(?:the\s+)?" + _P['yemen'] + _THEIR_FIRE, re.I)
+_THEIR_ARMS = re.compile(_P['yemen'] + r"\s+(?:\w+\s+)?(?:missiles?|drones?|rockets?|uavs?)\b", re.I)
+_STATES = "|".join(_P[x] for x in ('saudi_arabia', 'uae', 'iraq', 'oman'))
+_ON = r"(?!(?:as|while|after|but|amid|before|when)\b)(?!" + _P['yemen'] + r")"
+_STATE_BUYS = re.compile(r"(?:" + _STATES + r")(?:\s+" + _ON + r"[^\s;|]+){0,6}?\s+(?:buys?|bought|seeks?|sought|gets?|acquires?|acquired|orders?|ordered|eyes?|wants?|turns? to|turned to|receives?|received|takes? delivery of|commissions?|commissioned|inducts?|inducted|deploys?|deployed|fires?|fired|uses?|used|using|signs?|signed|talks for|(?:with|using)(?: a)? (?=chinese (?:\w+ )?laser))\b(?:\s+" + _ON + r"[^\s;|]+){0,4}?\s*" + _CN + r"(?:-\w+)?(?:\s+[^\s;|]+){0,4}?\s+" + _WEAPON + r"\b"
+                         + r"|(?:" + _P['saudi_arabia'] + "|" + _P['uae'] + "|" + _P['iraq'] + r")\s+(?:تشتري|يشتري|اشترت|تتسلم|تسلمت|تسعى لشراء)\s+(?:\S+\s+){0,2}?" + _WEAPON + r"\s+(?:\S+\s+)?(?:ال)?صيني"
+                         + r"|" + _CN + r"(?:-\w+)?(?:\s+" + _ON + r"[^\s;|]+){0,4}?\s+" + _WEAPON + r"(?:\s+" + _ON + r"[^\s;|]+){0,3}?\s+(?:arrives?(?: in)?|arrived(?: in)?|(?:delivered|handed over|issued|given|supplied|transferred|sent|exported) to|reach(?:es|ed)?|lands? in|landed in|handed to|sold to|shipped to|enters? service (?:in|with)|bound for)\s+(?:the\s+)?(?:" + _STATES + r")"
+                         + r"|" + _CN + r"(?:\s+[\w-]+){0,2}?\s+(?:delivers?|delivered|sells?|sold|ships?|shipped|hands?|handed|suppl(?:y|ies|ied)|sends?|sent|exports?|exported|transfers?|transferred)\s+(?:" + _ON + r"[^\s;|,]+\s+){0,3}?" + _WEAPON + r"\s+(?:over\s+)?to\s+(?:" + _ON + r"[^\s;|,]+\s+){0,3}?(?:" + _STATES + r")"
+                         + r"|" + _WEAPON + r"\s+(?:made|built)\s+in\s+" + _CN + r"\s+(?:" + _ON + r"[^\s;|]+\s+){0,2}?(?:to|for|in|with)\s+(?:the\s+)?(?:" + _STATES + r")"
+                         + r"|(?:" + _STATES + r")\s+(?:\S+\s+){0,2}?(?:مع\s+)?(?:الصين|بكين)\s+(?:\S+\s+){0,2}?لشراء\s+(?:\S+\s+){0,2}?" + _WEAPON, re.I)
+_BUYS = r"\s+(?:buys?|bought|gets?|acquires?|acquired|orders?|ordered|receives?|received|takes? delivery of|commissions?|signs?|signed)\s+(?:[^\s;|]+\s+){0,3}?" + _CN
+_OTHER_BUYS = re.compile(r"(?:" + _OTHER.pattern + r")(?:\s+\w+)?" + _BUYS, re.I)
+_THEY_GET = re.compile(_P['yemen'] + r"(?:\s+\w+)?\s+(?:gets?|receives?|received|obtain\w*|buy|bought|acquir\w+|import\w*|smuggl\w+|procur\w+|use|using)\s+(?:[^\s;|]+\s+){0,3}?" + _CN, re.I)
+_BOTH = r"\b(?:to|for|with|arms?|armed)\s+(?:both\s+)?(?:the\s+)?(?:" + _P['yemen'] + r"\s+and\s+(?:the\s+)?%s|%s\s+and\s+(?:the\s+)?" + _P['yemen'] + r")" + _THEIR_FIRE
+# "Chinese missiles ... after Houthi drones hit Jizan": the group is named for its fire, not as a buyer.
+_RAIDS = re.compile(r"\b(?:missiles?|drones?|rockets?|artillery)(?:\s+and\s+(?:missiles?|drones?))?\s+(?:strikes?|attacks?|fire|barrages?|raids?|salvos?|threats?|alerts?)\b", re.I)
+_FIRE_ONLY = re.compile(_P['yemen'] + r"(?:'s)?\s+(?:(?!(?:after|as|while|over|in|for|to)\b)\w+\s+){0,2}?(?:missiles?|drones?|attacks?|strikes?|threats?|fire|war|rockets?|barrages?|salvos?|raids?|offensive|advance)\b", re.I)
+_MADE_FROM = re.compile(r"\b(?:parts?|components?|engines?|cells?|chips?|electronics|suppliers?|contain\w*|trac(?:e|es|ed)|origin|made in|packed with|arsenal|stockpiles?|programme|built with|powered by)\b|قطع|مكونات|" + _CN + r"(?:-\w+)?\s+" + _P['yemen'] + r"|" + _P['yemen'] + r"\s+(?:\w+\s+)?(?:launch|fire|use|fly)\w*\s+" + _CN, re.I)
 
 
 def _is_weapon(h):
@@ -369,10 +404,16 @@ def _state(p, h):
     party = not crowd or _party(p, h)
 
     # An act between the two
-    if _sent_out(q, h) or _EXPEL.search(h) and re.search(q + r".*" + _CN, h, re.I):
+    out = _sent_out(q, h)
+    if out:
+        return out
+    m = _EXPEL.search(h)
+    if m and re.search(q + r"(?:(?!" + _OTHER.pattern + r").)*$", h[:m.start()] + m.group(0)[:1], re.I | re.S) and re.search(q + r".*" + _CN, h, re.I):
         return 'review' if hedged else 'expel'
     if _SEIZE.search(h) and re.search(q + r".*" + _CN, h, re.I):
         return 'review' if hedged else 'seize'
+    if _LEAVE.search(h) and _NOT_SO.search(h) and re.search(r"\b(?:order|tell|ask|expel|telling)\w*\b", h, re.I):
+        return ''
     if _LEAVE.search(h) and not _TOLD_BY.search(h):
         return 'pause' if hedged else 'leave'
     if _CUTS.search(h) and _FORCE.search(h):
@@ -380,6 +421,10 @@ def _state(p, h):
     m = re.search(q + r"(?:\s+[^\s;|]+){0,4}?\s+" + _BLAMES + _THE + _CN + _TO_CN + r"|" + _CN + r"(?:\s+[^\s;|]+){0,4}?\s+" + _BLAMES + _THE + q + _NOT_VICTIM, h, re.I)
     if m and not re.search(r"\b(?:den(?:y|ies|ied)|not)\b|\b(?:attacks?|strikes?) (?:on|against|in)\s+$", m.group(0), re.I):
         return 'blame'
+    if re.search(_CN + r"\s+(?:is |are )?(?:to blame|responsible|behind)\b[^;|]*,\s+" + q + r"(?:\s+[^\s;|]+){0,3}?\s+(?:says?|said)\b", h, re.I):
+        return 'blame'
+    if re.search(q + r"\s+(?:tells?|told|asks?|asked)\s+" + _WHOM + r"\s+to\b", h, re.I):
+        return ''
     if _CANCEL.search(h) and (not usa or re.search(q + _w(4) + _CANCELS, h, re.I)) and not re.search(_CN + _w(3) + _CANCELS, h, re.I):
         return 'review' if hedged else 'cancel'
 
@@ -409,8 +454,16 @@ def _state(p, h):
         return 'rights'
     if p in ('uae', 'saudi_arabia') and _PASSED.search(h):
         return 'passed'
-    if party and _ARMS_NEAR.search(h) and _SUPPLYRX.search(h):
-        return 'weapon' if _is_weapon(h) else 'arms'
+    own = _THEIR_ARMS.sub(' ', _TO_THEM.sub(lambda m: ' China ' if _CNRX.search(m.group(0)) else ' ', h)) if houthi else h
+    own = _RAIDS.sub(' ', own)
+    buys = _STATE_BUYS.search(own)
+    mine = bool(buys and _PRX[p].search(buys.group(0)))
+    if (mine or party and not buys and not _OTHER_BUYS.search(own) and _SUPPLYRX.search(own)) and _ARMS_NEAR.search(own):
+        b = buys.group(0) if mine else ''
+        sure = mine and _MAJOR.search(b) and _CONFIRMED.search(b) and not _PARTS.search(b) and not _HEDGE.search(own[:buys.end()]) and not re.search(r"\breports?\b|\bتقرير\b", h, re.I)
+        return 'weapon' if sure or _is_weapon(own) else 'arms'
+    if houthi and _ARMS_NEAR.search(h) and re.search(_BOTH % (q, q), h, re.I):
+        return 'arms'
     if p == 'uae' and _YUAN_PRICE.search(h) and not hedged:
         return 'yuanoil'
     if _YUAN.search(h) and _YUAN_USE.search(h) and not _YUAN_NOT.search(h) and (party or _CNRX.search(h) or not _OTHER.search(h)):
