@@ -7,6 +7,7 @@ import os
 import sys
 import types
 import unittest
+import zlib
 from datetime import datetime, timezone, timedelta
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import network_spokes as n
@@ -16,7 +17,7 @@ NOW = datetime(2026, 12, 26, 21, 0, tzinfo=timezone.utc)
 
 
 def art(title, outlet='Outlet A', days=1, url=None, desc=''):
-    return {'title': '%s - %s' % (title, outlet), 'url': url or 'https://news.google.com/rss/articles/%s' % abs(hash(title + outlet)),
+    return {'title': '%s - %s' % (title, outlet), 'url': url or 'https://news.google.com/rss/articles/%s' % zlib.crc32((title + outlet).encode()),
             'published': (NOW - timedelta(days=days)).strftime('%a, %d %b %Y %H:%M:%S GMT') if days is not None else '',
             'description': desc, 'source': 'gnews: test'}
 
@@ -201,7 +202,56 @@ class Levels(unittest.TestCase):
         raids = [art('Syria arrests ISIS cell in Homs raid', 'Reuters'), art('Syrian forces bust ISIS cell in Homs', 'Enab Baladi')]
         p = b('isis', 'syria', *(syria + raids))
         self.assertEqual(p['level'], 2)
-        self.assertNotIn('874', str(p))
+        self.assertNotIn('874', p['top_signal'] + ' '.join(e['title'] for e in p['evidence']))
+
+    def test_arabic_totals_in_other_words_do_not_light(self):
+        # REAL: how other outlets worded the same 10-month total on Dec 26 and 27 2026.
+        total = [art('سوريا... مكافحة الإرهاب توقف 874 مطلوباً وتحبط 216 عملاً لـ"داعش" في 10 أشهر', 'النهار'),
+                 art('الاستخبارات السورية تحبط 216 عملية لـ«داعش» خلال عشرة أشهر', 'الحرية'),
+                 art('سوريا.. توقيف 874 مطلوبا وتفكيك 38 خلية لتنظيم الدولة خلال 10 أشهر', 'الجزيرة'),
+                 art('Syrian Counterterrorism Agency Foils 36 ISIS Operations and Dismantles 38 Cells in 10 Months', 'Welat TV'),
+                 art('الاستخبارات السورية تعلن توقيف 874 مطلوبا من داعش', 'موقع')]      # no period: the count gives it away
+        p = b('isis', 'syria', *total)
+        self.assertEqual((p['level'], p['items']), (0, 0))
+        # A real raid from two outlets still lights the line beside them.
+        raids = [art('القبض على خلية داعشية في الحسكة والرقة بسوريا', 'النهار'), art('سوريا.. توقيف عناصر خلية لـ"داعش" في الحسكة والرقة', 'خلاصة')]
+        p = b('isis', 'syria', *(total + raids))
+        self.assertEqual(p['level'], 2)
+        self.assertNotIn('874', p['top_signal'] + ' '.join(e['title'] for e in p['evidence']))
+        # A period does not hide one event.
+        first = [art('أول هجوم لداعش في سوريا في 10 أشهر يقتل جنديين', 'النهار'), art('First ISIS attack in Syria in 10 months kills two', 'Reuters')]
+        self.assertEqual(b('isis', 'syria', *(total + first))['level'], 3)
+
+    def test_soldiers_killed_in_an_attack_is_an_attack(self):
+        # The joined Arabic form ("killed bi-hujum") read as a strike on the group.
+        for t in ('مقتل أربعة جنود بهجوم لداعش في دير الزور', 'مقتل شرطي بعبوة لداعش في سوريا', 'مقتل عنصرين من الأمن بكمين لتنظيم داعش في البادية السورية'):
+            self.assertEqual(n.threads_in('isis', 'syria', t), {'attack'}, t)
+        self.assertEqual(n.threads_in('isis', 'syria', 'مقتل قيادي في داعش بغارة في سوريا'), {'crackdown'})
+
+    def test_the_log_names_what_counted(self):
+        saved, out, keep = [], io.StringIO(), n._hub.save
+        now = datetime.now(timezone.utc)
+        raid = dict(art('Syria arrests ISIS cell in Homs raid', 'Reuters'), published=now.strftime('%a, %d %b %Y %H:%M:%S GMT'))
+        total = dict(art('Syria arrests 874 ISIS militants, thwarts 216 plots in 10 months', 'SANA'), published=raid['published'])
+        n._hub.save = saved.append
+        try:
+            with contextlib.redirect_stdout(out):
+                n.run('syria', [raid, total])
+        finally:
+            n._hub.save = keep
+        self.assertIn('isis:syria counted (crackdown, headline): "Syria arrests ISIS cell in Homs raid" (Reuters)', out.getvalue())
+        self.assertNotIn('874', out.getvalue())
+        self.assertTrue(saved and all('counted' not in p for p in saved))
+
+    def test_a_yearly_toll_does_not_hide_a_new_attack(self):
+        a = 'ISIS bomb kills 6 in Syria, more than 200 dead this year'
+        p = b('isis', 'syria', art(a), art('ISIS bombing kills six in Homs, Syria', 'Rudaw'))
+        self.assertEqual(p['level'], 3)
+        self.assertIn('kills 6', p['top_signal'])
+        self.assertEqual(b('isis', 'syria', art(a))['level'], 1)          # one outlet stays quiet
+        for t in ('ISIS killed 200 in Syria, carried out 90 attacks in 2026', 'ISIS attacks in Syria, 2026 in review: 90 attacks this year',
+                  'Syria arrests 874 ISIS militants, thwarts 216 plots in 10 months'):
+            self.assertFalse(n.threads_in('isis', 'syria', t), t)
 
     def test_old_and_undated_do_not_count(self):
         p = b('isis', 'iraq', art(self.A, days=9), art('ISIS kills Iraqi policeman near Hawija', 'Rudaw', days=None))
