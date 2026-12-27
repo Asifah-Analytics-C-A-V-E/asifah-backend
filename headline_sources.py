@@ -1,10 +1,11 @@
-"""headline_sources.py -- v1.1, Dec 24 2026 (the same file on all five backends)
+"""headline_sources.py -- v1.2, Dec 27 2026 (the same file on all five backends)
 
 The public headline lists show news outlets only. Social posts still reach the
 scans and the rhetoric trackers; they are only kept out of the lists that a page
 prints. Reason: a keyword search on an open network ("Colombia") also returns
 adult spam, and on Dec 24 2026 two such posts reached Colombia's public page.
 v1.1: also a post that arrives through Google News, whose title ends "- Instagram".
+v1.2: also a story that the outlet posted with no real headline ("Untitled - Jordan Times").
 """
 import re
 from urllib.parse import urlparse
@@ -19,6 +20,16 @@ _SOCIAL_HOSTS = ('bsky.app', 'bsky.social', 't.me', 'telegram.me', 'reddit.com',
 # Google News hides the real address and puts the site's name after the title.
 _SOCIAL_TITLE = re.compile(r'\s[-|]\s*(instagram|facebook|tiktok|reddit|x\.com|twitter|threads|bluesky|'
                            r'telegram|youtube)\s*$', re.IGNORECASE)
+
+
+# A story posted without its headline. "Untitled" must be the whole headline: a story about
+# an untitled painting stays. An item that carries no title at all is left alone.
+_NO_HEADLINE = re.compile(r'\s*(?:\(?untitled\)?(?: (?:document|page|post|article))?|no title|\[removed\])\s*(?:\s[-|\u2013\u2014]\s.*)?$', re.IGNORECASE)
+
+
+def has_no_headline(item):
+    """True when the title is only a placeholder, such as "Untitled - Jordan Times"."""
+    return isinstance(item, dict) and bool(_NO_HEADLINE.match(str(item.get('title') or '')))
 
 
 def is_social_item(item):
@@ -41,10 +52,11 @@ def is_social_item(item):
 
 
 def news_items(items):
-    """The list without its social posts. Anything that is not a list passes through."""
+    """The list without its social posts and its stories with no headline.
+    Anything that is not a list passes through."""
     if not isinstance(items, list):
         return items
-    return [i for i in items if not is_social_item(i)]
+    return [i for i in items if not is_social_item(i) and not has_no_headline(i)]
 
 
 def news_only(payload, keys):
