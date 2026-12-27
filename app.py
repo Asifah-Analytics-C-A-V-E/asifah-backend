@@ -1859,6 +1859,13 @@ if JAWBONING_AVAILABLE:
     register_jawboning_detector_endpoints(app)
     print("[ME Backend] ✅ Jawboning primitive registered: /api/jawboning/signatures, /detect, /active")
 
+# Leader voices (Dec 27 2026): who said what this week, and the market's move that day. Read only.
+try:
+    from leader_voices_api import register_leader_voices_endpoints
+    register_leader_voices_endpoints(app)
+except Exception as _lv_err:
+    print(f"[ME Backend] leader voices not registered: {str(_lv_err)[:120]}")
+
 # Butterfly Reader — register the cross-theater read endpoints.
 # Theater proxies (Asia, Europe, WHA) call /api/butterfly/read/<consumer>
 # to fetch their consumer-specific bundle. India can also call the function

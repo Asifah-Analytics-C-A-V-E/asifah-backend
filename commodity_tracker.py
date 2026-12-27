@@ -97,6 +97,8 @@ import time
 import os
 import threading
 from market_day_change import futures_previous_close as _futures_previous_close   # Dec 24 2026
+import leader_voices as _lv              # Dec 27 2026: one rule for "who said it"
+import leader_voices_api as _lv_api
 
 # Yahoo Finance for sparklines
 try:
@@ -3164,27 +3166,29 @@ KNOWN_SPEAKERS = {
     # India
     'narendra modi':        {'role': 'head_of_state',         'country': 'india',     'weight': 1.3, 'aliases': ['pm modi', 'prime minister modi', 'modi ji']},
     'nirmala sitharaman':   {'role': 'finance_minister',      'country': 'india',     'weight': 1.2, 'aliases': ['sitharaman', 'finance minister sitharaman']},
-    'shaktikanta das':      {'role': 'central_bank_governor', 'country': 'india',     'weight': 1.2, 'aliases': ['rbi governor', 'governor das']},
+    'sanjay malhotra':      {'role': 'central_bank_governor', 'country': 'india',     'weight': 1.2, 'aliases': ['rbi governor', 'governor malhotra']},
     'piyush goyal':         {'role': 'trade_minister',        'country': 'india',     'weight': 1.0, 'aliases': ['goyal']},
-    'hardeep puri':         {'role': 'energy_minister',       'country': 'india',     'weight': 1.0, 'aliases': ['puri']},
+    'hardeep puri':         {'role': 'energy_minister',       'country': 'india',     'weight': 1.0, 'aliases': ['hardeep singh puri', 'minister puri', 'puri']},
     # USA
     'donald trump':         {'role': 'head_of_state',         'country': 'usa',       'weight': 1.3, 'aliases': ['president trump', 'trump']},
-    'jerome powell':        {'role': 'central_bank_governor', 'country': 'usa',       'weight': 1.3, 'aliases': ['fed chair powell', 'powell']},
+    'kevin warsh':          {'role': 'central_bank_governor', 'country': 'usa',       'weight': 1.3, 'aliases': ['fed chair warsh', 'warsh']},
     'scott bessent':        {'role': 'finance_minister',      'country': 'usa',       'weight': 1.2, 'aliases': ['treasury secretary bessent', 'bessent']},
     'chris wright':         {'role': 'energy_minister',       'country': 'usa',       'weight': 1.1, 'aliases': ['energy secretary wright']},
     # China
     'xi jinping':           {'role': 'head_of_state',         'country': 'china',     'weight': 1.3, 'aliases': ['president xi', 'xi']},
     'li qiang':             {'role': 'head_of_state',         'country': 'china',     'weight': 1.1, 'aliases': ['premier li']},
-    'pan gongsheng':        {'role': 'central_bank_governor', 'country': 'china',     'weight': 1.2, 'aliases': ['pboc governor', 'pan']},
+    'pan gongsheng':        {'role': 'central_bank_governor', 'country': 'china',     'weight': 1.2, 'aliases': ['pboc governor', "pboc's pan"]},
     # Russia
     'vladimir putin':       {'role': 'head_of_state',         'country': 'russia',    'weight': 1.3, 'aliases': ['president putin', 'putin']},
     'elvira nabiullina':    {'role': 'central_bank_governor', 'country': 'russia',    'weight': 1.2, 'aliases': ['nabiullina', 'cbr governor']},
     'alexander novak':      {'role': 'energy_minister',       'country': 'russia',    'weight': 1.1, 'aliases': ['novak']},
     # Iran
     'masoud pezeshkian':    {'role': 'head_of_state',         'country': 'iran',      'weight': 1.2, 'aliases': ['president pezeshkian', 'pezeshkian']},
-    'ali khamenei':         {'role': 'head_of_state',         'country': 'iran',      'weight': 1.3, 'aliases': ['supreme leader khamenei', 'khamenei', 'ayatollah khamenei']},
+    # Ali Khamenei was killed on Feb 28 2026; his son has held the office since Mar 8.
+    'mojtaba khamenei':     {'role': 'head_of_state',         'country': 'iran',      'weight': 1.3, 'aliases': ["iran's supreme leader", 'iranian supreme leader', 'iran supreme leader', 'khamenei']},
+    'mohammad bagher ghalibaf': {'role': 'parliament_speaker', 'country': 'iran',     'weight': 1.2, 'aliases': ['ghalibaf', 'qalibaf']},
     # Saudi Arabia / OPEC
-    'mohammed bin salman':  {'role': 'head_of_state',         'country': 'saudi_arabia', 'weight': 1.3, 'aliases': ['mbs', 'crown prince', 'mohammed bin salman']},
+    'mohammed bin salman':  {'role': 'head_of_state',         'country': 'saudi_arabia', 'weight': 1.3, 'aliases': ['mbs', 'saudi crown prince']},
     'abdulaziz bin salman': {'role': 'energy_minister',       'country': 'saudi_arabia', 'weight': 1.2, 'aliases': ['prince abdulaziz']},
     # Mexico
     'claudia sheinbaum':    {'role': 'head_of_state',         'country': 'mexico',    'weight': 1.2, 'aliases': ['president sheinbaum', 'sheinbaum']},
@@ -3199,7 +3203,9 @@ KNOWN_SPEAKERS = {
     # Japan
     'kazuo ueda':           {'role': 'central_bank_governor', 'country': 'japan',     'weight': 1.2, 'aliases': ['boj governor ueda']},
     # United Nations (mediator-class -- normative/brokering voice on food, grain, fertilizer)
-    'antonio guterres':     {'role': 'un_secretary_general',  'country': 'un',        'weight': 1.2, 'aliases': ['guterres', 'un secretary-general', 'un secretary general', 'secretary-general guterres', 'un chief']},
+    'antonio guterres':     {'role': 'un_secretary_general',  'country': 'un',        'weight': 1.2, 'until': '2026-12-31', 'aliases': ['guterres', 'un secretary-general', 'un secretary general', 'secretary-general guterres', 'un chief']},
+    # Caretaker from Jan 1 to Feb 28 2027. Add the next Secretary-General here, with a 'from' date.
+    'catherine pollard':    {'role': 'un_secretary_general',  'country': 'un',        'weight': 1.2, 'from': '2027-01-01', 'until': '2027-02-28', 'aliases': ['pollard', 'un secretary-general', 'un secretary general', 'un chief']},
     # ── Africa commodity-jawboning tier (added Jul 18 2026) ──
     # These leaders personally announce mine seizures, export bans, and
     # concession transfers -- their statements ARE the supply events.
@@ -3647,6 +3653,11 @@ def _fetch_yahoo_sparkline(ticker, period='1mo'):
         if str(ticker).endswith('=F'):
             previous = _futures_previous_close(ticker) or previous
         first = closes_rounded[0]
+        # Dec 27 2026: each recent day's own move, for "what the market did that day".
+        # Futures joins make past days unsafe, so they are left out here.
+        days = [d.date().isoformat() for d in close_days.index]
+        day_moves = {} if str(ticker).endswith('=F') else {
+            days[i]: round((closes[i] / closes[i - 1] - 1) * 100, 2) for i in range(max(1, len(closes) - 9), len(closes)) if closes[i - 1]}
 
         change_1d  = round(latest - previous, 2)
         change_pct = round(((latest - previous) / previous) * 100, 2) if previous else 0.0
@@ -3664,6 +3675,7 @@ def _fetch_yahoo_sparkline(ticker, period='1mo'):
             'point_count':    len(closes_rounded),
             'currency':       'USD',
             'price_date':     close_days.index[-1].date().isoformat(),   # the day this price traded
+            'day_moves':      day_moves,
             'last_updated':   datetime.now(timezone.utc).isoformat(),
         }
     except Exception as e:
@@ -3719,6 +3731,7 @@ def fetch_all_sparklines(force=False):
         time.sleep(0.3)                  # polite pause between Yahoo calls
 
     save_sparkline_cache({'sparklines': results})
+    _lv_api.bank_sparklines(results)
 
     success_count = sum(1 for v in results.values() if v is not None)
     print(f"[Sparkline] ✅ {success_count}/{len(COMMODITY_TYPES)} commodities have live prices")
@@ -4568,20 +4581,31 @@ def _leader_intervention_redis_key(country_id):
 
 def _match_speaker(text):
     """
-    Scan article text for a known speaker (canonical name OR alias).
-    Case-insensitive. First match wins. Returns (canonical_name, speaker_dict)
-    or (None, None) if no match.
+    The known speaker this HEADLINE says is speaking: (canonical_name, dict),
+    or (None, None).
+
+    Dec 27 2026: whole words, and the headline must credit the words to them
+    (leader_voices.said_by). Before, any mention counted and names matched inside
+    other words, so "bauxite" was read as "Xi".
     """
     if not text:
         return (None, None)
-    text_lower = text.lower()
+    today = datetime.now(timezone.utc).date().isoformat()
     for canonical, info in KNOWN_SPEAKERS.items():
-        if canonical in text_lower:
+        if not (info.get('from', '') <= today <= info.get('until', '9999')):
+            continue
+        names = [(n, canonical) for n in [canonical] + list(info.get('aliases', []))]
+        if _lv.said_by(text, names):
             return (canonical, info)
-        for alias in info.get('aliases', []):
-            if alias.lower() in text_lower:
-                return (canonical, info)
     return (None, None)
+
+
+def _names_commodity(kw, text_lower):
+    """Whole words: "rice" is not in "price". Scripts without spaces keep the plain test."""
+    kw = kw.lower().strip()
+    if not kw.isascii():
+        return kw in text_lower
+    return re.search(r'(?<![a-z0-9])' + re.escape(kw) + r'(?:s|es)?(?![a-z0-9])', text_lower) is not None
 
 
 def _match_commodity_in_text(text):
@@ -4599,8 +4623,12 @@ def _match_commodity_in_text(text):
     for commodity_id, keyword_set in COMMODITY_KEYWORDS.items():
         # COMMODITY_KEYWORDS is a flat list per commodity (mixed languages)
         for kw in keyword_set:
-            if kw.lower() in text_lower:
+            if kw != 'map' and _names_commodity(kw, text_lower):      # "road map" is not phosphate
                 return commodity_id
+    # A leader's headline says plain "oil" or "gas", which the lists above leave out.
+    for word, commodity_id in (('oil', 'oil'), ('crude', 'oil'), ('gasoline', 'oil'), ('diesel', 'oil'), ('gas', 'natural_gas'), ('chip', 'semiconductors')):
+        if _names_commodity(word, text_lower):
+            return commodity_id
     return None
 
 
@@ -4673,10 +4701,12 @@ def _score_intervention_intensity(text, direction, rationale):
     return 'moderate'
 
 
-def _get_24h_price_reaction(commodity_id):
+def _get_24h_price_reaction(commodity_id, day=None):
     """
     Read the cached 24h price change for a commodity from the sparkline bundle.
     Returns float (pct) or None if not available.
+    `day` (Dec 27 2026): the day of the statement. Another day's move is not a
+    reaction to it, so the answer is None unless the price is from that day.
 
     Leverages the existing sparkline cache — no new yfinance call required.
     """
@@ -4689,6 +4719,8 @@ def _get_24h_price_reaction(commodity_id):
         # commodity since the day it was written.
         root = bundle.get('sparklines') if isinstance(bundle.get('sparklines'), dict) else bundle
         entry = root.get(commodity_id) or {}
+        if day and isinstance(entry, dict) and entry.get('price_date') != day:
+            return None
         return entry.get('change_pct_1d') if isinstance(entry, dict) else None
     except Exception:
         return None
@@ -4719,15 +4751,22 @@ def detect_leader_intervention(article):
         return None
     text = f"{title} {description}"
 
+    # Dec 27 2026: a statement needs its own date. Without one, or older than a
+    # week, it is not this week's news. (Every date used to be the scan time.)
+    said_at = _lv.when(article)
+    if said_at is None or datetime.now(timezone.utc) - said_at > timedelta(days=_lv.WINDOW_DAYS):
+        return None
+    clean_title, outlet = _lv.headline(article)
+
     # Speaker check is the hard gate — if no known speaker is named, it's not
     # an intervention by our definition (we're tracking attributed statements,
     # not anonymous policy moves).
-    speaker_name, speaker_info = _match_speaker(text)
+    speaker_name, speaker_info = _match_speaker(clean_title)
     if not speaker_info:
         return None
 
     # Commodity check — must reference at least one tracked commodity
-    commodity_id = _match_commodity_in_text(text)
+    commodity_id = _match_commodity_in_text(clean_title)
     if not commodity_id:
         return None
 
@@ -4739,12 +4778,12 @@ def detect_leader_intervention(article):
     # Rationale is optional but adds analytical value
     rationale = _classify_intervention_rationale(text)
     intensity = _score_intervention_intensity(text, direction, rationale)
-    price_reaction = _get_24h_price_reaction(commodity_id)
+    price_reaction = _get_24h_price_reaction(commodity_id, said_at.date().isoformat())
 
     # Build the intervention record
     intervention = {
         # Core identification
-        'date':                    article.get('published') or datetime.now(timezone.utc).isoformat(),
+        'date':                    said_at.isoformat(),
         'country':                 speaker_info.get('country'),
         'speaker':                 speaker_name.title(),
         'speaker_canonical':       speaker_name,
@@ -4763,13 +4802,10 @@ def detect_leader_intervention(article):
         # Brave/Reddit ingesters at lines 915/985/1194/1264). See pattern at
         # line ~1333 in analyze_article_commodity().
         'source_url':              article.get('url'),
-        'source_title':            (
-            article.get('source', {}).get('name', 'Unknown')
-            if isinstance(article.get('source'), dict)
-            else (article.get('source') or 'Unknown')
-        ),
+        'source_title':            outlet,
         'language':                article.get('language', 'en'),
-        'quote_short':             title[:180],
+        'quote_short':             clean_title[:180],     # the outlet's headline
+        'quote':                   _lv.own_quote(clean_title, []),   # only words the headline itself quotes
 
         # Market reaction (best-effort)
         'price_reaction_pct_24h':  price_reaction,
@@ -4780,7 +4816,7 @@ def detect_leader_intervention(article):
         # same-day same-direction collisions on subsequent calls).
         'fingerprint_id':          (
             f"{speaker_info.get('country')}_{commodity_id}_{direction}_"
-            f"{((article.get('published') or datetime.now(timezone.utc).isoformat())[:10].replace('-', '_'))}"
+            f"{said_at.date().isoformat().replace('-', '_')}"
         ),
 
         # Feature B reservations (populated by future rhetoric-tracker layer)
@@ -5181,6 +5217,12 @@ def _run_full_scan(days=7):
     # the main signal analysis. See LEADER_COMMODITY_INTERVENTIONS module.
     intervention_buckets  = {}   # country_id → list of intervention records
 
+    # Leaders whose words move markets, from these same stories (Dec 27 2026).
+    try:
+        _lv.run('commodities', all_articles)
+    except Exception as _lv_err:
+        print(f"[Leader voices] commodities skipped: {str(_lv_err)[:80]}")
+
     for article in all_articles:
         # Leader intervention check — runs on every article regardless of
         # whether the commodity-signal analyzer matched. An intervention can
@@ -5331,6 +5373,7 @@ def _run_full_scan(days=7):
         if unmapped_country not in COUNTRY_COMMODITY_EXPOSURE and interventions:
             _write_leader_intervention_fingerprint(unmapped_country, interventions)
 
+    _lv_api.save_others(intervention_buckets)      # Dec 27 2026: the Commodities page reads one key
     total_interventions = sum(len(v) for v in intervention_buckets.values())
     if total_interventions:
         print(f"[Commodity Tracker] Leader interventions detected: {total_interventions} "
