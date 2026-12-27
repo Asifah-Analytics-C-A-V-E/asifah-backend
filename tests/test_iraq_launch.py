@@ -68,6 +68,33 @@ class Level(unittest.TestCase):
         lv, info = scan(one)
         self.assertEqual((lv, sorted((e['place'], e['level']) for e in info['launches'])), (2, [('jordan', 2), ('kuwait', 2)]))
 
+    def test_a_country_that_condemns_or_stands_with_the_target_is_no_target(self):
+        for h in ('Jordan condemns drone attack on Kuwait from Iraq', 'Jordan stands with Kuwait after drone attack from Iraq', 'Kuwait attacked by drones from Iraq; Jordan, Saudi Arabia, UAE condemn',
+                  'الأردن يؤكد تضامنه مع الكويت بعد استهدافها بمسيرات من العراق', "Jordan's king calls Kuwait emir after Kataib Hezbollah drone attack"):
+            self.assertEqual(H.targets_of(h), ['kuwait'], h)
+        self.assertEqual(H.targets_of('Iraqi militias attack US bases in Kuwait and Jordan'), ['kuwait', 'jordan'])
+
+    def test_a_withdrawn_report_or_a_fact_check_is_no_event(self):
+        for h in ('Iraq reports deaths in airstrike blamed on US, Israel then backtracks', 'العراق يتراجع عن إعلان مقتل جنود في غارة أمريكية', 'Old Video Does Not Depict Iranian Strikes on U.S. Bases in Kuwait'):
+            self.assertEqual((H.classify(h), H.iran_hits(h, 'kuwait')), ('', False), h)
+        self.assertTrue(H.iran_hits('Iran launches missiles at US base in Kuwait', 'kuwait'))
+
+    def test_the_answer_is_about_this_attack(self):
+        self.assertFalse(H.answer_of('الكويت تدين الهجوم على دورية عسكرية في تشاد', 'kuwait'))
+        self.assertFalse(H.answer_of('Kuwait condemns attack on military patrol in Chad', 'kuwait'))
+        for h in ('Kuwait condemns drone attack launched from Iraq, cites right to self-defense', 'الكويت تدين استهداف أراضيها بطائرات مسيرة'):
+            self.assertTrue(H.answer_of(h, 'kuwait'), h)
+
+    def test_the_page_says_when_it_began_and_quotes_baghdads_no(self):
+        items = [art('US strike on vehicle kills four in southern Iraq', 'Reuters', 5), art('Iraq reports deaths in airstrike blamed on US, Israel then backtracks', 'Ynetnews', 3),
+                 art('US airstrike kills three in Iraq', 'Blog', 3), art('Iraq condemns US airstrike as breach of sovereignty', 'The National', 4.8), art('Iraq condemns U.S. strike that killed 3 Iranians', 'Small Site', 4.5)]
+        lv, info = scan(items)
+        self.assertEqual((lv, info['trigger'], info['since'][:10], info['item']['outlet']), (4, 'strike', '2026-12-22', 'The National'))
+
+    def test_a_change_of_the_rules_reads_the_week_again(self):
+        store = {H.KEY: {'version': '1.0.0', 'last_scan': (NOW - timedelta(hours=6)).isoformat(), 'events': {'strike': {'since': NOW.isoformat(), 'last': NOW.isoformat(), 'refused': True, 'outlets': 2, 'items': [], 'item': {'title': 'old', 'outlet': 'x', 'url': ''}}}}}
+        self.assertEqual(scan(arts(*CLAIM), store)[0], 3)
+
     def test_the_us_strike_alone_keeps_iraq_at_l4(self):
         self.assertEqual(scan(arts(*STRIKE, days=5) + arts(*CLAIM))[0], 4)
 
