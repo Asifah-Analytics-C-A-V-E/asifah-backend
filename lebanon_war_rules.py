@@ -443,6 +443,42 @@ def read(headline, summary='', year=None, outlet='', when=None):
     return [(t + CLAIM if t in _OWN and who and who not in _OWN[t] else t, '', {}) for t in found]
 
 
+# ── The red line on Hizballah south of the Litani (it sets no level) ─────
+# Until Dec 27 2026 any Israeli headline with the word "Litani" broke this line, and so did
+# Israeli ground operations. It needs Hizballah's own men, weapons or sites south of the river.
+LITANI = 'line:litani'
+_SOUTH_OF = _rx(r"\b(?:south|below)\s+(?:of\s+)?(?:the\s+)?litani\b|\bsouth[- ]litani\b|\blitani\b[^.]{0,20}\b(?:to|and)\s+(?:the\s+)?(?:israeli\s+)?(?:border|blue\s+line)\b"
+                r"|(?<!\S)(?:جنوب|جنوبي)\s+(?:نهر\s+)?الليطاني")
+_ITS_FORCE = _rx(r"\b(?:fighters?|gunmen|(?<!\d )men|rifles|re-?arm(?:s|ed|ing)?|militants|operatives|members|units?|forces?|radwan|rockets?|launchers?|missiles?|drones?|weapons|arms|tunnels?|sites?|positions?|posts?|outposts?|bases?|depots?|caches?|bunkers?|infrastructure|presence|cells?)\b"
+                 r"|مقاتل|مسلح|عناصر|صواريخ|منصات|منصة|أسلحة|سلاح|أنفاق|نفق|مواقع|موقع|مخزن|مخازن|بنى\s+تحتية")
+_GONE = _rx(r"\b(?:disarm\w*|clear(?:s|ed|ing|ance)?\s+(?:of|out|the|south)|cleared|free\s+of|empty\s+of|no\s+longer|left|leaves?|withdr\w*|pull(?:s|ed)?\s+(?:out|back)|hand(?:s|ed)\s+over|monopoly|complet\w*|demilitari\w*|ban(?:s|ned)?|must|phase|none|alone|press(?:es|ed|ing)?|urg(?:es|ed|ing)|calls?\s+(?:for|on)|demand\w*|talks|discuss\w*|debate\w*|issue|file|out\s+of|bur(?:y|ies|ied)|funerals?)\b"
+            r"|نزع|خالي\S*|خلو|انسحب|انسحاب|سلم|تسليم|حصر|إنجاز")
+
+
+def read_litani(headline, year=None):
+    """LITANI, LITANI + CLAIM (only Israel says it) or ''."""
+    head = re.sub(r"(?<!\w)'|'(?!\w)", ' ', re.sub(r'\s+', ' ', _L5._DIACRITICS.sub('', str(headline or '')).translate(_SAME))).strip()[:400]
+    year = int(year or datetime.now(timezone.utc).year)
+    if not _SOUTH_OF.search(head) or not re.search(_HEZ + r"|\bradwan\b|" + _AR_HEZ, head, re.I) or _OLD.search(head) or any(int(y) != year for y in _YEAR.findall(head)):
+        return ''
+    if not _ITS_FORCE.search(head) or _GONE.search(head) or _NOT_NOW.search(head):
+        return ''
+    who = _speaker(head)               # a strike on "a Hezbollah site" is Israel's word for its target
+    strike = re.search(_ISR + r"[^.]{0,40}\b(?:strikes?|struck|hits?|bombs?|targets?|destroy\w*|raids?|kills?|killed|eliminat\w*)\b", head, re.I) or _STRUCK.search(head) and re.search(_AR_ISR.translate(_SAME), head)
+    return LITANI + CLAIM if who == 'israel' or (strike and not who) else LITANI
+
+
+def litani_state(week_ev):
+    """{'act', 'near', 'outlets', 'why', 'reports'}: is Hizballah armed south of the Litani?"""
+    told, claims = _L5._reports(week_ev or {}, LITANI), _L5._reports(week_ev or {}, LITANI + CLAIM)
+    act = _L5._sets(told)
+    why = ('Two or more outlets report armed Hizballah members or weapons south of the Litani' if act
+           else 'One outlet reports armed Hizballah members or weapons south of the Litani, not yet confirmed by a second' if len(told) == 1
+           else 'Reports of armed Hizballah members or weapons south of the Litani are not confirmed yet' if told
+           else 'Israel says that Hizballah has armed members or weapons south of the Litani. No one else confirms it' if claims else '')
+    return {'act': act, 'near': not act and bool(told or claims), 'outlets': len(told), 'why': why, 'reports': _L5._rows(_L5._sorted(told or claims))}
+
+
 _SAY = {   # (short line, sentence, what brings it down)
     INVASION: ('Israeli forces push into new ground in Lebanon', 'Israeli forces are pushing into new ground in Lebanon.', 'that Israeli forces leave or that a ceasefire starts'),
     WAR: ('Full war between Israel and Hizballah', 'Israel and Hizballah are at full war.', 'that a ceasefire starts'),

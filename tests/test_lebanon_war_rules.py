@@ -173,5 +173,30 @@ for event, (a, b) in EVENTS.items():
 one = T.scan(today + [A(EVENTS['invasion'][0], 'Reuters', 1)])
 check('one outlet: the boxes and the score stay as they were', one['ground_ops_level'] < 5 and plain['ground_ops_level'] < 5, one['ground_ops_level'])
 
+# ── 6. The red line on Hizballah south of the Litani needs its own men or weapons there ──
+print('\n# the Litani red line')
+want, told = None, {}
+for line in open(os.path.join(HERE, 'lebanon_litani_headlines.txt'), encoding='utf-8'):
+    line = line.strip()
+    if line.startswith('# '):
+        want = line[2:]
+    elif line:
+        got = W.read_litani(line, 2026)
+        got = 'act' if got == W.LITANI else 'claim' if got else 'none'
+        check('%-5s %s' % (want, line[:90]), got == want, got)
+
+
+def litani(*heads):
+    r = T.scan(today + [A(h, o, 1) for h, o in zip(heads, ('Reuters', 'BBC'))])
+    line = [x for x in r['interpretation']['red_lines']['triggered'] if x['id'] == 'litani_violation']
+    return (line[0]['status'], r['theatre_level']) if line else ('', r['theatre_level'])
+
+
+THERE = ('Hezbollah fighters return to positions south of the Litani, UNIFIL says', 'Lebanese army seizes Hezbollah weapons depot south of the Litani River')
+check('two outlets: broken, and the level stays L4', litani(*THERE) == ('BREACHED', 4), litani(*THERE))
+check('one outlet: close, not broken', litani(THERE[0]) == ('APPROACHING', 4), litani(THERE[0]))
+check('only Israel says it: close, not broken', litani('IDF says Hezbollah has rebuilt weapons sites south of the Litani', 'Israel strikes Hezbollah launchers south of the Litani River')[0] == 'APPROACHING')
+check('Israel crosses the river: nothing', litani('Secret operation near Nabatieh: Israeli army strikes Hezbollah as it crossed the Litani River')[0] == '')
+
 print(fails, 'failed')
 sys.exit(1 if fails else 0)

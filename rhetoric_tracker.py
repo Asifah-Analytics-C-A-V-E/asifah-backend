@@ -1947,6 +1947,9 @@ def read_for_l5(article, scan_ev):
     # 100 killed in a day, Iranian or Syrian forces fighting in Lebanon, fighting in Beirut.
     for thread, _, _ in _WAR.read(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt):
         put_evidence(scan_ev, thread, _WAR.LEVEL, outlet, dict(_evidence_item(article, outlet), own=own))
+    line = _WAR.read_litani(head, (dt or datetime.now(timezone.utc)).year)      # a red line, not a level
+    if line:
+        put_evidence(scan_ev, line, 3, outlet, dict(_evidence_item(article, outlet), own=own))
 
 
 def fetch_lebanon_articles(days=3):
@@ -4227,8 +4230,6 @@ def run_rhetoric_scan(days=3):
         # Vectors
         'ground_ops_level':  ground_ops_level,
         'ground_ops_label':  ESCALATION_LEVELS[ground_ops_level]['label'],
-        # Read by the red line on Hizballah south of the Litani: an Israeli push is not a Hizballah act.
-        'ground_ops_phrase_level': theatre_vectors['ground_ops_max'],
         'rockets_level':     rockets_level,
         'rockets_label':     ESCALATION_LEVELS[rockets_level]['label'],
         'ceasefire_level':   ceasefire_level,
@@ -4318,6 +4319,7 @@ def run_rhetoric_scan(days=3):
                       if not (e['title'] in _seen_titles or _seen_titles.add(e['title']))][:8]
     result['level_evidence'] = level_evidence
     result['who_acted'] = who_acted(week_ev)     # read by the red line and the two-front test
+    result['litani'] = _WAR.litani_state(week_ev)        # read by the red line south of the Litani
     if level_evidence:
         result['top_headlines'] = level_evidence[:3]
     result['l5_rule'] = l5_rule
