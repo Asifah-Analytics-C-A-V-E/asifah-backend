@@ -625,6 +625,12 @@ def register_absorption_endpoints(app):
         upstream_fingerprints = body.get('upstream_fingerprints') or {}
         own_signals           = body.get('own_signals') or {}
         persist               = bool(body.get('persist', False))
+        # Only our own servers may store a result. Anyone else gets the answer alone.
+        if persist:
+            import internal_pass
+            if not internal_pass.valid(flask_request.headers, flask_request.get_data()):
+                print('[Absorption Signatures] call without a valid pass: result not stored')
+                persist = False
 
         try:
             if persist:

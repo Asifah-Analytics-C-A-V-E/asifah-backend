@@ -86,83 +86,13 @@ v1.0.0 — May 15 2026 · Path B Architectural Primitive
 ================================================================================
 """
 
-# ============================================================================
-# 🚧 SECURITY TODO — INTERNAL-AUTH RETROFIT (deferred from Phase 2C)
-# ============================================================================
-#
-# STATUS:    Open. Defer until Phase 3 (Asia proxy build) at the latest.
-# RAISED:    May 15, 2026 — Phase 2C build session
-# OWNER:     Rachel (architectural decision) + Claude (implementation)
-#
-# WHAT'S MISSING:
-#   /api/jawboning/detect (POST and GET) currently has NO authentication.
-#   Any internet caller who knows the URL can trigger Redis fingerprint
-#   writes that cross-theater trackers will react to. Same gap exists on
-#   absorption_detector.py's /api/absorption/detect endpoint.
-#
-# WHY DEFERRED:
-#   1. Phase 2E smoke testing is easier from a browser without auth.
-#   2. No non-browser callers exist yet — Asia/WHA proxies don't exist.
-#   3. Current threat surface is low — platform is not publicly known.
-#
-# WHAT THE RETROFIT MUST INCLUDE (do BOTH together, not piecemeal):
-#
-#   A. THIS FILE (jawboning_detector.py)
-#      - Add @require_internal_auth decorator helper (top-of-file)
-#      - Apply to: POST /api/jawboning/detect
-#      - Apply to: GET  /api/jawboning/detect
-#      - LEAVE PUBLIC: /api/jawboning/active, /api/jawboning/active/<country>
-#        (read-only diagnostics, no side effects)
-#      - LEAVE PUBLIC: all /api/jawboning/signatures/* endpoints (already
-#        public in jawboning_signatures.py, no change there)
-#
-#   B. absorption_detector.py — SAME RETROFIT
-#      - Add @require_internal_auth decorator (identical implementation)
-#      - Apply to: /api/absorption/detect
-#      - LEAVE PUBLIC: any read-only diagnostic endpoints
-#
-#   C. ENVIRONMENT VARIABLES (set on EVERY backend that talks to ME)
-#      - Env var name:  ASIFAH_INTERNAL_TOKEN
-#      - Generate:      `python -c "import secrets; print(secrets.token_urlsafe(32))"`
-#                       or use a password manager. ~32+ random chars.
-#      - Set in Render dashboards for:
-#          * asifah-backend          (ME — validates incoming)
-#          * asifah-asia-backend     (Asia — calls ME via proxy)
-#          * asifah-wha-backend      (WHA — calls ME via proxy)
-#          * asifa-europe-backend    (Europe — future caller)
-#          * asifah-cave-backend     (CAVE — future caller, when Peter builds)
-#      - SAME VALUE in every backend (it's a shared secret, not per-service).
-#
-#   D. PROXY FILES (Phase 3+) — must include header
-#      - jawboning_proxy_asia.py, jawboning_proxy_wha.py, future CAVE caller
-#      - HTTP requests must include:
-#          headers={'Authorization': f'Bearer {os.environ["ASIFAH_INTERNAL_TOKEN"]}'}
-#
-#   E. DECORATOR BEHAVIOR (when implemented)
-#      - Read `Authorization: Bearer <token>` from request headers
-#      - Compare against ASIFAH_INTERNAL_TOKEN env var (constant-time compare
-#        via `hmac.compare_digest` to avoid timing attacks)
-#      - 401 Unauthorized if missing/wrong token
-#      - 503 Service Unavailable if env var not set on server (fail-secure)
-#      - Log auth failures (with caller IP) but NEVER log the attempted token
-#
-#   F. SMOKE TEST PROCEDURE (post-retrofit)
-#      - From browser: GET /api/jawboning/detect should return 401
-#      - From curl with valid Bearer token: should return 200 + payload
-#      - From curl with WRONG Bearer token: should return 401
-#      - From Asia proxy (Phase 3+): should work transparently via env var
-#
-# ESTIMATED RETROFIT EFFORT:
-#   ~60 lines of code across two files (decorator + applications + tests).
-#   ~5 minutes of env-var setup across 3-4 Render backends.
-#   Single session, lowest-risk if done as the FIRST task of Phase 3 before
-#   any proxy code is written.
-#
-# ============================================================================
+# Calls from our other servers carry a one-time pass (internal_pass.py, Dec 27 2026).
 
 import os
 import json
 import requests
+
+import internal_pass
 from datetime import datetime, timezone
 
 # Import the catalog reader from the signatures module (Redis-first per
@@ -813,6 +743,11 @@ def register_jawboning_detector_endpoints(app):
                 dry_run = flask_request.args.get('dry_run', 'true').lower() in ('true', '1', 'yes')
                 force_write = flask_request.args.get('force_write', '').lower() in ('true', '1', 'yes')
                 write_fingerprints = (not dry_run) and force_write
+
+            # Only our own servers may store a result. Anyone else gets the answer alone.
+            if write_fingerprints and not internal_pass.valid(flask_request.headers, flask_request.get_data()):
+                print('[Jawboning Detector] call without a valid pass: result not stored')
+                write_fingerprints = False
 
             # ---- Validate required fields ----
             if not leader_id or not country_id:
