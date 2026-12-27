@@ -35,7 +35,31 @@ for head in (PROFILE,
              'Hezbollah says Israeli drone attack killed two in south Lebanon',
              'Hezbollah mourns commander after Israeli drone attack',
              'Hezbollah site hit as Israeli jets fired missiles at Bekaa',
-             'Hezbollah commander killed as Israel launches new strikes'):
+             'Hezbollah commander killed as Israel launches new strikes',
+             'Hezbollah rocket depot struck by Israel',
+             'Hezbollah rockets hit by Israel in Bekaa',
+             'Hezbollah drone unit commander hit in Israeli strike',
+             'Hezbollah missile site struck in Israeli raid on Bekaa',
+             'Hezbollah drones struck in Israel strike on Bekaa',
+             'Hezbollah says Israeli drone hit Israeli-made car in Tyre',
+             'Hezbollah missile strikes Israel fears most',
+             'Israel says Hezbollah site struck by its jets',
+             'Hezbollah chief killed in Israeli drone attack',
+             'Hezbollah slams Israeli strikes on Bekaa',
+             'Hezbollah praises attack on Israel',
+             'Hezbollah hails Houthi missile that hit Israel',
+             'Hezbollah hails Iranian missile strikes on Israel',
+             'Hezbollah condemns Israeli attack on journalists',
+             'Hezbollah drones shot down before reaching Israel',
+             'Hezbollah missiles that can hit Haifa found in Bekaa',
+             'Hezbollah fighters killed as Israeli forces attack Bekaa',
+             'حزب الله يعلن استهداف إسرائيل للضاحية',
+             'حزب الله يدين استهداف إسرائيل موقعا في البقاع',
+             'حزب الله: قصف إسرائيلي على الجنوب',
+             'حزب الله يعلن قصف موقع له بغارة إسرائيلية',
+             'حزب الله يهاجم الحكومة بسبب إسرائيل',
+             'صاروخ إسرائيلي يصيب مركزا لحزب الله',
+             'טיל ישראלי פגע במחסן של חיזבאללה'):
     check('Israel acts: ' + head, RT.kinetic_event(head.lower())[1] != 'hizballah_attack')
 for head in ('Hezbollah fires rockets at northern Israel',
              'Hezbollah launches drones at Israeli base',
@@ -44,12 +68,39 @@ for head in ('Hezbollah fires rockets at northern Israel',
              'Hezbollah claims attack on Israeli troops after Israeli strikes',
              'Hezbollah fires rockets at Israel after Israeli drone attack',
              'Rockets fired from Lebanon at northern Israel',
+             'Hezbollah rockets hit Israel, IDF launches strikes in response',
+             'Hezbollah rocket lands in northern Israel; Israel strikes Lebanon',
+             'Hezbollah drone hits Israel attack helicopter base',
+             'Hezbollah missile strikes Israeli base in Galilee',
+             'Hezbollah explosive drone crashes near Metula',
+             'Rockets from Lebanon hit northern Israel',
+             'Northern Israel hit by Hezbollah rockets',
+             'Israeli base struck by Hezbollah drone',
+             'صواريخ حزب الله تضرب شمال إسرائيل وإسرائيل ترد',
+             'سقوط جرحى.. صاروخ لحزب الله يصيب قاعدة إسرائيلية',
+             'صواريخ من لبنان تسقط في الجليل',
+             'حزب الله يهاجم قاعدة إسرائيلية بمسيرات',
+             'حزب الله يعلن استهداف موقع إسرائيلي بصاروخ',
+             'حزب الله يستهدف تجمعا لجنود الاحتلال',
+             'רקטות של חיזבאללה פגעו בצפון ישראל, צה"ל תקף בתגובה',
+             'רחפן של חיזבאללה התפוצץ בגליל',
              'صواريخ حزب الله تستهدف إسرائيل',
              'مسيّرات حزب الله استهدفت إسرائيل',
              'المقاومة الإسلامية استهدفت تجمعا لجنود الاحتلال',
              'حزب الله: استهدفت المقاومة موقعا للجيش الإسرائيلي',
              'חיזבאללה: ירי רקטות לעבר הגליל בצפון ישראל'):
     check('Hizballah acts: ' + head, RT.kinetic_event(head.lower())[:2] == (4, 'hizballah_attack'))
+
+# What Israel does next, or did before, never hides an attack by Hizballah.
+ACTS = ('Hezbollah fires rockets at Israel', 'Hezbollah rockets hit Israel', 'Hezbollah launches drones at northern Israel',
+        'Hezbollah missile hits Haifa', 'Hezbollah attacks Israeli troops', 'Hezbollah claims attack on Israeli troops',
+        'Hezbollah drone attack wounds Israeli soldiers', 'Hezbollah rocket attack kills two in Israel',
+        'Hezbollah attack on Israel kills three', 'Hezbollah strikes Israeli army post',
+        'Hezbollah drone injures soldiers in northern Israel', 'Rockets fired from Lebanon hit Galilee')
+ALSO = ('', ', IDF launches strikes in response', ', Israel launches attack on Beirut', ' after Israeli drone attack',
+        ' as Israel launched strikes on Lebanon', '; Israeli jets fired missiles at Bekaa', ' and Israel attacks Bekaa')
+missed = [a + t for a in ACTS for t in ALSO if RT.kinetic_event((a + t).lower())[1] != 'hizballah_attack']
+check('%d attacks read as attacks, whatever Israel does %s' % (len(ACTS) * len(ALSO), missed), not missed)
 
 
 def item(title, kind, outlet, pub='2026-12-26T18:00:00+00:00'):

@@ -2578,7 +2578,8 @@ _ISR_AR = r"(?:(?:ال)?(?:غار|ضرب)(?:ة|ات)\s+)?(?:ال)?(?:إ|ا)سر�
 _ISRAEL_ACTS_RX = re.compile(
     r"(?<!\bat )(?<!\bon )(?<!\binto )(?<!\btoward )(?<!\btowards )(?<!\bagainst )(?<!\bnorthern )(?<!\bin )(?<!\bacross )"
     r"(?<!attacks )(?<!attacked )(?<!targets )(?<!targeted )(?<!shells )(?<!shelled )(?<!hits )(?<!strikes )"
-    r"\b(?:israel(?:i|['\u2019]s)?|idf)\s+(?:\w+\s+){0,3}?(?:drone attacks?|attacks?|fires|fired|launches|launched)\b"
+    r"\b(?:israel(?:i|['\u2019]s)?|idf)\s+(?:(?!israel|idf|after|as|and|while|amid)\w+\s+){0,3}?(?:drone attacks?|attacks?|fires|fired|launches|launched)\b"
+    r"|\bin\s+(?:an?\s+)?(?:suspected\s+)?israeli?\s+(?:drone\s+)?attacks?\b"
     # Arabic puts the verb first. "Whom Israel targets" is one word plus Israel; "targeted
     # Israel" has Israel as the target only when rockets, drones or the like come first.
     r"|\S*ستهدف(?:ت)?(?:ه|ها|هم|هما)\s+(?:" + _ISR_AR + r")"
@@ -2593,6 +2594,44 @@ def _without_israel_acting(head):
         by_verb = m.group(0).startswith(('تستهدف ', 'استهدفت '))
         return m.group(0) if by_verb and _AR_WEAPON_RX.search(head[:m.start()]) else ' '
     return _ISRAEL_ACTS_RX.sub(cut, head)
+
+
+# A Hizballah weapon that hits Israel is a Hizballah attack, whatever Israel does next:
+# "Hezbollah rockets hit Israel, IDF launches strikes in response". The words must stand
+# next to each other, so "Hezbollah rocket depot struck by Israel" does not match.
+_W = r"[^\s,;:.!?]+"
+_EN_ARM = r"(?:rockets?|missiles?|drones?|uavs?|projectiles?|mortars?|shells?)(?:\s+(?:fire|attack|barrage|salvo|volley))?"
+_EN_LANDS = (r"(?:hits?|lands?|landed|strikes?|struck|slams?|slammed|explodes?|exploded|crash(?:es|ed)?|falls?|fell|impacts?|impacted|"
+             r"kill(?:s|ed)?|wound(?:s|ed)?|injur(?:es|ed)|damage[sd]?)")
+_EN_ISR = (r"(?:israeli?|galilee|kiryat shmona|metula|nahariya|shlomi|margaliot|haifa|tel aviv|safed)\b(?:['\u2019]s)?"
+           r"(?!\s+(?:air ?)?(?:strikes?|raids?|attacks?(?! helicopter)|bombing|operation|says?|fears?|warns?|could|may|might)\b)")
+_EN_NEAR = (r"(?:(?:in|on|at|into|inside|near|the|a|an|northern|southern|central|upper|western|occupied|town of|city of|"
+            r"\d+|one|two|three|four|five|six|several|dozens|soldiers?|troops|people|civilians|man|woman|and|other|others)\s+){0,5}")
+_AR_HEZ = r"(?:ل)?حزب\s+الله[\"»”]?"
+_AR_ISR = r"\S{0,3}(?:إسرائيل|اسرائيل|احتلال|الجليل|جليل|كريات شمونة|المطلة|نهاريا|حيفا|تل أبيب)\S*"
+_AR_GAP = r"(?:(?!\S*غار|\S*قصف|بعد|إثر|ردا|رداً|بسبب|من\s)" + _W + r"\s+)"
+_AR_SITE = (r"(?:ال|ب|ل)?(?:قاعدة|قواعد|موقع|موقعا|موقعاً|مواقع|موقعين|ثكنة|ثكنات|تجمع|تجمعا|تجمعاً|تجمعات|دبابة|دبابات|آلية|آليات|جنود|جنودا|قوة|قوات|"
+            r"مستوطنة|مستوطنات|مقر|مقرا|هدف|هدفا|أهداف|أهدافا|رادار|منظومة|مرابض|نقطة|مبنى|بلدة|شمال)")
+_HE_ISR = r"[בלהמ]{0,2}(?:ישראל\S*|גליל|צפון|קריית שמונה|מטולה|נהריה|חיפה|שלומי|צפת)"
+_HIZ_HITS_RX = re.compile(
+    _HEZ_RX + r"(?:['\u2019]s)?\s+(?:(?!israel|idf|say|claim|unit|hail|prais|welcom|condemn|mourn|houthi|iran|hamas|yemen|iraq|den(?:y|ies))\w+\s+){0,2}?" + _EN_ARM
+    + r"(?:\s+(?:fired\s+)?from\s+(?:south(?:ern)?\s+)?lebanon)?\s+" + _EN_LANDS + r"\s+" + _EN_NEAR + _EN_ISR
+    + r"|" + _EN_ARM + r"\s+(?:fired\s+|launched\s+)?from\s+(?:south(?:ern)?\s+)?lebanon\s+" + _EN_LANDS + r"\s+" + _EN_NEAR + _EN_ISR
+    + r"|\b(?:israeli?|galilee|kiryat shmona|metula|nahariya)\s+(?:(?!hezbollah|hizballah|says?|strikes?|raids?)" + _W + r"\s+){0,3}?(?:hit|struck)\s+by\s+(?:"
+    + _W + r"\s+){0,2}?" + _HEZ_RX + r"(?:['\u2019]s)?\s+(?:" + _W + r"\s+)?" + _EN_ARM
+    + r"|" + _HEZ_RX + r"\s+(?:(?:rocket|drone|missile|mortar|sniper|cross-border|deadly|new|launches|claims)\s+){0,2}attacks?\s+(?:on|against)\s+" + _EN_NEAR + _EN_ISR
+    + r"|" + _HEZ_RX + r"\s+(?:strikes|struck|hits)\s+" + _EN_NEAR + r"israeli\s+(?:\w+\s+)?(?:posts?|bases?|troops|soldiers|tanks?|positions?|barracks|"
+    r"forces|sites?|towns?|vehicles?|convoys?|outposts?)\b(?!\s+(?:says?|carried|launched|hit)\b)"
+    # Arabic: Hizballah's rocket hits Israel; Hizballah attacks an Israeli base; it says that it targeted one.
+    + r"|(?:صواريخ|صاروخ|مسي(?:ّ)?ر(?:ة|ات)|قذائف|قذيفة)\s+(?:" + _W + r"\s+)?(?:" + _AR_HEZ + r"|من لبنان)\s+"
+    r"(?:تصيب|يصيب|أصابت|أصاب|تضرب|يضرب|ضربت|ضرب|تسقط|يسقط|سقطت|سقط)\s+" + _AR_GAP + r"{0,2}?" + _AR_ISR
+    + r"|" + _AR_HEZ + r"\s+(?:يستهدف|يقصف|يضرب)\s+" + _AR_GAP + r"{0,2}?" + _AR_ISR
+    + r"|" + _AR_HEZ + r"\s+(?:يهاجم|هاجم|استهدف|قصف)\s+" + _AR_SITE + r"\s+" + _AR_GAP + r"{0,2}?" + _AR_ISR
+    + r"|" + _AR_HEZ + r"\s*:?\s+(?:يعلن|أعلن|يتبنى|تبنى)\s+(?:" + _W + r"\s+)?(?:استهداف|استهدافه|قصف|مهاجمة|ضرب|هجوم(?:ا|اً)? على|الهجوم على)\s+"
+    + _AR_SITE + r"\s+" + _AR_GAP + r"{0,2}?" + _AR_ISR
+    # Hebrew: a Hizballah rocket or drone hit, fell in or landed in Israel.
+    + r"|(?:רקט(?:ה|ות)|טיל(?:ים)?|כטב[\"״]?מ?ם?(?:ים)?|מל[\"״]?ט(?:ים)?|רחפ(?:ן|נים)|פצמ[\"״]?ר(?:ים)?)\s+(?:של\s+)?(?:חיזבאללה|חזבאללה|מלבנון)\s+"
+    r"(?:פגע(?:ה|ו)?|פוגע(?:ת|ים|ות)?|נפל(?:ה|ו)?|נחת(?:ה|ו)?|התפוצ(?:ץ|צה|צו)|התרסק(?:ה|ו)?)\s+(?:" + _W + r"\s+){0,2}?" + _HE_ISR)
 
 
 def kinetic_event(head, desc=''):
@@ -2620,6 +2659,7 @@ def kinetic_event(head, desc=''):
     theirs = _without_israel_acting(head)
     attack = ((from_leb or (hez_at >= 0 and (isr_at < 0 or hez_at < isr_at)))
               and _has_any(_FIRE_WORDS, theirs) and _has_any(_ISRAEL_TARGET, theirs) and not elsewhere)
+    attack = attack or (bool(_HIZ_HITS_RX.search(head)) and not elsewhere)
     if attack:
         return (5 if _has_any(_BARRAGE_WORDS, head) else 4), 'hizballah_attack', places
     # An Israeli strike in Lebanon: Israel acts, on a Lebanese place, or on a
