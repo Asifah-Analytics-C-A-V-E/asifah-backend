@@ -169,9 +169,10 @@ def read(chain, articles, now=None):
             if at is None or not timedelta(hours=-3) <= now - at <= timedelta(days=WINDOW_DAYS):
                 continue
             title, _ = _lv.headline(a)
+            outlet = _act._publisher(a)
+            title = re.sub(r"\s+[-–|]\s+%s\s*$" % re.escape(outlet or '\0'), '', title)
             if not chain['rx'].search(title):
                 continue
-            outlet = _act._publisher(a)
             url = str(a.get('url') or a.get('link') or '')
             if not outlet or _act._SOCIAL.search(outlet) or outlet.startswith('@') or 't.me/' in url or 'reddit.com' in url or a.get('feed_type') == 'reddit':
                 continue

@@ -138,6 +138,7 @@ def test_two_outlets():
     assert one['state'] == 'quiet' and one['stories_read'] == 1
     two = sc.read(c, [art('Congo halts cobalt exports', 'Reuters'), art('Miners count the cost of the Congo cobalt export ban', 'Mining.com')], NOW)
     assert two['state'] == 'cut' and good(two, 'cobalt')['outlets'] == 2
+    assert [r['headline'] for r in good(two, 'cobalt')['reports']] == ['Congo halts cobalt exports', 'Miners count the cost of the Congo cobalt export ban'], 'the outlet is not part of the headline'
     # One wire story in two papers is one report. So are two stories from one outlet.
     assert sc.read(c, [art('Congo halts cobalt exports', 'Reuters'), art('Congo halts cobalt exports', 'The Star')], NOW)['state'] == 'quiet'
     assert sc.read(c, [art('Congo halts cobalt exports', 'Reuters'), art('Miners count the cost of the Congo cobalt export ban', 'Reuters')], NOW)['state'] == 'quiet'
