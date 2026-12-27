@@ -4180,6 +4180,12 @@ def run_rhetoric_scan(days=3):
     # armed Hizballah members fight the army. Beirut out with Qlayaat working is L4.
     # See lebanon_l5_rule.py. Six more events bring L5 in the same way: lebanon_war_rules.py.
     l5_rule = _WAR.state(week_ev, _L5.state(week_ev))
+    # An event that is on shows L5 in its own box too. The boxes read an older list of phrases,
+    # so "Ground operations" could show 1 while the level line said that Israel invades.
+    _boxes = {_WAR.BOXES.get('war:' + _e) for _e in l5_rule['war']}
+    ground_ops_level = _WAR.LEVEL if 'ground_ops' in _boxes else ground_ops_level
+    rockets_level = _WAR.LEVEL if 'rockets' in _boxes else rockets_level
+    crossborder_level = _WAR.LEVEL if 'crossborder' in _boxes else crossborder_level
     _drivers = {'ground operations': ground_ops_level, 'rockets': rockets_level,
                 'cross-border': crossborder_level, 'internal fracture': internal_fracture_level,
                 'actor rhetoric': max_actor_level, 'event inside Lebanon': l5_rule['level']}
@@ -4221,6 +4227,8 @@ def run_rhetoric_scan(days=3):
         # Vectors
         'ground_ops_level':  ground_ops_level,
         'ground_ops_label':  ESCALATION_LEVELS[ground_ops_level]['label'],
+        # Read by the red line on Hizballah south of the Litani: an Israeli push is not a Hizballah act.
+        'ground_ops_phrase_level': theatre_vectors['ground_ops_max'],
         'rockets_level':     rockets_level,
         'rockets_label':     ESCALATION_LEVELS[rockets_level]['label'],
         'ceasefire_level':   ceasefire_level,

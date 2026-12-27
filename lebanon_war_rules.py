@@ -372,6 +372,8 @@ _OVER = (
 )
 _OVER_NOT = _rx(r"\b(?:violat\w*|breach\w*|collaps\w*|broke\w*|shaky|talks|proposal|will|could|would|may|might|if|not|no|never|demands?|urges?|calls?|until|before|after|partial\w*|refus\w*|reject\w*|gaza|hamas|kurd\w*|sdf|yemen|houthi\w*|ukraine|to withdraw|wants?|must|should)\b|\?|؟|خرق|انتهاك|غزة")
 _OWN_LINKS = {INVASION: 2, WAR: 2, STRIKES: 2}     # the others need one
+# The box on the page that each event belongs to. Fighting in Beirut has no box there.
+BOXES = {INVASION: 'ground_ops', SYRIA: 'crossborder', STRIKES: 'rockets', WAR: 'crossborder', IRAN: 'crossborder'}
 _ENDS = {INVASION: (CEASEFIRE, ISRAEL_LEAVES), WAR: (CEASEFIRE,), STRIKES: (), IRAN: (IRAN_LEAVES,), BEIRUT: (BEIRUT_CALM, _L5.ARMED_OVER), SYRIA: (SYRIA_LEAVES,)}
 
 

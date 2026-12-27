@@ -161,5 +161,17 @@ T.RT.put_evidence(ev, W.IRAN, 5, 'reuters', {'title': 'a', 'url': 'https://reute
 T.RT.put_evidence(ev, W.IRAN, 5, 'reuters', {'title': 'a', 'url': GOOGLE % 4, 'pub': (NOW - timedelta(hours=1)).isoformat()})
 check("the same outlet through Google later keeps the outlet's own date", L5._own(ev[W.IRAN]['5']['reuters']))
 
+# 5. The boxes on the page agree with the level line.
+BOX = {'invasion': 'ground_ops_level', 'syria': 'crossborder_level', 'mass_strikes': 'rockets_level', 'war': 'crossborder_level', 'iran': 'crossborder_level'}
+plain = T.scan(today)
+for event, (a, b) in EVENTS.items():
+    r = T.scan(today + [A(a, 'Reuters', 1), A(b, 'BBC', 1)])
+    if event in BOX:
+        check('%s: its box shows 5 and Active Conflict' % event, r[BOX[event]] == 5 and r[BOX[event].replace('_level', '_label')] == 'Active Conflict', r[BOX[event]])
+    lines = {x['id'] for x in r['interpretation']['red_lines']['triggered']}
+    check('%s: the raised box breaks no red line of Hizballah' % event, 'litani_violation' not in lines, lines)
+one = T.scan(today + [A(EVENTS['invasion'][0], 'Reuters', 1)])
+check('one outlet: the boxes and the score stay as they were', one['ground_ops_level'] < 5 and plain['ground_ops_level'] < 5, one['ground_ops_level'])
+
 print(fails, 'failed')
 sys.exit(1 if fails else 0)

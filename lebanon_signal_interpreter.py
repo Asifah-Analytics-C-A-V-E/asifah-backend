@@ -610,6 +610,8 @@ def _score_red_lines(scan_data):
             'trigger': hizb['why'][0].upper() + hizb['why'][1:] + f" (L{hizb['level']})",
         })
 
+    # An Israeli invasion raises the ground box to L5. That says nothing about Hizballah.
+    ground_ops = scan_data.get('ground_ops_phrase_level', ground_ops)
     if litani_signal or ground_ops >= 3:
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'litani_violation'),
