@@ -1,5 +1,6 @@
 """
 network_spokes.py -- Asifah Analytics -- SHARED MODULE
+v1.3.0 -- 27 December 2026 (more Arabic wordings of a total; a total that hides a new attack).
 v1.2.0 -- 26 December 2026 (totals and leftover weapons no longer light a line).
 v1.1.0 the same day: one search of its own for each al-Qaeda line. v1.0.0 the same day.
 The same file on the Middle East and Asia backends.
@@ -31,6 +32,8 @@ WHAT COUNTS
   Undated items never count.
   Named, but never counted (v1.2.0): a running total ("874 arrested in 10
   months"), weapons the group left behind, and an encyclopedia page.
+  v1.3.0: a headline that repeats a big count from a running total is the same
+  total. A new attack that shares its headline with a yearly toll still counts.
 
   Islamic State and al-Qaeda
     attack     the group attacked. Read from headlines only.
@@ -53,6 +56,7 @@ THE LEVEL (level_gate.rule_level, the house rule)
   Crackdowns, presence, backing and supply never pass L2.
   A line is lit only with a headline, its outlet and its link behind it.
 
+The log names each headline that counted, so a lit line can be checked.
 Every function fails quietly: a spoke problem must never stop a scan.
 
 COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
@@ -66,9 +70,10 @@ from datetime import datetime, timezone, timedelta
 import us_spokes as _us
 import hub_spokes as _hub
 
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 WINDOW_DAYS = 7
 SHOWN = 140
+LOG_MAX = 6                    # headlines a line may write to the log in one scan
 G = ' GRP '                    # stands in for the group's name while a line is read
 
 
@@ -140,7 +145,7 @@ _ON_GROUP = re.compile(
     r"|\b(?:strikes?|struck|targets?|targeted|bombs?|bombed|kills?|killed|eliminates?|eliminated|neutrali[sz]\w+)\s+(?:\w+\s+){0,4}?GRP|\b(?:anti|counter)[- ]*GRP|\bagainst\s+(?:\w+\s+){0,2}?GRP"
     r"|" + _WHO + r",?\s+(?:\w+\s+){0,3}?(?:killed|arrested|captured|detained|nabbed|eliminated|dead)\b(?! (?:\d|\w+ (?:soldiers|officers|civilians|police)))"
     r"|GRP[^.]{0,60}\bkilled in (?:\w+ ){0,3}?(?:air ?strikes?|strikes?|raids?|operations?)\b"
-    r"|(?:مقتل|تصفية|تحييد|غارة|غارات|ضربة|ضربات|قصف|مداهمة|عملية (?:أمنية )?(?:ضد|تستهدف))\s*(?:(?!هجوم|هجمات|كمين|تفجير|عبوة|برصاص|يد|في هجوم)\S+\s+){0,4}GRP|کشته شدن (?:\S+\s+){0,3}GRP", re.I)
+    r"|(?:مقتل|تصفية|تحييد|غارة|غارات|ضربة|ضربات|قصف|مداهمة|عملية (?:أمنية )?(?:ضد|تستهدف))\s*(?:(?!بهجوم|بكمين|بتفجير|بعبوة|هجوم|هجمات|كمين|تفجير|عبوة|برصاص|يد|في هجوم)\S+\s+){0,4}GRP|کشته شدن (?:\S+\s+){0,3}GRP", re.I)
 _TAKES = re.compile(_WHO + r"\s+(?:captures?|captured|seizes?|seized|overruns?|overran|takes? control|took control|takes over)\b(?! (?:in|by|during|after|as|near)\b)", re.I)
 # Not this week's act. A running total ("874 arrested in 10 months") adds up old
 # events, and a find of weapons the group left behind says nothing about the group
@@ -149,9 +154,14 @@ _TALLY = re.compile(
     r"\bsince (?:the )?(?:start|beginning|january)\b|\b(?:so far )?this year\b|\b\d{2,} attacks\b|\byear in review\b|\bannual (?:report|review|toll)\b|\bend[- ]of[- ]year\b"
     r"|\b(?:in|over|within|during) (?:the )?(?:(?:past|last) )?(?:\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several) (?:months|years)\b|\b(?:in|over|during) (?:the )?(?:past|last) (?:month|year)\b"
     r"|(?<!\bearly )(?<!\blate )\b(?:in|during|throughout) 20\d\d\b"
-    r"|منذ (?:مطلع|بداية)|خلال (?:شهر|عام|العام|سنة|20\d\d|كانون|تشرين|\d+ (?:أشهر|شهر))|(?:في|خلال) (?:عام )?20\d\d|حصيلة (?:العام|عام|سنوية)", re.I)
+    r"|منذ (?:مطلع|بداية)|خلال (?:شهر|عام|العام|سنة|20\d\d|كانون|تشرين|\d+ (?:أشهر|شهر))|(?:في|خلال) (?:عام )?20\d\d|حصيلة (?:العام|عام|سنوية)"
+    r"|(?:في|خلال|منذ|طوال|على مدى|على مدار) (?:نحو |آخر |أكثر من )?(?:\d+|ثلاثة|أربعة|خمسة|ستة|سبعة|ثمانية|تسعة|عشرة|عدة) (?:أشهر|شهرا|شهرًا|شهراً|شهر|سنوات|أعوام)|(?:في|خلال) (?:شهرين|عامين|سنتين)", re.I)
+_COUNT = re.compile(r"(?<![\d.,])(\d{3,}|\d{1,3}(?:,\d{3})+)(?![\d.,]*\d)")
+# "ISIS bomb kills 6 in Syria, more than 200 dead this year": the first part is one new attack.
+_CLAUSE = re.compile(r"[,;:،؛]|\s[-\u2013\u2014|]\s|\.\.+|\u2026")
+_SINGLE = re.compile(r"(?<!\d )\b(?:bomb|bombing|attack|ambush|blast|explosion|assault|shooting|suicide bomber|gunmen|hits?|kills?)\b|هجوم|تفجير|كمين|عبوة", re.I)
 # "Third attack this year" and "first attack in 10 months" are one new event.
-_ONE_EVENT = re.compile(r"\b(?:first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)|latest|another|deadliest|biggest|largest|worst)\b|الأول|الثاني|الثالث|الأكبر|الأعنف|الأكثر دموية", re.I)
+_ONE_EVENT = re.compile(r"\b(?:first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)|latest|another|deadliest|biggest|largest|worst)\b|(?<!\w)(?:أول|ثاني|ثالث|أعنف|أكبر)(?!\w)|الأول|الثاني|الثالث|الأكبر|الأعنف|الأكثر دموية", re.I)
 _LEFT_BEHIND = re.compile(
     r"\bleft(?:[- ]over|[- ]behind)?\s+(?:behind\s+)?(?:by|from)\s+(?:the )?GRP|\bleftover\b|\babandoned by (?:the )?GRP|\bGRP[- ]?era\b|\bexplosive remnants\b|\bunexploded\b|\b(?:landmines?|mines?|remnants?) (?:of war|left)\b"
     r"|\bdat(?:es?|ing) (?:back )?to\b[^.]{0,30}GRP|مخلفات", re.I)
@@ -299,7 +309,7 @@ def _group_threads(t):
         return {'attack'}
     if _STOPPED.search(t):
         return {'crackdown'}
-    if any(rx.search(t) for rx in _ATTACK) and not re.search(r"\b(?:anti|counter)[- ]*GRP|\b(?:on|against|targets?|targeting)\s+(?:\w+\s+){0,3}?GRP|(?:مقتل|تصفية|تحييد|غارة|غارات|ضربة|قصف)\s*(?:(?!هجوم|هجمات|كمين|تفجير|عبوة|برصاص|يد)\S+\s+){0,3}GRP", t, re.I):
+    if any(rx.search(t) for rx in _ATTACK) and not re.search(r"\b(?:anti|counter)[- ]*GRP|\b(?:on|against|targets?|targeting)\s+(?:\w+\s+){0,3}?GRP|(?:مقتل|تصفية|تحييد|غارة|غارات|ضربة|قصف)\s*(?:(?!بهجوم|بكمين|بتفجير|بعبوة|هجوم|هجمات|كمين|تفجير|عبوة|برصاص|يد)\S+\s+){0,3}GRP", t, re.I):
         if _us._MAYBE.search(t) and not _DONE.search(t) or _DENIED.search(t):
             return {'presence'}        # feared, possible or denied: it did not happen
         return {'attack', 'threat'} if _THREAT.search(t) else {'attack'}
@@ -335,6 +345,37 @@ def _background(marked):
     return bool(_LEFT_BEHIND.search(marked) or _TALLY.search(marked) and not _ONE_EVENT.search(marked))
 
 
+def _new_attack(hub, country, text, marked):
+    """An attack that shares its headline with a running total, or an empty set."""
+    if hub == 'hizballah' or _LEFT_BEHIND.search(marked):
+        return set()
+    for part in _CLAUSE.split(text):
+        m = _mark(hub, part)
+        if not m or _background(m) or _counts(part) or not _SINGLE.search(m) or not _placed_here(hub, country, part, m):
+            continue
+        if 'attack' in _group_threads(m):
+            return {'attack'}
+    return set()
+
+
+def _counts(text):
+    """The big counts in a text (100 and up), without the years."""
+    found = {int(x.replace(',', '')) for x in _COUNT.findall(str(text or ''))}
+    return {n for n in found if n >= 100 and not 1900 <= n <= 2100}
+
+
+def _totals(hub, items):
+    """The counts that this week's running totals carry. Another headline with one is the same total."""
+    out = set()
+    for it in items or []:
+        if isinstance(it, dict):
+            title = _us._split_title(it)[0]
+            marked = _mark(hub, title)
+            if marked and _TALLY.search(marked) and not _ONE_EVENT.search(marked):
+                out |= _counts(title)
+    return out
+
+
 def threads_in(hub, country, text):
     """The threads in one headline or sentence. Empty when it does not count."""
     marked = _mark(hub, text)
@@ -343,7 +384,7 @@ def threads_in(hub, country, text):
     if hub in _ELSE_GROUP and _ELSE_GROUP[hub].search(marked):
         return None
     if _background(marked):
-        return set()
+        return _new_attack(hub, country, text, marked)
     return _hz_threads(country, marked) if hub == 'hizballah' else _group_threads(marked)
 
 
@@ -356,7 +397,7 @@ def read(hub, country, items, now=None):
     now = now or datetime.now(timezone.utc)
     out = {'read': 0, 'named_both': 0, 'on_topic': 0, 'undated': 0, 'old': 0, 'redated': 0,
            'outlets': {t: set() for t in THREADS[hub]}, 'all_outlets': set(), 'items': []}
-    seen = set()
+    seen, totals = set(), _totals(hub, items)
     for it in items or []:
         if not isinstance(it, dict):
             continue
@@ -381,7 +422,9 @@ def read(hub, country, items, now=None):
                     title, head = _us._cut(x, SHOWN), got
         said = [threads_in(hub, country, s) for s in _us._sentences(body)[:6]]
         said = [s for s in said if s is not None]
-        if head is not None and _background(_mark(hub, title)):
+        if head and 'attack' not in head and _counts(title) & totals:
+            head = set()               # the same total, in a headline that does not give the period
+        if head is not None and (_background(_mark(hub, title)) or _counts(title) & totals):
             said = []                  # the text under such a headline only spells out the old count
         if head is None and not said:
             continue
@@ -485,6 +528,8 @@ def build(hub, country, items, now=None, source='', search_failed=False):
         'trajectory': {'direction': 'holding', 'level': level, 'confidence': conf},
         'read': {k: ev[k] for k in ('read', 'named_both', 'on_topic', 'undated', 'old', 'redated')},
         'source': source or 'network_spokes', 'builder': 'network_spokes ' + VERSION,
+        # Every item that counted, for the log only: run() takes it off before the line is saved.
+        'counted': [(i['title'], i['outlet'], sorted(i['threads']), 'headline' if i['head'] else 'text') for i in ev['items'] if i['threads']],
     }
 
 
@@ -537,8 +582,11 @@ def run(country, articles):
             own = _search(hub, c)
             # A new list: the tracker's own articles stay as they were.
             p = build(hub, c, list(articles or []) + (own or []), search_failed=own is None)
+            counted = p.pop('counted', [])
             _hub.save(p)
             out[hub] = p
+            for title, outlet, threads, where in counted[:LOG_MAX]:
+                print('[Network spokes] %s:%s counted (%s, %s): "%s" (%s)' % (hub, c, '+'.join(threads), where, _us._cut(title, SHOWN), outlet or 'no outlet'))
         except Exception as e:
             print('[Network spokes] %s:%s skipped: %s' % (hub, c, str(e)[:120]))
     return out
