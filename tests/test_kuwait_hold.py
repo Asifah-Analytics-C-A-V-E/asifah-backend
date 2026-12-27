@@ -98,6 +98,16 @@ class ThisWeek(unittest.TestCase):
         self.assertEqual([(a['first'][:10], a['side'], a['confirmed'], a['harm']) for a in out['info']['attacks']],
                          [('2026-12-24', 'iraq', True, False), ('2026-12-22', 'iran', True, False), ('2026-12-14', 'iran', True, False), ('2026-11-26', 'iran', True, True), ('2026-11-17', 'iran', True, False)])
 
+    def test_an_old_condemnation_with_a_new_date_is_no_new_attack(self):
+        # The Gulf Daily News printed the words of December 22 with the date December 27.
+        late = [art('Kuwait condemns repeated Iranian attacks, reserves right to self-defense', 'Gulf Daily News', day(27, 8)), art('Cabinet condemns Iranian attacks', 'Kuwait Times', day(27, 9)),
+                art('Kuwait Cabinet Condemns Repeated Iranian Drone Attacks, Reaffirms Right to Self-Defense', 'Arab Times', day(27, 9))]
+        for rows in (late, WEEK + late):
+            self.assertEqual([a['first'][:10] for a in scan(rows, now=NOW)['info']['attacks']], ['2026-12-24', '2026-12-22', '2026-12-14', '2026-11-26', '2026-11-17'])
+        # Twelve days later, with no attack near, such words open nothing.
+        later = [art('Kuwait condemns repeated Iranian attacks', o, NOW + timedelta(days=20)) for o in ('KUNA', 'Arab Times')]
+        self.assertEqual([a['first'][:10] for a in scan(later, now=NOW + timedelta(days=20, hours=4))['info']['attacks']][0], '2026-12-24')
+
     def test_the_same_scan_twice_counts_nothing_twice(self):
         box = Box()
         first = scan(WEEK, box, NOW)

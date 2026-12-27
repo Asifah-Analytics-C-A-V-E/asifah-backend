@@ -448,17 +448,25 @@ def _backed(rows):
 
 
 # ── The record of attacks ───────────────────────────────────────────────
-# The feeds reach back seven days. These three attacks came before the first scan, each with two outlets.
+# The feeds reach back seven days. These five attacks came before the first scan, each with two outlets.
 _AJ = 'https://www.aljazeera.com/news/2026/'
 SEEDS = [
     {'first': '2026-11-17T06:00:00+00:00', 'last': '2026-11-17T18:00:00+00:00', 'side': 'iran', 'us': False, 'firm': ['al jazeera', 'khaleej times'], 'seen': ['al jazeera', 'khaleej times'], 'harm': {}, 'dead': 0, 'seed': True,
-     'items': [{'title': 'Kuwait reports drone attacks as Iran, US trade attacks', 'outlet': 'Al Jazeera', 'url': _AJ + '11/17/kuwait-reports-drone-attacks-as-iran-us-trade-attacks-on-qeshm-and-bahrain', 'published': '2026-11-17T12:00:00+00:00'},
-               {'title': "UAE strongly condemns 'hostile' Iranian attack on Kuwait", 'outlet': 'Khaleej Times', 'url': 'https://khaleejtimes.com/uae/uae-strongly-condemns-iranian-drone-attack-kuwait-november-18', 'published': '2026-11-18T08:00:00+00:00'}]},
+     'items': [{'title': 'Kuwait reports drone attacks as Iran, US trade attacks', 'outlet': 'Al Jazeera', 'url': _AJ + '11/17/kuwait-reports-drone-attacks-as-iran-us-trade-attacks-on-qeshm-and-bahrain', 'published': '2026-11-17T12:00:00+00:00', 'rank': 0},
+               {'title': "UAE strongly condemns 'hostile' Iranian attack on Kuwait", 'outlet': 'Khaleej Times', 'url': 'https://khaleejtimes.com/uae/uae-strongly-condemns-iranian-drone-attack-kuwait-november-18', 'published': '2026-11-18T08:00:00+00:00', 'rank': 0}]},
     {'first': '2026-11-26T04:00:00+00:00', 'last': '2026-11-27T18:00:00+00:00', 'side': 'iran', 'us': False, 'firm': ['al jazeera', 'shafaq news'], 'seen': ['al jazeera', 'shafaq news'], 'harm': {'al jazeera': 2, 'shafaq news': 2}, 'dead': 2, 'seed': True,
-     'items': [{'title': 'Two Italians killed after Iranian drones strike facility, says Kuwait', 'outlet': 'Al Jazeera', 'url': _AJ + '11/26/two-italians-killed-after-iranian-drones-strike-facility-says-kuwait', 'published': '2026-11-26T12:00:00+00:00'}]},
+     'items': [{'title': 'Two Italians killed after Iranian drones strike facility, says Kuwait', 'outlet': 'Al Jazeera', 'url': _AJ + '11/26/two-italians-killed-after-iranian-drones-strike-facility-says-kuwait', 'published': '2026-11-26T12:00:00+00:00', 'rank': 0}]},
     {'first': '2026-12-14T03:00:00+00:00', 'last': '2026-12-15T12:00:00+00:00', 'side': 'iran', 'us': True, 'firm': ['khaleej times', 'oman observer'], 'seen': ['khaleej times', 'oman observer'], 'harm': {}, 'dead': 0, 'seed': True,
-     'items': [{'title': "Kuwait slams 'dangerous escalation' after Iranian drone attack at dawn", 'outlet': 'Khaleej Times', 'url': 'https://www.khaleejtimes.com/gulf/kuwait-iran-drone-attack-december-14', 'published': '2026-12-14T10:00:00+00:00'}]},
+     'items': [{'title': "Kuwait slams 'dangerous escalation' after Iranian drone attack at dawn", 'outlet': 'Khaleej Times', 'url': 'https://www.khaleejtimes.com/gulf/kuwait-iran-drone-attack-december-14', 'published': '2026-12-14T10:00:00+00:00', 'rank': 0}]},
+    {'first': '2026-12-22T03:00:00+00:00', 'last': '2026-12-22T18:00:00+00:00', 'side': 'iran', 'us': True, 'firm': ['khaleej times', 'the peninsula'], 'seen': ['khaleej times', 'the peninsula', 'al jazeera'], 'harm': {}, 'dead': 0, 'seed': True,
+     'items': [{'title': 'Kuwait intercepts Iranian drone, missiles over one week after last attack', 'outlet': 'Khaleej Times', 'url': 'https://www.khaleejtimes.com/world/gulf/kuwait-intercepts-iranian-drone-missiles-december-22', 'published': '2026-12-22T10:00:00+00:00', 'rank': 0},
+               {'title': "Iran's IRGC says it hits US Patriot missile site at Kuwait military base", 'outlet': 'Al Jazeera', 'url': _AJ + '12/22/irans-irgc-says-it-hits-us-patriot-missile-site-at-kuwait-military', 'published': '2026-12-22T12:00:00+00:00', 'rank': 2}]},
+    {'first': '2026-12-24T18:00:00+00:00', 'last': '2026-12-26T09:00:00+00:00', 'side': 'iraq', 'us': True, 'firm': ['khaleej times', 'al arabiya'], 'seen': ['khaleej times', 'al arabiya', 'the defense post'], 'harm': {}, 'dead': 0, 'seed': True,
+     'items': [{'title': "Kuwait says Dec 24 drone attack launched from Iraq, condemns 'dangerous escalation'", 'outlet': 'Khaleej Times', 'url': 'https://www.khaleejtimes.com/world/gulf/kuwait-drone-attack-from-iraq-condemns-escalation', 'published': '2026-12-25T12:00:00+00:00', 'rank': 0},
+               {'title': 'Kataib Hezbollah Claims Drone Attack on US Base in Kuwait', 'outlet': 'The Defense Post', 'url': 'https://thedefensepost.com/2026/12/25/kataib-hezbollah-claims-drone-attack-on-us-base-in-kuwait/', 'published': '2026-12-25T15:00:00+00:00', 'rank': 2}]},
 ]
+# Words about several attacks look back. Google News also gives old stories a new date, so such a line may follow an attack and never opens one.
+_LOOKS_BACK = re.compile(r"\b(?:repeated|continued|continuing|ongoing|recurrent|recent|latest|series of|wave of)\b|\b(?:attacks|strikes|assaults)\b|تكرار|المتكررة|متكررة|استمرار|الاعتداءات|الهجمات", re.I)
 
 
 def _load(record, now):
@@ -512,7 +520,7 @@ def merge(log, rows):
         close = [a for a in near if r['when'] <= _ts(a['first']) + SAME_ATTACK]
         if same or close:
             _add(max(same or close, key=lambda a: a['first']), r)
-        else:
+        elif not _LOOKS_BACK.search(r['title']) or r['harm']:
             new(r)
     for a in log:
         tolls = sorted(a['harm'].values(), reverse=True)
