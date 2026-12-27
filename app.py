@@ -1866,6 +1866,13 @@ try:
 except Exception as _lv_err:
     print(f"[ME Backend] leader voices not registered: {str(_lv_err)[:120]}")
 
+# Butterfly chains (Dec 27 2026): whose exports are cut, and who feels it. Read only.
+try:
+    from supply_chains import register_supply_chain_endpoints
+    register_supply_chain_endpoints(app)
+except Exception as _sc_err:
+    print(f"[ME Backend] butterfly chains not registered: {str(_sc_err)[:120]}")
+
 # Butterfly Reader — register the cross-theater read endpoints.
 # Theater proxies (Asia, Europe, WHA) call /api/butterfly/read/<consumer>
 # to fetch their consumer-specific bundle. India can also call the function

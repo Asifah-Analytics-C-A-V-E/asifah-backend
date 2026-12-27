@@ -3445,8 +3445,29 @@ def _detect_convergences_from_registry(blufs):
         # Registry module not available — silent no-op
         return []
 
+    # Dec 27 2026: seven chains wait for something the trackers write only into the
+    # shared fingerprints. fingerprint_links.py reads it there. See its header.
+    try:
+        import fingerprint_links as _links
+        _fps = _redis_get(_CROSSTHEATER_KEY) or {}
+    except Exception as _link_err:
+        print('[GPI] fingerprint links skipped: %s' % str(_link_err)[:100])
+        _links, _fps = None, {}
+
     matches = []
     for entry in CONVERGENCE_REGISTRY:
+        if _links and entry['id'] in _links.LINKS:
+            _st = _links.state(entry['id'], _fps)
+            if _st:
+                # One region, L3, priority 9: a card to read, never a lift.
+                matches.append({
+                    'priority': _st['priority'], 'level_hint': _st['level'], 'category': entry['id'],
+                    'regions': [entry.get('trigger_region')], 'icon': entry['icon'], 'color': entry['color'],
+                    'headline': _st['headline'], 'detail': _st['detail'], 'axes': _st['axes'],
+                    'detected_via': 'fingerprints', 'fresh': True, 'alert_stamped': True,
+                    'cluster': entry.get('cluster'),
+                })
+            continue
         # Primary detection: scan trigger_region first (canonical source).
         # Fallback: if trigger_region's signal is unavailable (e.g. ME BLUF stale),
         # fall through to OTHER regions in entry.regions[]. Layer 2 enrichments stamp
