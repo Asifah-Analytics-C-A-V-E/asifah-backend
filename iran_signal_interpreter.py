@@ -4,8 +4,8 @@ Asifah Analytics -- ME Backend Module
 v1.2.0 -- Oct 31, 2026 (v1.1.0 May 17, 2026)
 
 v1.2 ADDS (Oct 31 2026): CEASEFIRE PHASE SIGNAL. build_top_signals emits
-'ceasefire_phase' -- the 8 Apr ceasefire's day count, lean (holding /
-strained / fraying ...) and week-on-week direction, with the evidence lanes
+'ceasefire_phase' -- whether a US-Iran ceasefire holds (us_iran_state.py),
+which way the signs point and the week-on-week direction, with the evidence lanes
 (threat rhetoric, US/Israeli preparation, incidents, mediation) from the
 tracker v1.8.0. The diplomatic_active long_text no longer hardcodes
 "Witkoff envoy / Muscat back-channel / JCPOA framing detected".
@@ -47,6 +47,7 @@ Author: RCGG / Asifah Analytics
 """
 
 from datetime import datetime, timezone
+import us_iran_state       # Dec 27 2026: does a US-Iran ceasefire hold? One answer for every page
 
 
 
@@ -972,9 +973,9 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     _traj_lean = _traj.get('lean', 'quiet')
     if _traj_lean not in ('quiet', ''):
         _td = _traj.get('detail', '') or ''
-        _disc = 'This is a CONVERGENCE indicator'
+        _disc = 'This shows patterns in the news'
         _tread = _td.split(_disc)[0].strip() if _disc in _td else _td.strip()
-        _thead = _traj.get('headline', 'Ceasefire trajectory')
+        _thead = _traj.get('headline', 'US-Iran')
         if _tread:
             situation_parts.append('%s. %s' % (_thead, _tread))
 
@@ -1076,11 +1077,11 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     if otp_signals >= 5:
         watch_items.append(f'OTP wave count -- currently at {otp_signals} signals, acceleration = escalation')
     if _traj_lean in ('strained', 'fraying', 'breach_risk'):
-        watch_items.append('Ceasefire-track breach signals -- Lebanon-front contradictions, '
-                           'Hormuz/shipping incidents, talks-collapse or enrichment-resumption language')
+        watch_items.append('New attacks between the US and Iran, incidents with ships near Hormuz, '
+                           'an end to the talks, or news that Iran enriches uranium again')
     elif _traj_lean in ('consolidating', 'holding'):
-        watch_items.append('MOU milestone delivery (sanctions relief, Hormuz reopening, withdrawals) '
-                           'vs reversal or all-fronts-contradiction language')
+        watch_items.append('Real steps after the talks: less pressure from sanctions, an open Strait of Hormuz, '
+                           'or forces that leave')
 
     return {
         'scenario':        scenario,
@@ -1757,8 +1758,8 @@ def build_top_signals(scan_data):
         })
 
     # ── 11b. Ceasefire phase + direction (v2.1, Oct 31 2026) ────────
-    # Where the 8 Apr ceasefire stands and which way it is moving, with the
-    # four evidence lanes. This is the read a reader actually wants on Iran
+    # Whether a US-Iran ceasefire holds (us_iran_state.py) and which way the signs point,
+    # with the four evidence lanes. This is the read a reader actually wants on Iran
     # right now ("is this getting closer to breaking?"), so it outranks the
     # bare diplomatic-track level.
     if _traj.get('lean') and _traj.get('lean') != 'quiet':
@@ -1768,7 +1769,7 @@ def build_top_signals(scan_data):
                 'fraying': 4, 'breach_risk': 4}.get(_lean, 3)
         _dir_words = {'building': 'pressure building', 'easing': 'pressure easing',
                       'steady': 'steady on the week', 'unread': 'direction not yet read'}[_dir]
-        _day = _traj.get('phase_day')
+        _state = scan_data.get('us_iran_state') or {}
         _ln = _traj.get('lanes') or {}
         signals.append({
             'priority':   12 if _lean in ('fraying', 'breach_risk') or _dir == 'building' else 10,
@@ -1779,9 +1780,10 @@ def build_top_signals(scan_data):
             'level':      _lvl,
             'icon':       '🕊️' if _lean in ('consolidating', 'holding') else '⏳',
             'color':      '#f97316' if _lvl >= 4 else '#f59e0b',
-            'short_text': (f'{IRAN_FLAG} IRAN: ceasefire day {_day} (since Apr 8) — '
-                           f'{_lean.replace("_", "-")}, {_dir_words}'),
-            'long_text':  (_traj.get('detail', '').split(' This is a CONVERGENCE')[0]
+            'short_text': (f'{IRAN_FLAG} IRAN: {us_iran_state.short(_state)}. '
+                           f'{us_iran_state.lean_words(_lean, _state)}, {_dir_words}'),
+            'source_url': (_state.get('newest') or {}).get('url') or '',
+            'long_text':  (_traj.get('detail', '').split(' This shows patterns')[0]
                            + (' Threat-language examples: '
                               + ' | '.join(_traj_ex.get('rhetoric', [])[:1]) + '.'
                               if _traj_ex.get('rhetoric') else '')

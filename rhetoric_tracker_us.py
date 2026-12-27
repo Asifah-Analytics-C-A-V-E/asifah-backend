@@ -2303,15 +2303,19 @@ def _governance_block(articles, cross_theater_fps, mobilization):
                           'fight. Watch that county and state certification then follows on schedule.')
     so_what = so_what[:4]
     # LANE B hook (cross-read): the post-election window as an input to the
-    # Iran ceasefire read. Context only -- never scored here.
+    # US-Iran read. Context only -- never scored here.
     cross_read = None
     ir = (cross_theater_fps or {}).get('iran') if isinstance(cross_theater_fps, dict) else None
     lean = (((ir or {}).get('ceasefire_trajectory') or {}).get('lean')
             if isinstance(ir, dict) else None)
     if phase in _POST_ELECTION_PHASES and lean:
-        cross_read = (f'The post-election window (until the new Congress is sworn in) is open while '
-                      f'the Iran ceasefire reads "{lean}". Historically the lame duck is the period '
-                      f'of least legislative constraint on the executive; read the two together.')
+        # Dec 27 2026: the words come from the live US-Iran state, never from a typed date.
+        _held = (ir.get('us_iran_state') or {}).get('headline') or ''
+        _signs = (ir.get('ceasefire_trajectory') or {}).get('headline') or ''
+        cross_read = ('Until the new Congress is sworn in, Congress puts fewer limits on the president. '
+                      + (f'In the same weeks: {_held} ' if _held else '')
+                      + (f'The news on the US and Iran: {_signs[0].lower() + _signs[1:]}. ' if _signs else '')
+                      + 'Read the two together.')
         if lean in ('strained', 'fraying', 'breach_risk'):
             so_what.append(cross_read)
     if acting:
@@ -2397,19 +2401,15 @@ def _governance_signal(gov):
 # L5 RESERVATION CONTRACT (v1.0.0 — May 21 2026)
 # ════════════════════════════════════════════════════════════════════
 #
-# CEASEFIRE_PARTNERS: theaters where US has an active diplomatic/ceasefire
-# track. When kinetic L5 conditions are detected with a partner that has
-# an active ceasefire (diplomatic_active=True AND ceasefire_level>=3),
-# the L5 trigger is SUPPRESSED for that source. Other kinetic sources
-# (or domestic) still fire normally.
+# CEASEFIRE_PARTNERS: countries whose ceasefire with the US can stop the
+# military L5 trigger for that country. Other triggers still work.
 #
-# Today: Iran is the only active US ceasefire partner (May 21, 2026).
-# Future: add 'russia', 'dprk', etc. when ceasefires emerge. The platform's
-# canonical schema is consistent — diplomatic_active (bool) +
-# ceasefire_level (0-5) + diplomatic_modifier (negative int) across all
-# tracker fingerprints.
+# Dec 27 2026: the ceasefire must really hold. The Iran tracker publishes that
+# as us_iran_state.state == 'ceasefire' (us_iran_state.py on the Middle East
+# server): two outlets report that both sides agreed, and nothing broke it.
+# Before, "talks are in the news" was enough, so talks in the middle of a war
+# would have stopped L5. The first US-Iran ceasefire ended in July 2026.
 CEASEFIRE_PARTNERS  = ['iran']
-CEASEFIRE_THRESHOLD = 3  # ceasefire_level >= 3 = framework agreed or better
 
 # Map tier_lvl string ('L0'-'L5') to integer 0-5 for BLUF compatibility
 def _us_tier_to_int(tier_str):
@@ -2430,7 +2430,7 @@ def _compute_us_l5_gate(tier_lvl, actor_results, cross_theater_fps, outbound_tar
     US is a command-node + anchor tracker. Real L5 events ARE possible
     (2008-class economic collapse, constitutional crisis, mass-casualty
     domestic event, active hot war). Kinetic axis gets REAL ceasefire-aware
-    logic because US-Iran is in active ceasefire (May 21 2026).
+    logic: a US-Iran ceasefire that holds stops the trigger for Iran.
     Humanitarian / Economic / Diplomatic axes scaffold for weekend audit.
 
     Returns dict with axis flags + reason + ceasefire-suppression transparency.
@@ -2449,7 +2449,7 @@ def _compute_us_l5_gate(tier_lvl, actor_results, cross_theater_fps, outbound_tar
     # ── KINETIC L5 (REAL — ceasefire-aware) ──
     # Fires when US defense+executive actors at L4+ AND outbound targeting
     # specific theaters at high mention count. Per-source suppression if
-    # that source has active ceasefire with US.
+    # a ceasefire between that country and the US holds.
     defense_lvl   = _us_tier_to_int(actor_results.get('us_defense', {}).get('tier', 'L0'))
     executive_lvl = _us_tier_to_int(actor_results.get('us_executive', {}).get('tier', 'L0'))
 
@@ -2472,13 +2472,17 @@ def _compute_us_l5_gate(tier_lvl, actor_results, cross_theater_fps, outbound_tar
             source = src['source']
             if source in CEASEFIRE_PARTNERS:
                 partner_fp = cross_theater_fps.get(source, {}) if isinstance(cross_theater_fps, dict) else {}
-                if (partner_fp.get('diplomatic_active') and
-                    partner_fp.get('ceasefire_level', 0) >= CEASEFIRE_THRESHOLD):
+                # Dec 27 2026: only a ceasefire that really holds stops this trigger. Talks in the
+                # news do not. The Iran tracker publishes the state (us_iran_state.py on the Middle
+                # East server). When that state is missing, nothing is stopped.
+                held = ((partner_fp or {}).get('us_iran_state') or {})
+                if held.get('state') == 'ceasefire':
                     gate['l5_ceasefire_suppressed_sources'].append({
                         'source':           source,
                         'reason':           src['reason'],
                         'ceasefire_level':  partner_fp.get('ceasefire_level', 0),
-                        'note':             f'Kinetic L5 conditions present vs {source.upper()}; suppressed by active ceasefire (level {partner_fp.get("ceasefire_level", 0)})',
+                        'ceasefire_day':    held.get('day'),
+                        'note':             f'Kinetic L5 conditions present vs {source.upper()}; stopped because a ceasefire holds (day {held.get("day")})',
                     })
                     continue
             kinetic_fired.append(src)
@@ -2508,7 +2512,7 @@ def _compute_us_l5_gate(tier_lvl, actor_results, cross_theater_fps, outbound_tar
     if reasons:
         gate['reason'] = '; '.join(reasons)
     elif gate['l5_ceasefire_suppressed_sources']:
-        gate['reason'] = f"L5 conditions suppressed by active ceasefire(s) with: {', '.join(s['source'] for s in gate['l5_ceasefire_suppressed_sources'])}"
+        gate['reason'] = f"L5 conditions present, but a ceasefire holds with: {', '.join(s['source'] for s in gate['l5_ceasefire_suppressed_sources'])}"
     else:
         gate['reason'] = 'No L5 axis trigger fired'
 
@@ -2553,7 +2557,7 @@ def _build_us_signal_text(theatre_level, tier_band, composite, branch_div, fract
         long_parts.append(f"Outbound targeting: {targets_brief}.")
     if suppressed:
         for s in suppressed:
-            long_parts.append(f"⚠️ L5 conditions present vs {s.get('source', '').upper()} but suppressed by active ceasefire (level {s.get('ceasefire_level', 0)}).")
+            long_parts.append(f"⚠️ L5 conditions present vs {s.get('source', '').upper()} but a ceasefire holds (day {s.get('ceasefire_day')}).")
     if l5_capped:
         long_parts.append("L5 axis gate did not fire — capped at L4 ceiling per platform L5 Reservation Contract.")
     else:

@@ -70,6 +70,7 @@ ENDPOINTS:
   GET /api/rhetoric/iran/history
 
 CHANGELOG:
+  Dec 27 2026: the US-Iran state is live (us_iran_state.py). It replaces the typed ceasefire date.
   v1.8.0 (2026-10-31): CEASEFIRE PHASE + DIRECTION. The Jun 2026 "60-day
     ceasefire" read is re-anchored to the real ceasefire (8 Apr 2026, extended
     indefinitely, day count shown) and split into four lanes -- Iranian threat
@@ -94,6 +95,7 @@ import json
 import threading
 import time
 import requests
+import us_iran_state       # Dec 27 2026: does a US-Iran ceasefire hold? One answer for every page
 import xml.etree.ElementTree as ET
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
@@ -2531,6 +2533,7 @@ def _write_crosstheater_signal(result):
             'specificity_score': result.get('specificity_score', 0),
             'proxy_detail': result.get('proxy_activation_detail', {}),
             'ceasefire_trajectory': result.get('ceasefire_trajectory', {}),
+            'us_iran_state': result.get('us_iran_state', {}),       # read by the US tracker's L5 rule on two servers
             # ── v1.2.0 Axis fingerprint (SPLIT — April 2026) ──
             # Written from Iran's perspective: what Iran is RECEIVING.
             # Severity levels (0-5) per partner:
@@ -3832,15 +3835,11 @@ def _detect_deescalation_context(articles, diplomatic_max_raw):
 # ============================================
 # CEASEFIRE PHASE + TRAJECTORY  (v1.8.0, Oct 31 2026)
 # --------------------------------------------------------------------
-# Rachel (Oct 31): "we are in a ceasefire pattern with Iran but there is
-# readiness happening by the US (and Israeli) troops, widely reported -- and
-# [the Supreme Leader] threatened today ... -- so we should add NUANCE as to
-# where we are in a ceasefire and if rhetoric and prep is waxing or waning."
-#
-# The Jun 2026 read below was framed as a "60-day ceasefire" -- that window
-# closed months ago; the ceasefire took hold 8 Apr 2026 and was extended
-# indefinitely. The question a reader now has is not "is there fighting?" but
-# "where is this ceasefire, and is it getting closer to breaking or not?"
+# Two questions, and the page answers them in this order:
+#   1. Does a US-Iran ceasefire hold? us_iran_state.py reads that from the news (Dec 27 2026).
+#      The day count that stood here ("in effect since 8 Apr") was typed in, and it stayed on
+#      the pages for months after that ceasefire ended in July.
+#   2. Do the signs point to talks, or to a wider war? That is the weighing below.
 #
 # v1.8.0 answers in four LANES, each from the article pool, each counted:
 #   RHETORIC     -- Iranian leadership/IRGC threat language (e.g. a "geographically
@@ -3858,10 +3857,8 @@ def _detect_deescalation_context(articles, diplomatic_max_raw):
 # / unread. A direction needs at least 3 prior days; until then it says
 # unread rather than guessing.
 #
-# Estimative voice only -- 'indicates', 'consistent with', 'historically
-# precedes'. No probabilities, no dates, no 'will'. Convergence, not prediction.
+# The text names patterns in the news. It gives no probability and no forecast.
 # ============================================
-CEASEFIRE_START_DATE = '2026-04-08'      # Pakistan-brokered; extended indefinitely by Trump
 CEASEFIRE_HISTORY_KEY = 'rhetoric:iran:ceasefire_history'
 CEASEFIRE_HISTORY_TTL = 60 * 24 * 3600
 
@@ -3931,17 +3928,7 @@ CEASEFIRE_LANES = {
     ],
 }
 
-_CEASEFIRE_DISCLAIMER = (' This is a CONVERGENCE indicator, NOT a probability of action; '
-                         'the reader completes the inference.')
-
-
-def _ceasefire_day(now=None):
-    now = now or datetime.now(timezone.utc)
-    try:
-        d0 = datetime.strptime(CEASEFIRE_START_DATE, '%Y-%m-%d').replace(tzinfo=timezone.utc)
-        return max(0, (now - d0).days)
-    except Exception:
-        return None
+_CEASEFIRE_DISCLAIMER = ' This shows patterns in the news. It is not a forecast.'
 
 
 # Preparation and incident vocabulary is generic ("munitions", "airstrike");
@@ -3974,13 +3961,14 @@ def _ceasefire_direction(today_rec):
     'easing'   = the reverse. Needs 3+ prior days; otherwise 'unread'.
     Never overwrites the history if it could not be read (a failed read is
     not day zero)."""
-    hist = _redis_get(CEASEFIRE_HISTORY_KEY)
-    read_ok = hist is not None or not (UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN)
+    # Dec 27 2026: an empty store and a failed read are two different things. The old test took
+    # both for a failed read, so the history never started and the direction was never read.
+    read_ok, hist = us_iran_state.redis_read(CEASEFIRE_HISTORY_KEY)
     hist = hist if isinstance(hist, list) else []
     today = today_rec['date']
     prior = [h for h in hist if isinstance(h, dict) and h.get('date') != today][-7:]
 
-    direction, detail = 'unread', 'fewer than 3 days of history -- direction not yet readable'
+    direction, detail = 'unread', 'fewer than 3 days of history, so no direction yet'
     if len(prior) >= 3:
         def _pressure(h):
             ln = h.get('lanes') or {}
@@ -4002,12 +3990,12 @@ def _ceasefire_direction(today_rec):
         hist = [h for h in hist if isinstance(h, dict) and h.get('date') != today] + [today_rec]
         _redis_set(CEASEFIRE_HISTORY_KEY, hist[-30:], ttl=CEASEFIRE_HISTORY_TTL)
     else:
-        direction, detail = 'unread', 'history store unreadable this cycle -- not overwritten'
+        direction, detail = 'unread', 'the history could not be read in this scan'
     return direction, detail
 
 
 def _compute_ceasefire_trajectory(articles, deesc_ctx, escalation_level,
-                                  regional_level, strike_severity):
+                                  regional_level, strike_severity, state=None):
     """Ceasefire PHASE (how it stands) + TRAJECTORY (which way it is moving).
     Always returns a dict; lean='quiet' when neither side carries signal."""
     pool = []
@@ -4064,7 +4052,7 @@ def _compute_ceasefire_trajectory(articles, deesc_ctx, escalation_level,
     else:
         lean = 'strained' if (forward > 0 and breach > 0) else ('holding' if forward else 'fraying')
 
-    day = _ceasefire_day()
+    state = state or us_iran_state.payload(None)
     today_rec = {'date': datetime.now(timezone.utc).strftime('%Y-%m-%d'),
                  'breach': breach, 'forward': forward, 'lanes': lanes, 'lean': lean}
     try:
@@ -4072,68 +4060,42 @@ def _compute_ceasefire_trajectory(articles, deesc_ctx, escalation_level,
     except Exception as _de:
         direction, direction_detail = 'unread', 'direction error: %s' % str(_de)[:80]
 
-    flag_txt = ', '.join(x.replace('_', ' ') for x in flags)
-    ms_txt   = ', '.join(x.replace('_', ' ') for x in milestones)
-    phase_txt = ('in effect since 8 Apr 2026 (day %d), extended indefinitely' % day
-                 if day is not None else 'in effect since 8 Apr 2026')
-
     def _n(k):
         c = lanes.get(k, 0)
         return '%d report%s' % (c, '' if c == 1 else 's')
     lane_bits = []
     if lanes.get('rhetoric'):
-        lane_bits.append('Iranian threat language (%s)' % _n('rhetoric'))
+        lane_bits.append('threats from Iran (%s)' % _n('rhetoric'))
     if lanes.get('preparation'):
-        lane_bits.append('US/Israeli preparation (%s)' % _n('preparation'))
+        lane_bits.append('US or Israeli preparation (%s)' % _n('preparation'))
     if lanes.get('incidents'):
         lane_bits.append('incidents at sea or in the air (%s)' % _n('incidents'))
     if lanes.get('diplomacy'):
-        lane_bits.append('mediation activity (%s)' % _n('diplomacy'))
-    lanes_txt = '; '.join(lane_bits)
-    dir_txt = {'building': 'pressure toward breaking is BUILDING against the past week',
-               'easing': 'pressure is EASING against the past week',
-               'steady': 'pressure is about level with the past week',
-               'unread': 'week-on-week direction not yet readable'}[direction]
-
-    if lean == 'consolidating':
-        headline = 'Ceasefire: CONSOLIDATING'
-        detail = ('Pattern indicates the off-ramp maturing'
-                  + (' -- delivered milestones (%s)' % ms_txt if ms_txt else '')
-                  + '. Consolidation signals are outpacing breach signals this cycle.')
-    elif lean == 'holding':
-        headline = 'Ceasefire: HOLDING'
-        detail = ('Pattern is consistent with an off-ramp that is present but not yet delivering -- '
-                  'consolidation signals modestly outweigh breach signals.')
-    elif lean == 'strained':
-        headline = 'Ceasefire: STRAINED'
-        detail = ('Consolidation AND breach signals are active simultaneously'
-                  + (' (breach drivers: %s)' % flag_txt if flag_txt else '')
-                  + ' -- a pattern consistent with a ceasefire that could mature or break from '
-                    'the same evidence.')
-    elif lean == 'fraying':
-        headline = 'Ceasefire: FRAYING'
-        detail = ('Breach signals'
-                  + (' (%s)' % flag_txt if flag_txt else '')
-                  + ' are outpacing consolidation -- consistent with a ceasefire under increasing '
-                    'strain, the pattern that has historically preceded a return to kinetic exchange.')
-    elif lean == 'breach_risk':
-        headline = 'Ceasefire: BREACH-RISK'
-        detail = ('Multiple signals that have historically preceded a ceasefire collapse are active '
-                  'simultaneously'
-                  + (' (%s)' % flag_txt if flag_txt else '')
-                  + '; the consolidation signal is faint by comparison.')
-    else:
-        headline = 'Ceasefire: QUIET'
-        detail = 'No fresh ceasefire-track signal in either direction this cycle.'
-
-    detail = ('Ceasefire %s. %s%s Direction: %s.'
-              % (phase_txt, detail, (' Evidence this cycle: %s.' % lanes_txt) if lanes_txt else '',
-                 dir_txt))
+        lane_bits.append('mediation (%s)' % _n('diplomacy'))
+    dir_txt = {'building': 'Compared with the past week, the pressure is growing.',
+               'easing': 'Compared with the past week, the pressure is lower.',
+               'steady': 'The pressure is about the same as in the past week.',
+               'unread': 'There is not enough history yet to compare with the past week.'}[direction]
+    holds = us_iran_state.holds(state)
+    danger = 'the end of the ceasefire' if holds else 'a wider war'
+    calm = 'a stronger ceasefire' if holds else 'talks'
+    weigh = {'consolidating': 'Signs of %s clearly outnumber signs of %s.' % (calm, danger),
+             'holding':       'Signs of %s slightly outnumber signs of %s.' % (calm, danger),
+             'strained':      'There are about as many signs of %s as of %s.' % (calm, danger),
+             'fraying':       'Signs of %s slightly outnumber signs of %s.' % (danger, calm),
+             'breach_risk':   'Signs of %s clearly outnumber signs of %s.' % (danger, calm),
+             'quiet':         'This scan found no new signs in either direction.'}[lean]
+    headline = us_iran_state.lean_words(lean, state)
+    detail = ' '.join(x for x in (
+        state.get('headline') or 'This scan could not read whether a US-Iran ceasefire holds.', state.get('text'), weigh,
+        ('The signs in this scan: %s.' % ', '.join(lane_bits)) if lane_bits else '', dir_txt) if x)
 
     return {
         'lean':                  lean,
-        'phase_since':           CEASEFIRE_START_DATE,
-        'phase_day':             day,
+        'state':                 state.get('state'),
+        'title':                 us_iran_state.question(state),
+        'phase_since':           state.get('since'),        # set only while a ceasefire holds
+        'phase_day':             state.get('day'),
         'direction':             direction,
         'direction_detail':      direction_detail,
         'lanes':                 lanes,
@@ -4337,10 +4299,17 @@ def run_iran_rhetoric_scan(days=3):
               f"signals={strike_window_state.get('active_signal_count', 0)}")
 
     # ── Ceasefire phase + trajectory (v1.8.0, Oct 31 2026; was the Jun 2026 60-day read) ──
+    # ── Does a US-Iran ceasefire hold? (us_iran_state.py, Dec 27 2026) One answer for every page. ──
+    try:
+        us_iran = us_iran_state.state(articles, us_iran_state.redis_read, _redis_set)
+    except Exception as _use:
+        print(f"[US-Iran State] error: {str(_use)[:120]}")
+        us_iran = us_iran_state.payload(None)
+    print(f"[US-Iran State] {us_iran['state']}: {us_iran['text'][:220]}")
     ceasefire_trajectory = _compute_ceasefire_trajectory(
         articles, deesc_ctx, max_level, max_regional,
-        strike_window_state.get('severity'))
-    print(f"[Iran Rhetoric] (ceasefire) day {ceasefire_trajectory.get('phase_day')}: "
+        strike_window_state.get('severity'), us_iran)
+    print(f"[Iran Rhetoric] (ceasefire) state {ceasefire_trajectory.get('state')}: "
           f"{ceasefire_trajectory['lean']}, {ceasefire_trajectory['direction']} "
           f"(forward={ceasefire_trajectory['forward_signal']}, "
           f"breach={ceasefire_trajectory['breach_signal']}, lanes={ceasefire_trajectory['lanes']})")
@@ -4396,6 +4365,7 @@ def run_iran_rhetoric_scan(days=3):
         'ceasefire_label':           ESCALATION_LEVELS.get(theatre_summary['diplomatic_max'], {}).get('label', 'Baseline'),
         'diplomatic_track_active':   theatre_summary['diplomatic_max'] >= 2,
         'ceasefire_trajectory':      ceasefire_trajectory,
+        'us_iran_state':             us_iran,
         'diplomatic_modifier':       {0:0, 1:-1, 2:-3, 3:-6, 4:-10, 5:-15}.get(theatre_summary['diplomatic_max'], 0),
         'diplomatic_label_detailed': {
             0: 'Quiet',
@@ -4703,6 +4673,13 @@ def register_iran_rhetoric_routes(app):
             'message': 'First scan in progress — check back in 3-4 minutes',
             'version': '1.10.0-iran-command-node',
         })
+
+    @app.route('/api/rhetoric/iran/us-state', methods=['GET'])
+    def us_iran_state_route():
+        """Does a US-Iran ceasefire hold? One answer for every page (us_iran_state.py)."""
+        out = jsonify(us_iran_state.current())
+        out.headers['Cache-Control'] = 'public, max-age=300'
+        return out
 
     @app.route('/api/rhetoric/iran/summary', methods=['GET'])
     def iran_rhetoric_summary():

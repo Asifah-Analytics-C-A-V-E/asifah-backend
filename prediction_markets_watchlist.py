@@ -112,14 +112,16 @@ WATCHLIST = [
      'pages': ['gpi', 'military', 'region:me', 'iran'], 'countries': ['iran', 'us'],
      'note': 'Settles YES only after 14 straight days with no US air or missile strike hitting Iran '
              '(re-pointed Nov 21: the "ceasefire continues" contract ran out when the ceasefire broke).'},
-    # v1.2.1 (Dec 5 2026): the "continues through" ladder for the new US-Iran ceasefire (from /discover).
-    {'id': 'us_iran_ceasefire_holds', 'label': 'Does the US-Iran ceasefire hold?',
+    # v1.2.1 (Dec 5 2026): the "continues through" ladder (from /discover). Dec 27 2026: the label no longer
+    # says that a ceasefire holds. This market counts days with no US strike, not a signed deal.
+    {'id': 'us_iran_ceasefire_holds', 'label': 'Will the US keep from striking Iran?',
      'source': 'polymarket', 'ref': 'us-iran-effective-ceasefire-continues-throughptptpt-20261130',
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'kinetic',
      'pages': ['gpi', 'military', 'region:me', 'iran'], 'countries': ['iran', 'us'],
      'osint_spoke': 'us:iran', 'osint_field': 'pressure_level', 'osint_label': 'US pressure on Iran',
      'status_quo': True,
-     'note': 'A status-quo ladder: YES only means nothing happened. An early NO is the news.'},
+     'note': 'This market counts days with no US strike on Iran. It can pay YES when no agreed ceasefire holds. '
+             'YES only means nothing happened. An early NO is the news.'},
     {'id': 'israel_iran_ceasefire', 'label': 'Does the Israel-Iran ceasefire hold?',
      'source': 'polymarket', 'ref': 'israel-x-iran-ceasefire-continues-throughptptpt-20261126',   # v1.2.3: re-pointed; the Jul ladder's last deadline is Dec 31 2026
      'selector': 'ladder', 'yes_means': 'less_pressure', 'axis': 'kinetic',
