@@ -58,7 +58,7 @@ from datetime import datetime, timedelta, timezone
 
 import us_spokes as _us
 
-__version__ = '1.0.1'
+__version__ = '1.1.0'
 LINES = ('saudi_arabia', 'yemen', 'uae', 'iraq', 'oman')
 TRACKERS = LINES + ('kuwait', 'iran')            # whose scans hand over reports
 REPORTS_KEY = 'china_gulf:reports:%s'
@@ -329,11 +329,11 @@ def _yemen(h):
     h = _AMID.sub('', h)                             # "visits Beijing amid Houthi attacks" is not about the Houthis
     if not _PRX['yemen'].search(h):
         return ''
-    to_them = bool(_TO_THEM.search(h) or _THEY_GET.search(h))
+    to_them = bool(_TO_THEM.search(h) or _THEY_GET.search(h) or _THEY_FIRE.search(h))
     if _ADEN_BUYS.search(h) or not to_them and (_STATE_BUYS.search(h) or _ARMS_NEAR.search(h) and not _MADE_FROM.search(h) and not _PRX['yemen'].search(_FIRE_ONLY.sub(' ', h))):
         return ''
     hedged = bool(_HEDGE.search(h))
-    arms = bool(_ARMS_NEAR.search(h)) or bool(_PARTS.search(h) and (_SUPPLYRX.search(h) or _IN_THEIRS.search(h)))
+    arms = bool(_ARMS_NEAR.search(h) or _THEY_FIRE.search(h)) or bool(_PARTS.search(h) and (_SUPPLYRX.search(h) or _IN_THEIRS.search(h)))
     if _ESCORT.search(h) and not hedged:
         return 'escort'
     if _CUTS.search(h) and re.search(_CN + r".*" + _P['yemen'], h, re.I):
@@ -379,6 +379,21 @@ _STATE_BUYS = re.compile(r"(?:" + _STATES + r")(?:\s+" + _ON + r"[^\s;|]+){0,6}?
 _BUYS = r"\s+(?:buys?|bought|gets?|acquires?|acquired|orders?|ordered|receives?|received|takes? delivery of|commissions?|signs?|signed)\s+(?:[^\s;|]+\s+){0,3}?" + _CN
 _OTHER_BUYS = re.compile(r"(?:" + _OTHER.pattern + r")(?:\s+\w+)?" + _BUYS, re.I)
 _THEY_GET = re.compile(_P['yemen'] + r"(?:\s+\w+)?\s+(?:gets?|receives?|received|obtain\w*|buy|bought|acquir\w+|import\w*|smuggl\w+|procur\w+|use|using)\s+(?:[^\s;|]+\s+){0,3}?" + _CN, re.I)
+# "Houthis fire Chinese-made cruise missile at Saudi oil plant": what they fire, they got.
+_THEY_FIRE = re.compile(_P['yemen'] + r"(?:\s+(?!(?:as|while|after|but|amid|before|when|down(?:s|ed)?|intercept\w*|shot)\b)(?!" + _STATES + r")[^\s;|,]+){0,6}?\s+(?:fires?|fired|launch(?:es|ed)?|uses?|used|using|parades?|paraded|unveils?|unveiled|shows?|deploys?|deployed|with|by)\s+(?:[^\s;|,]+\s+){0,2}?" + _CN + r"(?:-\w+)?\s+(?!laser)(?:[^\s;|,]+\s+){0,2}?" + _WEAPON + r"\b"
+                        + r"|" + _CN + r"(?:-\w+)?\s+(?:[^\s;|,]+\s+){0,2}?" + _WEAPON + r"(?:\s+[^\s;|,]+){0,2}?\s+(?:fired|used|launched|flown)\s+(?:by|in|during)\s+(?:the\s+|an?\s+)?" + _P['yemen']
+                        + r"|" + _P['yemen'] + r"(?:\s+[^\s;|,]+){0,2}?\s+(?:hits?|strikes?|struck|attack(?:s|ed)?|targets?|targeted)(?:\s+[^\s;|,]+){1,5}?\s+(?:with|using)\s+(?:[^\s;|,]+\s+){0,2}?" + _CN + r"(?:-\w+)?\s+(?:[^\s;|,]+\s+){0,2}?" + _WEAPON + r"\b"
+                        + r"|" + _P['yemen'] + r"\s+(?:\S+\s+){0,3}?(?:ب)?(?:صاروخ\w*|صواريخ|مسير\w*|طائر\w+)\s+(?:\S+\s+){0,2}?(?:ال)?صيني", re.I)
+# China's own test, drill or show, with a Gulf name in another part of the headline, is not a sale.
+_OWN_SHOW = re.compile(_CN + r"(?:\s+[^\s;|]+){0,5}?[\s-]+(?:tests?|tested|test-?\w*|drills?|exercises?|parades?|paraded|unveils?|unveiled|reveals?|showcas\w+|fires?|fired|launch(?:es|ed)?|commissions?|commissioned|debuts?)\b", re.I)
+_CLAUSE = re.compile(r"\s(?:[,;|]|as|while|after|before|when|but|amid)\s", re.I)
+
+
+def _own_show(q, h):
+    parts = [c for c in _CLAUSE.split(h) if _ARMS_NEAR.search(c) or _CNRX.search(c) and _MAJOR.search(c)]
+    return bool(parts) and all(_OWN_SHOW.search(c) and not re.search(q, c, re.I) for c in parts)
+
+
 _BOTH = r"\b(?:to|for|with|arms?|armed)\s+(?:both\s+)?(?:the\s+)?(?:" + _P['yemen'] + r"\s+and\s+(?:the\s+)?%s|%s\s+and\s+(?:the\s+)?" + _P['yemen'] + r")" + _THEIR_FIRE
 # "Chinese missiles ... after Houthi drones hit Jizan": the group is named for its fire, not as a buyer.
 _RAIDS = re.compile(r"\b(?:missiles?|drones?|rockets?|artillery)(?:\s+and\s+(?:missiles?|drones?))?\s+(?:strikes?|attacks?|fire|barrages?|raids?|salvos?|threats?|alerts?)\b", re.I)
@@ -458,6 +473,8 @@ def _state(p, h):
     own = _RAIDS.sub(' ', own)
     buys = _STATE_BUYS.search(own)
     mine = bool(buys and _PRX[p].search(buys.group(0)))
+    if _own_show(q, h) and not mine:
+        return ''
     if (mine or party and not buys and not _OTHER_BUYS.search(own) and _SUPPLYRX.search(own)) and _ARMS_NEAR.search(own):
         b = buys.group(0) if mine else ''
         sure = mine and _MAJOR.search(b) and _CONFIRMED.search(b) and not _PARTS.search(b) and not _HEDGE.search(own[:buys.end()]) and not re.search(r"\breports?\b|\bتقرير\b", h, re.I)
@@ -730,14 +747,27 @@ def payload(line, rows, names, read=0, now=None):
 
 
 # ── The hooks ───────────────────────────────────────────────────────────
+SEARCH_WAIT = 160       # seconds: search_health.py's longest wait, then the search and one retry
+
+
 def search(line):
     """This line's own free news search. Its stories go to the line only, never to the tracker.
     It runs in a thread of its own, so search_health.py does not count it as one of the tracker's."""
     out = []
     import threading
-    t = threading.Thread(target=_search, args=(line, out), daemon=True)
+    # When Google refuses searches, search_health.py has a scan wait up to two minutes and then ask.
+    # So a scan gives this search that time. A page request can't wait: its thread takes the name
+    # that search_health.py never holds back.
+    try:
+        import search_health
+        scan = search_health._is_scan_thread()
+    except Exception:
+        scan = False
+    t = threading.Thread(target=_search, args=(line, out), daemon=True, name='china-lines-search' if scan else 'ThreadPoolExecutor-china-lines')
     t.start()
-    t.join(20)
+    t.join(SEARCH_WAIT if scan else 20)
+    if t.is_alive():
+        print('[China lines] %s search gave no answer in time' % line)
     return list(out)
 
 
@@ -747,7 +777,9 @@ def _search(line, out):
         import requests
         import evidence_rules as _ER
         r = requests.get(_ER.fresh_url(SEARCHES[line]), timeout=12, headers={'User-Agent': 'Mozilla/5.0'})
-        if r.status_code == 200:
+        if r.status_code != 200:
+            print('[China lines] %s search refused: status %s' % (line, r.status_code))
+        else:
             for i in ET.fromstring(r.content).findall('.//item')[:60]:
                 out.append({'title': i.findtext('title', ''), 'url': i.findtext('link', ''), 'published': i.findtext('pubDate', ''), 'source': i.findtext('source', '') or 'Google News'})
     except Exception as e:

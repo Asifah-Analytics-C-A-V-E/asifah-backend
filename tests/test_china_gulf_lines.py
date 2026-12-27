@@ -153,6 +153,43 @@ class Safe(unittest.TestCase):
         self.assertIsNone(C.run('iraq', WEEK, down, down, lambda c: [], NOW))
         self.assertIsNone(C.run('iraq', [None, 5, {}], Box().get, down, lambda c: [], NOW))
 
+    def test_the_search_waits_out_a_refusal_in_a_scan_but_not_on_a_page(self):
+        import threading
+        names, kept = [], C._search
+
+        def fake(line, out):
+            t = threading.current_thread()
+            names.append(t.name.startswith('ThreadPoolExecutor'))
+            out.append({'title': 'x'})
+        C._search = fake
+        try:
+            got = []
+            t = threading.Thread(target=lambda: got.extend(C.search('saudi_arabia')))   # a tracker's own scan thread
+            t.start()
+            t.join(5)
+            C.search('saudi_arabia')                                                    # the main thread, like a page request
+        finally:
+            C._search = kept
+        self.assertEqual((names, len(got)), ([False, True], 1))
+        import search_health
+        self.assertGreater(C.SEARCH_WAIT, search_health.WAIT_MAX + 2 * 12)
+
+    def test_a_refused_search_says_so_in_the_log(self):
+        import contextlib
+        import io
+        import types
+        kept, log, got = sys.modules.get('requests'), io.StringIO(), []
+        sys.modules['requests'] = types.SimpleNamespace(get=lambda *a, **k: types.SimpleNamespace(status_code=503, content=b''))
+        try:
+            with contextlib.redirect_stdout(log):
+                C._search('saudi_arabia', got)
+        finally:
+            sys.modules.pop('requests')
+            if kept:
+                sys.modules['requests'] = kept
+        self.assertEqual(got, [])
+        self.assertIn('saudi_arabia search refused: status 503', log.getvalue())
+
     def test_social_posts_and_old_stories_do_not_count(self):
         self.assertEqual(scan('yemen', [{'title': 'Houthi missile hits Chinese tanker', 'source': 'Telegram @x', 'url': 'https://t.me/x/1', 'published': NOW.isoformat()}])['level'], 0)
         self.assertEqual(scan('yemen', [art('Houthi missile hits Chinese tanker', 'BBC', 12)])['level'], 0)
