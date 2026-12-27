@@ -111,7 +111,7 @@ REGIONAL_BASELINE_TEMPLATES = {
                            'djibouti', 'drc', 'wagner_africa', 'niger',
                            'burkina_faso', 'ethiopia', 'kenya',
                            'central_african_republic', 'chad', 'mozambique', 'rwanda',
-                           'madagascar', 'equatorial_guinea', 'guinea'],
+                           'madagascar', 'equatorial_guinea', 'guinea', 'south_africa'],
     },
 }
 
@@ -202,6 +202,7 @@ COUNTRY_DISPLAY = {
     'nato':          'NATO',
     # ── AFRICA THEATER (May 22 2026) ──
     'nigeria':                  'Nigeria',
+    'south_africa':             'South Africa',
     'somalia':                  'Somalia',
     'mali':                     'Mali',
     'niger':                    'Niger',
