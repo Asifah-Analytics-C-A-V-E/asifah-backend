@@ -1,6 +1,6 @@
 """
 hormuz_signal.py -- Asifah Analytics -- Middle East backend
-v1.0.0 -- 27 December 2026.
+v1.1.0 -- 27 December 2026.
 
 ONE ANSWER TO ONE QUESTION: is the Strait of Hormuz under pressure right now?
 
@@ -12,8 +12,9 @@ all read "no pressure", because Iran's score stood at 56 and their bar was 60.
 THE SIGNAL IS ON WHEN EITHER IS TRUE
   ships     fewer than half the normal number of ships crossed in the latest
             week counted (IMF PortWatch, already read by chokepoint_transits.py)
-  attacks   two outlets this week report an attack on ships in the strait
-            (from the articles the Iran scan has already fetched)
+  attacks   two outlets this week report a trade ship hit, seized or on fire there
+            (from the articles the Iran scan has already fetched; warships and
+            social posts do not count)
 
 The Iran scan writes the answer into its own fingerprint, as
 iran_hormuz_pressure and hormuz{...}. Every reader takes it from there.
@@ -28,17 +29,69 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 import re
 from datetime import date, datetime, timedelta, timezone
 
+import confirmed_act as _act
 import leader_voices as _lv
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'   # ship_hurt(): the ship must be what was hit
 
 SHARE = 50              # percent of normal traffic
 COUNT_MAX_AGE = 21      # days; PortWatch runs about a week behind
-_PLACE = re.compile(r'\bhormuz\b|\bstrait\b(?=.*\biran)', re.I)
-_SHIP = r'(?:tankers?|ships?|vessels?|carriers?|freighters?|bulkers?|crew)'
-_HIT = r'(?:attack(?:s|ed)?|hits?|struck|strikes?|seiz(?:es|ed)|fires? (?:on|at)|fired (?:on|at)|explod(?:es|ed|e)|explosions?|burn(?:s|ing)?|ablaze|mines?|drones?|missiles?|damaged|sunk|sinks|boarded)'
-_ATTACK = re.compile(r'\b%s\b.*\b%s\b|\b%s\b.*\b%s\b' % (_SHIP, _HIT, _HIT, _SHIP), re.I)
-_NOT_AN_ATTACK = re.compile(r'\b(?:could|may|might|would|if|plans?|fears?|threat(?:s|ens?)?|warns?|warned|den(?:y|ies|ied)|foiled|prevent\w*|drill|exercise|insurance|premiums?|clear(?:s|ed|ing)? mines?|mine[- ]?(?:clear\w*|hunt\w*|sweep\w*))\b', re.I)
+_PLACE = re.compile(r'\bhormuz\b', re.I)
+_OTHER_SEA = re.compile(r'\b(?:red sea|black sea|baltic|mediterranean|bab[ -]el[ -]mandeb|gulf of aden|yemen|somalia|caribbean|venezuela|taiwan|south china sea)\b', re.I)
+
+# WHAT COUNTS (Dec 27 2026). The ship must be the thing that was hit, seized or
+# burning. "Tankers avoid Hormuz as missiles fly" names a ship and a missile, and
+# no ship was touched. So each part of a headline is read alone, and the words
+# must stand in one of the orders in _HURT.
+# Trade ships only. A warship hit by a strike is the war, and it says nothing about
+# whether oil can pass. "Iranian vessels" with no more detail are read as warships.
+_W = r"(?:[\w'’.$%-]+\s+)"
+_STOP = r"(?!(?:as|while|after|near|off|in|on|at|over|from|for|with|by|and|but|amid|despite|against|back|out|navy|naval|war|patrol|military|warships?|aircraft|insurers?|iran|to|let|lets|deal|leaves?|left|leaving|strand\w*|forc\w+|keeps?|sends?|sent|blocks?|stops?|stopp\w+|turns?|that|which|who|says?)\b)"
+_SHIP = r"(?<!navy )(?<!naval )(?<!patrol )(?<!military )(?<!guard )(?<!war )(?:tankers?|(?:(?<!iranian )(?<!iran's )(?<!iran’s )(?<!iran )(?<!to-)(?:ships?|vessels?))|(?:lng|gas|bulk|car|ore|crude) carriers?|vlccs?|freighters?|bulkers?|containerships?)(?![-'’])(?!\s+(?:owners?|crews?|insur\w*|traffic|firms?|compan\w*|operators?|trade|talks|escorts?|rates?|data|pay|routes?|stocks?|lanes?|captains?|industry|brokers?|track\w*|transits?|movements?|deals?|markets?|parts)\b)"
+_BE = r"(?:(?:was|were|is|are|been|being|has|have|had|reportedly|also|again|again,|both)\s+){0,3}"
+_TAIL = r"(?!\s+by\s+(?:[\w-]+\s+){0,2}(?:delays?|sanctions|storms?|weather|fees|costs?|rates?|crisis|tolls?|tariffs?|shortages?|closure|blockade|war|rules?|traffic|jamming)\b)(?=\s*(?:$|[,.;:!)]|(?:by|near|in|off|at|as|after|with|while|on|from|outside|close|during|over|and|amid|today|overnight|again|for|crossing|passing|trying|leaving|entering)\b))"
+_HURT = [re.compile(x, re.I) for x in (
+    # Tanker ablaze / two tankers explode / ships sunk
+    r"\b%s\s+%s(?:ablaze|aflame|on fire|burn(?:s|ing)|catch(?:es)? fire|caught fire|explodes?|exploded|exploding|blows? up|blew up|sinks?|sank|sunk|sinking|seized|boarded|hijacked|torpedoed|set (?:ablaze|on fire))\b" % (_SHIP, _BE),
+    # Tanker hit near ... / vessel damaged by ... / ships attacked in ...  ("tankers hit record rates" is not this)
+    r"\b%s\s+%s(?:hit|struck|attacked|damaged|bombed|targeted|shelled|blast|under attack|under fire)\b%s" % (_SHIP, _BE, _TAIL),
+    # Two tankers ... hit mines
+    r"\b%s\s+%s{0,6}?['‘\"“]?(?:hit|hits|hitting|struck|strikes?|striking|collided? with|collides with|ran into)\s+(?:an?\s+|sea\s+|naval\s+|the\s+|iranian\s+){0,3}mines?\b" % (_SHIP, _W),
+    # Drone hits cargo ship / Iran seizes tanker / attacks on ships
+    r"\b(?:hits?|hitting|str(?:ikes?|uck|iking)|attack(?:s|ed|ing)?|seiz(?:es?|ed|ing)|boards?|boarded|rocks|rocked|hijack(?:s|ed)|sinks?|sank|torpedo(?:es|ed)|bomb(?:s|ed)|damag(?:es|ed)|target(?:s|ed)|shell(?:s|ed)|(?:fires?|fired|firing) (?:on|at)|sets? fire to|(?:attacks?|strikes?|fire|explosions?|blasts?) (?:on|aboard)|seizure of|struck and halted)\s+(?:%s%s){0,5}?%s\b" % (_STOP, _W, _SHIP),
+    # tanker blasts / ship attack
+    r"\b(?:tanker|ship|vessel) (?:attacks?|blasts?|explosions?|seizures?|strikes?|fire)\b%s" % _TAIL,
+)]
+# In the same part of the headline: it has not happened, or somebody says it did not.
+_NOT_YET = re.compile(r"\b(?:could|may|might|would|will|if|unless|should|can|cannot|can't|plans?|planned|vows?|threat(?:s|ens?|ened)?|warns?|warned|den(?:y|ies|ied)|avoid(?:s|ed|ing)?|stop(?:s|ped)|risks?|fears?|feared|"
+                      r"foiled|thwart\w*|prevent\w*|repel\w*|avert\w*|no|not|never|drills?|exercises?|simulat\w*|to (?:hit|strike|attack|seize|board|target|sink|bomb))\b|\?", re.I)
+# Anywhere in the headline: old news, an aftermath story, or a money story.
+_OLD = re.compile(r"\b(?:anniversary|years? ago|months? ago|weeks? ago|(?:last|previous) (?:month|year|spring|summer|autumn|fall|winter)|earlier this year|(?:months?|weeks?|years?) (?:after|since|on)|since (?:the )?(?:war|start)|"
+                  r"recall\w*|remember\w*|timeline|history|explainer|explained|how|why|what|releas\w*|frees|freed|returns? home|salvag\w*|tow(?:s|ed|ing)?|lawsuit|trial|sentenc\w*|insurance|insurers?|premiums?|"
+                  r"clear(?:s|ed|ing)? mines?|mine[- ]?(?:clear\w*|hunt\w*|sweep\w*)|19\d\d|20[01]\d|202[0-5])\b", re.I)
+_MONTHS = ('january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december')
+_PART = re.compile(r"\s*(?:;|\s[-–—|]\s|:\s|\?\s|,\s|\b(?:as|while|amid|despite|whereas|after|before|when|until|once)\b)\s*", re.I)
+
+
+def _old_month(title, at):
+    """'Tanker seized in June' in a December story is not this week's attack."""
+    near = {_MONTHS[at.month - 1], _MONTHS[(at - timedelta(days=8)).month - 1]}
+    return any(m not in near for m in re.findall(r"\b(?:in|on|since|from|last)\s+(%s)\b" % '|'.join(_MONTHS), title.lower()))
+
+
+def ship_hurt(title, at=None):
+    """Does this headline report that a trade ship near Hormuz was hit, seized or burning?"""
+    if not _PLACE.search(title) or _OLD.search(title) or _lv._SKIP.search(title) or (at and _old_month(title, at)):
+        return False
+    title = title.replace('?', '? ')
+    at_char = 0
+    for part in _PART.split(title):
+        at_char = title.find(part, at_char) + len(part)
+        if title[at_char:at_char + 1] == '?' or _NOT_YET.search(part) or (_OTHER_SEA.search(part) and not _PLACE.search(part)):
+            continue
+        if any(rx.search(part) for rx in _HURT):
+            return True
+    return False
 
 
 def attacks(articles, now=None):
@@ -50,11 +103,15 @@ def attacks(articles, now=None):
             at = _lv.when(a)
             if at is None or not timedelta(hours=-3) <= now - at <= timedelta(days=7):
                 continue
-            title, outlet = _lv.headline(a)
-            if not _PLACE.search(title) or not _ATTACK.search(title) or _NOT_AN_ATTACK.search(title) or _lv._SKIP.search(title):
+            title, _ = _lv.headline(a)
+            if not ship_hurt(title, at):
                 continue
-            key = outlet.lower()
-            if key in seen or key == 'source not named':
+            # Social posts are not outlets, and an outlet counts once (confirmed_act.py's rule).
+            outlet = _act._publisher(a)
+            if not outlet or _act._SOCIAL.search(outlet) or outlet.startswith('@') or 't.me/' in str(a.get('url') or a.get('link') or ''):
+                continue
+            key = _act._brand(outlet)
+            if key in seen:
                 continue
             seen.add(key)
             out.append({'headline': title[:180], 'outlet': outlet[:50], 'url': str(a.get('url') or a.get('link') or ''), 'date': at.isoformat()})
@@ -95,7 +152,7 @@ def read(articles, ships=None, now=None):
         parts.append('About %s ships a day crossed the Strait of Hormuz in the week to %s %d. The 2025 average was about %s a day. Ships that hide their position are not counted.'
                      % (_n(s['avg_7d']), day.strftime('%b'), day.day, _n(s['baseline_avg'])))
     if hit:
-        parts.append('%d outlets reported attacks on ships there this week.' % len(hits))
+        parts.append('%d outlets this week reported trade ships hit, seized or on fire there.' % len(hits))
     return {'active': bool(few or hit), 'state': 'read' if (fresh or articles) else 'unread',
             'why': [w for w, on in (('ships', few), ('attacks', hit)) if on],
             'ships_a_day': s.get('avg_7d') if fresh else None, 'normal_a_day': s.get('baseline_avg') if fresh else None,
