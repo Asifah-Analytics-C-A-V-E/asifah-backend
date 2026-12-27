@@ -1,6 +1,7 @@
 """
 network_spokes.py -- Asifah Analytics -- SHARED MODULE
-v1.1.0 -- 26 December 2026 (one search of its own for each al-Qaeda line); v1.0.0 the same day.
+v1.2.0 -- 26 December 2026 (totals and leftover weapons no longer light a line).
+v1.1.0 the same day: one search of its own for each al-Qaeda line. v1.0.0 the same day.
 The same file on the Middle East and Asia backends.
 
 THE EIGHT ARMED-GROUP LINES THAT NOTHING WROTE TO.
@@ -28,6 +29,8 @@ WHAT COUNTS
   One headline, or one sentence, must name BOTH the group and the country, and
   the event must not be placed in another country. News is 7 days old at most.
   Undated items never count.
+  Named, but never counted (v1.2.0): a running total ("874 arrested in 10
+  months"), weapons the group left behind, and an encyclopedia page.
 
   Islamic State and al-Qaeda
     attack     the group attacked. Read from headlines only.
@@ -63,7 +66,7 @@ from datetime import datetime, timezone, timedelta
 import us_spokes as _us
 import hub_spokes as _hub
 
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 WINDOW_DAYS = 7
 SHOWN = 140
 G = ' GRP '                    # stands in for the group's name while a line is read
@@ -139,7 +142,20 @@ _ON_GROUP = re.compile(
     r"|GRP[^.]{0,60}\bkilled in (?:\w+ ){0,3}?(?:air ?strikes?|strikes?|raids?|operations?)\b"
     r"|(?:مقتل|تصفية|تحييد|غارة|غارات|ضربة|ضربات|قصف|مداهمة|عملية (?:أمنية )?(?:ضد|تستهدف))\s*(?:(?!هجوم|هجمات|كمين|تفجير|عبوة|برصاص|يد|في هجوم)\S+\s+){0,4}GRP|کشته شدن (?:\S+\s+){0,3}GRP", re.I)
 _TAKES = re.compile(_WHO + r"\s+(?:captures?|captured|seizes?|seized|overruns?|overran|takes? control|took control|takes over)\b(?! (?:in|by|during|after|as|near)\b)", re.I)
-_TALLY = re.compile(r"\bsince (?:the )?(?:start|beginning|january)\b|\bso far this year\b|\bthis year\b|\b\d+ attacks\b|منذ (?:مطلع|بداية)|خلال (?:شهر|عام|20\d\d|كانون|تشرين)", re.I)
+# Not this week's act. A running total ("874 arrested in 10 months") adds up old
+# events, and a find of weapons the group left behind says nothing about the group
+# today. Both are named, and neither one lights a line or adds to its volume.
+_TALLY = re.compile(
+    r"\bsince (?:the )?(?:start|beginning|january)\b|\b(?:so far )?this year\b|\b\d{2,} attacks\b|\byear in review\b|\bannual (?:report|review|toll)\b|\bend[- ]of[- ]year\b"
+    r"|\b(?:in|over|within|during) (?:the )?(?:(?:past|last) )?(?:\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several) (?:months|years)\b|\b(?:in|over|during) (?:the )?(?:past|last) (?:month|year)\b"
+    r"|(?<!\bearly )(?<!\blate )\b(?:in|during|throughout) 20\d\d\b"
+    r"|منذ (?:مطلع|بداية)|خلال (?:شهر|عام|العام|سنة|20\d\d|كانون|تشرين|\d+ (?:أشهر|شهر))|(?:في|خلال) (?:عام )?20\d\d|حصيلة (?:العام|عام|سنوية)", re.I)
+# "Third attack this year" and "first attack in 10 months" are one new event.
+_ONE_EVENT = re.compile(r"\b(?:first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)|latest|another|deadliest|biggest|largest|worst)\b|الأول|الثاني|الثالث|الأكبر|الأعنف|الأكثر دموية", re.I)
+_LEFT_BEHIND = re.compile(
+    r"\bleft(?:[- ]over|[- ]behind)?\s+(?:behind\s+)?(?:by|from)\s+(?:the )?GRP|\bleftover\b|\babandoned by (?:the )?GRP|\bGRP[- ]?era\b|\bexplosive remnants\b|\bunexploded\b|\b(?:landmines?|mines?|remnants?) (?:of war|left)\b"
+    r"|\bdat(?:es?|ing) (?:back )?to\b[^.]{0,30}GRP|مخلفات", re.I)
+_REFERENCE = re.compile(r"\bbritannica\b|\bwikipedia\b", re.I)
 _DONE = re.compile(r"\bkill(?:s|ed)?\b|\bwound(?:s|ed)?\b|\bdead\b|\bclaim(?:s|ed)\b", re.I)
 _DENIED = re.compile(r"\b(?:no evidence|rules? out|ruled out|den(?:y|ies|ied)|hoax|fake|not (?:behind|linked|involved)|no)\b[^.]{0,30}\bGRP|\bfalse flag\b", re.I)
 _THREAT = re.compile(
@@ -281,8 +297,6 @@ def _group_threads(t):
         return set()
     if _TAKES.search(t):
         return {'attack'}
-    if _TALLY.search(t):
-        return {'presence'}            # a count of the year's attacks is not this week's attack
     if _STOPPED.search(t):
         return {'crackdown'}
     if any(rx.search(t) for rx in _ATTACK) and not re.search(r"\b(?:anti|counter)[- ]*GRP|\b(?:on|against|targets?|targeting)\s+(?:\w+\s+){0,3}?GRP|(?:مقتل|تصفية|تحييد|غارة|غارات|ضربة|قصف)\s*(?:(?!هجوم|هجمات|كمين|تفجير|عبوة|برصاص|يد)\S+\s+){0,3}GRP", t, re.I):
@@ -316,6 +330,11 @@ def _hz_threads(country, t):
     return out
 
 
+def _background(marked):
+    """True for a running total, or for weapons the group left behind."""
+    return bool(_LEFT_BEHIND.search(marked) or _TALLY.search(marked) and not _ONE_EVENT.search(marked))
+
+
 def threads_in(hub, country, text):
     """The threads in one headline or sentence. Empty when it does not count."""
     marked = _mark(hub, text)
@@ -323,6 +342,8 @@ def threads_in(hub, country, text):
         return None
     if hub in _ELSE_GROUP and _ELSE_GROUP[hub].search(marked):
         return None
+    if _background(marked):
+        return set()
     return _hz_threads(country, marked) if hub == 'hizballah' else _group_threads(marked)
 
 
@@ -349,6 +370,8 @@ def read(hub, country, items, now=None):
         if _REDATED.search(outlet or '') or 'yenisafak' in _us._s(it.get('url')).lower():
             out['redated'] += 1
             continue
+        if _REFERENCE.search(outlet or '') or _REFERENCE.search(title):
+            continue                   # an encyclopedia page is not news, whatever its date
         head = threads_in(hub, country, title) if len(title) <= SHOWN else None
         if len(title) > SHOWN:
             # A Telegram post arrives as one long title: quote the sentence that counts.
@@ -358,6 +381,8 @@ def read(hub, country, items, now=None):
                     title, head = _us._cut(x, SHOWN), got
         said = [threads_in(hub, country, s) for s in _us._sentences(body)[:6]]
         said = [s for s in said if s is not None]
+        if head is not None and _background(_mark(hub, title)):
+            said = []                  # the text under such a headline only spells out the old count
         if head is None and not said:
             continue
         when = _us._when(it)
