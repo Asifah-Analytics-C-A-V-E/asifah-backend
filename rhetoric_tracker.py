@@ -1943,6 +1943,10 @@ def read_for_l5(article, scan_ev):
     for thread, cause, more in _L5.read(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt):
         put_evidence(scan_ev, thread, _L5.LEVEL if thread in (_L5.ARMED, _L5.QLAYAAT_OUT) else 4, outlet,
                      dict(_evidence_item(article, outlet), cause=cause, now=_L5.says_now(head), **more))
+    # Dec 27 2026: six more events that bring L5 (lebanon_war_rules.py): an invasion, war,
+    # 100 killed in a day, Iranian or Syrian forces fighting in Lebanon, fighting in Beirut.
+    for thread, _, _ in _WAR.read(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt):
+        put_evidence(scan_ev, thread, _WAR.LEVEL, outlet, _evidence_item(article, outlet))
 
 
 def fetch_lebanon_articles(days=3):
@@ -2384,6 +2388,7 @@ def _peacekeeping_phrase(kw):
 # outlet, so the level fell back to L2/L3 whenever GDELT's copy left the feed.
 import evidence_rules as _ER
 import lebanon_l5_rule as _L5     # both airports out, or armed Hizballah fights the army
+import lebanon_war_rules as _WAR  # invasion, war, 100 killed in a day, Iran, Syria, Beirut
 
 # Words that put a HEADLINE on Lebanon. Places are kept apart from people and
 # parties, because "Israel strikes Hezbollah in Syria" names Hizballah but is
@@ -4165,8 +4170,8 @@ def run_rhetoric_scan(days=3):
     # sidebar. theatre_driver says which vector set the level.
     # v2.5.0 (Dec 27 2026): L5 when two outlets report that both airports are out, or that
     # armed Hizballah members fight the army. Beirut out with Qlayaat working is L4.
-    # See lebanon_l5_rule.py. War, a ground invasion and rocket fire reach L5 through the vectors.
-    l5_rule = _L5.state(week_ev)
+    # See lebanon_l5_rule.py. Six more events bring L5 in the same way: lebanon_war_rules.py.
+    l5_rule = _WAR.state(week_ev, _L5.state(week_ev))
     _drivers = {'ground operations': ground_ops_level, 'rockets': rockets_level,
                 'cross-border': crossborder_level, 'internal fracture': internal_fracture_level,
                 'actor rhetoric': max_actor_level, 'event inside Lebanon': l5_rule['level']}
@@ -4265,7 +4270,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.5.0',   # Dec 27 2026: Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.6.0',   # Dec 27 2026: six more events bring L5 (lebanon_war_rules.py) | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 

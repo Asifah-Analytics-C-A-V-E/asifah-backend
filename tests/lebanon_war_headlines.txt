@@ -1,0 +1,471 @@
+; Headlines for tests/test_lebanon_war_rules.py. "# label" starts a group: the events that each headline below it reports.
+; The year is 2026. "none" is a trap. ":claim" means that only the other side says it.
+
+; Written while building
+# invasion
+Israel launches ground invasion of Lebanon
+Israeli troops cross into south Lebanon in major ground offensive
+Israeli army begins ground operation in southern Lebanon
+Israel sends tanks and troops into Lebanon
+Israeli tanks roll into southern Lebanon as Hezbollah vows to fight
+UN warns of catastrophe as Israel launches ground invasion of Lebanon
+Israeli army says it has launched a limited ground operation in south Lebanon
+Israeli forces push beyond the buffer zone toward Nabatieh in Lebanon
+Israeli troops capture Khiam in south Lebanon
+Israel expands ground offensive in southern Lebanon
+Ground invasion of Lebanon begins, Israeli tanks cross border
+الجيش الإسرائيلي يبدأ عملية برية في جنوب لبنان
+إسرائيل تشن هجوما بريا واسعا على جنوب لبنان
+الدبابات الإسرائيلية تتوغل إلى عمق جنوب لبنان
+# invasion:claim
+Hezbollah says Israel launched ground invasion of Lebanon
+Israel launches ground offensive in south Lebanon, Hezbollah claims
+# war
+Israel and Hezbollah in all-out war
+Full-scale war erupts between Israel and Hezbollah in Lebanon
+Israel declares war on Hezbollah in Lebanon
+Israel declares war on Lebanon
+Netanyahu declares war on Hezbollah after rocket barrage
+War breaks out between Israel and Hezbollah
+Israel and Hezbollah are at war again
+إسرائيل تعلن الحرب على لبنان
+اندلاع حرب شاملة بين إسرائيل وحزب الله
+# mass_strikes
+Israeli strikes on Beirut kill more than 120
+At least 120 killed as Israel bombs Beirut
+Israeli strikes kill 300 across Lebanon in deadliest day
+Lebanon says 300 killed in wave of Israeli air strikes
+Israeli strikes leave 274 dead in Lebanon, health ministry says
+Death toll from Israeli strikes on Lebanon rises to 492
+Hundreds killed in Israeli strikes across Lebanon on Monday
+مقتل أكثر من 150 شخصا في غارات إسرائيلية على لبنان
+وزارة الصحة: 203 شهداء في غارات إسرائيلية على لبنان في يوم واحد
+# mass_strikes:claim
+Hezbollah says 150 killed in Israeli strikes on Beirut
+# iran
+Iran's Revolutionary Guards fire missiles at Israel from Lebanon
+Iranian missiles launched at Israel from Lebanon
+Iran sends troops to Lebanon to fight alongside Hezbollah
+Iranian Revolutionary Guards arrive in Lebanon to join fight
+إيران ترسل قوات إلى لبنان
+الحرس الثوري يطلق صواريخ على إسرائيل من جنوب لبنان
+# beirut
+Hezbollah gunmen seize government headquarters in Beirut
+Armed Hezbollah fighters storm Lebanon's prime minister's office
+Hezbollah fighters take control of west Beirut
+Hezbollah gunmen seize parts of Beirut
+Street battles in Beirut as rival gunmen clash
+Sectarian clashes erupt in Beirut, 12 killed
+Heavy fighting erupts in Beirut neighborhoods
+مسلحو حزب الله يسيطرون على أحياء في بيروت
+اشتباكات مسلحة عنيفة في شوارع بيروت
+# syria
+Syrian forces cross into Lebanon, clash with Lebanese army
+Syrian army invades Lebanon
+Syrian troops enter Lebanon's Bekaa, fighting under way with Hezbollah
+الجيش السوري يدخل الأراضي اللبنانية ويخوض معارك مع حزب الله
+# none
+Israel threatens ground invasion of Lebanon
+Israel considers expanding ground operation in south Lebanon
+IDF drill simulates ground invasion of Lebanon
+Will Israel launch a ground invasion of Lebanon?
+Israel marks anniversary of 1982 invasion of Lebanon
+A year after Israel launched its ground invasion of Lebanon, villages lie in ruins
+In 2006, Israel and Hezbollah went to war
+IDF raids village in south Lebanon buffer zone
+IDF says it demolished 5 Hezbollah tunnels deep in its south Lebanon buffer zone
+Israeli troops push into village in occupied south Lebanon buffer zone in raid
+Israel, Hezbollah on brink of all-out war
+Hezbollah warns of all-out war if Israel invades Lebanon
+Hezbollah says Israeli strike amounts to declaration of war
+Lebanon death toll since March passes 4,390
+Israeli strikes kill 120 in Lebanon this month
+Israeli strikes kill 12 in Lebanon, 150 wounded
+Israeli strikes kill 120 in Gaza, hit Lebanon
+Israeli attacks on Lebanon kill 130 in two weeks
+Israel kills IRGC commander in Beirut
+Iranian advisers arrive in Lebanon
+Iran-backed Hezbollah fires rockets at Israel from Lebanon
+Iranian foreign minister arrives in Lebanon
+Hezbollah supporters storm government building in Beirut
+Hezbollah supporters clash with army in Beirut
+Family feud turns into gun battle in Beirut's southern suburbs
+Armed clashes in Palestinian camp in Beirut
+Syrian army clashes with Hezbollah on Syrian side of Lebanon border
+Syrian army deploys along Lebanon border
+Syrian forces shell Lebanese border town
+القناة 14 العبرية: المؤسسة الأمنية تدرس إمكانية توسيع العمليات البرية في جنوب لبنان
+ذكرى اجتياح إسرائيل لبنان عام 1982
+إسرائيل تهدد باجتياح لبنان
+Israel seizes weapons in south Lebanon
+UN: more than 100 killed in Lebanon since ceasefire
+Hezbollah joins Iran war, attacks Israel from Lebanon
+# mass_strikes
+Israeli strikes kill more than 270 as Lebanon sees deadliest day of conflict since 2006
+Israeli strikes kill 492 in Lebanon's deadliest day since the civil war
+مقتل 274 في غارات إسرائيلية على لبنان في أعنف هجوم منذ 2006
+# none
+Israeli strikes have killed 4,390 people in Lebanon since March
+Israeli strikes kill 9 in Lebanon, bringing toll to 1,120 since ceasefire
+
+; Test set 1: real headlines (2008, 2024, 2026) and some written ones. First try: 37 of 50 right
+# invasion
+Israeli military launches ground invasion, targets Hezbollah in southern Lebanon
+Israel says it has launched ground incursion into Lebanon
+Israeli troops enter Lebanon in significant escalation of Hizbullah offensive
+Israel begins ground offensive in Lebanon
+Israel expands its ground campaign in southern Lebanon
+Israel expands ground operation beyond Yellow Line in south Lebanon as clashes intensify
+Israel sends troops into southern Lebanon as Hezbollah says it is ready for open war
+Israel deepens ground incursions in southern Lebanon
+الجيش الإسرائيلي يعلن بدء "عملية برية محددة" في جنوب لبنان
+الجيش الإسرائيلي يعمق توغله بجنوب لبنان ويدفع بقوات إضافية
+إسرائيل تبدأ عملية برية محدودة في لبنان.. الجيش اللبناني ينسحب من الجنوب
+# war
+Israel and Hezbollah enter open war
+حزب الله وإسرائيل في حرب مفتوحة بعد ليلة من القصف
+# mass_strikes
+Israeli strikes on Lebanon kill hundreds in deadliest day in Middle East
+Lebanon says Israeli airstrikes kill at least 356
+Israeli military intensifies attacks in Lebanon, killing nearly 500 in deadliest day
+Israeli strikes pummel Lebanon, killing 250 in deadliest day of war
+Israel kills over 250 in heaviest assault on Lebanon
+Lebanon's health ministry says Israeli strikes kill 182, the highest single-day death toll in the Israel-Hezbollah war
+مئات القتلى بأعنف قصف إسرائيلي على لبنان وتحضيرات لاجتياح بري
+لبنان: 254 قتيلا في أعنف يوم من الغارات الإسرائيلية
+# iran
+Iranian fighters land in Beirut to reinforce Hezbollah on southern front
+Iran's Quds Force launches drones at Israel from Lebanese territory
+وصول مئات من عناصر الحرس الثوري إلى لبنان للقتال إلى جانب حزب الله
+# beirut
+Hezbollah Seizes Control of West Beirut, 11 Dead
+Hezbollah Gunmen Overrun West Beirut
+Hezbollah fighters impose control on Beirut
+Six killed as clashes rock Beirut
+حزب الله يسيطر على غرب بيروت بعد معارك مع مسلحين
+# syria
+Syrian troops storm Lebanese border village, battle Hezbollah fighters
+Syrian army pushes into northern Lebanon after days of clashes
+الجيش السوري يتوغل في الأراضي اللبنانية قرب الهرمل ويشتبك مع مسلحين
+# none
+Has Israel launched a ground operation into Lebanon?
+Israel calls for evacuations in Lebanon as Hezbollah denies ground incursion began
+Iran Considers Sending Troops to Lebanon if Attacked by Israel
+Syria deploys thousands of troops to border with Lebanon, officials say
+Iran warns US against Israeli attack on south Lebanon ridge held by Hezbollah
+Nearly 100 killed and over 800 wounded in single day of Israeli strikes on Lebanon
+Israel kills Hezbollah military chief in major attack in Lebanon
+Israel pounds Lebanon's Bekaa after killing top Hezbollah commander
+Israeli strikes on Lebanese town kill 12 as escalation fears mount
+Lebanon and Syria reach ceasefire, ending two days of border clashes
+What to know about the resurgent war between Israel and Hezbollah in Lebanon
+الجيش السوري يصد محاولة تقدم لـ"حزب الله" غربي حمص
+7 أيار 2008: يوم أراد "حزب الله" تثبيت "انتصاره الإلهي" من حرب تموز في الداخل
+أكثر من 100 غارة إسرائيلية على الجنوب اللبناني
+الجيش الإسرائيلي يجري مناورة تحاكي اجتياحا بريا للبنان
+مقتل قائد في الحرس الثوري بغارة على الضاحية الجنوبية لبيروت
+إسرائيل: قضينا على 120 من مقاتلي حزب الله في لبنان خلال شهر
+
+; Test set 2: 70 invented headlines, written without sight of the code. First try: 51 of 70 right
+# invasion
+Israeli troops push past buffer zone, reach outskirts of Nabatieh in deepest advance in months
+IDF says it has launched ground operation north of the Litani, orders residents of 14 towns to flee
+Lebanese villagers flee as Israeli armour rolls into Western Bekaa for first time
+Two more south Lebanon towns captured by Israeli forces as offensive widens beyond occupied strip
+الجيش الإسرائيلي يعلن بدء عملية برية جديدة خارج المنطقة العازلة في جنوب لبنان
+دبابات إسرائيلية تتقدم نحو مشارف صور للمرة الأولى وسط اشتباكات عنيفة
+# invasion:claim
+Hezbollah says Israeli forces have begun invading areas north of Litani; no comment from IDF
+حزب الله: قوات العدو بدأت اجتياحاً برياً باتجاه إقليم التفاح
+# war
+Israel declares war on Hezbollah after barrage kills 11 in Haifa
+'This is open war': Hezbollah chief Qassem announces end of restraint, declares war on Israel
+Israel and Hizbullah now in full-scale war as rockets hit Tel Aviv and jets pound Beirut
+Security cabinet votes to declare formal state of war against Hezbollah, Netanyahu's office says
+حزب الله يعلن الحرب المفتوحة على إسرائيل بعد اغتيال قيادييه في الضاحية
+اندلاع حرب شاملة بين إسرائيل وحزب الله والملاجئ تفتح أبوابها من حيفا إلى تل أبيب
+# mass_strikes
+At least 132 killed in Israeli strikes across Lebanon on Monday, health ministry says
+Lebanon reels from deadliest day in two years as Israeli air raids leave 318 dead
+More than a hundred people killed in one wave of Israeli strikes on Baalbek, Tyre and Beirut suburbs
+Toll from Thursday's Israeli bombardment of south and Bekaa climbs to 207, rescuers still digging
+وزارة الصحة اللبنانية: 146 قتيلاً و530 جريحاً في غارات إسرائيلية اليوم
+يوم دامٍ في لبنان.. أكثر من مئتي شهيد جراء القصف الإسرائيلي على الجنوب والبقاع
+# iran
+Iran's Revolutionary Guards fire missiles at Israel from Lebanese territory in a first
+Iranian combat troops land in Beirut to fight alongside Hezbollah, Lebanese officials say
+IRGC says its own units launched drones at Haifa from southern Lebanon
+Hundreds of Iranian soldiers arrive in Bekaa Valley to join battle against Israel
+الحرس الثوري الإيراني يعلن إطلاق صواريخ من الأراضي اللبنانية باتجاه إسرائيل
+وصول مئات الجنود الإيرانيين إلى البقاع للقتال إلى جانب حزب الله
+# iran:claim
+Israel says Iranian troops, not Hezbollah, fired overnight salvo from south Lebanon
+# beirut
+Hezbollah gunmen storm Grand Serail in Beirut, prime minister evacuated
+Masked Hezbollah fighters seize Hamra and Verdun as army units pull back
+Gun battles rage in Tayouneh and Ain al-Remmaneh as rival militias clash in Lebanese capital
+Lebanon's state television goes off air after building is overrun by armed Hizbollah men
+مسلحون من حزب الله يسيطرون على أحياء في غرب بيروت ويقطعون طريق المطار
+حرب شوارع في بيروت: اشتباكات بالرشاشات والقذائف بين مسلحين في الطريق الجديدة وبربور
+# syria
+Syrian army crosses into Lebanon, battles Hezbollah in Hermel
+Syrian troops enter Lebanese border village of Qasr, trade fire with clansmen
+Damascus says its forces are fighting Hezbollah inside Lebanese territory near Baalbek
+Fighting spreads in northern Bekaa after Syrian armoured column pushes over Lebanese border
+الجيش السوري يدخل الأراضي اللبنانية ويشتبك مع حزب الله في جرود الهرمل
+قوات سورية تتوغل داخل لبنان وتخوض معارك في بلدة القصر الحدودية
+# syria:claim
+Hezbollah accuses Syrian army of crossing border and attacking its positions in Hermel
+# none
+Israel warns it will expand ground operation in Lebanon if Hezbollah does not disarm
+Is Israel about to invade Lebanon again? What we know so far
+Hezbollah denies seizing government buildings in Beirut, calls reports 'fabricated'
+Twenty years on, survivors of the 2006 war recall the day Israeli tanks crossed the border
+IDF troops raid Hezbollah weapons depot in Khiam, inside south Lebanon security zone
+Death toll from Israeli strikes on Lebanon since March passes 3,400, ministry says
+Israeli strike on Nabatieh apartment block kills nine, including three children
+Israeli jets hit more than 120 Hezbollah targets across Lebanon in 24 hours
+Over 150 wounded, 12 dead as Israeli raids hit Sidon and Tyre
+Gaza health officials say 114 killed in Israeli strikes in past day as Lebanon truce talks stall
+Senior Quds Force commander killed in Israeli strike on Beirut's Dahiyeh
+Hezbollah fires Iranian-made ballistic missiles at Israeli base near Safed
+Syria sends reinforcements to Lebanese border, says move aimed at smugglers
+Two Syrian soldiers killed in clash with Lebanese smugglers on Syrian side of frontier near Qusayr
+Hezbollah supporters block Beirut airport road with burning tyres in protest over disarmament plan
+Gunfire in Beirut's Shatila camp leaves three dead as Palestinian factions clash
+Berri, Geagea trade barbs as war of words over Hezbollah's arms heats up
+Lebanese army deploys in Beirut's southern suburbs, arrests dozens in weapons sweep
+نتنياهو يهدد بتوسيع العملية البرية في لبنان ما لم يُنزع سلاح حزب الله
+هل تتجه إسرائيل وحزب الله إلى حرب شاملة؟
+في ذكرى 7 أيار 2008.. كيف سيطر حزب الله على شوارع بيروت؟
+الجيش الإسرائيلي ينفذ عمليات تفجير ومداهمة في بلدات يسيطر عليها جنوبي لبنان
+ارتفاع حصيلة الغارات الإسرائيلية على لبنان إلى 2870 قتيلاً منذ بدء الحرب
+خمسة قتلى و110 جرحى في غارات إسرائيلية على بعلبك
+دمشق تنفي دخول قواتها الأراضي اللبنانية وتؤكد ضبط الحدود
+مقتل مستشار في الحرس الثوري الإيراني بغارة على الضاحية الجنوبية لبيروت
+إطلاق نار كثيف في الضاحية خلال تشييع قيادي في حزب الله
+قتيلان في إشكال عائلي مسلح في برج البراجنة والجيش يطوّق المكان
+واشنطن تعلن ضرب مواقع إيرانية جديدة ولبنان يؤكد رفضه الانجرار إلى الحرب
+منظمة حقوقية تتهم إسرائيل بارتكاب جرائم حرب في جنوب لبنان
+
+; Test set 3: 100 more, written the same way. First try: 92 of 100 right
+# invasion
+Israeli tanks roll past buffer zone, push toward Nabatieh as ground offensive widens
+IDF says two divisions have begun a ground operation north of the Litani
+Israeli troops cross the Litani River for the first time since ceasefire, Lebanese security sources say
+Thousands flee Tyre as Israeli armour advances up the coast beyond the 'security zone'
+الجيش الإسرائيلي يعلن بدء عملية برية شمال الليطاني
+دبابات إسرائيلية تتوغل خارج المنطقة العازلة وتتقدم نحو النبطية
+# war
+Israel declares war on Hezbollah after rocket barrage hits Haifa
+Netanyahu: 'As of this morning, the State of Israel is at war with Hezbollah'
+Hizbullah's Qassem declares 'open war' on Israel in televised address
+Full-scale war erupts between Israel and Hezbollah as truce collapses
+الكابينت الإسرائيلي يعلن رسمياً الحرب على حزب الله
+اندلاع حرب شاملة بين إسرائيل وحزب الله بعد انهيار الهدنة
+# mass_strikes
+Israeli strikes kill at least 182 across Lebanon in a single day, health ministry says
+More than two hundred dead in Lebanon after wave of Israeli air raids on Bekaa and south
+Lebanon's deadliest day of the year: 134 killed as Israeli jets pound Baalbek, Tyre and Dahiyeh
+Death toll from Tuesday's Israeli bombardment of Lebanon climbs to 117, ministry says
+الصحة اللبنانية: 156 شهيداً في الغارات الإسرائيلية اليوم على الجنوب والبقاع
+أكثر من مئة قتيل في لبنان خلال ساعات جراء سلسلة غارات إسرائيلية
+# iran
+Iran's Revolutionary Guards say they fired missiles at Israel from Lebanese territory
+Iranian troops land in Beirut to fight alongside Hezbollah, Lebanese officials confirm
+Hundreds of IRGC ground forces cross into Lebanon to join battle against Israel
+Iranian units launch drones at northern Israel from Bekaa Valley, Tehran announces
+الحرس الثوري يعلن إطلاق صواريخ على إسرائيل من الأراضي اللبنانية
+وصول قوات إيرانية إلى جنوب لبنان للمشاركة في القتال ضد إسرائيل
+# beirut
+Hezbollah gunmen storm Grand Serail in Beirut, force out guards
+Armed Hezbollah fighters seize control of west Beirut neighbourhoods after overnight clashes
+Gun battles rage in Beirut's Tayyouneh as Hezbollah and rival gunmen trade RPG fire
+Masked Hizballah militants take over Lebanon's state television building at gunpoint
+مسلحو حزب الله يقتحمون السراي الحكومي في بيروت ويسيطرون عليه
+اشتباكات عنيفة بين مسلحين من حزب الله وخصومه في شوارع بيروت
+# syria
+Syrian army crosses into Lebanon, battles Hezbollah in Hermel
+Syrian troops enter Lebanese border town of Qasr as fighting with Hezbollah spreads
+Damascus says its forces are pursuing Hezbollah fighters inside Lebanese territory
+Lebanon condemns Syrian incursion after soldiers seize villages in northern Bekaa
+الجيش السوري يدخل الأراضي اللبنانية ويشتبك مع حزب الله في الهرمل
+قوات سورية تتوغل في البقاع الشمالي وتسيطر على بلدة لبنانية
+# invasion:claim
+Hezbollah says Israeli forces have launched ground invasion toward Nabatieh; IDF declines to comment
+# iran:claim
+IDF: Iranian troops, not Hezbollah, fired overnight missile salvo from Lebanon
+# mass_strikes:claim
+Hezbollah claims more than 150 people killed in today's Israeli strikes on Lebanon
+# none
+Israeli force raids Aita al-Shaab before dawn, blows up three houses, NNA reports
+Israeli troops abduct shepherd near Shebaa, enter outskirts of Kfar Shouba
+IDF ground forces operating in southern Lebanon destroy Hezbollah tunnel in Khiam
+Israeli tank advances towards edge of Mays al-Jabal, opens fire on residents returning home
+Israeli artillery shells Yohmor as drone hovers over Nabatieh
+Israel expands strikes in Lebanon, hitting Bekaa and outskirts of Sidon
+'We will not hesitate to go beyond the Litani,' Katz warns Beirut
+Israeli cabinet approves plans for wider ground offensive in Lebanon if disarmament fails
+Is Israel about to invade Lebanon again?
+Israel pulls troops back from two hilltops in south Lebanon under US-brokered deal
+IDF simulates full-scale war with Hezbollah in week-long northern drill
+Lebanon on the brink of war again as truce frays, UN envoy says
+Salam urges restraint to avoid full-scale war between Israel and Hezbollah
+Hezbollah would treat strike on Beirut as 'declaration of war', lawmaker says
+Opinion: Israel is already at war with Hezbollah, whatever the diplomats call it
+How the war between Israel and Hezbollah that began in March emptied Lebanon's south
+Twenty years after the 2006 war, Bint Jbeil buries its dead once more
+Forty-four years on, survivors recall the day Israeli tanks entered Beirut
+Israeli strikes have killed 412 people in Lebanon since ceasefire, health ministry says
+Eleven killed, 104 wounded in Israeli strikes on south Lebanon
+Israel says it hit more than 120 Hezbollah targets in Lebanon in past day
+IDF says over 150 Hezbollah fighters killed in Lebanon this month
+At least 131 killed in Gaza in a day as Israel also bombs southern Lebanon
+Israeli strike on Beirut's southern suburbs kills Hezbollah military chief, five others
+Senior IRGC commander killed in Israeli strike on Dahiyeh apartment
+Iran's Araghchi lands in Beirut for talks with Aoun, Berri
+Hezbollah fires Iranian-made ballistic missiles at Haifa, sirens across north
+US and Israeli jets strike Iran as Hezbollah weighs response from Lebanon
+Iran ready to send fighters to Lebanon if asked, Guards general says
+Hezbollah supporters block Beirut airport road with burning tyres, scuffle with army
+Lebanese army deploys across Beirut after night of Hezbollah protests, several injured
+Lebanese troops take over Hezbollah arms depot in Beirut's southern suburbs
+Two dead as family feud turns into gunfight in Beirut's Burj al-Barajneh camp
+Hezbollah and allies seize control of key parliament committees after Beirut vote
+Hezbollah launches diplomatic offensive against direct talks with Israel
+Syrian army shells Hezbollah positions from Qusayr side of Lebanese border, no crossing reported
+Syria sends thousands of troops to Lebanon border to choke smuggling routes
+Israeli troops push deeper into Syria's Quneitra, near Lebanon frontier
+قوة إسرائيلية تتوغل في أطراف بلدة عيترون وتفجر منزلين
+الجيش الإسرائيلي يختطف مواطناً في الوزاني ويقتاده إلى داخل الأراضي المحتلة
+قصف مدفعي إسرائيلي يستهدف أطراف يارون ومارون الراس
+إسرائيل توسع غاراتها على لبنان وتستهدف البقاع الغربي
+إعلام إسرائيلي: الجيش يستعد لعملية برية واسعة في لبنان
+قاسم: لا نريد الحرب لكننا جاهزون لها إذا فُرضت علينا
+هل تندلع حرب شاملة بين إسرائيل وحزب الله؟
+سلام: نعمل على تجنيب لبنان حرباً شاملة
+في ذكرى اجتياح 1982.. بيروت تستعيد أيام الحصار
+الصحة اللبنانية: ارتفاع حصيلة العدوان الإسرائيلي منذ آذار إلى 3214 شهيداً
+9 شهداء وأكثر من 100 جريح في غارات إسرائيلية على صور والنبطية
+120 شهيداً في غزة خلال 24 ساعة وغارات إسرائيلية على جنوب لبنان
+مقتل قائد أركان حزب الله في غارة إسرائيلية على الضاحية الجنوبية لبيروت
+قائد فيلق القدس يصل إلى بيروت للقاء قيادة حزب الله
+الخزانة الأميركية: الحرس الثوري حوّل ملايين الدولارات إلى حزب الله في لبنان
+طهران تنفي وجود قوات إيرانية في لبنان
+أنصار حزب الله يقطعون طريق مطار بيروت واشتباكات بالأيدي مع قوى الأمن
+الجيش اللبناني ينتشر في شوارع بيروت ويصادر أسلحة ثقيلة
+قتيل وجرحى في إطلاق نار خلال تشييع في الضاحية الجنوبية لبيروت
+اشتباكات مسلحة في مخيم عين الحلوة وسقوط ثلاثة جرحى
+الجيش السوري يعزز انتشاره على الحدود مع لبنان بعد اشتباكات مع مهربين
+الجيش السوري يخوض معارك ضد خلايا داعش في ريف حمص قرب الحدود اللبنانية
+
+; Real headlines of 2026 found by a web search on Dec 27 2026
+# none
+IDF says it demolished 5 Hezbollah tunnels deep in its south Lebanon buffer zone
+Once again, Israeli troops enter southern border towns and detonate houses
+Israel abducts 15 people in Halta, southern Lebanon, after hours-long dawn raid
+Israeli forces carry out a new machine-gun sweep in Khiam, Marjeyoun district, NNA reports
+Israeli forces in southern Lebanon dismantle more Hezbollah sites
+IDF launches targeted raid in southern Lebanon: 'The end is not near, it will take time'
+In dual strikes, IDF targets two Hezbollah terrorists in Yater area of southern Lebanon
+Israeli army demolishes several homes in south Lebanon, claims two-month mission against Hezbollah complete
+IDF says troops raided Hezbollah sites in Dibbine several weeks ago
+Major escalation of Israeli attacks at dawn in Sour, Bint Jbeil and Marjayoun
+Israeli forces advance toward Zawtar Gharbieh as it shells Ali Taher
+IDF Strikes Hezbollah Targets; Lebanese President Calls for Ceasefire
+Israel escalates south Lebanon attacks after raids damage homes
+Death toll rises to 45 from Israeli strike on Beirut
+Nearly 9,000 killed in Israeli attacks on Lebanon since 2023
+Israeli strikes kill 14, wound 37 in Lebanon
+Lebanon says Israeli strikes have killed 380 since truce
+At least 22 killed in Israeli attacks on Lebanon in 24 hours: Ministry
+Lebanon says two dead, five injured in Israeli strikes
+Israeli air attacks kill at least 12 people in southern Lebanon
+Israeli strikes kill 11 in southern Lebanon as attacks intensify
+Israeli strikes kill 3,185 since March 2 in Lebanon, according to Health Ministry
+At least 16 killed and 35 wounded in Israeli strikes on Nabi Sheet, Bekaa
+Death toll in Lebanon climbs to 3,912 as Israeli strikes continue
+Hezbollah backers intensify fiery protests across Beirut, clash with army
+Hezbollah supporters block Beirut airport road as protests flare for 6th straight day
+Beirut On Edge: Hezbollah Protests Block Airport Road, Burn Christmas Tree
+Beirut near standstill as Hezbollah supporters step up protests, blocking dozens of roads
+Renewed clashes in Beirut between Hezbollah supporters and the Lebanese army
+Tear gas fired at Hezbollah supporters protesting Lebanon blocking Iranian flight
+Syria deploys thousands of troops to border with Lebanon, officials say
+Lebanese Army Seizes Munitions Smuggled From Syria
+Are Damascus and Hezbollah headed for confrontation?
+Syria sends thousands of troops to Lebanon border, sources say
+Syrian forces sent to face Kurdish-led militias have moved to the border with Lebanon
+Syrian soldiers near the border with Lebanon
+Syrian troops uncover tunnel network at Lebanon border
+Why tensions are rising on Syria-Lebanon border
+Israel threatens to expand war, 'go deeper' into Lebanon if Hezbollah truce collapses
+Israeli defence minister threatens to expand Lebanon war if Hezbollah ceasefire collapses
+Katz: If Beirut fails to stop Hezbollah, IDF will take control of the territory
+Israel is intensifying attacks on Lebanon, is it planning another war?
+New warnings emerge: Israel threatens major operation in Lebanon if Hezbollah attacks
+Israel fights defensive battle inside Lebanon as IDF prepares for possible ground offensive
+Israel Katz Contradicts IDF, Threatens Large Invasion of Lebanon After Hezbollah Barrage
+Israel convinced new war against Hezbollah in Lebanon 'inevitable': report
+Israel's Katz threatens to seize more Lebanon land, displace 1m Shias
+Israel prepares ground invasion of Lebanon, Hezbollah formally joins war
+توغّل إسرائيلي في خراج كفرشوبا... وتحليقٌ للطيران الحربي فوق عددٍ من المناطق
+عملية تفجير إسرائيلية في محيط بلدة العديسة بجنوب لبنان
+قوات إسرائيلية تتوغّل في جنوب لبنان ليلاً... تفجير منازل في العديسة وكفركلا
+توغّل إسرائيلي فجراً... واستهداف في حانين ومعروب جنوبي لبنان (فيديو وصور)
+توغل إسرائيلي جديد في جنوب لبنان... وتفجير منزلين في كفركلا (صورة)
+الجيش الإسرائيلي يدّعي "القضاء على 25 مسلحاً" في جنوب لبنان
+الجيش الإسرائيلي ينشر مشاهد لتوغّله جنوبي لبنان... إعلام عبري: رقم قياسي لعمليات "حزب الله"
+بالفيديو- قوة إسرائيلية تتوغل في رب ثلاثين جنوبي لبنان وتفجّر منزلين
+قوّة إسرائيلية تتوغّل باتجاه ديرميماس وتغلق مداخلها... وإصابة طفل بانفجار جسم من مخلّفات الحرب
+غارات إسرائيلية استهدفت عين قانا وكفرتبنيت في جنوب لبنان (صور - فيديو)
+لبنان «العالق» بين مطرقة إسرائيل وسندان «حزب الله»
+Israel warns of renewed fighting if Hezbollah moves to seize state institutions — report
+الجيش اللبناني ينتشر على الحدود الشرقية... وألفا مقاتل من «حزب الله» إلى القصير
+الهجمات مستمرة بين إسرائيل و«حزب الله» رغم إعلان ترمب وقف النار
+هل غيّرت مسيّرات «حزب الله» قواعد الاشتباك مع إسرائيل؟
+سوريا تعزز حدودها مع لبنان والعراق
+لبنان يرصد تداعيات الضربة من عدمها وسط استفزازات "الحزب" والغارات الإسرائيلية
+Iran's Grip on Lebanon Through Hezbollah Faces New Questions as IRGC Scales Back Beirut Presence
+Saudi reports: IRGC has taken operational control of Hezbollah as Israel strikes kill 3 of the group's commanders
+Hezbollah now managed by IRGC officers, Arab media reports
+IRGC still targeting ships despite US-Iran MOU as fighting in Lebanon continues
+How Iran's IRGC rebooted Lebanon's Hezbollah to be ready for war
+Iran warns US against Israeli attack on Ali Taher hill
+Iran's Guards in Lebanon: From War Rooms to Front Lines
+Hezbollah elite fighters return to south Lebanon to fight Israeli troops
+Deadly escalation hits Lebanon as war enters thirteenth day
+What to know about the resurgent war between Israel and Hezbollah in Lebanon
+Violent clashes continue in south Lebanon as Israel approves new plans against Hezbollah
+Israel to advance targeted ground operations in Lebanon: army chief
+Israeli troops intensify ground offensive in southern Lebanon
+# invasion
+Israeli forces cross yellow line in south Lebanon town as attacks intensify
+Secret operation near Nabatieh: Israeli army crossed the Litani River last week
+Israeli army claims operational control over Litani River area in Southern Lebanon
+Lebanon on Edge as Israeli Ground Operation Expands
+Israeli army says it has captured strategic castle in south Lebanon in deepest incursion into the country in 26 years
+Israel sends troops into southern Lebanon as Hezbollah says it is ready for open war
+Israeli ground incursion into Lebanon as front boils over amid wider war
+Israel deepens ground incursions in southern Lebanon, war 'could last till late May'
+Israeli military says ground operations in Lebanon 'expanding to additional areas'
+Israel Expands Ground Operation Beyond Demarcation Line in South Lebanon as Clashes Intensify
+Israel expands ground operations in Lebanon, moves to create buffer zone
+Israel expands ground incursion in southern Lebanon, widens 'security zone'
+Ceasefire unobserved, Israel pushes deeper into Lebanon, claims expanded operations protect Galilee communities
+# mass_strikes
+Over 300 people killed in widespread Israeli strikes over Lebanon, health ministry says
+Israeli strikes in Lebanon on Wednesday killed more than 300: ministry
+# war
+Israel and Hezbollah enter open war
+
+; Real headlines of Dec 27 2026
+# none
+Israel launches strikes on Lebanon after killing Hezbollah commander
+Israel kills Hezbollah commander, Lebanon protests suspended: What we know
+Israel kills Hezbollah chief of staff in Lebanon as Tel Aviv protesters clash with police
+Israel pounds Lebanon's Bekaa after killing top Hezbollah commander
+Israel kills Hezbollah military chief in major attack in Lebanon
+Israeli airstrikes and artillery shelling hit southern Lebanon
+Israeli air strikes on Lebanon kill 41 people in 24-hours
+Israel-Lebanon ceasefire on the brink amid fresh strikes, rocket fire

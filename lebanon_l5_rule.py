@@ -7,8 +7,9 @@ Hariri) and Qlayaat (Rene Mouawad) in the north, open since Dec 23 2026. Two out
       operate for any reason (weather, safety, a blockade, a stop of flights).
   L5  Armed Hizballah members are fighting the Lebanese army.
   L4  Beirut airport is blocked or has stopped all flights, and Qlayaat works.
-These are not the only ways to L5. War, a ground invasion and large rocket fire are read by
-the vectors in rhetoric_tracker.py.
+These are not the only ways to L5. Six more events (an invasion, war, 100 killed in a day,
+Iranian or Syrian forces, fighting in Beirut) are in lebanon_war_rules.py. Large rocket fire is
+read by the vectors in rhetoric_tracker.py.
 
 QLAYAAT
   - It has about one flight a day. A day with no flight is not a stop. It counts as working
