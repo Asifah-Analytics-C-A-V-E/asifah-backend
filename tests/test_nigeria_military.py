@@ -47,6 +47,6 @@ check('one region only', sum('nigeria' in ' '.join(v).split() for v in gpi_count
 check('on the Islamic State wheel', W.HUB_REGISTRY['isis']['node_classes'].get('nigeria'), 'province')
 check('on the US and China wheels', all('nigeria' in W.HUB_REGISTRY[h]['node_classes'] for h in ('us', 'china')))
 check('not on the al-Qaeda wheel', 'nigeria' in W.HUB_REGISTRY['aq']['node_classes'], False)
-check('three lines in the scoring log', len([r for r in scoring_rules.RULES if r.get('countries') == ['nigeria']]), 3)
+check('the Nigeria lines are in the scoring log', {'2026-12-26ng', '2026-12-26nh', '2026-12-26ni', '2026-12-27na'} <= {r['id'] for r in scoring_rules.RULES if r.get('countries') == ['nigeria']})
 print('%d failed' % len(FAILS))
 sys.exit(1 if FAILS else 0)
