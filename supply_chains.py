@@ -1,6 +1,6 @@
 """
 supply_chains.py -- Asifah Analytics -- Middle East backend only
-v1.0.0 -- 27 December 2026.
+v1.1.0 -- 27 December 2026.   1.1.0: South Africa.
 
 ONE QUESTION FOR EACH CHAIN: is the news reporting that this country's exports
 are cut or blocked right now, and who else feels it?
@@ -8,8 +8,8 @@ are cut or blocked right now, and who else feels it?
   GET /api/butterfly/chains                    every chain
   GET /api/butterfly/chains?country=nigeria    one country's chain
 
-SEVEN CHAINS: Australia, South Korea, Brazil, Nigeria, Colombia, Congo (cobalt)
-and Morocco (phosphate). Each names a few goods that move prices or factories in
+EIGHT CHAINS: Australia, South Korea, Brazil, Nigeria, Colombia, Congo (cobalt),
+South Africa (platinum, chrome, manganese) and Morocco (phosphate). Each names a few goods that move prices or factories in
 other countries. A good that only matters at home is not here.
 
 THREE ANSWERS FOR EACH GOOD
@@ -39,7 +39,7 @@ import confirmed_act as _act
 import hormuz_signal as _hs
 import leader_voices as _lv
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 KEY = 'butterfly:chains:v1'
 TTL = 3 * 86400
@@ -90,6 +90,13 @@ CHAINS = [
      'search': 'Congo cobalt',
      'goods': [
          ('cobalt', 'Cobalt', r"cobalt", "DR Congo mines most of the world's cobalt. China refines most of it for the batteries in phones and electric cars.")]},
+    {'id': 'south_africa', 'name': 'South Africa', 'page': '/rhetoric-south_africa.html',
+     'place': r"(?:south|s\.?) african?s?(?:'s|’s)?|transnet|eskom|richards bay|saldanha|rustenburg|marikana|bushveld|sibanye(?:-stillwater)?|impala platinum|implats|valterra|northam|samancor|kalahari manganese",
+     'search': '("South Africa" OR Transnet OR Eskom OR Sibanye OR Implats) (platinum OR chrome OR manganese)',
+     'goods': [
+         ('platinum', 'Platinum', r"platinum|palladium|pgms?|implats|impala platinum|valterra|marikana", 'South Africa mines most of the world\'s platinum. Car makers everywhere use it to clean exhaust gas.'),
+         ('chrome', 'Chrome', r"(?:ferro)?chrome|chromite|chromium|samancor", 'South Africa mines more chrome than any other country. China buys most of it to make stainless steel.'),
+         ('manganese', 'Manganese', r"manganese", 'South Africa mines more manganese than any other country. Steel mills cannot work without it, and China buys most of it.')]},
     {'id': 'morocco', 'name': 'Morocco', 'page': None,
      'place': r"morocc(?:o|an)s?(?:'s|’s)?|ocp",
      'search': 'Morocco (phosphate OR fertilizer)',

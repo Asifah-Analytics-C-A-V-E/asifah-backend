@@ -23,6 +23,26 @@ CASES = [
     ('drc', 'Congo lifts cobalt export ban', {}),
     ('drc', 'Congo considers extending cobalt export ban', {'cobalt': 'warning'}),
     ('drc', 'Glencore cobalt output rises in Congo', {}),
+    # South Africa
+    ('south_africa', 'Strike at South Africa’s port and freight rail restricts chrome ore exports', {'chrome': 'cut'}),
+    ('south_africa', 'Transnet strike halts South African manganese exports', {'manganese': 'cut'}),
+    ('south_africa', 'Workers strike at Sibanye platinum mines', {'platinum': 'cut'}),
+    ('south_africa', 'Union threatens strike at Implats platinum mines', {'platinum': 'warning'}),
+    ('south_africa', 'South Africa considers export tax on chrome ore', {}),   # missed on purpose: a tax idea stops no trade
+    ('south_africa', 'South Africa plans to limit chrome ore exports', {'chrome': 'warning'}),
+    ('south_africa', 'South Africa bans raw chrome exports', {'chrome': 'cut'}),
+    ('south_africa', 'Flood shuts Marikana platinum mine in South Africa', {'platinum': 'cut'}),
+    ('south_africa', 'Fire shuts Samancor chrome smelter', {}),   # missed on purpose: "smelter" is not in the site list
+    ('south_africa', 'South African platinum miners sign five-year wage deal, ending strike', {}),
+    ('south_africa', 'Platinum price hits record as South Africa output falls', {}),
+    ('south_africa', 'Sibanye shares tumble after platinum mine closure', {}),
+    ('south_africa', 'Marikana massacre: 14 years on, families still wait', {}),
+    ('south_africa', 'Zimbabwe bans raw chrome exports', {}),
+    ('south_africa', 'Thirteen killed in South Africa tavern shooting', {}),
+    ('south_africa', 'Eskom cuts power to homes in Johannesburg', {}),
+    ('south_africa', 'South Africa Rules Out Ceding Mineral Processing in US Trade Talks', {}),
+    ('south_africa', 'Manganese exports from South Africa hit record', {}),
+    ('south_africa', 'Illegal miners trapped in South African platinum shaft', {}),
     # Colombia
     ('colombia', 'Caño Limón-Coveñas and Bicentenario oil pipelines hit in Colombia attacks', {'oil': 'cut'}),
     ('colombia', 'Two Colombian pipelines targeted in twin attack, Cenit says', {'oil': 'cut'}),
