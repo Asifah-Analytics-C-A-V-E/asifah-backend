@@ -451,6 +451,17 @@ RULES += [
               'can rise once with no new event.')},
 ]
 
+# Dec 27 2026 (na): Nigeria's L2 and L5 (Africa: nigeria_hold.py 1.1.0). The site owner's rule. No level moves on the day.
+RULES += [
+    {'id': '2026-12-27na', 'at': '2026-12-27T16:30:00+00:00',
+     'until': '2026-12-29T06:00:00+00:00', 'scope': ['levels', 'pressure', 'world'],
+     'countries': ['nigeria'],
+     'what': ('Nigeria can now reach L5 and L2. L5: two outlets report that the army took power, that a state capital fell to an armed '
+              'group, or that election violence killed 100 or more people across several states. L5 lasts seven days from the newest '
+              'report, and ends early when two outlets report the reverse. L2: the election result is final, and 30 days pass with no '
+              'attack that kills 10 or more people. The rules for L3 and L4 stay. Old coups and coups in neighboring countries do not count.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were
@@ -466,6 +477,10 @@ _SEEN_LIVE = {
     ('2026-12-26T17:35:00+00:00', '2026-12-26T17:45:00+00:00'): '2026-12-26x 2026-12-26y',
     # A neighbor's attack does not count: the Africa backend restarted at 19:25 UTC, first scans 19:29 to 19:35 UTC.
     ('2026-12-26T19:24:00+00:00', '2026-12-26T19:45:00+00:00'): '2026-12-26z',
+    # Nigeria: the Africa backend restarted at 15:33 UTC, the first scan ended at 15:45 UTC (L3), and the global read follows by 19:45 UTC.
+    ('2026-12-27T15:33:00+00:00', '2026-12-27T19:45:00+00:00'): '2026-12-26ng 2026-12-26nh',
+    # Nigeria's military card and landing card feed a score that is read twice a day.
+    ('2026-12-27T15:33:00+00:00', '2026-12-28T06:00:00+00:00'): '2026-12-26ni',
     # A confirmed attack holds the level: the Africa backend restarted at 21:53 UTC, Mali read L4 at 21:59 UTC.
     ('2026-12-26T21:52:00+00:00', '2026-12-26T22:10:00+00:00'): '2026-12-26zc',
 }
