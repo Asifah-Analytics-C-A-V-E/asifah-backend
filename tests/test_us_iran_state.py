@@ -138,5 +138,56 @@ for name in ('rhetoric_tracker_iran.py', 'iran_signal_interpreter.py', 'global_p
     left = [w for w in ("CEASEFIRE_START_DATE", '(since Apr 8)', 'has held since 8 Apr', 'ceasefire (7 Apr)', 'the Iran ceasefire, and', 'Ceasefire: BREACH') if w in text]
     check('no typed ceasefire date in ' + name, not left, left)
 
+# 11. the saved record is read again: a wrong event goes, the last good one comes back
+BAD = '"Crumbling IRGC leadership is lying": US Treasury Secretary Bessent hits out over claims of oil tankers hitting mines'
+def event(title, days, by='us', outlet='Outlet A'):
+    at = (NOW - timedelta(days=days)).isoformat()
+    return {'when': at, 'first': at, 'outlets': 2, 'by': by, 'title': title, 'outlet': outlet, 'url': 'https://example.com/a'}
+wrong_rec = {'record': dict(S.FIRST, act=event(BAD, 0), act_days=['2026-12-27'], read_since=NOW.isoformat()), 'state': 'strikes', 'ts': (NOW - timedelta(hours=1)).isoformat(), 'version': '1.0.0'}
+p = S.saved(Store(wrong_rec).get, NOW)
+check('the wrong saved headline is gone right after the deploy', p['state'] == 'strikes' and 'Bessent' not in str(p) and p['newest']['title'] == S.FIRST['act']['title'], p['newest'])
+st = Store(wrong_rec)
+p = S.state([], st.get, st.put, NOW)
+check('and the next scan saves the good one, with no false attack day', p['newest']['title'] == S.FIRST['act']['title'] and not st.value['record']['act_days'] and 'Bessent' not in str(st.value), st.value)
+good = event('US strikes Iranian radar site near Jask', 2)
+st = Store(dict(wrong_rec, record=dict(S.FIRST, act=event(BAD, 0), acts=[good])))
+p = S.state([], st.get, st.put, NOW)
+check('the last good event takes its place, not the first record', p['newest']['title'] == good['title'], p['newest'])
+truce = event('US and Iran agree to ceasefire', 5, '')
+st = Store(dict(wrong_rec, record=dict(S.FIRST, act=event(BAD, 0), ended=event(BAD, 0), truce=None, before=truce)))
+p = S.state([], st.get, st.put, NOW)
+check('a ceasefire that ended on a wrong event holds again', p['state'] == 'ceasefire' and p['newest']['title'] == truce['title'], p)
+real = [art('US strikes Iranian radar site near Jask', 'Outlet A'), art('US bombs radar near Jask in new strike on Iran', 'Outlet B')]
+st = Store(wrong_rec)
+p = S.state(real, st.get, st.put, NOW)
+p = S.state([], st.get, st.put, NOW + timedelta(hours=6))
+check('a real event stays when it is read again', 'Jask' in p['newest']['title'] and list(st.value['record']['act_days']) == ['2026-12-27'], st.value['record'])
+
+# 12. two sites with the same long headline copied one report
+long = 'US military strikes Revolutionary Guards missile depot near Bandar Abbas in overnight raid, officials say'
+p = S.state([art(long, 'Copy Site One'), art(long, 'Copy Site Two')], Store().get, Store().put, NOW)
+check('a copied text is one report', p['newest']['title'] == S.FIRST['act']['title'], p['newest'])
+p = S.state([art(long, 'Copy Site One'), art('US hits IRGC missile depot near Bandar Abbas', 'Outlet B')], Store().get, Store().put, NOW)
+check('two texts are two reports', 'Bandar Abbas' in p['newest']['title'], p['newest'])
+
+# 13. pressure on Iran (rhetoric_tracker_iran.py): the live scan of December 27 that read L4 by mistake
+import level_gate as G  # noqa: E402
+import rhetoric_tracker_iran as T  # noqa: E402
+row = lambda t, u='https://news.google.com/a': {'title': t, 'url': u, 'source': 'RSS'}
+strike = row('US military carries out fresh strikes on Iran, prompting Iran attacks on Kuwait and Bahrain - DD News')
+live = [strike, row("What is Pickaxe Mountain? Trump says US will hit Iranian nuclear site 'pretty soon' - ABC News"),
+        row('US air force report on the Iran war: bombed sites - channel', 'https://t.me/x/1'),
+        row('Trump tells troops that they are loving every moment of Iran war deployment - The Independent'),
+        row('US weighs more options against Iran - Axios'),
+        row('Israel says it destroyed five Hezbollah tunnels in southern Lebanon - Iran International'),
+        row('Israel has charged a reserve major over bets on strikes: bombed Iran - channel', 'https://t.me/y/2')]
+r = T._score_inbound_pressure(live)
+check('one real report, a threat and a Telegram post are not three outlets', r['us']['outlets_by_level'][4] == 1 and r['us']['level'] == 3, r['us'])
+check('Iran in the name of the outlet is not Iran', r['israel']['outlets_by_level'][4] == 0 and r['israel']['level'] < 4, r['israel'])
+r = T._score_inbound_pressure([strike, row('US strikes Iranian radar site near Jask - Reuters'), row('US bombs Guards base on Qeshm - BBC')])
+check('three outlets with real strikes are L4', r['us']['level'] == 4 and r['us']['outlets_by_level'][4] == 3, r['us'])
+two = {'irgc': 3, 'khamenei': 2}
+check('Iran: L3 with two threads, L4 with a second support', G.decide(4, two, False, False)[0] == 3 and G.decide(4, two, False, True)[0] == 4)
+
 print('\n%d failed' % len(fails) if fails else '\nall passed')
 sys.exit(1 if fails else 0)
