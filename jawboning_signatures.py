@@ -330,14 +330,15 @@ JAWBONING_SIGNATURES_STATIC = {
             'direction':       'command',
             'target_sector':   'monetary_policy',
             'target_key':      'on_fed',
-            'target_actors':   ['federal_reserve', 'jerome_powell', 'fomc'],
+            'target_actors':   ['federal_reserve', 'kevin_warsh', 'fomc'],
             'trigger_keywords': [
-                'jerome powell', 'powell', 'fed chair',
+                # Kevin Warsh has chaired the Fed since May 2026 (updated Dec 27 2026).
+                'kevin warsh', 'warsh', 'fed chair',
                 'federal reserve', 'the fed',
                 'lower rates', 'cut rates', 'rate cut',
                 'too high', 'interest rates',
                 'monetary policy', 'tight money',
-                'fire powell', 'replace powell',
+                'fire warsh', 'replace warsh',
             ],
             'trigger_keywords_native': [],
             'mechanism': 'monetary_easing_pressure',
@@ -363,7 +364,7 @@ JAWBONING_SIGNATURES_STATIC = {
             ),
             'forward_indicators': [
                 'FOMC dot-plot revisions',
-                'Powell public response (rare but historically pointed)',
+                'A public reply from Fed chair Warsh',
                 'DXY weakening on rhetoric alone',
                 'EM currency stress (TRY, ARS, BRL especially)',
                 'Gold price reaction',
@@ -426,8 +427,8 @@ JAWBONING_SIGNATURES_STATIC = {
             'trigger_keywords': [
                 'boeing', 'apple', 'tim cook',
                 'pharma', 'drug prices', 'lower drug prices',
-                'big tech', 'meta', 'zuckerberg',
-                'ford', 'general motors',
+                'big tech', 'meta platforms', 'zuckerberg',
+                'ford motor', 'general motors',
                 'made in china', 'move production',
                 'bring back jobs',
             ],
@@ -557,8 +558,8 @@ JAWBONING_SIGNATURES_STATIC = {
                 "{forward_indicators_joined}."
             ),
             'forward_indicators': [
-                'IRGC public response (Salami, Naini)',
-                'Iranian Supreme Council statement',
+                'A public reply from the IRGC or parliament speaker Ghalibaf',
+                'A statement from Iran\'s Supreme National Security Council',
                 'Hormuz transit interference reports',
                 'Houthi/Hezbollah rhetoric escalation',
                 'Israeli posture changes (Mossad/IDF leaks)',
@@ -611,7 +612,7 @@ JAWBONING_SIGNATURES_STATIC = {
             'forward_indicators': [
                 'Kremlin spokesman Peskov response',
                 'Bankova (Ukrainian presidency) statement',
-                'Stoltenberg/Rutte (NATO SecGen) public reaction',
+                'A public reaction from NATO Secretary General Mark Rutte',
                 'European leader emergency consultations',
                 'US arms-shipment announcement or pause',
                 'Black Sea grain/shipping disruption',
@@ -1072,7 +1073,7 @@ JAWBONING_SIGNATURES_STATIC = {
     #   Cross-theater meaning: the rhetoric is a BAROMETER of a multilateral
     #   channel's health (e.g. the Black Sea grain corridor), not coercive
     #   force. When a mediator gets loud, watch the channel's actual status.
-    #   UN Secretary-General Guterres is the founding mediator-class actor;
+    #   Antonio Guterres, whose term ends Dec 31 2026, was the first mediator-class actor;
     #   food / grain / fertilizer is his lane.
     # NOTE: these define WHAT to detect. Guterres will not FIRE until some
     #   source feeds his rhetoric into detect_jawboning('guterres', ...). No

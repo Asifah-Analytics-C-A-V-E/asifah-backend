@@ -291,6 +291,11 @@ def _fetch_all():
     for k, (tk, name, kind) in TAPE.items():
         raw[k] = _fetch_any(tk)
         time.sleep(SPACING_SEC)
+    try:                                # Dec 27 2026: each day's move, kept beside leaders' words
+        import leader_voices_api
+        leader_voices_api.bank_market_week(raw)
+    except Exception as e:
+        print('[Market week] leader voices skipped: %s' % str(e)[:80])
     ref_s = (raw.get('spx') or (None,))[0] or (raw.get('spy') or (None,))[0]
     ref = None
     if ref_s and len(ref_s) >= SESSIONS + 1:

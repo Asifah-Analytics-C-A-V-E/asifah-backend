@@ -2521,6 +2521,9 @@ def _write_crosstheater_signal(result):
             'operation_true_promise_active': result.get('operation_true_promise_count', 0) > 0,
             'top_phrases': top_phrases[:5],
             'named_targets': named_targets[:8],
+            # Dec 27 2026 (hormuz_signal.py): context for oil buyers, never a level.
+            'iran_hormuz_pressure': bool((result.get('hormuz') or {}).get('active')),
+            'hormuz': {k: (result.get('hormuz') or {}).get(k) for k in ('active', 'why', 'text', 'share_pct', 'ships_a_day', 'normal_a_day', 'counted_to', 'attack_outlets')},
             'actor_levels': {
                 aid: actors.get(aid, {}).get('max_level', 0)
                 for aid in ['khamenei', 'irgc', 'iran_gov']
@@ -4174,6 +4177,11 @@ def run_iran_rhetoric_scan(days=3):
         print('[Iran Rhetoric] Year-end lists left out: %d' % _look_backs)
     except Exception as e:
         print('[Iran Rhetoric] look back rule skipped: %s' % str(e)[:80])
+    try:                            # Dec 27 2026: who said what, from the articles above
+        import leader_voices
+        leader_voices.run('iran', articles)
+    except Exception as _lv_err:
+        print(f"[Leader voices] iran skipped: {str(_lv_err)[:80]}")
     actor_results, theatre_summary = classify_articles(articles, proxy_activation_level)
 
     # Post archive (Dec 19 2026): keep a copy of flagged Telegram / Bluesky / Lemmy posts
@@ -4530,6 +4538,14 @@ def run_iran_rhetoric_scan(days=3):
         }
     else:
         result['strike_window'] = None
+
+    # Dec 27 2026: one shared Hormuz answer, for every country that buys oil through it.
+    try:
+        import hormuz_signal
+        result['hormuz'] = hormuz_signal.read(articles)
+        print(f"[Iran Rhetoric] Hormuz signal: {'ON' if result['hormuz']['active'] else 'off'} ({', '.join(result['hormuz']['why']) or 'nothing over the bar'})")
+    except Exception as e:
+        print(f"[Iran Rhetoric] Hormuz signal skipped: {str(e)[:80]}")
 
     # Write command node fingerprint THEN detect coordination
     _write_crosstheater_signal(result)

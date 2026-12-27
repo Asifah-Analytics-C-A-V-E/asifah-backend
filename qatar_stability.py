@@ -451,6 +451,13 @@ def _fetch_ttf_gas():
                        'timestamp': datetime.now(timezone.utc).isoformat(),
                        'sparkline': [round(c, 2) for c in closes[-24:]]}
                 _redis_set(TTF_LAST_KNOWN_KEY, out, ttl=7*24*3600)
+                if prev:                # Dec 27 2026: kept beside leaders' words on gas
+                    try:
+                        import leader_voices_api
+                        from market_day_change import daily_points, session_date
+                        leader_voices_api.bank_eu_gas(daily_points(result_data), session_date(result_data), change_pct)
+                    except Exception as _lv_err:
+                        print(f"[Qatar Stability] leader voices skipped: {str(_lv_err)[:80]}")
                 print(f"[Qatar Stability] TTF: {price:,.2f} ({change_pct:+.2f}%)")
                 return out
     except Exception as e:
