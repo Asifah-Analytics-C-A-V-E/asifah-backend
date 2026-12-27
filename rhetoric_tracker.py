@@ -1911,10 +1911,13 @@ RHETORIC_FEED_COUNT = 0
 
 # Dec 26 2026: the L5 rule needs airport news, and no search below asks for it. On Dec 26
 # at least eight outlets reported that Beirut airport would stop flights; the scan held none.
-# Two free searches. Only the L5 rule reads them, so they change no other level or score.
+# Free searches. Only the airport rule reads them, so they change no other level or score.
+# Dec 27 2026: two more for Qlayaat (Rene Mouawad), the second airport. L5 needs both to be out.
 AIRPORT_NEWS = {
     'Beirut airport news':      'https://news.google.com/rss/search?q=%22Beirut+airport%22&hl=en&gl=US&ceid=US:en',
     'Beirut airport news (AR)': 'https://news.google.com/rss/search?q=%22%D9%85%D8%B7%D8%A7%D8%B1+%D8%A8%D9%8A%D8%B1%D9%88%D8%AA%22&hl=ar&gl=LB&ceid=LB:ar',
+    'Qlayaat airport news':      'https://news.google.com/rss/search?q=%28%22Qlayaat+airport%22+OR+%22Rene+Mouawad+airport%22+OR+%22Qleiat+airport%22+OR+%22Kleyat+airport%22%29&hl=en&gl=US&ceid=US:en',
+    'Qlayaat airport news (AR)': 'https://news.google.com/rss/search?q=%28%22%D9%85%D8%B7%D8%A7%D8%B1+%D8%A7%D9%84%D9%82%D9%84%D9%8A%D8%B9%D8%A7%D8%AA%22+OR+%22%D9%85%D8%B7%D8%A7%D8%B1+%D8%B1%D9%8A%D9%86%D9%8A%D9%87+%D9%85%D8%B9%D9%88%D8%B6%22%29&hl=ar&gl=LB&ceid=LB:ar',
 }
 
 
@@ -1929,12 +1932,12 @@ def fetch_airport_news():
 
 
 def read_for_l5(article, scan_ev):
-    """One headline for the L5 rule (lebanon_l5_rule.py), kept with its cause."""
+    """One headline for the airport and army rule (lebanon_l5_rule.py), kept with its cause.
+    A headline can give a fact about each of Lebanon's two airports."""
     outlet, dt = _ER.outlet_of(article), _parse_pub_date(article.get('publishedAt'))
     head = _ER.headline_of(article)
-    thread, cause, more = _L5.classify(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt)
-    if thread:
-        put_evidence(scan_ev, thread, 4 if thread == _L5.AIRPORT_ROAD else _L5.LEVEL, outlet,
+    for thread, cause, more in _L5.read(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt):
+        put_evidence(scan_ev, thread, _L5.LEVEL if thread in (_L5.ARMED, _L5.QLAYAAT_OUT) else 4, outlet,
                      dict(_evidence_item(article, outlet), cause=cause, now=_L5.says_now(head), **more))
 
 
@@ -2374,7 +2377,7 @@ def _peacekeeping_phrase(kw):
 # in SYRIA, on UNDOF, counted as Lebanon news. Every GDELT article counted as one
 # outlet, so the level fell back to L2/L3 whenever GDELT's copy left the feed.
 import evidence_rules as _ER
-import lebanon_l5_rule as _L5     # Dec 26 2026: airport stops all flights, or armed Hizballah fights the army
+import lebanon_l5_rule as _L5     # both airports out, or armed Hizballah fights the army
 
 # Words that put a HEADLINE on Lebanon. Places are kept apart from people and
 # parties, because "Israel strikes Hezbollah in Syria" names Hizballah but is
@@ -2869,7 +2872,7 @@ def lebanon_reason(level, merged, held_from=None):
         label = PLATFORM_LADDER[lv][0]
     except Exception:
         label = ESCALATION_LEVELS.get(min(lv, 5), {}).get('label', '')
-    first = 'Lebanon is at L%d, a %s posture.' % (lv, label.lower())
+    first = 'Lebanon is at L%d, %s %s posture.' % (lv, 'an' if label[:1].lower() in 'aeiou' else 'a', label.lower())
     # The evidence at or above the level shown, strongest kind first:
     # Hizballah attacks, Israeli strikes, then the other threads.
     items = []
@@ -2926,7 +2929,7 @@ def lebanon_reason(level, merged, held_from=None):
 def l5_reason(rule):
     """The level line when an event inside Lebanon sets L5 (lebanon_l5_rule.py)."""
     top = (rule.get('reports') or [{}])[0]
-    return {'sentence': 'Lebanon is at L5, an active conflict posture. %s %s reported it. %s'
+    return {'sentence': 'Lebanon is at L5, an active conflict posture. %s %s reported this. %s'
                         % (rule['reason'], _join(rule['outlets']), rule['comes_down']),
             'headline': str(top.get('title') or ''), 'outlet': str(top.get('source') or ''),
             'thread': 'l5:' + rule['event'], 'url': top.get('url', ''), 'published': top.get('published', '')}
@@ -4154,12 +4157,13 @@ def run_rhetoric_scan(days=3):
     # v2.1.0: internal fracture now counts toward the theatre level. A state-vs-
     # Hizballah confrontation in Beirut is a Lebanon stability event, not a
     # sidebar. theatre_driver says which vector set the level.
-    # v2.4.4 (Dec 26 2026): L5 when two outlets report that Beirut airport stopped
-    # all flights, or that armed Hizballah members fight the army. See lebanon_l5_rule.py.
+    # v2.5.0 (Dec 27 2026): L5 when two outlets report that both airports are out, or that
+    # armed Hizballah members fight the army. Beirut out with Qlayaat working is L4.
+    # See lebanon_l5_rule.py. War, a ground invasion and rocket fire reach L5 through the vectors.
     l5_rule = _L5.state(week_ev)
     _drivers = {'ground operations': ground_ops_level, 'rockets': rockets_level,
                 'cross-border': crossborder_level, 'internal fracture': internal_fracture_level,
-                'actor rhetoric': max_actor_level, 'event inside Lebanon': _L5.LEVEL if l5_rule['on'] else 0}
+                'actor rhetoric': max_actor_level, 'event inside Lebanon': l5_rule['level']}
     theatre_level = max(_drivers.values())
     theatre_level = min(theatre_level, 5)
     theatre_driver = [k for k, v in _drivers.items() if v == theatre_level and v > 0]
@@ -4255,7 +4259,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.4.6',   # Dec 27 2026: an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.5.0',   # Dec 27 2026: Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 
@@ -4306,7 +4310,7 @@ def run_rhetoric_scan(days=3):
     try:
         import level_gate
         result = level_gate.apply(result, 'lebanon', ladder=ESCALATION_LEVELS,
-                                  floor=_L5.LEVEL if l5_rule['on'] else None, floor_reason=l5_rule['reason'], articles=_fresh_list)
+                                  floor=l5_rule['level'] or None, floor_reason=l5_rule['reason'] or l5_rule['l4_line'], articles=_fresh_list)
         theatre_level = result.get('theatre_escalation_level', theatre_level)
         theatre_info = ESCALATION_LEVELS.get(theatre_level, theatre_info)
     except Exception as _lg_err:
@@ -4322,6 +4326,9 @@ def run_rhetoric_scan(days=3):
             _why = l5_reason(l5_rule)
         elif l5_rule['other_cause']:
             _why['sentence'] += ' ' + l5_rule['other_cause']
+        elif l5_rule['level']:             # Beirut airport is out, Qlayaat works: named with its cause
+            _why['sentence'] = (_why['sentence'].replace(" Two or more outlets carry this week\u2019s reporting at this level.", '')
+                                + ' ' + l5_rule['l4_line'])
         _old = result.get('level_explainer') if isinstance(result.get('level_explainer'), dict) else {}
         result['level_explainer'] = dict(_old, level=theatre_level, sentence=_why['sentence'],
                                          headline=_why.get('headline', ''), outlet=_why.get('outlet', ''),

@@ -1,6 +1,7 @@
 # Lebanon's L5 rule: the airport stops all flights, or armed Hizballah members fight the
 # army, from two outlets. Run: python3 -I tests/test_lebanon_l5_rule.py
 import os, sys
+from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.dont_write_bytecode = True
 import lebanon_l5_rule as L
@@ -144,33 +145,40 @@ def ev(thread, *rows):
                            for o, p, c in rows}}}
 
 
+def both(week, now=None):
+    """state() with Qlayaat, the second airport, out as well: a storm, on two outlets. The tests
+    of how Beirut's own closure is read use it, because Beirut alone no longer sets L5."""
+    now = now or datetime(2026, 12, 27, 16, tzinfo=timezone.utc)
+    at = (now - timedelta(hours=1)).isoformat()
+    return L.state(dict(week or {}, **ev(L.QLAYAAT_OUT, ('l orient today', at, 'weather'), ('ap', at, 'weather'))), now)
+
+
 A, B, C = '2026-12-27T06:00:00+00:00', '20261227T080000Z', '2026-12-27T15:00:00+00:00'
-s = L.state(ev(L.AIRPORT, ('naharnet', A, 'protest')))
+s = both(ev(L.AIRPORT, ('naharnet', A, 'protest')))
 check('One outlet: L5 waits for a second', not s['on'] and 'A second outlet is needed' in s['waiting'], s)
-s = L.state(ev(L.AIRPORT, ('telegram @a', A, ''), ('telegram @b', B, '')))
+s = both(ev(L.AIRPORT, ('telegram @a', A, ''), ('telegram @b', B, '')))
 check('Two Telegram channels: still waits for a news outlet', not s['on'] and 'cannot be a Telegram channel' in s['waiting'], s)
-s = L.state(ev(L.AIRPORT, ('naharnet', A, 'protest'), ('telegram @b', B, '')))
+s = both(ev(L.AIRPORT, ('naharnet', A, 'protest'), ('telegram @b', B, '')))
 check('Two outlets, one of them a news outlet: on, and it says what brings it down',
-      s['on'] and s['event'] == 'airport_stopped' and s['evidence_grade'] == 'corroborated' and 'flights resumed' in s['comes_down'], s)
+      s['on'] and s['event'] == 'both_airports_out' and s['evidence_grade'] == 'corroborated' and 'either airport works again' in s['comes_down'], s)
 for one, two in (('mtv lebanon', 'telegram @mtvlebanonnews'), ('asharq al-awsat', 'الشرق الأوسط'), ('arab news', 'arabnews.com')):
-    s = L.state(ev(L.AIRPORT, (one, A, ''), (two, B, '')))
+    s = both(ev(L.AIRPORT, (one, A, ''), (two, B, '')))
     check('One newsroom under two names is one outlet: %s, %s' % (one, two), not s['on'] and s['waiting'].endswith('A second outlet is needed.'), s)
-s = L.state(dict(ev(L.AIRPORT, ('naharnet', A, ''), ('mtv', B, '')), **ev(L.AIRPORT_OPEN, ('naharnet', C, ''))))
+s = both(dict(ev(L.AIRPORT, ('naharnet', A, ''), ('mtv', B, '')), **ev(L.AIRPORT_OPEN, ('naharnet', C, ''))))
 check('One outlet says flights resumed: stays on', s['on'], s)
-both = ev(L.AIRPORT_OPEN, ('naharnet', C, ''), ('mtv', C, ''))
-s = L.state(dict(ev(L.AIRPORT, ('naharnet', A, ''), ('mtv', B, '')), **both))
+reopened = ev(L.AIRPORT_OPEN, ('naharnet', C, ''), ('mtv', C, ''))
+s = L.state(dict(ev(L.AIRPORT, ('naharnet', A, ''), ('mtv', B, '')), **reopened))
 check('Two outlets say flights resumed: off', not s['on'] and not s['waiting'], s)
-s = L.state(dict(ev(L.AIRPORT, ('naharnet', '2026-12-28T06:00:00+00:00', ''), ('mtv', '20261228T080000Z', '')), **both))
+s = both(dict(ev(L.AIRPORT, ('naharnet', '2026-12-28T06:00:00+00:00', ''), ('mtv', '20261228T080000Z', '')), **reopened), datetime(2026, 12, 28, 9, tzinfo=timezone.utc))
 check('A new closure after that: on again', s['on'], s)
 s = L.state(ev(L.AIRPORT, ('naharnet', A, 'weather'), ('mtv', B, ''), ('annahar', B, 'weather')))
 check('A storm closes the airport: not L5, and named as a storm', not s['on'] and 'bad weather' in s['other_cause'], s)
-s = L.state(ev(L.AIRPORT, ('naharnet', A, 'israeli_strike'), ('mtv', B, 'israeli_strike')))
-check('An Israeli strike closes the airport: not this rule, and named', not s['on'] and 'Israeli strike' in s['other_cause'], s)
+s = both(ev(L.AIRPORT, ('naharnet', A, 'israeli_strike'), ('mtv', B, 'israeli_strike')))
+check('An Israeli strike closes Beirut airport: that is the conflict, so it counts, and is named', s['on'] and 'because of an Israeli strike' in s['reason'], s)
 s = L.state(dict(ev(L.AIRPORT, ('naharnet', A, ''), ('mtv', B, '')), **ev(L.ARMED, ('reuters', A, ''), ('afp', B, ''))))
 check('Both at once: one event leads, the level is set once', s['on'] and s['event'] == 'armed_hizballah_vs_army', s)
 check('Nothing this week: off', not L.state({})['on'] and not L.state(None)['on'])
 # ── A closure announced for a later day (real headlines of Dec 26 2026) ──
-from datetime import datetime, timezone
 SAT, SUN = datetime(2026, 12, 26, 18, tzinfo=timezone.utc), datetime(2026, 12, 27, 5, tzinfo=timezone.utc)
 SIX_AM = '2026-12-27T04:00:00+00:00'       # 6 AM in Beirut
 for head, on_sat, on_sun in [
@@ -207,32 +215,38 @@ for head, desc, sat, sun in SAT_CLOSED:
     check('  hours: %s' % head.replace('\n', ' / '), got == [sat, sun], got)
 late = ev(L.AIRPORT_PLANNED, ('arab news', '2026-12-26T21:00:00+00:00', SIX_AM), ('wam', '2026-12-27T13:00:00+00:00', '2026-12-28T04:00:00+00:00'))
 check('"From 6 AM to noon", written on Sunday afternoon, does not announce Monday', 'Monday' not in str(L.state(late, datetime(2026, 12, 27, 14, tzinfo=timezone.utc))))
-s = L.state(ev(L.AIRPORT, ('telegram @a', '2026-12-27T06:30:00+00:00', '')))
+s = both(ev(L.AIRPORT, ('telegram @a', '2026-12-27T06:30:00+00:00', '')))
 check('A report that waits for a second one is listed with its title and link', s['waiting_reports'] and set(s['waiting_reports'][0]) == {'title', 'url', 'published', 'source'}, s)
 
 SAT_NIGHT, SUN_AM = '2026-12-26T21:00:00+00:00', '2026-12-27T06:30:00+00:00'
 plan = ev(L.AIRPORT_PLANNED, ('arab news', SAT_NIGHT, SIX_AM))
 before = ev(L.AIRPORT, ('wam', SAT_NIGHT, 'protest'), ('daily beirut', SAT_NIGHT, ''), ('telegram @mtv', SAT_NIGHT, ''))
-s = L.state(dict(before, **plan), SAT)
+s = both(dict(before, **plan), SAT)
 check('Three outlets write about it the evening before: not L5, and the page says when it starts', not s['on'] and 'Sunday, December 27' in s['waiting'], s)
-s = L.state(dict(before, **plan), SUN)
-check('Those old reports alone do not set L5 once the hour has come', not s['on'] and 'was due to stop' in s['waiting'], s)
-s = L.state(dict(ev(L.AIRPORT, ('wam', SUN_AM, 'protest'), ('daily beirut', SAT_NIGHT, '')), **plan), SUN)
+s = both(dict(before, **plan), SUN)
+check('Those old reports alone do not set L5 once the hour has come', not s['on'] and 'was due to stop' in s['airport_note'], s)
+s = both(dict(ev(L.AIRPORT, ('wam', SUN_AM, 'protest'), ('daily beirut', SAT_NIGHT, '')), **plan), SUN)
 check('One new report after the start: waits for a second', not s['on'] and 'second outlet' in s['waiting'], s)
-s = L.state(dict(ev(L.AIRPORT, ('wam', SUN_AM, 'protest'), ('daily beirut', SUN_AM, '')), **plan), SUN)
+s = both(dict(ev(L.AIRPORT, ('wam', SUN_AM, 'protest'), ('daily beirut', SUN_AM, '')), **plan), SUN)
 check('Two reports after the start: L5', s['on'], s)
 now = ev(L.AIRPORT, ('wam', SAT_NIGHT, 'protest'), ('daily beirut', SAT_NIGHT, ''))
 for item in now[L.AIRPORT]['5'].values():
     item['now'] = True
-check('"Closed today" counts at once, even with a closure announced for tomorrow', L.state(dict(now, **plan), SAT)['on'])
+check('"Closed today" counts at once, even with a closure announced for tomorrow', both(dict(now, **plan), SAT)['on'])
 more = ev(L.AIRPORT_PLANNED, ('arab news', SAT_NIGHT, SIX_AM), ('mtv', SUN_AM, '2026-12-28T04:00:00+00:00'))
-s = L.state(dict(ev(L.AIRPORT, ('wam', SUN_AM, 'protest'), ('daily beirut', SUN_AM, '')), **more), SUN)
+s = both(dict(ev(L.AIRPORT, ('wam', SUN_AM, 'protest'), ('daily beirut', SUN_AM, '')), **more), SUN)
 check('Closed now, and a second closure announced for the next day: still L5', s['on'], s)
 s = L.state(dict(ev(L.AIRPORT, ('wam', '2026-12-28T08:00:00+00:00', 'protest'), ('daily beirut', '2026-12-28T08:00:00+00:00', '')),
                  **ev(L.AIRPORT_PLANNED, ('arab news', SAT_NIGHT, '2026-12-29T04:00:00+00:00'))))
 check('Plan for a later day: reports before it are held', not s['on'], s)
 
 # ── Why the airport stops: the three cases (real headlines of Dec 26 2026) ──
+def both_day(rows, now, keep=None):
+    keep = keep if keep is not None else {}
+    day(rows, now, keep)
+    return both(keep, now)
+
+
 def day(rows, now, keep=None):
     """classify + state, as the tracker does it. rows: (outlet, published, headline, summary)."""
     week = keep if keep is not None else {}
@@ -254,27 +268,28 @@ ANNOUNCED = [
     ('جريدة المال', SAT_NIGHT, 'بيروت تعلن تعليق الرحلات الجوية مؤقتا الأحد بسبب «احتجاجات حزب الله»', ''),
     ('telegram @Middle_East_Spectator', SAT_NIGHT, 'NEW: Meanwhile, Beirut International Airport has been closed all day due to pro-Hezbollah protests', ''),
     ('telegram @MTVLebanonNews', SAT_NIGHT, 'كرم: أغلقوا مطار بيروت فورًا... المهم ألّا نسمح لهم بابتزازنا', '')]
+BOTH, STORM = 'Both airports in Lebanon are out. ', ' Qlayaat airport in the north cannot operate, because of bad weather.'
 WHY = 'because protesters who back Hizballah block the roads to it.'
 kept = {}
-s = day(ANNOUNCED, SAT, kept)
+s = both_day(ANNOUNCED, SAT, kept)
 check('Tonight: off, and the page gives the hours and the cause',
       not s['on'] and s['waiting'] == 'Beirut airport will stop all flights from 6 AM to noon on Sunday, December 27, ' + WHY
-      + ' The level goes up once flights stop and two outlets report it.', s)
-s = L.state(kept, datetime(2026, 12, 27, 4, 10, tzinfo=timezone.utc))
+      + STORM + ' The level goes up to L5 once flights stop at Beirut and two outlets report it.', s)
+s = both(kept, datetime(2026, 12, 27, 4, 10, tzinfo=timezone.utc))
 check('At 6:10 AM, before anyone reports it: off, and the page says that it was due to start',
-      not s['on'] and s['waiting'].startswith('Beirut airport was due to stop all flights from 6 AM to noon') and WHY in s['waiting'], s)
+      not s['on'] and s['airport_note'].startswith('Beirut airport was due to stop all flights from 6 AM to noon') and WHY in s['airport_note'], s)
 s = L.state(kept, datetime(2026, 12, 27, 11, tzinfo=timezone.utc))
 check('After noon with no report that it happened: the line is gone', not s['on'] and not s['waiting'], s)
-s = day([('Reuters', SUN_AM, 'Beirut airport suspends all flights', ''), ('Naharnet', SUN_AM, 'Beirut airport closed, 36 flights cancelled', '')], SUN, kept)
+s = both_day([('Reuters', SUN_AM, 'Beirut airport suspends all flights', ''), ('Naharnet', SUN_AM, 'Beirut airport closed, 36 flights cancelled', '')], SUN, kept)
 check('Tomorrow, two outlets report that flights stopped, with no cause: L5, and the cause comes from the announcement',
-      s['on'] and s['cause'] == 'protest' and s['reason'] == 'Beirut airport has stopped all flights, ' + WHY, s)
-s = day([('Reuters', SUN_AM, 'Beirut airport suspends all flights', ''), ('Naharnet', SUN_AM, 'Beirut airport closed', '')], SUN)
+      s['on'] and s['cause'] == 'protest' and s['reason'] == BOTH + 'Beirut airport has stopped all flights, ' + WHY + STORM, s)
+s = both_day([('Reuters', SUN_AM, 'Beirut airport suspends all flights', ''), ('Naharnet', SUN_AM, 'Beirut airport closed', '')], SUN)
 check('No report gives a cause: L5, and the page says that the reports do not give it',
-      s['on'] and s['reason'] == 'Beirut airport has stopped all flights. The reports do not give the cause.', s)
-s = day([('Reuters', SUN_AM, 'Beirut airport suspends all flights over protests', ''), ('Naharnet', SUN_AM, 'Beirut airport closed', '')], SUN)
-check('A report that says only "protests": the page says no more than that', s['reason'] == 'Beirut airport has stopped all flights, because of protests.', s)
-s = day([('Reuters', SUN_AM, 'Beirut airport halts flights as crews unable to reach airport', ''), ('Naharnet', SUN_AM, 'Beirut airport closed', '')], SUN)
-check('A report that says only that crews cannot come: the page says that', s['reason'] == 'Beirut airport has stopped all flights, because staff cannot reach it.', s)
+      s['on'] and s['reason'] == BOTH + 'Beirut airport has stopped all flights. The reports do not give the cause.' + STORM, s)
+s = both_day([('Reuters', SUN_AM, 'Beirut airport suspends all flights over protests', ''), ('Naharnet', SUN_AM, 'Beirut airport closed', '')], SUN)
+check('A report that says only "protests": the page says no more than that', s['reason'] == BOTH + 'Beirut airport has stopped all flights, because of protests.' + STORM, s)
+s = both_day([('Reuters', SUN_AM, 'Beirut airport halts flights as crews unable to reach airport', ''), ('Naharnet', SUN_AM, 'Beirut airport closed', '')], SUN)
+check('A report that says only that crews cannot come: the page says that', s['reason'] == BOTH + 'Beirut airport has stopped all flights, because staff cannot reach it.' + STORM, s)
 
 ROADS = [('The National', SAT_NIGHT, 'Beirut airport road blocked by Hezbollah protesters as airline cancels flight', ''),
          ('France 24', SAT_NIGHT, 'Hezbollah supporters keep up Beirut airport roads blockade in fresh protests', '')]
@@ -301,7 +316,7 @@ s = day([('Reuters', SUN_AM, 'Beirut airport closed for planned maintenance', ''
 check('Maintenance while it happens: not L5, and named', not s['on'] and 'maintenance' in s['other_cause'], s)
 s = day([('Reuters', SUN_AM, 'Beirut airport suspends all flights', 'The airport stopped flights because of a radar fault.'), ('Naharnet', SUN_AM, 'Beirut airport suspends all flights', '')], SUN)
 check('The cause is only in the summary: read there', not s['on'] and 'technical fault' in s['other_cause'], s)
-s = day([('Reuters', SUN_AM, 'Beirut airport suspends all flights as protesters block roads', 'An Israeli strike killed a Hezbollah commander near Beirut.'),
+s = both_day([('Reuters', SUN_AM, 'Beirut airport suspends all flights as protesters block roads', 'An Israeli strike killed a Hezbollah commander near Beirut.'),
          ('Naharnet', SUN_AM, 'Beirut airport suspends all flights', 'Protesters cut the roads. An Israeli strike hit south Beirut on Saturday.')], SUN)
 check('Another event in the summary does not become the cause', s['on'] and s['cause'] == 'protest', s)
 for head in ('كرم: أغلقوا مطار بيروت فوراً', 'Lawmaker: "Close Beirut airport now"', 'Close Beirut airport until the blockade ends, lawmaker says', 'أقفلوا مطار بيروت'):
@@ -325,7 +340,7 @@ TO_COME = ['Lebanon to suspend flights at Beirut airport for six hours amid prot
 for head in TO_COME:
     got = L.classify(head, '', 2026, 'x', SAT)
     check('  announced, no day named: %s' % head, got[0] == L.AIRPORT_PLANNED and got[1] == 'protest' and got[2]['start'] == '', got)
-s = day([(str(n), SAT_NIGHT, h, '') for n, h in enumerate(TO_COME)], SAT)
+s = both_day([(str(n), SAT_NIGHT, h, '') for n, h in enumerate(TO_COME)], SAT)
 check('Three outlets announce it and none names the day: not L5, and the page says that it will come',
       not s['on'] and s['waiting'].startswith('Beirut airport will stop all flights, because of protests.'), s)
 
@@ -336,15 +351,15 @@ WIRES = [('Anadolu Ajansı', '2026-12-26T17:30:00+00:00', 'Lebanon suspends flig
          ('Xinhua', '2026-12-27T01:00:00+00:00', 'Lebanon to suspend flights at Beirut airport for six hours amid protests', '')]
 wires = {}
 for clock in ('2026-12-26T22:30:00+00:00', '2026-12-27T03:59:00+00:00'):
-    s = day(WIRES, datetime.fromisoformat(clock), wires)
+    s = both_day(WIRES, datetime.fromisoformat(clock), wires)
     check('All published before the start, read at %s UTC: L4, with the waiting line and its cause' % clock[11:16],
           not s['on'] and 'will stop all flights on Sunday, December 27, ' + WHY in s['waiting'], s)
 one = [('Reuters', '2026-12-27T04:40:00+00:00', 'Flights halted at Beirut airport', '')]
-s = day(one, datetime(2026, 12, 27, 5, tzinfo=timezone.utc), wires)
-check('... plus one report after the start: still L4', not s['on'] and s['waiting'].startswith('Reuters reports this'), s)
-s = day(one + [('Naharnet', '2026-12-27T05:10:00+00:00', 'Authorities halt flights at Beirut airport', '')], datetime(2026, 12, 27, 6, tzinfo=timezone.utc), wires)
-check('... plus two reports after the start: L5, because of the protests', s['on'] and s['cause'] == 'protest' and WHY in s['reason'] and s['outlets'] == ['Naharnet', 'Reuters'], s)
+s = both_day(one, datetime(2026, 12, 27, 5, tzinfo=timezone.utc), wires)
+check('... plus one report after the start: still L4', not s['on'] and 'Reuters reports this' in s['waiting'], s)
+s = both_day(one + [('Naharnet', '2026-12-27T05:10:00+00:00', 'Authorities halt flights at Beirut airport', '')], datetime(2026, 12, 27, 6, tzinfo=timezone.utc), wires)
+check('... plus two reports after the start: L5, because of the protests', s['on'] and s['cause'] == 'protest' and WHY in s['reason'] and {'Naharnet', 'Reuters'} <= set(s['outlets']), s)
 old = {L.AIRPORT_PLANNED: {'5': {'arab news': {'pub': SAT_NIGHT, 'title': 'T', 'url': 'https://x', 'outlet_name': 'Arab News', 'cause': SIX_AM}}}}
-check('A plan that the version before this one saved is still read', 'Sunday, December 27' in L.state(old, SAT)['waiting'], L.state(old, SAT))
+check('A plan that the version before this one saved is still read', 'Sunday, December 27' in both(old, SAT)['waiting'], both(old, SAT))
 print('%d failed' % fails)
 sys.exit(1 if fails else 0)
