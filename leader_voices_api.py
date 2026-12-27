@@ -26,6 +26,7 @@ crude moved by about the same. An older TTF day near a month end is not used.
 COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 """
 
+import re
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -37,7 +38,7 @@ try:
 except Exception:
     _NY = timezone(timedelta(hours=-5))
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'   # tidy(): four faults seen on the first live day
 
 MOVES_KEY = 'leadervoice:moves:v1'
 OTHERS_KEY = 'leadervoice:others:v1'
@@ -206,6 +207,39 @@ def market_line(market, iso, moves, now=None):
     return None
 
 
+# ── A last look at each row ─────────────────────────────────────────────
+# Seen on the live pages, Dec 27 2026. Done here, on the one server that serves
+# the card, so the four copies of leader_voices.py stay the same.
+_ROUNDUP = re.compile(r"(?:^|[.:;!?]['’\"”]?\s+)(?:what|how|why)\b|\b\d+ outlets\b", re.I)
+_TAIL = re.compile(r"^(.{15,})\s+[-–|]\s+(\S.{1,44})$")
+_SAUDI_STRIKE = re.compile(r"\bsaudi(?: arabia| led|-led| coalition)?(?:'s|’s)?\s+(?:air\s?)?(?:strikes?|raids?|kills?|killed|bomb\w*|attacks?)\b", re.I)
+_TRADE = re.compile(r"\b(?:red sea|ships?|shipping|vessels?|tankers?|oil|aramco|yanbu|refiner\w+|ports?|blockade|gas plant)\b", re.I)
+
+
+def tidy(s):
+    """The row as a reader should see it, or None when it is not a remark."""
+    s = dict(s)
+    head = str(s.get('headline') or '')
+    # "What Trump told kids", "how 28 outlets framed it": a story about words, not the words.
+    if _ROUNDUP.search(head):
+        return None
+    # The Houthis describing a Saudi strike is news of the war. It says nothing on ships or oil.
+    if s.get('topic') == 'houthi_shipping' and _SAUDI_STRIKE.search(head) and not _TRADE.search(head):
+        return None
+    m = _TAIL.match(head)
+    if m and s.get('source') in (None, '', 'Source not named'):
+        s['headline'], s['source'] = m.group(1).strip(), m.group(2).strip()
+    # A social post can run past the space kept for it. Stop at a whole word, and show that it goes on.
+    s['headline'] = re.sub(r'^[^\w"“‘\'(]+', '', s['headline'])
+    if len(head) >= _lv.SHOWN:
+        s['headline'] = s['headline'].rsplit(' ', 1)[0].rstrip(' ,.;:') + '…'
+    # The search engine that found a story is not its publisher.
+    if re.match(r'(?:gdelt|newsapi|brave|rss)\b', str(s.get('source') or ''), re.I):
+        host = re.match(r'https?://(?:www\.)?([^/:?#]+)', str(s.get('url') or ''))
+        s['source'] = host.group(1) if host and 'news.google.' not in host.group(1) else 'Source not named'
+    return s
+
+
 # ── The answer ──────────────────────────────────────────────────────────
 def build(country=None, now=None):
     now = now or datetime.now(timezone.utc)
@@ -217,7 +251,7 @@ def build(country=None, now=None):
         kept = _lv._get(_lv.KEY % vid)
         markets = {t[0]: (t[1], t[2]) for t in v['topics']}
         rows = []
-        for s in _lv.merge((kept or {}).get('statements'), [], now):
+        for s in filter(None, (tidy(x) for x in _lv.merge((kept or {}).get('statements'), [], now))):
             label, market = markets.get(s['topic'], (None, None))
             if label:
                 rows.append(dict(s, topic_label=label, market=market_line(market, s['date'], moves, now)))

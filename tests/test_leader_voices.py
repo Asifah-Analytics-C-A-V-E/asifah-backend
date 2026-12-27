@@ -126,6 +126,25 @@ def test_a_futures_roll_is_never_kept():
     assert STORE[API.MOVES_KEY]['us10y']['2026-12-23'] == {'v': -5.0, 'final': False}
 
 
+def test_last_look_at_each_row():
+    # Real rows from the first live day, Dec 27 2026.
+    t = API.tidy
+    assert t({'topic': 'trump_on_iran', 'headline': "Iran, his watches and 'Home Alone 2.' What Trump told kids and service members on Christmas Eve", 'quote': 'Home Alone 2', 'source': 'AP News'}) is None
+    assert t({'topic': 'iran_hormuz', 'headline': 'Iranian Guards Say Two Tankers Catch Fire After Hitting Mines in Hormuz: how 28 outlets framed it', 'source': 'NewsCord'}) is None
+    assert t({'topic': 'houthi_shipping', 'headline': 'Saudi Arabia Kills Civilians Across Yemen, Yahya Saree Says: 8 outlets compared', 'source': 'NewsCord'}) is None
+    assert t({'topic': 'houthi_shipping', 'headline': 'Iran-backed Houthis Say Saudi Strikes Hit Presidential Palace, Power Plant in Sanaa', 'source': 'Arab Times'}) is None
+    for keep in ("Yemen's Houthis claim new attacks against Saudi Arabia", 'Houthis threaten Saudi ports after air strike hits fuel vessel',
+                 "Yemen's Ras Isa port hit in air attack, Houthis say two killed in Saudi strike"):
+        assert t({'topic': 'houthi_shipping', 'headline': keep, 'source': 'x'})['headline'] == keep
+    r = t({'topic': 'iran_hormuz', 'headline': 'Two tankers suffer explosions in Hormuz; IRGC Navy warns against unauthorized passage', 'source': 'GDELT (eng)', 'url': 'https://www.presstv.co.uk/Detail/1'})
+    assert r['source'] == 'presstv.co.uk'
+    r = t({'topic': 'iran_hormuz', 'headline': 'Iran’s Revolutionary Guards Say They Destroyed US Unmanned Vessel in Strait of Hormuz - ASHARQ AL-AWSAT English', 'source': 'Source not named'})
+    assert r['source'] == 'ASHARQ AL-AWSAT English' and r['headline'].endswith('Hormuz')
+    long = '❗️IRGC warns US AI hubs and Gulf oil flows face ruin ' + 'if war restarts ' * 20
+    r = t({'topic': 'iran_hormuz', 'headline': long[:220], 'source': 'Telegram @x'})
+    assert r['headline'].startswith('IRGC warns') and r['headline'].endswith('…')
+
+
 def test_quiet_is_not_the_same_as_unread():
     STORE.clear()
     assert {v['state'] for v in API.build(now=NOW)['voices']} == {'unread'}

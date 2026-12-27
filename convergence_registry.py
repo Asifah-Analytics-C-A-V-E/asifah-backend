@@ -1883,8 +1883,17 @@ CLUSTER_LABELS = {
 # remove or rename an entry and it changes by itself. Layer 2 logs both, so a
 # fork shows up in the Render log on the first scan after it happens rather
 # than being discovered months later by someone grepping two clones.
-REGISTRY_VERSION = '1.5.0'      # Nov 3 2026 -- commodity_web_soybeans | 1.4.0 Oct 29 2026 -- commodity_web_rice
-REGISTRY_AS_OF = '2026-11-03'
+# v1.6.0 (Dec 27 2026): four chains that no tracker can ever fire are taken out of
+# the list every reader walks. Their text stays above as the record of the idea.
+# The reason for each is in fingerprint_links.RETIRED.
+try:
+    from fingerprint_links import RETIRED as _RETIRED
+except ImportError:
+    _RETIRED = {}
+CONVERGENCE_REGISTRY = [e for e in CONVERGENCE_REGISTRY if e['id'] not in _RETIRED]
+
+REGISTRY_VERSION = '1.6.0'      # Dec 27 2026 -- four retired | 1.5.0 Nov 3 2026 -- commodity_web_soybeans | 1.4.0 Oct 29 2026 -- commodity_web_rice
+REGISTRY_AS_OF = '2026-12-27'
 
 
 def registry_fingerprint():

@@ -5223,6 +5223,14 @@ def _run_full_scan(days=7):
     except Exception as _lv_err:
         print(f"[Leader voices] commodities skipped: {str(_lv_err)[:80]}")
 
+    # Butterfly chains (Dec 27 2026): whose exports are cut, and who feels it.
+    # Its own searches stay in that module, so no commodity score can move.
+    try:
+        import supply_chains as _sc
+        _sc.run(all_articles, fetch=fetch_commodity_rss)
+    except Exception as _sc_err:
+        print(f"[Butterfly chains] skipped: {str(_sc_err)[:80]}")
+
     for article in all_articles:
         # Leader intervention check — runs on every article regardless of
         # whether the commodity-signal analyzer matched. An intervention can

@@ -173,8 +173,7 @@ def register_convergence_endpoints(app):
         'commodity' field (not 'top_producers' / 'top_consumers').
 
         Examples:
-            /api/convergence/by-commodity/diamonds  -> diamonds_sanctions_regime
-            /api/convergence/by-commodity/cobalt    -> cobalt_drc_active
+            /api/convergence/by-commodity/wheat     -> wheat_lebanon and its cluster
             /api/convergence/by-commodity/oil       -> hormuz_china_oil_dependency
         """
         if not REGISTRY_AVAILABLE:
