@@ -203,8 +203,8 @@ CONVERGENCE_REGISTRY = [
             'Lebanon imports ~60-67% of its wheat from Ukraine and ~80-90% combined '
             'from Black Sea (Ukraine + Russia). National wheat reserves stand at ~1 month '
             'since the 2020 Beirut port explosion destroyed national grain silos -- '
-            'never rebuilt. 1.24M Lebanese projected to face acute food insecurity '
-            '(IPC Phase 3+) through August 2026; Flash Appeal only 38% funded. '
+            'never rebuilt. 1.05 million people (21%) face crisis-level hunger or worse from September 2026 '
+            'to February 2027 (IPC, November 2026). The 2026 emergency appeal closed on August 31; the plan for 2027 asks for $1.78 billion. '
             'Watch: Black Sea grain corridor status, Russian wheat export taxes, '
             'Lebanese Mills Association statements, Lebanese Pound bread-price index. '
             'Compound risk: any Black Sea disruption during active humanitarian crisis '
@@ -214,8 +214,8 @@ CONVERGENCE_REGISTRY = [
             'import_dep_pct':  '60-67% Ukraine, 80-90% Black Sea',
             'reserve_months':  1,
             'reserve_note':    'silos destroyed in 2020 Beirut port explosion',
-            'food_insecure':   '1.24M IPC Phase 3+ through Aug 2026',
-            'appeal_funded':   '38%',
+            'food_insecure':   '1.05M IPC Phase 3+, Sep 2026 to Feb 2027',
+            'appeal_funded':   '48% in mid-August 2026; the appeal closed on August 31',
         },
         'enrichment_text_template': (
             '\u26a0\ufe0f WHEAT-LEBANON CONVERGENCE: Global wheat at {alert} '
@@ -223,7 +223,7 @@ CONVERGENCE_REGISTRY = [
             '~80-90% combined Black Sea (UA+RU); national wheat reserves ~1 month '
             'since 2020 Beirut port explosion destroyed grain silos. Compound risk: '
             'any Black Sea grain corridor disruption is materially worse during active '
-            'humanitarian crisis with 1.24M projected food-insecure (IPC Phase 3+).'
+            'humanitarian crisis, with 1.05 million people food-insecure (IPC Phase 3+, Sep 2026 to Feb 2027).'
         ),
         'notes': (
             'Founding convergence -- shipped May 3, 2026. Lebanese wheat reserves '
