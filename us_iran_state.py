@@ -26,6 +26,13 @@ THE RULES
     not count, and neither do anniversaries, explainers and fact-checks.
   * A ceasefire ends when two outlets say that it is over, when large operations start, or
     when two outlets report attacks on three different days in one week.
+  * A strike on the Revolutionary Guards (IRGC) counts as a strike on Iran, unless the headline
+    names another country, like Syria or Iraq. So does a strike on Iranian military boats at sea,
+    because an attack by Iran on a US warship counts too. A seized or stopped tanker does not count.
+  * Who says it matters. The US military counts when it says that it struck, because it admits its
+    own act. Iran's own word that it hit US forces is a claim, until the US, the host country or a
+    plain report says so: some of those claims were withdrawn or proved false before. Iran's word
+    that the US struck Iran is a claim too.
   * An attack by a militia in Iraq or by the Houthis is not an attack by Iran here.
   * This file sets NO level. It only gives the words, the day count and the newest report.
 
@@ -77,8 +84,8 @@ _ISR = r"(?:\bisraelis?\b|\bisrael\b|\bidf\b)"
 _IR = r"(?:\biran(?:ians?)?\b(?!-(?:backed|aligned|linked|allied|supported|made))|\btehran\b|\birgc\b|\brevolutionary guards?\b)"
 _US_AR = r"(?:الولايات المتحدة|أمريكا|أميركا|واشنطن|(?:ال)?(?:أمريكي|أميركي)\w*|ترامب|البنتاغون)"
 _IR_AR = r"(?:إيران|ايران|طهران|(?:ال)?إيراني\w*|الحرس الثوري)"
-_PLACE = (r"(?:qeshm|hengam|jask|larak|kharg|abu musa|bandar(?: |-)?abbas|bushehr|natanz|fordo\w*|isfahan|chabahar|hormozgan|lavan|sirik|kish island|minab|bandar lengeh|tabriz|shiraz|kermanshah|ahvaz|karaj|parchin|pickaxe mountain|tehran)")
-_PLACE_AR = r"(?:قشم|هنجام|جاسك|جاسک|لارك|خارك|بندر عباس|بوشهر|نطنز|فوردو|أصفهان|تشابهار|هرمزغان|طهران)"
+_PLACE = (r"(?:qeshm|hengam|jask|larak|kharg|abu musa|bandar(?: |-)?abbas|bushehr|natanz|fordo\w*|isfahan|chabahar|hormozgan|lavan|sirik|kish island|minab|bandar lengeh|tabriz|shiraz|kermanshah|ahvaz|karaj|parchin|pickaxe mountain|tehran|khuzestan|abadan|khorramshahr|sistan(?:[- ](?:and[- ])?baluche?stan)?|asalu?yeh|(?:greater |lesser )?tunbs?|hamadan|yazd|qom|mashhad|arak|dezful|bandar-e \w+|genaveh|konarak|sarakhs|zahedan|urmia|ilam|lorestan|fars province|semnan|kashan|saveh|khondab|khojir|south pars|makran)")
+_PLACE_AR = r"(?:قشم|هنجام|جاسك|جاسک|لارك|خارك|بندر عباس|بوشهر|نطنز|فوردو|أصفهان|تشابهار|هرمزغان|طهران|خوزستان|عبادان|سيستان|بلوشستان|عسلوية|طنب|همدان|يزد|مشهد|كرمانشاه|تبريز|شيراز|الأهواز|كرج|زاهدان|كنارك|سيريك|ميناب|أبو موسى|لافان|إيراني(?:ة|ا)? في (?:جزيرة|ميناء|محافظة))"
 # "Iranian tankers", "Iranian commanders in Iraq" and "Iran-backed groups" are not Iranian soil.
 _NOT_SOIL = (r"(?!(?:['\u2019]s)?\W+(?:(?!as\b|after\b|in\b|and\b|on\b|near\b|with\b|for\b|while\b|but\b)\w+\W+){0,2}?(?:tankers?|ships?|vessels?|boats?|speedboats?|cargo|oil shipments?|drones?|uavs?|embass(?:y|ies)|consulates?|commanders?|generals?|officers?|officials?|figures?|advis[eo]rs?|proxies|proxy|allies|economy|"
              r"nationals|banks?|crypto|hackers|website|currency|team|football\w*|players?|deal|talks|policy|stance|regime over|over)\b)")
@@ -94,14 +101,32 @@ _US_HITS = _rx(
     _NOUN + r"\W+(?:on|in|against|at|near)" + _GAP + r"{0,4}?\W+" + _SOIL + r"[^.;]{0,40}?\bby (?:the )?(?:" + _US + "|" + _ISR + ")",
     r"(?:ضربة|ضربات|غارة|غارات|قصف|هجوم)\s+(?:\S+\s+){0,1}?(?:أمريكي\w*|أميركي\w*|إسرائيلي\w*)\s+(?:\S+\s+){0,4}?(?:إيران|ايران|" + _PLACE_AR + ")",
     r"(?:الجيش|(?:ال)?طيران|القيادة المركزية|القوات) (?:ال)?(?:أمريكي|أميركي|إسرائيلي)\w*\s+(?:\S+\s+){0,2}?(?:يقصف|قصف|يستهدف|استهدف|يضرب|ضرب|تقصف|تستهدف)\w*\s+(?:\S+\s+){0,4}?(?:إيران|ايران|" + _PLACE_AR + ")")
+# The Revolutionary Guards and Iran's military boats, also when no Iranian place is named.
+_GUARDS = r"(?:\birgc\b|\b(?:iran(?:ian|['\u2019]s)? )?revolutionary guards?\b|\biran(?:ian|['\u2019]s) guards?\b|\bguards['\u2019](?=\s)|\bguards (?=(?:navy|naval|base|site|commander|headquarters|missile|drone|depot|post))|\bquds force\b)"
+_THEIRS = (r"(?:" + _GUARDS + r"(?!(?:['\u2019]s?)?\W+(?:\w+\W+){0,1}?(?:attacks?|strikes?|assault|barrage|raid|oil|cargo|tankers?|ultimatum|claims?|says?|warns?|vows?)\b)(?!\W+(?:drones?|missiles?|rockets?)\W*(?:$|[,;:]|over|near|off|above|in|on|at)\b)"
+           r"|\b(?:iranian|irgc|guards) (?:[\w-]+ ){0,2}?(?:boats?|speedboats?|gunboats?|minelayers?|warships?|frigates?|corvettes?|submarines?|navy ships?|naval vessels?|(?:patrol|mine-?laying|missile|fast)[ -](?:attack )?(?:craft|vessels?))\b)")
+_HARD = r"(?:" + _VERB + r"|kill(?:s|ed)?|s[iau]nks?|sunk|fire[sd]? (?:on|at)|opens? fire on|blow(?:s|n)? up|blew up|take(?:s|n)? out|took out)"
+_HITS_GUARDS = _rx(
+    "(?:" + _US + "|" + _ISR + r")(?:['\u2019]s)?(?:[^\w,;:]+(?!by\b|irgc|iran)[\w'\u2019-]+){0,6}?[^\w,;:]+" + _HARD + r"(?:[^\w,;:]+(?!by\b|irgc|from\b)[\w'\u2019-]+){0,5}?[^\w,;:]+(?:the )?" + _THEIRS,
+    "(?:" + _US + "|" + _ISR + r")(?:['\u2019]s)?(?:[^\w,;:]+(?!by\b|irgc|iran)[\w'\u2019-]+){0,5}?[^\w,;:]+" + _NOUN + r"[^\w,;:]+(?:on|against|at)[^\w,;:]+(?:[\w'\u2019-]+[^\w,;:]+){0,3}?" + _THEIRS,
+    _THEIRS + r"(?:[^\w,;:]+[\w'\u2019-]+){0,5}?[^\w,;:]+(?:killed|hit|struck|bombed|destroyed|sunk|attacked|targeted)[^\w,;:]+(?:by|in)[^\w,;:]+(?:\w+[^\w,;:]+){0,3}?(?:" + _US + "|" + _ISR + ")",
+    r"(?:ضربة|ضربات|غارة|غارات|قصف|هجوم)\s+(?:\S+\s+){0,1}?(?:أمريكي\w*|أميركي\w*|إسرائيلي\w*)\s+(?:\S+\s+){0,5}?(?:ل|ال)?لحرس الثوري|(?:ضربة|ضربات|غارة|غارات|قصف|هجوم)\s+(?:\S+\s+){0,1}?(?:أمريكي\w*|أميركي\w*|إسرائيلي\w*)\s+(?:\S+\s+){0,5}?(?:الحرس الثوري|زوارق إيرانية)",
+    r"(?:القوات|الجيش|الطيران|طائرات|مقاتلات|القيادة المركزية|البحرية)\s+(?:ال)?(?:أمريكي|أميركي|إسرائيلي)\w*\s+(?:\S+\s+){0,2}?(?:(?:ت|ي)قصف|قصفت?|(?:ت|ي)ستهدف|استهدفت?|(?:ت|ي)ضرب|ضربت?|(?:ت|ي)دمر|دمرت?|(?:ت|ي)غرق|أغرقت?)\s+(?:\S+\s+){0,5}?(?:الحرس الثوري|للحرس الثوري|زوارق إيرانية|زورقا إيرانيا)",
+    r"(?:إسرائيل|اسرائيل|واشنطن|أمريكا|أميركا|الولايات المتحدة)\s+(?:(?:ت|ي)قصف|قصفت?|(?:ت|ي)ستهدف|استهدفت?|(?:ت|ي)ضرب|ضربت?|(?:ت|ي)دمر|دمرت?)\s+(?:\S+\s+){0,5}?(?:الحرس الثوري|للحرس الثوري|إيران\b|" + _PLACE_AR + ")")
+_THIRD_PLACE = _rx(r"\b(?:iraqi?|syrian?|leban\w+|yemen\w*|sudan\w*|baghdad|basra|erbil|kirkuk|mosul|anbar|kurdistan|beirut|damascus|aleppo|homs|latakia|palmyra|deir (?:ez-?zor|al-?zour)|(?:al |al-|abu )?bu?kamal|sanaa|hodeidah|bekaa|red sea|gulf of aden|venezuela|africa)\b",
+                   r"العراق|سوريا|لبنان|اليمن|السودان|بغداد|البصرة|أربيل|بيروت|دمشق|حلب|حمص|دير الزور|البوكمال|صنعاء|البحر الأحمر")
+# Iran's own word that it hit US forces, with no word from the US or the host country.
+_OWN_WORD = _rx(r"(?:" + _IR + r"|\bguards\b)(?:['\u2019]s?)?(?:[^\w,;:]+[\w'\u2019-]+){0,3}?[^\w,;:]+(?:says?|said|claims?|claimed|boasts?|announces?|announced|state (?:media|tv))\b", r"\b(?:claims?|says?|according to) (?:the )?(?:" + _IR + "|" + _GUARDS + ")", r"(?:^|\W)(?:tasnim|fars|irna|press tv|mehr)(?: news(?: agency)?)?\s*[:|]",
+                r"(?:إيران|طهران|الحرس الثوري|تسنيم|فارس)(?:\s+الإيراني)? (?:تقول|يقول|تعلن|يعلن|أعلنت?|تزعم|يزعم|تتبنى|يتبنى)|وسائل إعلام إيرانية")
+_HOST_WORD = _rx(r"\b(?:kuwait|bahrain|qatar|jordan|iraq|saudi arabia|uae|emirates)i?\b(?:[^\w,;:]+[\w'\u2019-]+){0,2}?[^\w,;:]+(?:says?|said|confirms?|confirmed|condemns?|condemned|denounces?|intercepts?|intercepted|accuses?|summons|reports?)\b", r"(?:الكويت|البحرين|قطر|الأردن|العراق|السعودية|الإمارات) (?:تدين|تؤكد|تعلن|تستنكر|تعترض|تتهم)")
 # "Iran accuses the US of bombing Hengam": the other side's word, so at most a claim.
-_ACCUSES = _rx(_IR + r"(?:\W+[\w'\u2019-]+){0,3}?\W+(?:accus\w+|blam\w+)\W+(?:the )?(?:" + _US + "|" + _ISR + r")\W+(?:of|for)\W+(?:\w+\W+){0,2}?(?:bombing|striking|attacking|hitting|targeting|shelling|strikes?|attacks?|airstrikes?)\b(?:\W+[\w'\u2019-]+){0,3}?\W+" + _SOIL)
+_ACCUSES = _rx(_IR + r"(?:\W+[\w'\u2019-]+){0,3}?\W+(?:accus\w+|blam\w+)\W+(?:the )?(?:" + _US + "|" + _ISR + r")\W+(?:of|for)\W+(?:\w+\W+){0,2}?(?:bombing|striking|attacking|hitting|targeting|shelling|strikes?|attacks?|airstrikes?)\b(?:\W+[\w'\u2019-]+){0,3}?\W+(?:" + _SOIL + "|" + _GUARDS + ")")
 # Talk about strikes that already happened: protests, votes, costs, repairs.
 _TALK = _rx(r"\b(?:investigat\w*|inquiry|probe|footage|videos?|images?|satellite|costs?|rebuil\w*|repair\w*|review|study|survey|lessons?|failures?)\b")
 _FROM_BASE = _rx(r"\bfrom (?:\w+ ){0,2}?(?:u\.?s\.?|american|ali al.?salem|al.?udeid|bases?|camps?)(?!\w)")
 _COMMENT = _rx(r"\b(?:footage|protest\w*|rall(?:y|ies)|march(?:es|ed)? against|condemn\w*|denounc\w*|criticiz\w*|criticis\w*|costs?|rebuil\w*|repair\w*|satellite|bills?|resolution|senat\w*|congress\w*|lawmakers?|votes?|voted|legal\w*|illegal|lawful\w*|investigat\w*|inquiry|probe|war crimes?|survey|report finds|study|review|reopen\w*|recover\w*|defends?|defended|backs|support\w*|oppos\w*|lessons?|impact|effects?)\b")
 # Iran on US forces. Attacks on bases go through iraq_hold.iran_hits, the house reader for them.
-_IRAN_HITS_SHIP = _rx(_IR + r"(?:['\u2019]s)?(?:\W+[\w'\u2019-]+){0,4}?\W+(?:strikes?|struck|hits?|attacks?|attacked|fire[sd]? (?:[\w-]+ ){0,3}?(?:at|on)|launch(?:es|ed)? (?:[\w-]+ ){0,4}?(?:at|on|against)|target(?:s|ed)?)(?:\W+[\w'\u2019-]+){0,3}?\W+(?:(?<![\w.])u\.?s\.?|american)\W+(?:\w+\W+){0,1}?(?:navy|bases?|airbases?|embassy|consulate|patriot|radar|naval|warships?|destroyers?|carrier|aircraft carrier|frigate|jets?|troops|marines|soldiers|forces|sailors)\b", _IR + r"(?:['\u2019]s)?(?:\W+[\w'\u2019-]+){0,4}?\W+(?:strikes?|struck|hits?|attacks?|attacked|fire[sd]? (?:[\w-]+ ){0,3}?(?:at|on)|launch(?:es|ed)? (?:[\w-]+ ){0,4}?(?:at|on|against)|target(?:s|ed)?)(?:\W+[\w'\u2019-]+){0,2}?\W+(?:uss [a-z]\w+|(?:ali )?al.?salem|(?:camp )?arifjan|al.?udeid|al.?dhafra|prince sultan air|tower 22)")
+_IRAN_HITS_SHIP = _rx(_IR + r"(?:['\u2019]s)?(?:\W+[\w'\u2019-]+){0,4}?\W+(?:strikes?|struck|hits?|attacks?|attacked|fire[sd]? (?:[\w-]+ ){0,3}?(?:at|on)|launch(?:es|ed)? (?:[\w-]+ ){0,4}?(?:at|on|against)|target(?:s|ed)?)(?:\W+[\w'\u2019-]+){0,3}?\W+(?:(?<![\w.])u\.?s\.?|american)\W+(?:\w+\W+){0,1}?(?:navy|bases?|airbases?|embassy|consulate|patriot|radar|naval|warships?|destroyers?|carrier|aircraft carrier|ships?|vessels?|frigate|jets?|troops|marines|soldiers|forces|sailors)\b", _IR + r"(?:['\u2019]s)?(?:\W+[\w'\u2019-]+){0,4}?\W+(?:strikes?|struck|hits?|attacks?|attacked|fire[sd]? (?:[\w-]+ ){0,3}?(?:at|on)|launch(?:es|ed)? (?:[\w-]+ ){0,4}?(?:at|on|against)|target(?:s|ed)?)(?:\W+[\w'\u2019-]+){0,2}?\W+(?:uss [a-z]\w+|(?:ali )?al.?salem|(?:camp )?arifjan|al.?udeid|al.?dhafra|prince sultan air|tower 22)")
 
 # ── Words that are not an event ─────────────────────────────────────────
 _NOT_YET = _rx(r"\b(?:could|would|should|will|may|might|if|unless|weigh\w*|mull\w*|consider\w*|plans?|planned|planning|prepar\w*|options?|threat\w*|fears?|risk\w*|possible|potential\w*|ready to|poised|about to|urg(?:e|es|ed|ing)|calls? (?:for|on)|called (?:for|on)|appeal\w*|"
@@ -113,7 +138,7 @@ _OLD = _rx(_H._OLD.pattern, r"\b(?:months? (?:ago|after|since|on)|in (?:january|
 _BACKGROUND = _rx(r"\b(?:(?:days?|weeks?|months?|hours?) )?(?:after|following|since|amid|despite|before|over(?=\s+\w)|in (?:response|retaliation|reply) (?:to|for)|in the wake of|as revenge for|because of|due to)\b[^,;:]*", r"(?:بعد|عقب|منذ|وسط|رغم|ردا على|رداً على)\s[^،؛:]*")
 # "Iran says", "Tehran claims", "Iranian media report": one side's word.
 _IRAN_SAYS = _rx(r"(?:" + _IR + r"|\btasnim\b|\bfars\b|\birna\b|\bpress tv\b)(?:[^\w,;:]+[\w'\u2019-]+){0,3}?[^\w,;:]+(?:says?|said|claims?|claimed|reports?|reported|alleg\w*|accus\w*|blam\w*|condemn\w*|denounc\w*|slams?|media|state tv|tv|protests?|complain\w*)\b", r"(?:^|\W)(?:tasnim|fars|irna|press tv|mehr)(?: news(?: agency)?)?\s*[:|]", r"\b(?:alleged(?:ly)?|reported(?:ly)?|unconfirmed|suspected|apparent)\b",
-                r"(?:إيران|طهران|الحرس الثوري|تسنيم|فارس) (?:تقول|تعلن|يعلن|تتهم|تدين|تزعم)|وسائل إعلام إيرانية|مزعوم")
+                r"(?:إيران|طهران|الحرس الثوري|تسنيم|فارس) (?:تقول|تعلن|يعلن|تتهم|تدين|تزعم)|وسائل إعلام إيرانية|مزعوم|(?:تسنيم|فارس|إرنا|مهر)\s*:")
 _CONFIRMED = _rx(r"\b(?:u\.?s\.?|centcom|pentagon|trump|american|military|white house)(?!\w)(?:\W+[\w'\u2019-]+){0,2}?\W+(?:confirm\w*|says? (?:it|its|the military|forces)|said (?:it|its)|acknowledg\w*|announc\w*|officials? (?:say|said|confirm\w*))\b")
 
 # ── A ceasefire between the two ─────────────────────────────────────────
@@ -153,6 +178,39 @@ _NO_FORCE = _rx(r"\b(?:strikes?|struck) (?:a |an |the |his |her |its )?(?:\w+ )?
 _LOW = _rx(r"\b(?:no|not|stops? short of|short of|instead of|rather than|avoid\w*)\b")
 
 
+# ── The loose reading: who, what and where, in any word order ───────────
+# The patterns above need one word order. This reading catches the rest: "Kharg pier in ruins after US
+# bombardment". It needs a named Iranian place or the Guards, and it stops when the headline has a second
+# possible target, like a US base or another country.
+_WHO_US = _rx(_US, r"\b(?:hegseth|b-?2s?|tomahawks?|u\.?s\.? navy)\b", _US_AR)
+_WHO_ISR = _rx(_ISR, r"إسرائيل\w*|اسرائيل\w*|تل أبيب")
+_FORCE = _rx(r"\b(?:air ?)?strikes?\b(?! (?:group|force|eagle|deal))", r"\b(?:struck|bomb(?:s|ed|ing|ings|ardment)?|hits?|pound(?:s|ed|ing)?|destroy(?:s|ed|ing)?|raids?|obliterat\w*|flatten\w*|level(?:s|led)|shell(?:s|ed|ing)?|attack(?:s|ed)?|target(?:s|ed)?|sank|sinks?|sunk|blast(?:s|ed)?|crippl(?:es|ed)|torpedo(?:es|ed)?|damag(?:es|ed)|fire[sd]? on|took out|takes? out|taken out|wip(?:es?|ed) out|knock(?:s|ed) out|in ruins|kill(?:s|ed)?)\b",
+             r"ضرب\w*|(?:ت|ي)ضرب|غارة|غارات|قصف\w*|(?:ت|ي)قصف|هجوم|هجمات|استهد\w+|(?:ت|ي)ستهدف|تدمير|دمر\w*|(?:ت|ي)دمر|أغرق\w*|إغراق|(?:ت|ي)قتل|مقتل|(?:ت|ي)صيب|أصاب\w*")
+_THEIR_PLACE = _rx(r"\b(?!tehran)" + _PLACE + r"\b", r"\b(?:in|on|at|near|hits?|struck|strikes?|bombs?|bombed|pounds?|over|across) (?:\w+ ){0,2}?tehran\b", _GUARDS, _PLACE_AR, r"الحرس الثوري|للحرس الثوري|زوارق إيرانية")
+_THEY_ACT = _rx(r"(?:" + _IR + "|" + _GUARDS + r")(?:['\u2019]s?)?(?:\W+(?!hit\b|struck\b)[\w'\u2019-]+){0,2}?\W+(?:strikes|attacks|fires|launches|fired|launched|attacked|targets|harass\w*|seizes?|holds?|unveils?|downs?|shoots?|shot|warns?|vows?)\b", r"(?:إيران|الحرس الثوري)(?:\s+الإيراني)?\s+(?:(?:ت|ي)قصف|(?:ت|ي)ستهدف|(?:ت|ي)هاجم|(?:ت|ي)ضرب|(?:ت|ي)طلق|استهدف|يهدد|تهدد)")
+_THEIR_LOSS = _rx(r"\b(?:sanction\w*|tariff\w*|seiz\w*|arrest\w*|charg(?:es|ed)|talks?|deal|visit\w*|cyber\w*|hack\w*|spy|spies|espionage|earthquake|flood\w*|protest\w*|strike by|workers|union|embassy|tankers?|oil cargo|intercept\w*|escort\w*|unveil\w*|able to|capable of|within range|test-?fir\w*|drill\w*|exercise\w*)\b", r"عقوبات|مفاوضات|اعتقال|احتجاز|ناقلة|اعتراض|مناورات|احتجاج\w*")
+_GULF = _rx(r"\b(?:kuwait\w*|bahrain\w*|qatar\w*|jordan\w*|saudi\w*|uae|emirat\w*|oman\w*|azerbaijan\w*|turk\w*|pakistan\w*)\b", r"الكويت|البحرين|قطر|الأردن|السعودية|الإمارات|عمان|تركيا|باكستان")
+# Iran's missiles and drones on US forces, in any word order.
+_US_TARGET = _rx(_H._US_SITE.pattern, r"\b(?:u\.?s\.?|american)(?!\w) (?:\w+ ){0,2}?(?:sailors?|marines?|warships?|destroyers?|carriers?|ships?|headquarters|fleet|airmen|personnel|navy|radars?)\b", r"\bfifth fleet\b|\bain al.?asad\b|\buss [a-z]\w+|\b(?:destroyer|warship|aircraft carrier)\b(?=.*\b(?:navy|pentagon|centcom|u\.?s\.?)\b)", r"الأسطول الخامس|عين الأسد|العديد|مدمرة أمريكية|سفينة حربية أمريكية|بارجة أمريكية|سفينة أمريكية")
+_ON_THEM = _rx(r"\biranian (?:[\w-]+ ){0,3}?(?:missiles?|drones?|rockets?|barrage|attack|strikes?|fire|salvo)\b", r"\b(?:from|by) (?:the )?(?:" + _IR + "|" + _GUARDS + ")", r"(?:" + _IR + "|" + _GUARDS + r")(?:['\u2019]s?)?\W+(?:\w+\W+){0,2}?(?:missiles?|drones?|rockets?|barrage|hit|struck|attacked|strikes|attacks|targets|fires|claims?|says?)\b", r"(?:إيران|الحرس الثوري)(?:\s+الإيراني)?\s+(?:\S+\s+)?(?:(?:ت|ي)قصف|قصفت?|(?:ت|ي)ستهدف|استهدف\w*|(?:ت|ي)هاجم|(?:ت|ي)ضرب|(?:ت|ي)طلق)|الحرس الثوري (?:يقول|يعلن|أعلن) (?:إنه |أنه )?استهد\w+|(?:هجوم|صواريخ|صاروخ|مسيرات|مسيرة|قصف)\s+إيراني\w*|بصواريخ إيرانية")
+_STRUCK = _rx(_FORCE.pattern, r"\b(?:slam(?:s|med)?|rain(?:s|ed)?|land(?:s|ed)?|crash(?:es|ed)? into|under (?:attack|fire)|fire(?:s|d)? (?:at|on)|wound(?:s|ed)?|injur(?:es|ed))\b")
+
+
+def _loose_us(fact, h):
+    """'us' or 'israel' when the headline names who, a strike and an Iranian place or the Guards."""
+    if not (_FORCE.search(fact) and _THEIR_PLACE.search(fact)) or _US_TARGET.search(re.sub(r"\bby (?:an? |the )?(?:u\.?s\.?|american)(?!\w)[^,;:]*", ' ', fact, flags=re.I)) or _THEY_ACT.search(fact):
+        return ''
+    if _THEIR_LOSS.search(fact) or _THIRD_PLACE.search(h) or _GULF.search(fact) or _COMMENT.search(re.sub(r"\b(?:condemn|denounc)\w*", ' ', fact, flags=re.I)):
+        return ''
+    if _VOWS.search(fact) or _NO_FORCE.search(fact) or _H._WORDS_ONLY.search(fact) or _H._MILITIA.search(_H._PRO_IRAN.sub(' ', h)):
+        return ''
+    return 'us' if _WHO_US.search(fact) else ('israel' if _WHO_ISR.search(fact) else '')
+
+
+def _loose_iran(fact, h):
+    return bool(_US_TARGET.search(fact) and _ON_THEM.search(fact) and _STRUCK.search(fact) and not _THEIR_LOSS.search(fact) and not _VOWS.search(fact) and not _NO_FORCE.search(fact))
+
+
 def _clean(h):
     h = re.sub(r"[\u064b-\u0652\u0640]", '', str(h or ''))
     return re.sub(r"\s+", ' ', h).strip()
@@ -171,6 +229,13 @@ def classify(head):
     if not h or _OLD.search(h) or _H._FACT_CHECK.search(h) or _H._ISIS.search(h):
         return '', ''
     fact = _BACKGROUND.sub(' ', h)
+    # "left in ruins after US bombardment": here the words after "after" are the event itself.
+    if re.search(r"\b(?:in ruins|burn(?:s|ing)?|ablaze|destroyed|on fire|blasts?|explosions?|killed|dead)\b", fact, re.I) and re.search(_PLACE, fact, re.I):
+        fact = h
+    if re.search(r"\bafter (?:being|it was|they were) (?:hit|struck|attacked|bombed)\b", h, re.I):
+        fact = h
+    if _OWN_WORD.search(h):                       # "IRGC claims a hit, Pentagon denies" is still the claim of one side
+        fact = re.sub(r"[,;]\s*(?:" + _US + r")\s+(?:\w+\s+)?den(?:y|ies|ied)\b.*", ' ', fact, flags=re.I)
     unsure = _NOT_YET.search(fact)
 
     # A ceasefire between the US and Iran, and nobody else's
@@ -192,22 +257,30 @@ def classify(head):
     if m and not _LOW.search(fact) and not _VOWS.search(_clause(fact, m)):
         return ('claim', 'us') if _IRAN_SAYS.search(fact) and not _CONFIRMED.search(fact) else ('war', 'us')
 
-    if _ACCUSES.search(fact):
+    if _ACCUSES.search(fact) and not _THIRD_PLACE.search(h):
         return 'claim', 'us'
     m = _US_HITS.search(fact)
+    if not m and not _THIRD_PLACE.search(h):
+        m = _HITS_GUARDS.search(fact)
     if m and _COMMENT.search(h) and not _IRAN_SAYS.search(fact):
         return '', ''
     if m and not _VOWS.search(_clause(fact, m)) and not _OTHER_SOIL.search(_clause(fact, m)) and not _H._WORDS_ONLY.search(fact) and not _NO_FORCE.search(fact):
-        by = 'israel' if re.search(_ISR, m.group(0), re.I) and not re.search(_US, m.group(0), re.I) else 'us'
+        by = 'israel' if _WHO_ISR.search(m.group(0)) and not _WHO_US.search(m.group(0)) else 'us'
         return ('claim', by) if _IRAN_SAYS.search(fact) and not _CONFIRMED.search(fact) else ('act', by)
 
     if not _TALK.search(h) and not _FROM_BASE.search(h) and not _H._MILITIA.search(_H._PRO_IRAN.sub(' ', h)) and not re.search(r"\bhouthis?\b|الحوثي", h, re.I):
         m = None if _COMMENT.search(re.sub(r"\b(?:condemn|denounc)\w*", ' ', fact, flags=re.I)) or _H._IRAN_SPEAKS.search(h) else _IRAN_HITS_SHIP.search(fact)
+        said = 'claim' if _OWN_WORD.search(fact) and not _CONFIRMED.search(fact) and not _HOST_WORD.search(fact) else 'act'
         if m and not _VOWS.search(re.sub(r"\bintercept\w*", ' ', _clause(fact, m))):
-            return 'act', 'iran'
+            return said, 'iran'
         hit = re.sub(r"[,;]\s*(?:warn|vow|threaten|promis)\w*\b.*", '', h, flags=re.I)      # what Iran did, not what it says next
         if _H._US_SITE.search(hit) and any(_H.iran_hits(hit, p) for p in _H.PLACES if p not in ('israel',)):
-            return 'act', 'iran'
+            return said, 'iran'
+        if _loose_iran(fact, h) and not _COMMENT.search(re.sub(r"\b(?:condemn|denounc)\w*", ' ', fact, flags=re.I)):
+            return said, 'iran'
+    by = _loose_us(fact, h)
+    if by:
+        return ('claim' if _IRAN_SAYS.search(fact) and not _CONFIRMED.search(fact) else 'act'), by
     return '', ''
 
 
@@ -326,7 +399,7 @@ def _cite(e):
     return '\u201c%s\u201d (%s)' % (e.get('title') or '', e.get('outlet') or '')
 
 
-WHO = {'us': 'The US struck Iran', 'israel': 'Israel struck Iran', 'iran': 'Iran attacked US forces'}
+WHO = {'us': 'The US struck Iran or its forces', 'israel': 'Israel struck Iran or its forces', 'iran': 'Iran attacked US forces'}
 
 
 def payload(r, now=None):
@@ -360,7 +433,7 @@ def payload(r, now=None):
     else:
         newest = act
         head = 'No US-Iran ceasefire holds, but the last %d days were quiet.' % WINDOW_DAYS
-        text = '%s In that time, no two outlets reported a US or Israeli strike on Iran, or an attack by Iran on US forces.' % was
+        text = '%s In that time, no two outlets reported a US or Israeli strike on Iran or its forces, or an attack by Iran on US forces.' % was
         if act:
             text += ' The last such report is from %s: %s.' % (_day(act['when'], now), _cite(act))
     claim = r.get('claim')
