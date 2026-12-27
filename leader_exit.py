@@ -84,7 +84,7 @@ _STOP = r"\b(?:stop(?:s|ped)?|halt(?:s|ed)?|suspend(?:s|ed)?|shut(?:s|down)?|blo
 _FALL = r"\b(?:plung(?:e|es|ed)|crash(?:es|ed)?|tumbl(?:e|es|ed)|collaps(?:e|es|ed)|slump(?:s|ed)?|record low|sink(?:s)?|sank|sell-?off|selloff|desplom\w+|se hunde|derrumb\w+)\b"
 
 T = {
-    'us': dict(place=r"us|u\.s\.|usa|united states|american?|america", why='every alliance, the tariffs, the Iran ceasefire, and the talks on Ukraine and Venezuela pass to a new person in one day', people=[
+    'us': dict(place=r"us|u\.s\.|usa|united states|american?|america", why='every alliance, the tariffs, the war with Iran, and the talks on Ukraine and Venezuela pass to a new person in one day', people=[
         ('President Trump', r"(?:donald (?:j\.? )?)?trump", r"president", dict(_all(4), impeached=2))]),
     'russia': dict(place=r"russian?", why='the war in Ukraine, the control of the nuclear weapons, Belarus and Russia\u2019s forces in Africa all depend on one man', gov={'coup': 4}, people=[
         ('President Putin', r"(?:vladimir )?putin", r"president|leader", _all(4))],

@@ -46,6 +46,7 @@ Replaces: iran_protests.py + Iran-specific code from app.py
 """
 
 import requests
+import us_iran_state       # Dec 27 2026: does a US-Iran ceasefire hold? One answer for every page
 
 # Oct 18 2026: GDELT goes ONLY through the shared gateway (v2.4.x): one
 # platform-wide clock (1 request / 5.5s), a shared 15-min stand-down after
@@ -527,17 +528,15 @@ def _govt_static():
 
 
 def _ceasefire_line():
-    """Live one-liner from the Iran tracker's ceasefire read, or None."""
+    """Which way the signs point, from the Iran tracker's last scan, or None."""
     try:
         fp = _iran_rhetoric_cache_read()
         tr = (fp or {}).get('ceasefire_trajectory') or {}
-        if tr.get('phase_day') is None:
+        if not tr.get('state') or tr.get('lean') in (None, '', 'quiet'):
             return None
-        dirw = {'building': 'pressure building', 'easing': 'pressure easing',
-                'steady': 'steady on the week'}.get(tr.get('direction'), '')
-        return ('Ceasefire with the US in effect since 8 Apr (day %s): %s%s.'
-                % (tr.get('phase_day'), tr.get('lean', '').replace('_', '-'),
-                   (', ' + dirw) if dirw else ''))
+        dirw = {'building': 'and the pressure grows', 'easing': 'and the pressure is lower than last week',
+                'steady': 'and the pressure is about the same as last week'}.get(tr.get('direction'), '')
+        return '%s%s.' % (tr.get('headline', ''), (', ' + dirw) if dirw else '')
     except Exception:
         return None
 
@@ -570,15 +569,17 @@ def get_government_status():
         card['status_stale'] = (age is None) or (age > GOVT_REVIEW_DAYS and not card.get('historical'))
     out["days_pezeshkian_in_office"] = (datetime.now() - datetime(2024, 7, 28)).days
     summary = ("Ali Khamenei was killed Feb 28; Mojtaba Khamenei has been Supreme Leader since "
-               "Mar 8. A ceasefire with the US has held since 8 Apr. A memorandum signed in June "
-               "has stalled over shipping through the Strait of Hormuz. The US naval blockade was "
+               "Mar 8. The US naval blockade was "
                "still in force in mid-December, and Iran says it will not reopen the strait until "
                "the blockade ends. Qatar and Pakistan are mediating.")
+    # Dec 27 2026: whether a ceasefire holds is read from the news (us_iran_state.py), never typed in.
+    state = us_iran_state.current()
     live = _ceasefire_line()
     out["regime_status_summary"] = {
-        "overall": "WARTIME LEADERSHIP — CEASEFIRE UNDER STRAIN",
+        "overall": ("WARTIME LEADERSHIP — " + state['label'].upper()) if state['state'] != 'unread' else "WARTIME LEADERSHIP",
         "color": "red",
-        "summary": summary + ((' Latest read: ' + live) if live else ''),
+        "summary": ' '.join(x for x in (state['headline'], state['text'], live, summary) if x),
+        "us_iran_state": state,
         "last_updated": GOVT_LAST_REVIEW,
         "as_of_label": "As of %s" % GOVT_LAST_REVIEW,
         "review_overdue": (now - datetime.strptime(GOVT_LAST_REVIEW, '%Y-%m-%d')

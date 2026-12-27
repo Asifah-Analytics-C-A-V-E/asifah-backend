@@ -1302,7 +1302,7 @@ def detect_diplomatic_suppression(articles):
     if active:
         parts = []
         if iran_active:
-            parts.append(f"Iran ceasefire L{iran_dip['ceasefire_level']} ({iran_dip['diplomatic_label']})")
+            parts.append(f"US-Iran talks L{iran_dip['ceasefire_level']} ({iran_dip['diplomatic_label']})")
         if pak_active:
             parts.append(f"Pakistan mediation L{pakistan_dip['proxy_mediation_level']}")
         if kw_active:
@@ -1319,7 +1319,7 @@ def detect_diplomatic_suppression(articles):
         rationale = (
             f"No diplomatic-track suppression "
             f"({component_count}/3 components active). "
-            f"Iran ceasefire L{iran_dip['ceasefire_level']}, "
+            f"US-Iran talks L{iran_dip['ceasefire_level']}, "
             f"Pakistan mediation L{pakistan_dip['proxy_mediation_level']}, "
             f"keyword matches: {keyword_count}."
         )

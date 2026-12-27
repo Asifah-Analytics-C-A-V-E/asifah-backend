@@ -59,6 +59,7 @@ import json
 import time
 import threading
 import requests
+import us_iran_state       # Dec 27 2026: does a US-Iran ceasefire hold? One answer for every page
 from datetime import datetime, timezone
 
 # ── Shared spoke-and-wheel reader (v1.0.3, Jul 25 2026) ──────────────
@@ -1948,36 +1949,34 @@ def _iran_offramp_sentence(trackers):
     """
     iran_raw = (trackers.get('iran', {}) or {}).get('raw', {}) or {}
     maturity = iran_raw.get('de_escalation_maturity', 'none')
+    # Dec 27 2026: first whether a ceasefire holds, read from the news (us_iran_state.py).
+    state = us_iran_state.current()
+    lead = state['headline']
     if maturity not in ('framework', 'signed', 'implementing'):
-        return None
+        return ('Iran -- ' + lead) if lead else None
     milestones = iran_raw.get('implementation_milestones', []) or []
     contra     = iran_raw.get('contradiction_active', False)
     flags      = iran_raw.get('contradiction_flags', []) or []
 
     if maturity == 'implementing':
         n = len(milestones)
-        s = (f"US-Iran de-escalation is moving from framework toward implementation "
-             f"({n} delivered milestone{'s' if n != 1 else ''} observed) -- consistent "
-             f"with a durable off-ramp, though reversibility language persists.")
+        s = f"The reports name {n} step{'s' if n != 1 else ''} that a US-Iran deal would need. Each step can still be reversed."
     elif maturity == 'signed':
-        s = ("A signed US-Iran framework is in place -- consistent with de-escalation, "
-             "but implementation is pending and explicitly reversible on the 60-day "
-             "track; no delivered milestones observed yet.")
+        s = "The reports mention a signed US-Iran deal, but no step of it is reported yet."
     else:  # framework
-        s = ("An active US-Iran negotiation track is consistent with an emerging "
-             "off-ramp, not yet signed.")
+        s = "Talks about a US-Iran deal are in the news. No deal is signed."
 
     if contra:
         bits = []
         if 'israel_lebanon' in flags:
             bits.append('continued Israeli operations in Lebanon')
         if 'syria_hezbollah' in flags:
-            bits.append('calls for Syria to act against Hezbollah')
-        contra_txt = ' and '.join(bits) if bits else 'an unresolved Lebanon-front contradiction'
-        s += (f" The all-fronts ceasefire is contradicted by {contra_txt}, "
-              f"which caps how deep the de-escalation reads.")
+            bits.append('calls for Syria to act against Hizballah')
+        contra_txt = ' and '.join(bits) if bits else ''
+        s += (f" Iran wants a deal to cover all fronts, and {contra_txt} stand in the way."
+              if bits else " Iran wants a deal to cover all fronts, and the fighting in Lebanon stands in the way.")
 
-    return 'Iran -- ' + s
+    return 'Iran -- ' + ((lead + ' ') if lead else '') + s
 
 
 def _yemen_action_clause(so_what):
@@ -2321,21 +2320,12 @@ def _write_bluf_prose(trackers, levels, scores, max_level,
     # Iran/ceasefire context (v2.0: read so_what from normalized shape)
     iran_data = trackers.get('iran', {}) or {}
     iran_so   = iran_data.get('so_what', {}) or {}
-    iraq_data = trackers.get('iraq', {}) or {}
-    iraq_so   = iraq_data.get('so_what', {}) or {}
-    ceasefire = iraq_so.get('ceasefire_active', False)
-
     raw_iran  = iran_data.get('raw', {}) or {}
     otp_count = raw_iran.get('otp_signal_count', raw_iran.get('otp_count', 0))
     if otp_count and otp_count >= 10:
         parts.append(
             f'Iran Operation True Promise signals at {otp_count} -- '
             f'axis-wide escalation posture active.'
-        )
-    elif ceasefire:
-        parts.append(
-            'Trump-Iran ceasefire (7 Apr) in effect -- '
-            'watch IRGC-directed proxies in Iraq/Lebanon for compliance signals.'
         )
 
     # -- v1.7.0 (Jun 18 2026): US-Iran off-ramp (maturity-aware, estimative) --
@@ -2487,8 +2477,8 @@ _ME_REGIONAL_AXIS_SETS = {
     # government). Political, never kinetic.
     'coalition_durability': ['diplomatic'],
     'diplomatic_track_active': ['diplomatic'], 'diplomatic_active': ['diplomatic'],
-    # v2.6.1 (Oct 31 2026) -- Iran tracker v1.8.0: where the 8 Apr ceasefire
-    # stands and which way it is moving. Diplomatic first; kinetic because the
+    # v2.6.1 (Oct 31 2026) -- Iran tracker v1.8.0: whether a US-Iran ceasefire
+    # holds, and which way the signs point. Diplomatic first; kinetic because the
     # question it answers is whether fighting resumes.
     'ceasefire_phase': ['diplomatic', 'kinetic'],
     'green_line_active': ['diplomatic'], 'mediation': ['diplomatic'],

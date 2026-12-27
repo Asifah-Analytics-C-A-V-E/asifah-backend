@@ -165,6 +165,7 @@ from datetime import datetime, timezone
 import time
 import threading
 import requests
+import us_iran_state       # Dec 27 2026: does a US-Iran ceasefire hold? One answer for every page
 
 
 # ============================================================
@@ -721,7 +722,7 @@ CONVERGENCE_TAGS = {
     # _compound_tag's dynamic branch below.
     'nuclear_signaling_global':        '',
     'iran_axis_convergence':           'Iran Axis \u00d7 Proxy Fronts',
-    'iran_deescalation':               'Ceasefire \u00d7 Breach Risk',
+    'iran_deescalation':               'Talks \u00d7 Wider War',
     'wheat_lebanon':                   'Black Sea Wheat \u00d7 Lebanon',
     'wha_cascade':                     'Regime Stress \u00d7 Migration',
     'multiaxis_convergence':           'Independent Streams \u00d7 One Country',
@@ -3151,59 +3152,49 @@ def _narrative_iran_deescalation(blufs):
     n = len(milestones)
     plural = 's' if n != 1 else ''
 
-    # Lean -> (color, icon, label). Green consolidating, amber strained, orange/red breach.
+    # Lean -> (color, icon). Green: talks. Amber: mixed. Orange and red: signs of a wider war.
     LEAN_META = {
-        'consolidating': ('#10b981', '\U0001f91d', 'consolidating'),
-        'holding':       ('#10b981', '\U0001f91d', 'holding'),
-        'strained':      ('#f59e0b', '\u2696\ufe0f', 'strained (bumpy road)'),
-        'fraying':       ('#f97316', '\u26a0\ufe0f', 'fraying'),
-        'breach_risk':   ('#ef4444', '\u26a0\ufe0f', 'breach-risk'),
-        'quiet':         ('#10b981', '\U0001f91d', 'holding'),
+        'consolidating': ('#10b981', '\U0001f91d'),
+        'holding':       ('#10b981', '\U0001f91d'),
+        'strained':      ('#f59e0b', '\u2696\ufe0f'),
+        'fraying':       ('#f97316', '\u26a0\ufe0f'),
+        'breach_risk':   ('#ef4444', '\u26a0\ufe0f'),
+        'quiet':         ('#10b981', '\U0001f91d'),
     }
-    color, icon, lean_label = LEAN_META.get(lean, LEAN_META['quiet'])
+    color, icon = LEAN_META.get(lean, LEAN_META['quiet'])
 
-    # Headline: breach-leaning leads with the trajectory; otherwise maturity-flavored.
-    if lean in ('fraying', 'breach_risk', 'strained'):
-        headline = 'US-Iran ceasefire trajectory -- %s' % lean_label.upper()
-    elif has_offramp and maturity == 'implementing':
-        headline = ('US-Iran ceasefire -- framework moving toward implementation '
-                    '(%d delivered milestone%s)' % (n, plural))
-    elif has_offramp and maturity == 'signed':
-        headline = 'US-Iran ceasefire -- signed framework, implementation pending'
-    elif has_offramp:
-        headline = 'US-Iran ceasefire -- active negotiation track (unsigned)'
-    else:
-        headline = 'US-Iran ceasefire trajectory -- %s' % lean_label.upper()
+    # Dec 27 2026: the headline answers first whether a ceasefire holds (us_iran_state.py),
+    # and then says which way the signs point.
+    state = us_iran_state.current()
+    headline = '%s: %s' % (us_iran_state.short(state), us_iran_state.lean_words(lean, state)[0].lower() + us_iran_state.lean_words(lean, state)[1:])
 
     # Detail: lead with the bidirectional trajectory read (strip its own trailing
     # disclaimer to avoid a mid-paragraph repeat), then maturity + contradiction context.
     detail = ''
     traj_detail = traj.get('detail', '') or ''
-    _DISC = 'This is a CONVERGENCE indicator'
+    _DISC = 'This shows patterns in the news'
     traj_read = (traj_detail.split(_DISC)[0].strip() if _DISC in traj_detail else traj_detail.strip())
     if traj_read:
         detail += traj_read + ' '
 
     if has_offramp and maturity == 'implementing':
-        detail += ('Off-ramp maturity reads implementing -- %d delivered milestone%s (%s). '
-                   % (n, plural, ', '.join(milestones)))
+        detail += ('The reports also name %d step%s that a deal would need (%s). '
+                   % (n, plural, ', '.join(m.replace('_', ' ') for m in milestones)))
     elif has_offramp and maturity == 'signed':
-        detail += 'Off-ramp maturity reads signed framework, implementation pending. '
+        detail += 'The reports also mention a signed deal. '
     elif has_offramp:
-        detail += 'Off-ramp maturity reads active negotiation track, unsigned. '
+        detail += 'Talks about a deal are in the news. No deal is signed. '
 
     if contra:
         bits = []
         if 'israel_lebanon' in flags:
             bits.append('continued Israeli operations in Lebanon')
         if 'syria_hezbollah' in flags:
-            bits.append('calls for Syria to act against Hezbollah')
-        contra_txt = ' and '.join(bits) if bits else 'an unresolved Lebanon-front contradiction'
-        detail += ('A live contradiction -- %s -- caps how deep any de-escalation reads; '
-                   'the all-fronts framing is not yet borne out on the Lebanon front. ' % contra_txt)
+            bits.append('calls for Syria to act against Hizballah')
+        contra_txt = ' and '.join(bits) if bits else 'the fighting in Lebanon'
+        detail += 'Iran wants a deal to cover all fronts, and %s stand%s in the way. ' % (contra_txt, 's' if not bits else '')
 
-    detail += ('Framing is convergence, not prediction -- a ceasefire read leaning toward '
-               'consolidation or breach, with the reader completing the inference.')
+    detail += 'This shows patterns in the news. It is not a forecast.'
 
     priority = 10 if lean in ('fraying', 'breach_risk') else 9   # still below the +11 kinetic boost
 
