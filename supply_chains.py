@@ -1,6 +1,7 @@
 """
 supply_chains.py -- Asifah Analytics -- Middle East backend only
-v1.1.0 -- 27 December 2026.   1.1.0: South Africa.
+v1.2.0 -- 27 December 2026.   1.2.0: wider searches for South Africa and Morocco.
+                               1.1.0: South Africa.
 
 ONE QUESTION FOR EACH CHAIN: is the news reporting that this country's exports
 are cut or blocked right now, and who else feels it?
@@ -39,7 +40,7 @@ import confirmed_act as _act
 import hormuz_signal as _hs
 import leader_voices as _lv
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 KEY = 'butterfly:chains:v1'
 TTL = 3 * 86400
@@ -48,6 +49,8 @@ OUTLETS = 2
 KEEP_OLD_H = 48          # a search that fails once keeps the last answer this long
 
 _EVENT = '(halt OR ban OR shutdown OR attack OR strike OR "force majeure" OR curbs OR closure OR disruption)'
+# A chain can add its own event words with 'also'. Google may ignore words past the
+# 32nd in one search, so tests/test_butterfly_chains.py holds every search under that.
 
 CHAINS = [
     {'id': 'australia', 'name': 'Australia', 'page': '/rhetoric-australia.html',
@@ -91,25 +94,30 @@ CHAINS = [
      'goods': [
          ('cobalt', 'Cobalt', r"cobalt", "DR Congo mines most of the world's cobalt. China refines most of it for the batteries in phones and electric cars.")]},
     {'id': 'south_africa', 'name': 'South Africa', 'page': '/rhetoric-south_africa.html',
-     'place': r"(?:south|s\.?) african?s?(?:'s|’s)?|transnet|eskom|richards bay|saldanha|rustenburg|marikana|bushveld|sibanye(?:-stillwater)?|impala platinum|implats|valterra|northam|samancor|kalahari manganese",
-     'search': '("South Africa" OR Transnet OR Eskom OR Sibanye OR Implats) (platinum OR chrome OR manganese)',
+     'place': r"(?:south|s\.?) african?s?(?:'s|’s)?|transnet|eskom|richards bay|saldanha|rustenburg|marikana|bushveld|sibanye(?:-stillwater)?|impala platinum|implats|valterra|northam|zondereinde|booysendal|samancor|merafe|hotazel|kalahari manganese|"
+              r"sa(?:'s|’s)? (?:smelters?|miners?|mines|platinum|pgms?|(?:ferro)?chrome|manganese)",
+     'search': '("South Africa" OR Transnet OR Eskom OR Sibanye OR Implats OR Northam OR Valterra OR Samancor) (platinum OR PGM OR chrome OR ferrochrome OR manganese OR Implats OR Valterra OR Samancor OR Rustenburg)',
+     'also': 'suspends OR shuts OR derailment',
      'goods': [
-         ('platinum', 'Platinum', r"platinum|palladium|pgms?|implats|impala platinum|valterra|marikana", 'South Africa mines most of the world\'s platinum. Car makers everywhere use it to clean exhaust gas.'),
-         ('chrome', 'Chrome', r"(?:ferro)?chrome|chromite|chromium|samancor", 'South Africa mines more chrome than any other country. China buys most of it to make stainless steel.'),
-         ('manganese', 'Manganese', r"manganese", 'South Africa mines more manganese than any other country. Steel mills cannot work without it, and China buys most of it.')]},
+         ('platinum', 'Platinum', r"platinum|palladium|pgms?|implats|impala platinum|valterra|marikana|zondereinde|booysendal", 'South Africa mines most of the world\'s platinum. Car makers everywhere use it to clean exhaust gas.'),
+         ('chrome', 'Chrome', r"(?:ferro)?chrome|chromite|chromium|samancor|merafe", 'South Africa mines more chrome than any other country. China buys most of it to make stainless steel.'),
+         ('manganese', 'Manganese', r"manganese|hotazel", 'South Africa mines more manganese than any other country. Steel mills cannot work without it, and China buys most of it.')]},
     {'id': 'morocco', 'name': 'Morocco', 'page': None,
-     'place': r"morocc(?:o|an)s?(?:'s|’s)?|ocp",
-     'search': 'Morocco (phosphate OR fertilizer)',
+     'place': r"morocc(?:o|an)s?(?:'s|’s)?|ocp(?:'s|’s)?|jorf lasfar|khouribga|phosboucraa",
+     'not': r"ecuador(?:ean|ian)?s?|crude|oil|open compute|openshift",      # Ecuador's oil pipeline is also called OCP
+     'search': '(Morocco OR "OCP Group" OR "Jorf Lasfar") (phosphate OR fertilizer OR fertiliser OR OCP)',
+     'also': 'suspends OR shuts OR cuts OR shortage',
      'goods': [
-         ('phosphate', 'Phosphate', r"phosphates?|phosphoric|fertili[sz]ers?|ocp", "Morocco holds most of the world's known phosphate rock. Farmers in Brazil, India and Africa need the fertilizer made from it.")]},
+         ('phosphate', 'Phosphate', r"phosphates?|phosphoric|fertili[sz]ers?|(?:map|dap|tsp) exports?|ocp(?:'s|’s)?|phosboucraa", "Morocco holds most of the world's known phosphate rock. Farmers in Brazil, India and Africa need the fertilizer made from it.")]},
 ]
 for _c in CHAINS:
     _c['rx'] = re.compile(r"(?<![\w-])(?:%s)(?![\w-])" % _c['place'], re.I)
+    _c['not_rx'] = re.compile(r"\b(?:%s)\b" % _c['not'], re.I) if _c.get('not') else None
     _c['goods_rx'] = {g[0]: re.compile(r"(?<![\w-])(?:%s)(?![\w-])" % g[2], re.I) for g in _c['goods']}
 
 # ── What happened ───────────────────────────────────────────────────────
 _FLOW = r"(?:exports?|exporting|shipments?|shipping|production|output|loadings?|mining|flows?|pumping|operations?|suppl(?:y|ies)|deliveries|harvest(?:ing)?|crop|imports?|purchases?|buying)"
-_SITE = r"(?:pipelines?|terminals?|ports?|mines?|railways?|railroads?|rail lines?|plants?|fabs?|factor(?:y|ies)|platforms?|fields?|oilfields?|facilit(?:y|ies)|wells?|loading berths?|flow ?stations?)"
+_SITE = r"(?:pipelines?|terminals?|ports?|mines?|railways?|railroads?|rail lines?|plants?|fabs?|factor(?:y|ies)|platforms?|fields?|oilfields?|facilit(?:y|ies)|wells?|smelters?|furnaces?|shafts?|complex|loading berths?|flow ?stations?)"
 _W = r"(?:[\w'’.$%&-]+\s+)"
 _EVENTS = [re.compile(r"(?<![\w-])%s" % x, re.I) for x in (
     # halts cobalt exports / shuts two iron ore ports / blocks coal railway
@@ -118,7 +126,7 @@ _EVENTS = [re.compile(r"(?<![\w-])%s" % x, re.I) for x in (
     # exports halted / output hit / port shut / pipeline attacked / plant on fire
     r"(?:%s|%s)\s+%s{0,2}?(?:halted|suspended|stopped|banned|blocked|frozen|curbed|restricted|disrupted|crippled|paraly[sz]ed|shut|closed|offline|on hold|at a standstill|hit|attacked|bombed|blown up|targeted|sabotaged|damaged|vandali[sz]ed|breached|ablaze|on fire|explodes?|ruptures?|ruptured|leaks?|leaking)\b(?!\s+(?:an? )?(?:records?|new|highs?|all-time|\w+-(?:year|month|week)|peaks?|targets?|[$€£\d]))" % (_FLOW, _SITE, _W),
     # export ban / shipment freeze / port closure / supply disruption / export quotas
-    r"(?:exports?|shipments?|mining|production|output|supply|port|pipeline|mine|plant|rail|trade)\s+(?:bans?|halts?|curbs?|limits?|controls?|restrictions?|suspensions?|freeze|hold|stoppages?|outages?|shutdowns?|closures?|disruptions?|cuts?|quotas?|blockades?|attacks?|blasts?|explosions?|fires?|leaks?|sabotage|bombings?)\b",
+    r"(?:exports?|shipments?|mining|production|output|supply|port|pipeline|mine|shaft|smelter|plant|rail|trade)\s+(?:bans?|halts?|curbs?|limits?|controls?|restrictions?|suspensions?|freeze|hold|stoppages?|outages?|shutdowns?|closures?|disruptions?|cuts?|quotas?|blockades?|attacks?|blasts?|explosions?|fires?|leaks?|sabotage|bombings?)\b",
     # hold on exports / limits on rare earth exports
     r"(?:ban|halt|curbs?|limits?|restrictions?|hold|freeze|quotas?|attacks?|assault|bombings?|strikes?) (?:on|against|at)\s+%s{0,5}?(?:%s|%s)\b" % (_W, _FLOW, _SITE),
     # attackers bomb pipeline / blast at oil terminal / fire hits chip plant
@@ -139,17 +147,22 @@ _AHEAD = re.compile(r"\b(?:weigh(?:s|ed|ing)?|consider(?:s|ed|ing)?|mull(?:s|ed|
                     r"set to|poised|brac(?:e|es|ed|ing)|risks?|at risk|fear(?:s|ed)?|loom(?:s|ing)?|looming|notice|ballot|votes?|vote (?:to|for|on)|propos(?:es|ed|al)|stud(?:y|ies|ying)|prepar(?:es|ed|ing)|to (?:halt|ban|curb|suspend|strike|restrict|limit|stop|shut|cut|close)|if|unless|possible|potential|eyes|clouds?)\b", re.I)
 # It is over, it did not work, or somebody says it did not happen.
 _OVER = re.compile(r"\b(?:lift(?:s|ed|ing)?(?! prices)|eas(?:e|es|ed|ing)|end(?:s|ed|ing)|resum\w+|reopen\w*|restor\w+|restart\w*|avert\w*|avoid\w*|called off|calls off|scraps?|den(?:y|ies|ied)|foil\w*|thwart\w*|prevent\w*|no|not|never|without|unaffected|unhurt|"
-                   r"repair\w*|recover\w*|back (?:online|on)|normal|agree\w*|deal|ceasefire|exempt\w*|waiv\w*|carve[- ]?outs?|rebounds?|record|surges? to|crackdown on|illegal|bunkering|thie(?:f|ves)|theft|artisanal|petrol|filling station|dangote|opec|probe[sd]?|investigat\w*|arrest(?:s|ed)|espionage|secrets?|"
+                   r"repair\w*|recover\w*|back (?:online|on)|normal|agree\w*|deal|ceasefire|exempt\w*|waiv\w*|carve[- ]?outs?|reviv\w*|(?:suspend\w*|cuts?|slash\w*|drops?|remov\w*|halts?|paus\w*) (?:(?!on|over|exports?|shipments?|as|after)[\w%-]+ ){0,2}(?:tariffs?|dut(?:y|ies))|rebounds?|record|surges? to|crackdown on|illegal|bunkering|thie(?:f|ves)|theft|artisanal|petrol|filling station|dangote|opec|probe[sd]?|investigat\w*|arrest(?:s|ed)|espionage|secrets?|"
                    r"(?:production|output|supply|crop) (?:guidance|targets?|forecasts?|estimates?|goals?))\b", re.I)
-_MONEY = re.compile(r"\b(?:shares|stocks?|kospi|asx|bovespa|investors?|tumbles?|earnings|profits?|outlook|forecast|analysts?|etf|dividend|market size|cagr|research report)\b", re.I)
+_MONEY = re.compile(r"\b(?:shares|stocks?|kospi|asx|bovespa|investors?|tumbles?|earnings|profits?|outlook|forecast|analysts?|etf|market size|cagr|results(?! in)|revenues?|dividends?|half[- ]year|interim|quarterly|production report|research report)\b", re.I)
 _OLD = re.compile(r"\b(?:anniversary|years? ago|months? ago|(?:last|previous) (?:month|year|spring|summer|autumn|fall|winter)|earlier this year|(?:months?|years?) (?:after|since|on)|timeline|history|explainer|explained|how|why|what|who|recap|lawsuit|trial|sentenc\w*|19\d\d|20[01]\d|202[0-5])\b", re.I)
 _FINE = re.compile(r"\b(?:exports?|shipments?|output|production|supply|operations) (?:is |are |was |were |remain(?:s|ed)? )?(?:unaffected|not affected|uninterrupted|continue[sd]?|normal)\b", re.I)
 _NORTH = re.compile(r"\b(?:north korean?|dprk|pyongyang|british columbia|congo[- ]brazzaville|republic of congo)\b", re.I)
 
 
+def names(chain, title):
+    """Does the headline speak of this country, and not of something with the same name?"""
+    return bool(chain['rx'].search(title)) and not (chain['not_rx'] and chain['not_rx'].search(title))
+
+
 def read_title(chain, title, at=None):
     """{good: 'cut' | 'warning'} for the goods this headline speaks of."""
-    if not chain['rx'].search(title) or _lv._SKIP.search(title) or _OLD.search(title) or _NORTH.search(title) or _FINE.search(title):
+    if not names(chain, title) or _lv._SKIP.search(title) or _OLD.search(title) or _NORTH.search(title) or _FINE.search(title):
         return {}
     if at and _hs._old_month(title, at):
         return {}
@@ -178,7 +191,7 @@ def read(chain, articles, now=None):
             title, _ = _lv.headline(a)
             outlet = _act._publisher(a)
             title = re.sub(r"\s+[-–|]\s+%s\s*$" % re.escape(outlet or '\0'), '', title)
-            if not chain['rx'].search(title):
+            if not names(chain, title):
                 continue
             url = str(a.get('url') or a.get('link') or '')
             if not outlet or _act._SOCIAL.search(outlet) or outlet.startswith('@') or 't.me/' in url or 'reddit.com' in url or a.get('feed_type') == 'reddit':
@@ -211,7 +224,7 @@ def read(chain, articles, now=None):
 def feeds():
     """[(name, address)], one free news search for each chain."""
     return [('Chain: %s' % c['name'], 'https://news.google.com/rss/search?q=%s&hl=en-US&gl=US&ceid=US:en'
-             % quote_plus('%s %s when:%dd' % (c['search'], _EVENT, WINDOW_DAYS))) for c in CHAINS]
+             % quote_plus('%s %s when:%dd' % (c['search'], _EVENT[:-1] + (' OR ' + c['also'] if c.get('also') else '') + ')', WINDOW_DAYS))) for c in CHAINS]
 
 
 def run(articles, fetch=None, now=None, pause=0.4):
