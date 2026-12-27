@@ -403,6 +403,17 @@ RULES += [
               'not count. The card adds to the pressure score, so the score can rise once with no new event.')},
 ]
 
+# Dec 27 2026 (ww): commodity news is counted on whole words (commodity_tracker.py, _word_hit).
+# No country level and no country pressure score reads the goods that move, so neither is in scope.
+RULES += [
+    {'id': '2026-12-27ww', 'at': '2026-12-27T17:45:00+00:00',
+     'until': '2026-12-29T06:00:00+00:00', 'scope': ['world'], 'countries': None, 'moves': 'down',
+     'what': ('Commodity news now counts whole words only. Before, "rice" was found inside "price", and random letters in web links '
+              'counted as news. On the first day rice goes from surge to elevated, natural gas and phosphate from high to elevated, and '
+              'silicon from elevated to normal. Commodity pressure for Singapore and Turkmenistan goes from surge to high, and for '
+              'Lithuania from high to elevated. Nothing happened in these markets to cause that. No country level changes.')},
+]
+
 # Dec 26 2026 (z5): Syria's six flashpoints (syria_flashpoints.py 1.1.0, Syria interpreter 1.2.0).
 # The site owner's rule for L3 and L4.
 RULES += [
