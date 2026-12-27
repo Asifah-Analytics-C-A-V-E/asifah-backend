@@ -4169,7 +4169,7 @@ def _narrative_market_fragility(blufs):
         # Thin match: name it, but say plainly that it does not carry weight.
         return (' No close historical analog: the nearest is %s at only %s feature '
                 'overlap, which is context rather than a fit. Present conditions are '
-                'not well described by anything in a ~100-year library -- itself a '
+                'not well described by anything in a library of episodes since 1973 -- itself a '
                 'finding, not a gap.' % (analog['label'], pct))
 
     def _sync_phrase():

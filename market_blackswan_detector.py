@@ -1861,7 +1861,7 @@ def _match_strength(matches):
     return {'level': 'no_analog', 'color': '#6b7280', 'top_pct': top,
             'text': (f'NO CLOSE ANALOG -- the nearest episode shares just {top:.0f}% of '
                      f'active features, below the threshold where a comparison carries '
-                     f'meaning. A ~100-year library containing nothing like the present '
+                     f'meaning. A library of episodes since 1973 containing nothing like the present '
                      f'is a finding in its own right, not a gap.')}
 
 
