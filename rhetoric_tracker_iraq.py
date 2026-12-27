@@ -1622,6 +1622,12 @@ def run_iraq_rhetoric_scan(days=3):
         us_spoke_countries.run('iraq', articles)
     except Exception as _us_err:
         print(f"[US spokes] iraq skipped: {str(_us_err)[:80]}")
+    # China's line (Dec 27 2026): the articles above and one search of its own. It never moves this country's level.
+    try:
+        import china_gulf_lines
+        china_gulf_lines.run('iraq', articles + week_only)
+    except Exception as _cn_err:
+        print(f"[China lines] iraq skipped: {str(_cn_err)[:80]}")
     # Armed-group lines (Dec 26 2026): Islamic State, al-Qaeda, Hizballah. The same articles, no fetch.
     try:
         import network_spokes

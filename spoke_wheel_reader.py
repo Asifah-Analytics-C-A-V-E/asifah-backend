@@ -248,6 +248,9 @@ HUB_REGISTRY = {
             'niger': 'resource_client',        # v1.6.1 -- CNPC oil + the Benin pipeline (45-day ultimatum Oct 2026)
             'car': 'resource_client',          # v1.6.3 -- Chinese-run gold sites in the west
             'solomon_islands': 'pacific_client', 'kiribati': 'pacific_client',
+            # The Gulf (Dec 27 2026): written by china_gulf_lines.py on the Middle East server
+            'saudi_arabia': 'energy_partner', 'uae': 'contested_partner', 'iraq': 'resource_client',
+            'oman': 'junction', 'yemen': 'back_channel',        # Yemen's line is the Houthis
         },
     },
     # Israel runs a SMALLER wheel than Iran -- fewer spokes, but a real one.

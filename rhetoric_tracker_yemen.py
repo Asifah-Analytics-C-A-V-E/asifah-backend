@@ -1819,6 +1819,12 @@ def run_houthi_rhetoric_scan(days=3):
         us_spoke_countries.run('yemen', articles)
     except Exception as _us_err:
         print(f"[US spokes] yemen skipped: {str(_us_err)[:80]}")
+    # China's line (Dec 27 2026): the articles above and one search of its own. It never moves this country's level.
+    try:
+        import china_gulf_lines
+        china_gulf_lines.run('yemen', articles)
+    except Exception as _cn_err:
+        print(f"[China lines] yemen skipped: {str(_cn_err)[:80]}")
     try:                            # Dec 27 2026: who said what, from the articles above
         import leader_voices
         leader_voices.run('yemen', articles)

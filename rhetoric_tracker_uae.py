@@ -1441,6 +1441,12 @@ def scan_uae_rhetoric(force=False, days=7):
         us_spoke_countries.run('uae', all_articles)
     except Exception as _us_err:
         print(f"[US spokes] uae skipped: {str(_us_err)[:80]}")
+    # China's line (Dec 27 2026): the articles above and one search of its own. It never moves this country's level.
+    try:
+        import china_gulf_lines
+        china_gulf_lines.run('uae', all_articles)
+    except Exception as _cn_err:
+        print(f"[China lines] uae skipped: {str(_cn_err)[:80]}")
 
     # ── Classify articles by actor ──
     articles_by_actor = {actor_id: [] for actor_id in ACTORS.keys()}

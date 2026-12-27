@@ -1747,19 +1747,28 @@ def _narrative_contested_spoke(blufs):
         # NOT assigned: which hub is placing capability and which is objecting
         # cannot be read from a rim level, and asserting it backwards would be
         # worse than leaving it open. Which is which is part of the question.
-        detail += ('COLLECTION PROMPT -- this is a cue to task, not a forecast. Four things '
-                   'worth establishing directly about %s, none of which this layer can see: '
-                   '(1) whether either of %s is placing or preparing to place physical '
-                   'capability there -- facility rehabilitation, technical delegations, '
-                   'radar or air-defence emplacement; (2) whether the host government has '
-                   'granted or is weighing consent for it; (3) whether either hub has '
-                   'restated a red line naming a specific site rather than the country in '
-                   'general; and (4) whether one hub is denying activity the other is '
-                   'asserting. A restated, site-specific red line running concurrently with '
-                   'a flat denial is the configuration that has historically preceded '
-                   'unilateral action against the emplacement rather than against the '
-                   'personnel -- the infrastructure is struck before it can be used. '
-                   % (disp, _serial(hub_names, 'or')))
+        if 'china' in hubs:
+            # Dec 27 2026: China's lines to the Gulf are about oil, arms and passage. The
+            # question about radar and air defenses below was written for bases in Syria.
+            detail += ('WHAT TO CHECK in %s: (1) what each of %s offers, and what it asks for in '
+                       'return; (2) whether the government has accepted an offer that another one '
+                       'objects to; and (3) whether one of them has named a price, such as jets, '
+                       'chips, oil contracts or safe passage for ships. This is a list of questions, '
+                       'not a forecast. ' % (disp, _serial(hub_names, 'or')))
+        else:
+            detail += ('COLLECTION PROMPT -- this is a cue to task, not a forecast. Four things '
+                       'worth establishing directly about %s, none of which this layer can see: '
+                       '(1) whether either of %s is placing or preparing to place physical '
+                       'capability there -- facility rehabilitation, technical delegations, '
+                       'radar or air-defence emplacement; (2) whether the host government has '
+                       'granted or is weighing consent for it; (3) whether either hub has '
+                       'restated a red line naming a specific site rather than the country in '
+                       'general; and (4) whether one hub is denying activity the other is '
+                       'asserting. A restated, site-specific red line running concurrently with '
+                       'a flat denial is the configuration that has historically preceded '
+                       'unilateral action against the emplacement rather than against the '
+                       'personnel -- the infrastructure is struck before it can be used. '
+                       % (disp, _serial(hub_names, 'or')))
 
         detail += ('This composite is a CONVERGENCE indicator, NOT a probability of '
                    'action; each wheel is independently sourced and the reader completes '
