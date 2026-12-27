@@ -184,10 +184,56 @@ live = [strike, row("What is Pickaxe Mountain? Trump says US will hit Iranian nu
 r = T._score_inbound_pressure(live)
 check('one real report, a threat and a Telegram post are not three outlets', r['us']['outlets_by_level'][4] == 1 and r['us']['level'] == 3, r['us'])
 check('Iran in the name of the outlet is not Iran', r['israel']['outlets_by_level'][4] == 0 and r['israel']['level'] < 4, r['israel'])
-r = T._score_inbound_pressure([strike, row('US strikes Iranian radar site near Jask - Reuters'), row('US bombs Guards base on Qeshm - BBC')])
+today = datetime.now(timezone.utc).isoformat()
+r = T._score_inbound_pressure([strike, row('US strikes Iranian radar site near Jask - Reuters'), dict(row('US bombs Guards base on Qeshm - BBC', 'https://www.bbc.com/news/articles/a1'), published=today)])
 check('three outlets with real strikes are L4', r['us']['level'] == 4 and r['us']['outlets_by_level'][4] == 3, r['us'])
 two = {'irgc': 3, 'khamenei': 2}
 check('Iran: L3 with two threads, L4 with a second support', G.decide(4, two, False, False)[0] == 3 and G.decide(4, two, False, True)[0] == 4)
+
+r = T._score_inbound_pressure([strike, row('US strikes Iranian radar site near Jask - Reuters'), row('US bombs Guards base on Qeshm - BBC')])
+check('the same strikes with only dates from Google stay at L3', r['us']['level'] == 3 and 'Google' in r['us']['reason'], r['us'])
+
+# 14. an old story with a new date: what Google News did on December 26
+G_ = 'https://news.google.com/rss/articles/CBMi%s?oc=5'
+JULY = 'US military carries out fresh strikes on Iran, prompting Iran attacks on Kuwait and Bahrain'      # Reuters, July 9
+SEPT = 'US strikes Iranian military sites; Iran claims attacks on US bases in region'                      # DD News, September 2
+old = [art(JULY, 'DD News', 1, url=G_ % 1), art(SEPT, 'DD News', 1, url=G_ % 2),
+       art('\u0627\u0644\u062c\u064a\u0634 \u0627\u0644\u0623\u0645\u064a\u0631\u0643\u064a \u064a\u0633\u062a\u0647\u062f\u0641 \u00ab\u0634\u0631\u0627\u064a\u064a\u0646\u00bb \u062c\u0646\u0648\u0628 \u0625\u064a\u0631\u0627\u0646... \u0648\u064a\u0636\u0631\u0628 \u00ab\u0627\u0644\u062d\u0631\u0633 \u0627\u0644\u062b\u0648\u0631\u064a\u00bb', 'Asharq Al-Awsat', 1, url=G_ % 3)]       # July 19
+first = S.FIRST['act']['title']
+st = Store()
+p = S.state(old, st.get, st.put, NOW)
+check('the stories of December 26 change nothing', p['newest']['title'] == first and p['claim'] is None and not st.value['record']['act_days'], p)
+bad = dict(event(JULY, 1), outlet='DD News', url=G_ % 1)
+rec = {'record': dict(S.FIRST, act=bad, acts=[S.FIRST['act']], claim=dict(bad, title=SEPT, by='us'), act_days={'2026-12-26': [{'title': JULY, 'outlet': 'DD News', 'by': 'us'}, {'title': SEPT, 'outlet': 'Outlet B', 'by': 'us'}]}), 'state': 'strikes', 'ts': NOW.isoformat(), 'version': '1.1.0'}
+p = S.saved(Store(rec).get, NOW)
+check('the saved record drops them at the first read, before any scan', p['newest']['title'] == first and p['claim'] is None and 'December 22' in p['text'] and 'DD News' not in p['text'], p)
+st = Store(rec)
+S.state([], st.get, st.put, NOW)
+check('and the next scan saves a clean record', 'DD News' not in str(st.value) and G_[:30] not in str(st.value), st.value)
+new = lambda o, u, d=0, t='US strikes Iranian radar site near Jask': art(t, o, d, url=u)
+p = S.state([new('Outlet A', 'https://a.example/news/2026/12/27/jask'), new('Outlet B', G_ % 4)], Store().get, Store().put, NOW)
+check("one outlet's own link and one from Google: a new strike, with the own link as the source", p['newest']['by'] == 'us' and p['newest']['url'].startswith('https://a.example'), p['newest'])
+p = S.state([new('Outlet A', 'https://a.example/news/2026/07/09/jask'), new('Outlet B', G_ % 4)], Store().get, Store().put, NOW)
+check('a link that says July is not a story of today', p['newest']['title'] == first, p['newest'])
+p = S.state([new('Outlet A', 'https://a.example/jask'), new('Outlet B', G_ % 4, 2)], Store().get, Store().put, NOW)
+check('the date comes from the own link', p['newest']['when'][:10] == '2026-12-27', p['newest'])
+for t, state in (('US and Iran agree to ceasefire', 'ceasefire'), ('US resumes major combat operations against Iran', 'war')):
+    one = [new('Outlet A', 'https://a.example/x', t=t), new('Outlet B', G_ % 5, t=t), new('Outlet C', G_ % 6, t=t)]
+    p = S.state(one, Store().get, Store().put, NOW)
+    check('%s needs two own links' % state, p['state'] == 'strikes', p)
+    p = S.state(one + [new('Outlet D', 'https://d.example/x', t=t)], Store().get, Store().put, NOW)
+    check('%s with two own links' % state, p['state'] == state, p)
+day = datetime(2026, 12, 26, 12, tzinfo=timezone.utc)
+links = [('https://www.aljazeera.com/news/2026/12/22/irans-irgc', False), ('https://www.aljazeera.com/news/2026/12/25/irans-irgc', True), ('https://www.aljazeera.com/news/2026/7/16/us-launches', False),
+         ('https://ddindia.co.in/2026/09/us-strikes', False), ('https://site.example/2026/12/us-strikes', True), ('https://www.iranintl.com/en/202612261234', True), ('https://www.iranintl.com/en/202607091234', False),
+         ('https://www.nationalnews.example/2026/07/09/raid/', False), ('https://site.example/a-2026-12-26-b', True), ('https://site.example/story_20260709.html', False),
+         ('https://www.jpost.com/middle-east/article-907279', True), ('https://site.example/best-of-2026', True), ('https://site.example/iran-war-2026/x', True), ('https://www.tbsnews.net/world/us-1483551', True),
+         ('https://aawsat.com/5297697-x', True), (G_ % 1, False), ('https://news.google.com/articles/x', False), ('', False), ('t.me/x', False)]
+got = [(u, S.own_date(u, day)) for u, w in links if S.own_date(u, day) != w]
+check('%d links: own date or not' % len(links), not got, got)
+check('no date is no own date', S.own_date('https://a.example/x', None) is False)
+ended = dict(event('US strikes Iranian radar site near Jask', 0), url='https://a.example/2026/12/20/x', first=(NOW - timedelta(days=7)).isoformat())
+check('a ceasefire that attacks ended stays ended', S._check(dict(S.FIRST, ended=ended))['ended'] == ended)
 
 print('\n%d failed' % len(fails) if fails else '\nall passed')
 sys.exit(1 if fails else 0)

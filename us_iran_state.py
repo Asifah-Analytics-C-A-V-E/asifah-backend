@@ -3,6 +3,7 @@ us_iran_state.py -- Asifah Analytics -- Middle East backend
 v1.0.0 -- 27 December 2026
 v1.1.0 -- 27 December 2026 (words are not strikes: "hits out", "slams", "fires back"; the saved
           record is read again with the rules of today; two copies of one text are one report)
+v1.1.1 -- 27 December 2026 (an old story with a new date from Google News is not a new attack)
 
 ONE LIVE ANSWER TO "DOES A US-IRAN CEASEFIRE HOLD?"
 
@@ -39,6 +40,9 @@ THE RULES
   * Words are not strikes. "Bessent hits out at the Guards", "Tehran slams" and "Trump attacks
     Iran's record" are talk, also when the headline names the Guards or a base.
   * The same long headline on two sites is one report, because small sites copy whole articles.
+  * Google News can put a new date on an old story. So the date and the quote always come from a story
+    with the outlet's own link, and a date in that link must agree. A story that came through Google
+    can support such a report. A ceasefire, its end and large operations need two outlets' own links.
   * The saved record is read again every time. An event that the rules of today would not
     accept is dropped, and the last good event takes its place.
   * This file sets NO level. It only gives the words, the day count and the newest report.
@@ -57,7 +61,7 @@ import evidence_rules as _ER
 import iraq_hold as _H                    # shared readers: outlets, dates, old news, places
 import syria_flashpoints as _sf
 
-__version__ = '1.1.0'
+__version__ = '1.1.1'
 KEY = 'usiran:state'
 TTL = 400 * 24 * 3600
 WINDOW_DAYS = 14                          # how long one report of an attack keeps the state
@@ -140,7 +144,7 @@ _IRAN_HITS_SHIP = _rx(_IR + r"(?:['\u2019]s)?(?:\W+[\w'\u2019-]+){0,4}?\W+(?:str
 # ── Words that are not an event ─────────────────────────────────────────
 _NOT_YET = _rx(r"\b(?:could|would|should|will|may|might|if|unless|weigh\w*|mull\w*|consider\w*|plans?|planned|planning|prepar\w*|options?|threat\w*|fears?|risk\w*|possible|potential\w*|ready to|poised|about to|urg(?:e|es|ed|ing)|calls? (?:for|on)|called (?:for|on)|appeal\w*|"
                r"den(?:y|ies|ied)|false\w*|rumou?r\w*|reject\w*|rules? out|ruled out|no longer|never|backtrack\w*|retract\w*|calls? off|called off|postpone\w*|halts? plans?|averts?|averted|foil\w*|thwart\w*|simulat\w*|war ?game\w*|predict\w*|odds|bet(?:s|ting|tors)?|polymarket|kalshi|poll|forecast\w*|outlook|scenario\w*)\b",
-               r"قد |ربما|يهدد|تهدد|تهديد|احتمال|تنفي(?!ذ)|ينفي|نفت|نفى|يدعو|تدعو|دعوات|يعتزم|تعتزم|سوف|خطة|خطط")
+               r"قد |ربما|يهدد|تهدد|تهديد|احتمال|تنفي(?!ذ)|ينفي|نفت|نفى|يدعو|تدعو|دعوات|يعتزم|تعتزم|سوف|خطة|خطط|(?:استئناف|تجدد|تكرار|أي) (?:\S+ ){1,6}?س[يتن](?!ستان|ريك)\w{2,}|(?:إذا|في حال) (?:\S+ )?(?:استؤنف|تجدد|هاجم|ضرب|قصف)\w*")
 _VOWS = _rx(r"\b(?:warn\w*|vow\w*|intercept\w*|promis\w*|pledg\w*)\b", r"تحذر|يحذر|تتوعد|يتوعد")
 _OLD = _rx(_H._OLD.pattern, r"\b(?:months? (?:ago|after|since|on)|in (?:january|february|march|april|may|june|july|august|september|october)|(?:february|march|april|june|july|august) (?:strikes?|attacks?|truce|ceasefire|war)|look(?:ing)? back|recap|year in review|remember\w*|so far|day \d+ of|what happened|takeaways|key moments)\b")
 # "Oil falls after US strikes on Iran" reports the oil price, and not a new strike.
@@ -347,7 +351,8 @@ def classify(head):
         return '', ''
     if m and not _VOWS.search(_clause(fact, m)) and not _OTHER_SOIL.search(_clause(fact, m)) and not _H._WORDS_ONLY.search(fact) and not _NO_FORCE.search(fact):
         by = 'israel' if _WHO_ISR.search(m.group(0)) and not _WHO_US.search(m.group(0)) else 'us'
-        return ('claim', by) if _IRAN_SAYS.search(fact) and not _CONFIRMED.search(fact) else ('act', by)
+        part = fact[fact.rfind(';', 0, m.start()) + 1:].split(';')[0]       # "US strikes sites; Iran claims a hit on US bases": two events
+        return ('claim', by) if _IRAN_SAYS.search(part) and not _CONFIRMED.search(fact) else ('act', by)
 
     if not _TALK.search(h) and not _FROM_BASE.search(h) and not _H._MILITIA.search(_H._PRO_IRAN.sub(' ', h)) and not re.search(r"\bhouthis?\b|الحوثي", h, re.I):
         m = None if _COMMENT.search(re.sub(r"\b(?:condemn|denounc)\w*", ' ', fact, flags=re.I)) or _H._IRAN_SPEAKS.search(h) else _IRAN_HITS_SHIP.search(fact)
@@ -363,6 +368,45 @@ def classify(head):
     if by:
         return ('claim' if _IRAN_SAYS.search(fact) and not _CONFIRMED.search(fact) else 'act'), by
     return '', ''
+
+
+# ── Whose date is it? ────────────────────────────────────────────────────
+# On Dec 27 2026 this page said that the US struck Iran on December 26. The headline was a Reuters story
+# from July 9 on an outlet's archive page, and Google News had given it a new date. A link to Google shows
+# nothing about the real date, so such a story can support a report, but it can't set an event by itself.
+_GOOGLE = re.compile(r"^https?://(?:[\w-]+\.)*google\.[a-z.]+/", re.I)
+_LINK_DAY = re.compile(r"[/=_-](20\d\d)([/_-]?)(0[1-9]|1[0-2]|(?<=[/_-])[1-9])(?:\2(0[1-9]|[12]\d|3[01]|(?<=[/_-])[1-9])(?=\d{0,8}(?:[/._?&-]|$)))?(?=[/._?&-]|\d|$)")
+DATE_SLACK = 3                            # days between the date in the link and the date of the story
+
+
+def own_date(url, when):
+    """True when the date is the outlet's own: the link goes to the outlet, and a date in the link agrees."""
+    url = str(url or '')
+    if not re.match(r"https?://", url, re.I) or _GOOGLE.match(url) or when is None:
+        return False
+    m = _LINK_DAY.search(url)
+    if not m:
+        return True
+    try:
+        year, month = int(m.group(1)), int(m.group(3))
+        if m.group(4):
+            first = last = datetime(year, month, int(m.group(4)), tzinfo=timezone.utc)
+        else:
+            if not m.group(2):
+                return True               # "/202612..." with no day is an article number, not a date
+            first = datetime(year, month, 1, tzinfo=timezone.utc)
+            last = datetime(year + month // 12, month % 12 + 1, 1, tzinfo=timezone.utc)
+    except ValueError:
+        return True
+    return first - timedelta(days=DATE_SLACK) <= when <= last + timedelta(days=DATE_SLACK + 1)
+
+
+def article_dated(a, now=None):
+    """own_date() for one article, as the trackers hold it."""
+    try:
+        return own_date(a.get('url'), _sf._when(a, now or datetime.now(timezone.utc)))
+    except Exception:
+        return False
 
 
 def read(articles, now=None):
@@ -385,7 +429,8 @@ def read(articles, now=None):
             seen.add(key)
             kind, by = classify(head)
             if kind:
-                got[kind].append({'title': head[:160], 'outlet': outlet, 'url': _sf._safe_url(str(a.get('url') or '').strip()), 'when': min(when, now), 'by': by})
+                link = _sf._safe_url(str(a.get('url') or '').strip())
+                got[kind].append({'title': head[:160], 'outlet': outlet, 'url': link, 'when': min(when, now), 'by': by, 'own': own_date(link, when)})
         except Exception:
             continue
     return got
@@ -395,10 +440,25 @@ def _own(rows):
     """One row for each text: two sites with the same long headline copied one report. A short headline,
     like "US strikes Iran", can be the same by chance, so there both outlets count."""
     out = {}
-    for r in sorted(rows, key=lambda x: (_H._quote_order(x), x['outlet'])):
+    for r in sorted(rows, key=lambda x: (not x['own'], _H._quote_order(x), x['outlet'])):
         text = re.sub(r'\W+', '', r['title'].lower())
         out.setdefault(text[:80] if len(text) >= COPY_LEN else (text, r['outlet'].lower(), r['when']), r)
     return list(out.values())
+
+
+def _backed(rows, own=1):
+    """The newest event that two outlets report, or None. The date and the quote come from a story with the
+    outlet's own date. own: how many of the outlets must have one."""
+    rows = _own(rows)
+    for r in sorted((x for x in rows if x['own']), key=lambda x: x['when'], reverse=True):
+        near = {}
+        for o in sorted(rows, key=lambda x: not x['own']):
+            if abs(o['when'] - r['when']) <= timedelta(days=_H.SAME_EVENT_DAYS):
+                near.setdefault(o['outlet'].lower(), o)
+        sure = sorted((o for o in near.values() if o['own']), key=_H._quote_order)
+        if len(near) >= 2 and len(sure) >= own:
+            return {'last': r['when'], 'first': min(o['when'] for o in sure), 'outlets': len(near), 'item': {k: sure[0][k] for k in ('title', 'outlet', 'url')}}
+    return None
 
 
 def _event(hit, by=''):
@@ -410,8 +470,8 @@ def _attack_days(rows, since):
     days = {}
     for r in _own(rows):
         if r['when'] >= since:
-            days.setdefault(r['when'].date().isoformat(), {}).setdefault(r['outlet'].lower(), {k: r[k] for k in ('title', 'outlet', 'by')})
-    return {d: list(o.values())[:4] for d, o in days.items() if len(o) >= 2}
+            days.setdefault(r['when'].date().isoformat(), {}).setdefault(r['outlet'].lower(), {k: r[k] for k in ('title', 'outlet', 'by', 'own')})
+    return {d: list(o.values())[:4] for d, o in days.items() if len(o) >= 2 and any(x['own'] for x in o.values())}
 
 
 def _still(e, kinds):
@@ -420,6 +480,8 @@ def _still(e, kinds):
         return False
     if any(f and e['title'] == f['title'] for f in (FIRST['act'], FIRST['ended'])):
         return True
+    if not e.get('own') and not any(own_date(e.get('url'), _H._ts(e[k])) for k in ('when', 'first') if e.get(k)):
+        return False                      # nobody can say when this story is from
     kind, by = classify(e['title'])
     return kind in kinds and (kind not in ('act', 'claim') or not e.get('by') or by == e['by'])
 
@@ -442,8 +504,8 @@ def _check(r):
     if r.get('claim') and not _still(r['claim'], ('claim',)):
         r['claim'] = None
     days = r.get('act_days') if isinstance(r.get('act_days'), dict) else {}             # v1.0.0 saved the days with no reports
-    days = {d: [x for x in rows if _still(dict(x, when=d), ('act',))] for d, rows in days.items()}
-    r['act_days'] = {d: rows for d, rows in days.items() if len(rows) >= 2}
+    days = {d: [x for x in rows if _still(dict(x, when=d, own=True), ('act',))] for d, rows in days.items()}
+    r['act_days'] = {d: rows for d, rows in days.items() if len(rows) >= 2 and any(x.get('own') for x in rows)}
     return r
 
 
@@ -462,16 +524,16 @@ def state(articles, get, put, now=None):
     got = read(articles, now)
     for kind in ('truce', 'over', 'war', 'act', 'claim'):       # every event that the scan found, for a check by eye
         for x in got[kind][:12]:
-            print('[US-Iran State] read %s %s: %s (%s, %s)' % (kind, x['by'], x['title'][:140], x['outlet'], x['when'].strftime('%b %d')))
+            print('[US-Iran State] read %s %s: %s (%s, %s%s)' % (kind, x['by'], x['title'][:140], x['outlet'], x['when'].strftime('%b %d'), '' if x['own'] else ', date from Google'))
     ts = _H._ts
     # 'quiet' needs 14 days that were really read. After a gap, the count starts again.
     last_scan = ts(rec['ts']) if rec.get('ts') else ts(FIRST['act']['when'])
     if not r.get('read_since') or now - last_scan > timedelta(days=GAP_DAYS if rec.get('ts') else WINDOW_DAYS):
         r['read_since'] = (now if now - last_scan > timedelta(days=GAP_DAYS if rec.get('ts') else WINDOW_DAYS) else last_scan).isoformat()
-    hits = {k: _H._backed(_own(got[k])) for k in ('truce', 'over', 'war')}
+    hits = {k: _backed(got[k], own=2) for k in ('truce', 'over', 'war')}      # these move the most, so two own dates
 
     for by in ('iran', 'us', 'israel'):
-        hit = _H._backed(_own([x for x in got['act'] if x['by'] == by]))
+        hit = _backed([x for x in got['act'] if x['by'] == by])
         if hit and (not r.get('act') or hit['last'] > ts(r['act']['when'])):
             if r.get('act') and r['act']['title'] != hit['item']['title']:
                 r['acts'] = (r.get('acts') or [])[-4:] + [r['act']]
@@ -495,7 +557,7 @@ def state(articles, get, put, now=None):
         t, last = hits['truce'], max([ts(r[k]['when']) for k in ('ended', 'war') if r.get(k)] + [datetime.min.replace(tzinfo=timezone.utc)])
         if t['last'] > last and not (hits['over'] and hits['over']['last'] >= t['last']):
             r['truce'] = _event(t)
-    claims = sorted((x for x in got['claim']), key=lambda x: x['when'], reverse=True)
+    claims = sorted((x for x in got['claim'] if x['own']), key=lambda x: x['when'], reverse=True)
     r['claim'] = {k: (v.isoformat() if k == 'when' else v) for k, v in claims[0].items()} if claims else None
     out = payload(r, now)
     if out['state'] != rec.get('state'):
