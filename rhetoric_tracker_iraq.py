@@ -53,6 +53,7 @@ import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
+import iraq_launch             # Dec 27 2026: an attack from Iraq on another country, its lines and its meaning
 import iraq_hold               # Dec 27 2026: the agreed level rules for Iraq, read from the same articles
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
 
@@ -1079,6 +1080,27 @@ def _redis_set(key, value, ttl=RHETORIC_CACHE_TTL):
 # ============================================
 # ARTICLE FETCHING
 # ============================================
+def fetch_neighbor_articles(week):
+    """Two searches on Kuwait, for iraq_hold.py and iraq_launch.py only. They go to the
+    `week` list, so a story about Kuwait never moves one of Iraq's own lanes."""
+    since, added = datetime.now(timezone.utc) - timedelta(days=7), 0
+    for feed_url, weight in iraq_launch.SEARCHES:
+        try:
+            resp = requests.get(_ER.fresh_url(feed_url), timeout=12, headers={"User-Agent": "Mozilla/5.0"})
+            if resp.status_code != 200:
+                continue
+            for item in ET.fromstring(resp.content).findall('.//item'):
+                pub_dt = parsedate_to_datetime(item.findtext('pubDate', ''))
+                pub_dt = pub_dt if pub_dt.tzinfo else pub_dt.replace(tzinfo=timezone.utc)
+                if pub_dt >= since:
+                    week.append({'title': item.findtext('title', ''), 'url': item.findtext('link', ''), 'published': pub_dt.isoformat(),
+                                 'description': item.findtext('description', '')[:300], 'source': 'Kuwait search', 'weight': weight})
+                    added += 1
+        except Exception as e:
+            print(f"[Iraq Launch] Kuwait search failed: {str(e)[:100]}")
+    print(f"[Iraq Launch] Kuwait searches: {added} articles")
+
+
 def fetch_rhetoric_articles(days=3, week=None):
     """This scan's articles. Stories older than `days` but inside the week go to the
     `week` list when one is given: iraq_hold.py reads 7 days, the lanes `days`."""
@@ -1587,6 +1609,7 @@ def run_iraq_rhetoric_scan(days=3):
 
     week_only = []                      # 3 to 7 days old: for iraq_hold.py only
     articles = fetch_rhetoric_articles(days=days, week=week_only)
+    fetch_neighbor_articles(week_only)
     # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
     try:
         import us_spoke_countries
@@ -1610,7 +1633,9 @@ def run_iraq_rhetoric_scan(days=3):
     lanes = max(max_pmf, max_iran, max_base, max_kurd, max_isis)
     # iraq_hold.py holds the agreed level rules: what the state, the militias and foreign
     # powers did this week, from the same articles plus the rest of the week.
-    hold = iraq_hold.state(articles + _ER.fresh(week_only, 'Iraq hold')[0], _redis_get, _redis_set, lanes=lanes)
+    week = articles + _ER.fresh(week_only, 'Iraq hold')[0]
+    hold = iraq_hold.state(week, _redis_get, _redis_set, lanes=lanes)
+    hold['info']['launch'] = iraq_launch.run(hold['info'], week, _redis_get, _redis_set)
     print('[Iraq Hold] L%d (%s). Events: %s' % (hold['level'], hold['info']['trigger'] or 'rest', '; '.join(
         '%s L%d, %d outlets, "%s"' % (e['id'], e['level'], e['outlets'], e['item']['title'][:70]) for e in hold['info']['events']) or 'none'))
     max_level = iraq_hold.country_level(hold['level'], lanes)
@@ -1827,6 +1852,11 @@ def register_iraq_rhetoric_routes(app):
             'coordination_signals': [],
             'message': 'First scan in progress — check back in 2-3 minutes',
         })
+
+    @app.route('/api/rhetoric/iraq/launch', methods=['GET'])
+    def iraq_launch_story():
+        """This week's attack from Iraq on another country, as page text for Iraq, Iran and Kuwait."""
+        return jsonify(_redis_get(iraq_launch.STORY_KEY) or {'none': True})
 
     @app.route('/api/rhetoric/iraq/summary', methods=['GET'])
     def iraq_rhetoric_summary():

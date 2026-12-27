@@ -191,13 +191,22 @@ class Headlines(unittest.TestCase):
             self.assertEqual(H.classify(h), '', h)
 
 
+    def test_invented_wordings(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'iraq_headlines.tsv'), encoding='utf-8') as f:
+            lines = f.readlines()
+        for line in lines:
+            if line.strip() and not line.startswith('#'):
+                kind, head = line.rstrip('\n').split('\t')
+                self.assertEqual(H.classify(head) or '-', kind, head)
+
+
 class Levels(unittest.TestCase):
-    def test_kuwait_attack_is_l4_and_two_outlets_are_needed(self):
+    def test_kuwait_attack_is_l3_and_two_outlets_are_needed(self):
         a = art("Iraq's Kataib Hezbollah claims drone attack on US base in Kuwait", 'Turkiye Today')
         b = art('Kataib Hezbollah Claims Drone Attack on US Base in Kuwait', 'Defense Post')
         self.assertEqual(level([a])[0], 2)
         self.assertEqual(level([a, a])[0], 2)
-        self.assertEqual(level([a, b])[0], 4)
+        self.assertEqual(level([a, b])[0], 3)
         self.assertEqual(level([a, dict(b, title='Kataib Hezbollah Claims Drone Attack on US Base in Kuwait - Telegram', source='Telegram')])[0], 2)
 
     def test_strike_needs_baghdads_no(self):
@@ -212,8 +221,8 @@ class Levels(unittest.TestCase):
     def test_seven_days_from_the_newest_report(self):
         s = Store()
         arts = [art("Iraq's Kataib Hezbollah claims drone attack on US base in Kuwait", 'A', 0.1), art('Kataib Hezbollah Claims Drone Attack on US Base in Kuwait', 'B', 0.1)]
-        self.assertEqual(level(arts, s)[0], 4)
-        self.assertEqual(level([], s, NOW + timedelta(days=6.8))[0], 4)
+        self.assertEqual(level(arts, s)[0], 3)
+        self.assertEqual(level([], s, NOW + timedelta(days=6.8))[0], 3)
         self.assertEqual(level([], s, NOW + timedelta(days=7))[0], 2)
 
     def test_l1_after_thirty_quiet_days_and_a_gap_is_not_quiet(self):
@@ -244,7 +253,7 @@ class Levels(unittest.TestCase):
         self.assertEqual((lv, H.iran_line(info)['level']), (4, 0))
         kuwait = [art("Iraq's Kataib Hezbollah claims drone attack on US base in Kuwait", 'A'), art('Kataib Hezbollah Claims Drone Attack on US Base in Kuwait', 'B')]
         line = H.iran_line(level(kuwait)[1])
-        self.assertEqual(line['level'], 4)
+        self.assertEqual(line['level'], 3)
         self.assertTrue(line['signal_url'].startswith('https://') and 'Kuwait' in line['top_signal'] and line['plain'])
         self.assertFalse(H.names_israel(level(kuwait)[1]))
         self.assertTrue(H.names_israel(level([art('Israel intercepts drone launched from Iraq', 'A'), art('Drones launched from Iraq hit Eilat in Israel', 'B')])[1]))

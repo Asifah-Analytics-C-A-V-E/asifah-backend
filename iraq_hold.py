@@ -7,12 +7,14 @@ IRAQ'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
   L5  fighting   the state and the militias fight in several cities
       takeover   a militia overruns the embassy or a state building
   L4  strike     a foreign strike on Iraqi soil without Baghdad's approval
-      abroad     an attack launched from Iraq on another country
+      abroad     an attack launched from Iraq on another country, when two outlets report
+                 damage, injuries or deaths there
       militia    a militia attack that kills people in Iraq
       clash      state and militia forces clash, with deaths
   L3  threat     a militia threatens a named target, or attacks one and kills nobody
       standoff   the state and a militia are in a standoff
       strike     a foreign strike, when the reports do not say if Baghdad approved
+      abroad     an attack launched from Iraq on another country, with no damage confirmed
   L2  where Iraq rests
   L1  30 days with none of these events
   An event stays for seven days after its newest report. A small ISIS attack alone does
@@ -29,6 +31,13 @@ HOW THE WORDS ARE READ
   * "Several cities" means that the headline says so, or that it names three or more.
   * A state raid on a militia is a standoff. With deaths it is a clash.
   * A building counts as taken only when the militia takes it, not the army or a crowd.
+
+AN ATTACK ON ANOTHER COUNTRY
+  Each target country is read on its own, so a report on Kuwait does not confirm one on
+  Jordan. "Damage but no casualties" is damage. A militia's own claim of damage is not a
+  report of it. A report of damage that does not say who attacked counts only close in time
+  to the attack, and never when it names Iran as the attacker. iraq_launch.py lights the
+  lines and writes the page text for these events. They never lift the target's level.
 
 WHAT DOES NOT COUNT
   * An event in Kuwait or Syria that is only filed under Iraq.
@@ -89,7 +98,7 @@ _FOREIGN = _rx(r"\bu\.?s\.?\b|\bamerican?s?\b|\bpentagon\b|\bcentcom\b|\bisrael\
 
 # ── What ────────────────────────────────────────────────────────────────
 _STRIKE = _rx(r"\b(?:air ?|drone |missile |rocket )?strikes?\b(?! (?:a |the )?(?:deal|back|down|by workers)\b)", r"\bstruck\b", r"\bbomb(?:s|ed|ing|ings)\b", r"\bairstrikes?\b", r"\battack(?:s|ed)?\b", r"\btarget(?:s|ed)\b",
-              r"ضربة|ضربات|غارة|غارات|قصف|استهداف|(?:ت|ي)ستهدف|استهدفت?|الهجوم|هجوم|(?:ت|ي)هاجم|هاجمت?|يقتلون")
+              r"ضربة|ضربات|غارة|غارات|قصف|استهداف|(?:ت|ي)ستهدف|استهدفت?|الهجوم|هجوم|هجمات|الهجمات|(?:ت|ي)هاجم|هاجمت?|يقتلون")
 # "Drone kills two" and "fires rockets at" are attacks too, with no word "strike" in them.
 _WEAPON = r"(?:bombs?|drones?|uavs?|missiles?|rockets?|mortars?|jets|warplanes|aircraft|helicopters?)"
 _WEAPON_AR = r"(?:طائرات? مسير(?:ة|ات)|مسير(?:ة|ات)|صواريخ|صاروخ|قذائف|طائرات|مقاتلات|طائرة)"
@@ -139,12 +148,12 @@ _CALM = _rx(r"\bstand(?:s|ing)? down\b|\bcalm\w*|\bde-?escalat\w+|\bwithdraws?\b
 _SOCIAL = re.compile(r"(?:^|\W)(?:t\.me|telegram|reddit|youtube|x\.com|twitter|bsky|bluesky|facebook|instagram)(?:\W|$)|^@|^r/", re.I)
 
 KINDS = ('fighting', 'takeover', 'strike', 'abroad', 'militia', 'clash', 'standoff', 'threat')      # the strongest first
-LEVEL_OF = {'fighting': 5, 'takeover': 5, 'strike': 4, 'abroad': 4, 'militia': 4, 'clash': 4, 'standoff': 3, 'threat': 3}
+LEVEL_OF = {'fighting': 5, 'takeover': 5, 'strike': 4, 'abroad': 3, 'militia': 4, 'clash': 4, 'standoff': 3, 'threat': 3}
 SAY = {
     'fighting': 'the state and the militias are fighting in several cities',
     'takeover': 'a militia overran the embassy or a state building',
     'strike':   'a foreign strike hit Iraq without Baghdad\u2019s approval',
-    'abroad':   'an attack was launched from Iraq on another country',
+    'abroad':   'an attack was launched from Iraq on another country, with no confirmed damage or deaths',
     'militia':  'a militia attack killed people in Iraq',
     'clash':    'state and militia forces clashed, and people died',
     'threat':   'a militia threatened or attacked a named target',
@@ -162,8 +171,91 @@ RIPPLE = {
     'threat':   'In Iraq, a threat tests the government before any shot is fired. In the region, embassies, airlines and oil companies may pull people out. An attack would raise the level.',
     'standoff': 'In Iraq, the question is who controls the weapons: the state or the militias. In the region, Iran and the United States both watch which side gives way. A clash with deaths would raise the level.',
 }
+SAY_HARM = 'an attack launched from Iraq caused damage, injuries or deaths in another country'
+HARM_LEVEL = 4
 SAY_UNSAID = 'a foreign strike hit Iraq, and the reports do not say if Baghdad approved it'
 STRIKE_UNSAID_LEVEL = 3
+
+
+# ── An attack on another country ─────────────────────────────────────────
+PLACES = {
+    'kuwait': _rx(r"\bkuwait\w*\b|\bali al.?salem\b|\barifjan\b|\bbuehring\b", r"الكويت|كويتي\w*|للكويت|علي السالم|عريفجان"),
+    'saudi_arabia': _rx(r"\bsaudi\w*\b|\briyadh\b", r"السعودي\w*|للسعودية|الرياض"),
+    'jordan': _rx(r"\bjordan(?:ian)?s?\b|\btower 22\b", r"الأردن\w*|للأردن"),
+    'israel': _rx(r"\bisrael\w*\b|\beilat\b|\bhaifa\b|\btel aviv\b", r"إسرائيل\w*|اسرائيل\w*|إيلات|حيفا|تل أبيب"),
+    'bahrain': _rx(r"\bbahrain\w*\b|\bmanama\b", r"البحرين|للبحرين|المنامة"),
+    'qatar': _rx(r"\bqatar\w*\b|\bdoha\b|\bal.?udeid\b", r"قطر(?!ات)|الدوحة|العديد"),
+    'uae': _rx(r"\buae\b|\bemirat\w+\b|\babu dhabi\b|\bdubai\b|\bal.?dhafra\b", r"الإمارات|للإمارات|أبوظبي|دبي"),
+    'syria': _rx(r"\bsyria\w*\b|\bdamascus\b", r"سوريا|سورية|دمشق"),
+}
+PLACE_NAMES = {'kuwait': 'Kuwait', 'saudi_arabia': 'Saudi Arabia', 'jordan': 'Jordan', 'israel': 'Israel', 'bahrain': 'Bahrain', 'qatar': 'Qatar', 'uae': 'the UAE', 'syria': 'Syria'}
+_US_SITE = _rx(r"(?<!\w)(?:u\.?s\.?|american)\s+(?:\w+\s+){0,2}?(?:bases?|troops?|forces|soldiers?|service members?|contractors?|embassy|camps?|airbase|patriot|air defen[cs]es?|missile defen[cs]e)\b|\bali al.?salem\b|\barifjan\b|\bbuehring\b|\bal.?udeid\b|\btower 22\b",
+               r"(?:قاعدة|قواعد|القاعدة|القواعد|قوات|القوات|جنود|السفارة)\s+(?:\S+\s+){0,1}?(?:ال)?(?:أمريكي|أميركي)\w*|علي السالم|عريفجان")
+_HARM = _rx(_KILL.pattern, r"\b(?:injur\w+|wound\w*|casualt\w+|hurt|damag\w+|destroy\w*|ablaze|blaze|fires? (?:at|breaks?|broke)|caus\w+ (?:a )?fire|sets? \w+(?: \w+)? on fire)\b", r"أضرار|إصاب(?:ة|ات)|جرحى|جريح|أصيب|حريق|دمار|تدمير|خسائر")
+_NO_HARM = _rx(r"\b(?:no|without|zero)\s+(?:\w+\s+){0,2}?(?:casualt\w+|damage|injur\w+|deaths?|losses|one (?:hurt|killed|injured))(?:\s*(?:or|and|,)\s*(?:\w+\s+)?(?:casualt\w+|damage|injur\w+|deaths?))*", r"\bnobody (?:was )?(?:hurt|killed|injured)\b|\bunharmed\b",
+               r"(?:دون|بلا|بدون|لا|من دون)\s+(?:\S+\s+){0,2}?(?:أضرار|إصابات|خسائر|ضحايا|قتلى)(?:\s+(?:أو|ولا|و)\s*\S+)?|لم (?:يسفر|تسفر|تسجل)[^.]*")
+_PARTS = re.compile(r"[,;\u060c\u061b|]|\s(?:after|as|while|amid|following|days after|بعد|عقب|وسط|فيما|بينما)\s", re.I)
+_IRAN_SPEAKS = _rx(r"\biran\w*\s+(?:\S+\s+){0,2}?(?:condemn\w*|den(?:y|ies|ied)|reject\w*|blam\w+|urg\w+|warn\w*|regret\w*|call\w*)\b", r"إيران (?:تدين|تنفي|ترفض|تحذر)")
+_IRAN_DID = _rx(r"\biran(?:ian)?\b(?!-)|\birgc\b|\brevolutionary guards?\b", r"إيران(?!ية الولاء)\w*|الحرس الثوري")
+_PRO_IRAN = _rx(r"\b(?:pro.?iran\w*|iran[- ](?:backed|aligned|linked|allied))\b", r"(?:موالية|المدعومة|الموالية|مدعومة) (?:من |ل)?إيران")
+_OWN_CLAIM = re.compile(r"\b(?:claims?|claimed|says?|said|boasts?)\b|تعلن|أعلنت|تتبن\w*|تبن\w*", re.I)
+_ANSWERS = re.compile(r"\s+(?:\S+\s+){0,9}?(?:condemn\w*|denounc\w*|summon\w*)\b|\s+(?:\S+\s+){0,3}?(?:protest\w*|(?:retains?|reserves?|has) (?:\w+ ){0,2}?right|urg\w+|calls? on|demand\w*|warn\w*|reserv\w+|vow\w*|expel\w*|recall\w*|clos\w+|tells?|blame\w*)\b", re.I)
+_ANSWERS_AR = _rx(r"(?:تدين|تستنكر|تستدعي|تحتج|تطالب|تدعو|تحذر|تتوعد|تحتفظ|أدانت|استدعت|طالبت|تحمل)")
+_AIMED = r"(?:\b(?:on|at|in|into|towards?|against|near|hits?|targets?|strikes?|attacks?|attacked|struck)\s+(?:(?!after|over|says?|as\b)\S+\s+){0,4}?|(?:على|في|نحو|باتجاه|تستهدف|استهداف|استهدفت|تهاجم|تقصف|تضرب)\s+(?:\S+\s+){0,3}?)"
+HARM_NEAR = (timedelta(hours=12), timedelta(hours=36))       # before and after the first report of the attack
+
+
+def targets_of(h):
+    """The countries that a cross-border attack in this headline was aimed at."""
+    found = [c for c, rx in PLACES.items() if rx.search(h)]
+    if len(found) < 2:
+        return found
+    aimed = [c for c in found if re.search(_AIMED + '(?:' + PLACES[c].pattern + ')', h, re.I)]
+    return aimed or found
+
+
+def harm_in(h, place):
+    """True when the headline reports damage, injuries or deaths from an attack in that place."""
+    if not PLACES[place].search(h) or _OLD.search(h) or _MAYBE.search(_STOPPED.sub(' ', h)) or not (_STRIKE.search(h) or _FIRE.search(h)):
+        return False
+    if _IRAN_DID.search(_PRO_IRAN.sub(' ', h)):
+        return False
+    m = _MILITIA.search(h)
+    if m and _OWN_CLAIM.search(h[m.end():m.end() + 40]):
+        return False                                # the militia's own words
+    # The harm belongs to the part of the headline that names the place. "Four killed in US strike
+    # in Iraq after Kuwait attack" reports no harm in Kuwait.
+    for part in _PARTS.split(_NO_HARM.sub(' ', h)):
+        if _HARM.search(part) and not _BY_F.search(_SITE_OF_F.sub(' ', _PRO_IRAN.sub(' ', part))) and (PLACES[place].search(part) or not (_IRAQ.search(part) or any(rx.search(part) for rx in PLACES.values()))):
+            return True
+    return False
+
+
+def answer_of(h, place):
+    """True when the target's own government answers the attack: it condemns, summons or warns."""
+    h = str(h or '').lstrip(' "\u201c\u00ab')
+    m = PLACES[place].match(h)
+    if not m or _OLD.search(h) or not (_STRIKE.search(h) or _FIRE.search(h) or _IRAQ.search(h)):
+        return False
+    if not (_IRAQ.search(h) or _MILITIA.search(h)) and (_FOREIGN.search(_SITE_OF_F.sub(' ', h)) or len(targets_of(h)) > 1):
+        return False                                # it answers somebody else
+    rest = re.sub(r"^['\u2019]s", '', h[m.end():])
+    return bool(_ANSWERS.match(rest) or _ANSWERS_AR.match(rest.lstrip(' :')))
+
+
+def _host_reports(place):
+    p = '(?:' + PLACES[place].pattern + ')'
+    return re.compile(p + r"(?:['\u2019]s)?\s+(?:\S+\s+){0,4}?(?:intercept\w*|repel\w*|counter\w*|shoots? down|downs)\s+(?:\S+\s+){0,2}?iran\w*\s+(?:\S+\s+){0,1}?" + _WEAPON
+                      + r"\b|" + p + r"\s+(?:\S+\s+){0,2}?(?:accuse[sd]?|blame[sd]?)\s+iran\b(?!-).*(?:attack|strike|" + _WEAPON + r")|(?:تعترض|تتصدى ل)\S*\s+(?:\S+\s+){0,1}?\S*إيراني", re.I)
+
+
+def iran_hits(h, place):
+    """True when Iran itself, and not a militia, attacks a target in that place."""
+    if not PLACES[place].search(h) or _MILITIA.search(_PRO_IRAN.sub(' ', h)) or _OLD.search(h) or _MAYBE.search(_STOPPED.sub(' ', h)):
+        return False
+    if _host_reports(place).search(h):
+        return True                                 # "Kuwait intercepts Iranian missiles", "Kuwait accuses Iran of an attack"
+    return bool(not _IRAN_SPEAKS.search(h) and _IRAN_DID.search(_PRO_IRAN.sub(' ', h)) and (_STRIKE.search(h) or _FIRE.search(h) or re.search(r'\b' + _HITS + r'\b', h, re.I)) and re.search(_AIMED + '(?:' + PLACES[place].pattern + ')', h, re.I) and not _WORDS_ONLY.search(h))
 
 
 def classify(head):
@@ -241,7 +333,7 @@ _TARGET_NAMED = _rx(r"\bembass(?:y|ies)\b|\bconsulates?\b|\bbases?\b|\btroops\b|
 _MILITIA_ONLY = _rx(_NAMED_MILITIA.pattern, r"\bmilitia(?:s|m[ae]n)?\b|\biraqi militants\b|\bpro-iran(?:ian)? (?:group|faction|armed)\w*|\b(?:armed|iran-backed|resistance) (?:iraqi |shi['\u2019]?i(?:te|a)? )?(?:group|faction)s?\b|\biraqi (?:\S+ )?faction(?:s\b|\b)", r"الفصائل|فصائل|فصيل|ميليشيا\w*|مليشيا\w*|الكتائب")
 _KH_RX = re.compile(_KH, re.I)
 # A strike "in Kuwait" or "in Syria" with no place in Iraq is not on Iraqi soil.
-_ABROAD_ONLY = re.compile(r"\b(?:in|on|at) (?:(?!iraq|after|over|following)\w+ ){0,3}?(?:kuwait|syria|jordan|israel|lebanon|yemen|iran|saudi arabia|bahrain|qatar)\b(?!.*\bin (?:\w+ ){0,2}?iraq\b)|في (?:الكويت|سوريا|الأردن|لبنان|إيران|اليمن)", re.I)
+_ABROAD_ONLY = re.compile(r"(?<!blamed )\b(?:in|on|at) (?:(?!iraq|after|over|following)\w+ ){0,3}?(?:kuwait|syria|jordan|israel|lebanon|yemen|iran|saudi arabia|bahrain|qatar)\b(?!.*\bin (?:\w+ ){0,2}?iraq\b)|في (?:الكويت|سوريا|الأردن|لبنان|إيران|اليمن)", re.I)
 _M = r"(?:" + _MILITIA.pattern + r")"
 # The words between a group and its act. "US strikes the group after the Kuwait attack" is not its attack.
 _GAP = r"(?:\s+(?!(?:after|over|following|amid|as|while|when|if|despite)\b|بعد|إثر)\S+)"
@@ -300,7 +392,7 @@ def _ts(v):
 def read(articles, now=None):
     """{kind: [reports]}, plus 'refused' and 'approved' reports of a strike. One bad article is skipped."""
     now = now or datetime.now(timezone.utc)
-    got, seen = {k: [] for k in KINDS + ('refused', 'approved', 'militias')}, set()
+    got, seen = {k: [] for k in KINDS + ('refused', 'approved', 'militias', 'harm', 'answers', 'iran_hits')}, set()
     for a in articles or []:
         try:
             if not isinstance(a, dict) or _sf._redated(a):
@@ -320,8 +412,17 @@ def read(articles, now=None):
             if _NAMED_MILITIA.search(head) and not _OLD.search(head):
                 got['militias'].append(row)
             kind = classify(head)
+            if kind == 'abroad':
+                row = dict(row, targets=targets_of(head) or ['other'], us=bool(_US_SITE.search(head)))
             if kind:
                 got[kind].append(row)
+            for place in PLACES:                      # what the target country reports
+                if harm_in(head, place):
+                    got['harm'].append(dict(row, place=place, named=kind == 'abroad'))
+                if answer_of(head, place):
+                    got['answers'].append(dict(row, place=place))
+                if iran_hits(head, place):
+                    got['iran_hits'].append(dict(row, place=place, us=bool(_US_SITE.search(head))))
             if kind == 'strike' and _refused(head):
                 got['refused'].append(row)
             elif _APPROVED.search(head) and _AIR.search(head) and _FOREIGN.search(head) and _IRAQ.search(head) and not _OLD.search(head) and not _MAYBE.search(head):
@@ -346,15 +447,69 @@ def _backed(rows):
     return None
 
 
+def launches(got):
+    """Attacks from Iraq on other countries, one per target, with the reports that back each one.
+    One outlet lights a line (L2). Two outlets make it an event (L3), and two outlets that
+    report damage, injuries or deaths make it L4."""
+    out = []
+    for place in list(PLACES) + ['other']:
+        rows = [r for r in got['abroad'] if place in r['targets']]
+        if not rows:
+            continue
+        first = min(r['when'] for r in rows)
+        hurt = [r for r in got['harm'] if r['place'] == place and (r['named'] or first - HARM_NEAR[0] <= r['when'] <= first + HARM_NEAR[1])]
+        harm = _backed(hurt) if any(r['named'] for r in hurt) else None
+        hit = _backed(rows)
+        newest = max(rows, key=lambda r: r['when'])
+        one = {k: newest[k] for k in ('title', 'outlet', 'url')}
+        base = hit or {'last': newest['when'], 'outlets': 1, 'item': one, 'items': [dict(one, published=newest['when'].isoformat())]}
+        answer = max((r for r in got['answers'] if r['place'] == place and r['when'] >= first - timedelta(hours=12)), key=lambda r: r['when'], default=None)
+        out.append(dict(base, place=place, us=any(r['us'] for r in rows), since=first, level=2 if not hit else HARM_LEVEL if harm else LEVEL_OF['abroad'],
+                        harm=harm['item'] if hit and harm else None, answer={k: answer[k] for k in ('title', 'outlet', 'url')} if answer else None))
+    return sorted(out, key=lambda e: (-e['level'], -e['last'].timestamp()))
+
+
+def _iran_attack(rows):
+    """Iran's own attacks on one country. They light that country's lines and never touch Iraq's level."""
+    if not rows:
+        return None
+    hit, newest = _backed(rows), max(rows, key=lambda r: r['when'])
+    one = {k: newest[k] for k in ('title', 'outlet', 'url')}
+    base = hit or {'last': newest['when'], 'outlets': 1, 'item': one, 'items': [dict(one, published=newest['when'].isoformat())]}
+    harm = _backed([r for r in rows if _HARM.search(_NO_HARM.sub(' ', r['title'])) and not _OWN_CLAIM.search(r['title'])]) if hit else None
+    return dict(base, last=base['last'].isoformat(), us=any(r['us'] for r in rows), harm=harm['item'] if harm else None, level=2 if not hit else HARM_LEVEL if harm else 3)
+
+
+def _merge_launches(kept, fresh, now):
+    """This scan's attacks, plus the confirmed ones of the last seven days that this scan did not see."""
+    by = {}
+    for e in kept if isinstance(kept, list) else []:
+        if isinstance(e, dict) and e.get('place') and _ts(e.get('last')) and now - _ts(e['last']) <= timedelta(days=KEEP_DAYS) and e.get('level', 0) >= 3:
+            by[e['place']] = e
+    for e in fresh:
+        old = by.get(e['place']) or {}
+        if old and e['level'] < 3:
+            continue
+        row = dict(e, last=e['last'].isoformat(), since=min(e['since'].isoformat(), old.get('since') or e['since'].isoformat()))
+        if old:
+            row.update(last=max(row['last'], old['last']), level=max(row['level'], old['level']), us=row['us'] or bool(old.get('us')), harm=row['harm'] or old.get('harm'), answer=row['answer'] or old.get('answer'))
+        by[e['place']] = row
+    return sorted(by.values(), key=lambda e: -e['level'])
+
+
 def _day(t):
     return '%s %d' % (t.strftime('%B'), t.day)
 
 
 def _level(kind, row):
+    if kind == 'abroad' and row.get('harm'):
+        return HARM_LEVEL
     return STRIKE_UNSAID_LEVEL if kind == 'strike' and not row.get('refused') else LEVEL_OF[kind]
 
 
 def _say(kind, row):
+    if kind == 'abroad':
+        return (SAY_HARM if row.get('harm') else SAY[kind]).replace('another country', PLACE_NAMES.get(row.get('place'), 'another country'))
     return SAY_UNSAID if kind == 'strike' and not row.get('refused') else SAY[kind]
 
 
@@ -362,13 +517,16 @@ def state(articles, redis_get, redis_set, now=None, lanes=0):
     """{'level', 'reason', 'info'}: Iraq's level by the agreed rules. `lanes` is what the tracker's own lanes read."""
     now = now or datetime.now(timezone.utc)
     rests = 'Iraq rests at L2, because %s.' % REST
-    info = {'version': __version__, 'resting_level': RESTING_LEVEL, 'floor': RESTING_LEVEL, 'trigger': '', 'since': None, 'until': None, 'events': [], 'item': None,
+    info = {'version': __version__, 'resting_level': RESTING_LEVEL, 'floor': RESTING_LEVEL, 'trigger': '', 'since': None, 'until': None, 'events': [], 'launches': [], 'iran_hits': {}, 'item': None,
             'quiet_days': 0, 'quiet_days_needed': QUIET_DAYS, 'line': rests}
     try:
         record = redis_get(KEY)
         record = record if isinstance(record, dict) else {}
         got = read(articles, now)
         fresh = {k: _backed(got[k]) for k in KINDS}
+        away = _merge_launches(record.get('launches'), launches(got), now)
+        backed = [e for e in away if e['level'] >= 3]
+        fresh['abroad'] = dict({k: backed[0][k] for k in ('outlets', 'item', 'items')}, last=max(_ts(e['last']) for e in backed)) if backed else None
         refused, approved = _backed(got['refused']), _backed(got['approved'])
         if approved and not refused:
             fresh['strike'] = None                       # Baghdad agreed: that is support
@@ -381,20 +539,22 @@ def state(articles, redis_get, redis_set, now=None, lanes=0):
             if hit:
                 when = max([hit['last']] + ([_ts(row['last'])] if row else []))
                 row = {'since': (row or {}).get('since') or hit['last'].isoformat(), 'last': when.isoformat(), 'item': hit['item'], 'items': hit['items'], 'outlets': hit['outlets'],
-                       'refused': bool(k == 'strike' and (refused or (row or {}).get('refused')))}
+                       'refused': bool(k == 'strike' and (refused or (row or {}).get('refused'))), 'harm': backed[0]['harm'] if k == 'abroad' and backed else None, 'place': backed[0]['place'] if k == 'abroad' and backed else None}
             if row:
                 live[k] = row
         rows = sorted(live.items(), key=lambda kv: (-_level(*kv), -_ts(kv[1]['last']).timestamp()))
         info['militia_story'] = max(got['militias'], key=lambda i: i['when'], default=None)
         if info['militia_story']:
             info['militia_story'] = {k: info['militia_story'][k] for k in ('title', 'outlet', 'url')}
+        info['launches'] = away
+        info['iran_hits'] = {p: e for p, e in ((p, _iran_attack([r for r in got['iran_hits'] if r['place'] == p])) for p in PLACES) if e}
         info['events'] = [dict(row, id=k, level=_level(k, row), say=_say(k, row)) for k, row in rows]
 
         last_event, last_scan = _ts(record.get('last_event')), _ts(record.get('last_scan'))
         if live or lanes >= 3:
             last_event = max([_ts(r['last']) for r in live.values()] + ([now] if lanes >= 3 else []) + ([last_event] if last_event else []))
         quiet_from = max(t for t in (last_event, _ts(record.get('quiet_from')), None if last_scan and now - last_scan <= timedelta(hours=GAP_HOURS) else now) if t)
-        new = {'events': live, 'last_scan': now.isoformat(), 'quiet_from': quiet_from.isoformat(), 'version': __version__}
+        new = {'events': live, 'launches': backed, 'last_scan': now.isoformat(), 'quiet_from': quiet_from.isoformat(), 'version': __version__}
         if last_event:
             new['last_event'] = last_event.isoformat()
         saved = redis_set(KEY, new, ttl=RECORD_TTL_SECONDS)
@@ -417,7 +577,7 @@ def state(articles, redis_get, redis_set, now=None, lanes=0):
         return {'level': RESTING_LEVEL, 'reason': REST, 'info': info}
 
 
-IRAN_LEVEL = {'takeover': 5, 'fighting': 5, 'abroad': 4, 'militia': 4, 'clash': 4, 'standoff': 3, 'threat': 3}
+IRAN_LEVEL = {'takeover': 5, 'fighting': 5, 'abroad': 3, 'militia': 4, 'clash': 4, 'standoff': 3, 'threat': 3}
 IRAN_PLAIN = {
     'takeover': 'Iran-backed militias overran a state building or an embassy in Iraq.',
     'fighting': 'Iran-backed militias and the Iraqi state are fighting in several cities.',
@@ -433,27 +593,31 @@ def iran_line(info, militia_story=None, before=None, now=None):
     """The line from Iran to Iraq on the Iran wheel. It reads only what the Iran-backed militias
     do. A foreign strike sets Iraq's level but never this line, and the line lifts no country."""
     now = now or datetime.now(timezone.utc)
-    acts = sorted((e for e in (info or {}).get('events') or [] if e.get('id') in IRAN_LEVEL), key=lambda e: -IRAN_LEVEL[e['id']])
+    rank = lambda e: e.get('level') or 3 if e['id'] == 'abroad' else IRAN_LEVEL[e['id']]
+    acts = sorted((e for e in (info or {}).get('events') or [] if e.get('id') in IRAN_LEVEL), key=lambda e: (-rank(e), e['id'] != 'abroad'))     # an attack abroad first: it shows the most of Iran's hand
+    single = next(iter((info or {}).get('launches') or []), None)       # one outlet lights the line, two set a level
     out = {'ts': now.isoformat(), 'hub': 'iran', 'country': 'iraq', 'spoke': 'iraq', 'node_class': 'proxy', 'relationship': 'proxy', 'track': 'pressure',
            'why': 'Iran backs these militias, and coordination is the standing assumption. Their acts bring Iraq, its neighbors and US sites into Iran\u2019s conflicts.', 'source': 'iraq_hold ' + __version__}
     if acts:
-        top, level = acts[0], IRAN_LEVEL[acts[0]['id']]
+        top, level = acts[0], rank(acts[0])
         out.update(level=level, items=top['outlets'], plain=IRAN_PLAIN[top['id']], signal_url=top['item']['url'], top_signal='Iraq: "%s" (%s)' % (top['item']['title'], top['item']['outlet']),
                    evidence=[{k: i.get(k, '') for k in ('title', 'outlet', 'url', 'published')} for i in top.get('items') or []])
+    elif single:
+        level = 2
+        out.update(level=2, items=1, plain='One outlet reports an attack from Iraq on another country.', signal_url=single['item']['url'], top_signal='Iraq: "%s" (%s)' % (single['item']['title'], single['item']['outlet']), evidence=single['items'])
     else:
         level, item = (1 if militia_story else 0), militia_story or {}
         out.update(level=level, items=level, plain='', signal_url=item.get('url', ''), evidence=[],
                    top_signal='Iraq: "%s" (%s)' % (item['title'], item['outlet']) if item else 'No report on Iran-backed militias in Iraq reached the scan this time.')
     was = before.get('level') if isinstance(before, dict) else None
     out['trajectory'] = {'direction': 'holding' if not isinstance(was, (int, float)) or was == level else 'expanding' if level > was else 'contracting',
-                         'level': level, 'confidence': 'corroborated' if acts else 'reported' if militia_story else 'no_evidence'}
+                         'level': level, 'confidence': 'corroborated' if acts else 'reported' if militia_story or single else 'no_evidence'}
     return out
 
 
 def names_israel(info):
-    """True when an attack from Iraq that sets the level was aimed at Israel."""
-    return any(e.get('id') == 'abroad' and any(re.search(r"\bisrael|\beilat\b|\bhaifa\b|إسرائيل|إيلات|حيفا", i.get('title', ''), re.I) for i in e.get('items') or [])
-               for e in (info or {}).get('events') or [])
+    """True when two outlets report an attack from Iraq on Israel."""
+    return any(e.get('place') == 'israel' and e.get('level', 0) >= 3 for e in (info or {}).get('launches') or [])
 
 
 def country_level(hold_level, lanes):

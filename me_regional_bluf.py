@@ -2195,6 +2195,14 @@ def _build_bluf_prose_v2(posture, trackers, reasons=None):
     if iran_offramp:
         para2_parts.append(iran_offramp)
 
+    # Dec 27 2026: an attack from Iraq on a neighbor is a regional story, so the summary says
+    # what it means beyond Iraq (iraq_launch.py). It adds words, never a level.
+    launch = (((trackers.get('iraq') or {}).get('raw') or {}).get('level_hold') or {}).get('launch') or {}
+    if launch.get('region'):
+        border_story = '**Across the borders:** ' + launch['region']
+    else:
+        border_story = ''
+
     para3_parts = []
     if theatres_at_l3plus >= 3:
         para3_parts.append(
@@ -2225,6 +2233,8 @@ def _build_bluf_prose_v2(posture, trackers, reasons=None):
     paragraphs = [' '.join(para1_parts)]
     if para2_parts:
         paragraphs.append(' '.join(para2_parts))
+    if border_story:
+        paragraphs.append(border_story)
     if para3_parts:
         paragraphs.append(' '.join(para3_parts))
     return '\n\n'.join(paragraphs)
@@ -2558,6 +2568,10 @@ def _me_prose_v2_to_blocks(md):
         wm = _re.match(r'^\*\*Why this matters:\*\*\s*([\s\S]*)$', para)
         if wm:
             blocks.append({'label': 'Why This Matters', 'text': wm.group(1).strip()})
+            continue
+        bm = _re.match(r'^\*\*Across the borders:\*\*\s*([\s\S]*)$', para)
+        if bm:
+            blocks.append({'label': 'Across the Borders', 'text': bm.group(1).strip()})
             continue
         # Otherwise: other-elevated / baseline paragraph -> Theatre Reads (append)
         # strip stray ** markers for clean display
