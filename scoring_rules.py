@@ -462,6 +462,31 @@ RULES += [
               'attack that kills 10 or more people. The rules for L3 and L4 stay. Old coups and coups in neighboring countries do not count.')},
 ]
 
+# Dec 27 2026 (za): South Africa joins the levels (Africa: south_africa_hold.py, rhetoric_tracker_south_africa.py;
+# this server: military_tracker.py 3.27.0). The site owner's rules.
+RULES += [
+    {'id': '2026-12-27za', 'at': '2026-12-27T20:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['south_africa'],
+     'what': ('South Africa now has a level. It rests at L2, because the trade dispute with the United States goes on and the coalition is '
+              'strained, with no confrontation at home. L3 lasts seven days from the newest report when two outlets report one of these: '
+              'the national coalition breaks, an early election is called, the US freezes the assets of named officials, parliament removes '
+              'the president, a province sets an official vote on independence, or riots or attacks on migrants hit several towns. L4: unrest '
+              'kills 50 or more people in a week, or attacks drive out 10,000 or more within a week. L5: the government is forced out '
+              'unlawfully, or a province breaks away with armed backing. L1: the US dispute eases and 30 quiet days pass. Gang, mine and farm '
+              'killings are crime and never count. Talk of independence stays at L2.')},
+    {'id': '2026-12-27zb', 'at': '2026-12-27T20:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['wheels', 'world'],
+     'countries': ['south_africa'], 'moves': 'up',
+     'what': ('South Africa joins the US, China, Russia and Israel wheels. These lines stay at L2 at most: tariffs, visa limits, court cases and '
+              'words are a dispute. Only a US freeze on the assets of named officials lifts the US line to L3.')},
+    {'id': '2026-12-27zc', 'at': '2026-12-27T20:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['pressure'],
+     'countries': ['south_africa'], 'moves': 'up',
+     'what': ('South Africa has a military card for the first time, and its landing card now also searches for attacks on migrants and the '
+              'US trade dispute. Both feed the pressure score, so the score can rise once with no new event.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were

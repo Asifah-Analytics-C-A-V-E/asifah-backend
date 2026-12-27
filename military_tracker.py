@@ -301,6 +301,7 @@ REGIONAL_THEATRES = {
                    'sudan', 'south_sudan', 'libya', 'ethiopia', 'kenya', 'djibouti',
                    'central_african_republic', 'chad', 'mozambique', 'rwanda', 'madagascar',
                    'equatorial_guinea', 'guinea', 'ghana', 'cote_d_ivoire',   # Dec 5 2026
+                   'south_africa',                                            # Dec 27 2026
                    'wagner_africa'],
         'description': 'AFRICOM area — Sahel junta belt, Horn of Africa, Lake Chad Basin, Great Lakes (DRC/Rwanda), Sudan civil war, Wagner/Africa Corps footprint'
     },
@@ -355,6 +356,14 @@ NIGERIA_WAR_WORDS = (
     'bandits kill', 'bandits attack', 'bandits abduct', 'bandits killed', 'terrorists kill', 'terrorists attack', 'terrorists killed',
     'insurgents kill', 'insurgents attack', 'jihadists kill', 'jihadists attack', 'jihadists overrun', 'villagers killed',
     'boko haram', 'iswap', 'ambush', 'suicide bomb', 'military offensive', 'coup plot',
+)
+
+# South Africa's army in the words that headlines use. None names the country, so each one counts only
+# when the same text names South Africa, its army or one of its cities (NEEDS_COUNTRY_NAME).
+SOUTH_AFRICA_ARMY_WORDS = (
+    'soldiers deployed', 'soldiers deploy', 'army deployed', 'deploys soldiers', 'deploy soldiers', 'deploys army', 'deploy army', 'troops deployed', 'deploys troops',
+    'soldiers on the streets', 'soldiers patrol', 'soldiers killed', 'soldier killed', 'soldiers return home', 'troops return home', 'naval exercise', 'naval drill', 'navy drill',
+    'joint exercise', 'warship', 'air force', 'troop withdrawal', 'military budget', 'defence budget', 'riots', 'looting',
 )
 
 MILITARY_ACTORS = {
@@ -3232,6 +3241,23 @@ MILITARY_ACTORS = {
         ]
     },
 
+    'south_africa': {   # v3.27.0 (Dec 27 2026)
+        'name': 'South Africa',
+        'flag': '🇿🇦',
+        'tier': 3,
+        'theatre': 'africa',
+        'weight': 0.5,
+        'feeds_into': ['regional_stability'],
+        'keywords': [
+            'sandf', 'south african national defence force', 'south african army', 'south african navy', 'south african air force',
+            'south african troops', 'south african soldiers', 'south african military', 'south africa military',
+            'operation prosper', "simon's town", 'simonstown', 'saldanha naval', 'armscor',
+            'exercise mosi', 'will for peace', 'exercise ibsamar',
+            *SOUTH_AFRICA_ARMY_WORDS,
+        ],
+        'rss_feeds': [],     # its feed is in the list that the scan reads: 'South Africa Military (Google)'
+    },
+
     'somalia': {
         'name': 'Somalia',
         'flag': '🇸🇴',
@@ -5262,7 +5288,8 @@ LOCATION_MULTIPLIERS = {
 # Dec 26 2026 (b): Colombia's only entry here was a former US site in Ecuador, so its own war never reached its card.
 # Dec 26 2026 (c): Brazil had no entry here at all, so its card could only stay empty.
 # Dec 26 2026 (e): Nigeria fights three wars at home, and none of them reached its card.
-SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador', 'colombia', 'brazil', 'nigeria'}
+# Dec 27 2026: South Africa's army works at home, beside the police, so its own signals set its own card.
+SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador', 'colombia', 'brazil', 'nigeria', 'south_africa'}
 
 ASSET_TARGET_MAPPING = {
     'centcom': {
@@ -5686,7 +5713,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.26.0'   # Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.27.0'   # Dec 27 2026 (b): South Africa actor (Africa theatre, tier 3): soldiers beside the police at home, naval drills, troops abroad. (3.26.0) Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -5868,6 +5895,8 @@ DEFENSE_RSS_FEEDS = {
     # reads that list, so neither card had a news source of its own and North Korea's stood empty.
     'North Korea Military (Google)': 'https://news.google.com/rss/search?q=(%22north+korea%22+OR+%22n.+korea%22+OR+dprk+OR+pyongyang)+(missile+OR+military+OR+troops+OR+nuclear+OR+launch)+when:7d&hl=en&gl=US&ceid=US:en',
     'South Korea Military (Google)': 'https://news.google.com/rss/search?q=%22south+korea%22+(military+OR+troops+OR+usfk+OR+%22joint+chiefs%22+OR+warship+OR+submarine)+when:7d&hl=en&gl=US&ceid=US:en',
+    # v3.27.0 (Dec 27 2026)
+    'South Africa Military (Google)': 'https://news.google.com/rss/search?q=(SANDF+OR+%22South+African+army%22+OR+%22South+African+navy%22+OR+%22South+African+troops%22)+when:7d&hl=en-ZA&gl=ZA&ceid=ZA:en',
     'INDOPACOM (Google)': 'https://news.google.com/rss/search?q=indopacom+OR+%22seventh+fleet%22+OR+%227th+fleet%22+deployed&hl=en&gl=US&ceid=US:en',
 }
 
@@ -9439,6 +9468,15 @@ NEEDS_COUNTRY_NAME = {
                 r"\bniger state\b|\bkwara\b|\bplateau\b|\bbenue\b|\bkogi\b|\babuja\b",
         # An old story under a new date: earlier presidents in office.
         'past': r"(?<!former )(?<!ex )(?<!ex-)\bpresident (?:muhammadu |goodluck )?(?:buhari|jonathan)\b",
+    },
+    'south_africa': {
+        'names': r"\bsouth africa(?:n|ns)?\b|\bsandf\b|\bpretoria\b|\bramaphosa\b|\bmotshekga\b|\bjohannesburg\b|\bdurban\b|\bcape town\b|\bkwazulu-?natal\b|\bgauteng\b",
+        'keywords': ('will for peace',) + SOUTH_AFRICA_ARMY_WORDS,
+        # An event in another country, and nothing in the headline that puts it in South Africa.
+        'elsewhere': r"\b(?:in|inside|across|northern|southern|western|eastern) (?:the )?(?:nigeria|kenya|sudan|mali|niger|somalia|ethiopia|zimbabwe|zambia|malawi|botswana|namibia|angola)\b",
+        'home': r"\bsouth africa(?:n|ns)?\b|\bsandf\b|\bpretoria\b|\bjohannesburg\b|\bdurban\b|\bcape town\b|\bkwazulu-?natal\b|\bgauteng\b",
+        # An old story under a new date: earlier presidents in office.
+        'past': r"(?<!former )(?<!ex )(?<!ex-)\bpresident (?:jacob |thabo )?(?:zuma|mbeki)\b|\bmarikana\b",
     },
     'mali': {
         'names': r"\bmali(?:an|ans)?\b|\bbamako\b|\btuareg|\bazawad\b",
