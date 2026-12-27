@@ -22,8 +22,8 @@ v1.1.0 (Nov 21 2026) -- "WHERE OUR SIGNALS AGREE OR CONTRADICT THE TRADERS"
   the predictions markets". That used to live only in the GPI voice (a Claude
   call). Every item now carries `vs_osint`: one deterministic sentence, built
   here with no Claude call, comparing the traders' odds (and their 7-day move)
-  with Asifah's own GPI level for that country (and OUR 7-day move, banked in
-  pm:history under 'osint:<id>'). Verdicts:
+  with Asifah's own level for that country, as its page shows it (and OUR 7-day
+  move, banked in pm:history under 'osint:<id>:own'). Verdicts:
     aligned      both point the same way
     contradicts  traders moved / sit one way while our signals read the other
     ceiling      we read a hot theatre, traders still price THIS step as unlikely
@@ -84,7 +84,7 @@ except Exception as _e:  # display only: the reader runs without it
     print('[Markets] cross-exchange module failed to load: %s' % _e)
     _cross = None
 
-__version__ = '1.4.0'   # Dec 19 2026: (1.4.0) 'cross_venue' -- the same question on Polymarket and Kalshi side by side, 'venue_splits' when they sit 10+ points apart, and 'calibration' -- how settled markets turned out against what they priced (Brier, per exchange), which weights the disagreement list (matcher borrowed from world-intel-mcp, MIT, see vendor_prediction_matching.py); (1.3.0) 'disagreements' -- the questions where traders and Asifah's own reads disagree most, ranked, for the GPI page; (1.2.0) 'osint_spoke' -- a US-strike question is set beside Asifah's US-Iran line, not Iran's top level (which proxies can drive). Nov 22 2026: (1.1.1) 'fades_after' -- past-deadline questions fade, then drop at retire_after; a 60-85% lean is no longer called 'split'. Nov 21 2026: (1.1.0) "vs Asifah" read on every item (aligned / contradicts / ceiling / unread), our own level history, daily 'today' selector, monthly ref_template roll, retire_after, osint='none'; Nov 5 2026: (1.0.2) divergence reads canonical country ids (us->usa, uk->united_kingdom); (1.0.1) change_source only when there is a change; threshold items with a unit lead with the middle estimate; settled dates for the page
+__version__ = '1.4.1'   # Dec 27 2026: (1.4.1) 'we read Lebanon at L5' while the page read L4: the odds card took the highest level of any signal that names the country, also from other theatres. It now takes the country's own level, as its page shows it. Dec 19 2026: (1.4.0) 'cross_venue' -- the same question on Polymarket and Kalshi side by side, 'venue_splits' when they sit 10+ points apart, and 'calibration' -- how settled markets turned out against what they priced (Brier, per exchange), which weights the disagreement list (matcher borrowed from world-intel-mcp, MIT, see vendor_prediction_matching.py); (1.3.0) 'disagreements' -- the questions where traders and Asifah's own reads disagree most, ranked, for the GPI page; (1.2.0) 'osint_spoke' -- a US-strike question is set beside Asifah's US-Iran line, not Iran's top level (which proxies can drive). Nov 22 2026: (1.1.1) 'fades_after' -- past-deadline questions fade, then drop at retire_after; a 60-85% lean is no longer called 'split'. Nov 21 2026: (1.1.0) "vs Asifah" read on every item (aligned / contradicts / ceiling / unread), our own level history, daily 'today' selector, monthly ref_template roll, retire_after, osint='none'; Nov 5 2026: (1.0.2) divergence reads canonical country ids (us->usa, uk->united_kingdom); (1.0.1) change_source only when there is a change; threshold items with a unit lead with the middle estimate; settled dates for the page
 
 POLY_API = 'https://gamma-api.polymarket.com'
 KALSHI_API = 'https://api.elections.kalshi.com/trade-api/v2'
@@ -555,15 +555,51 @@ def _toward(item, delta):
     return None
 
 
-def _our_level(item, gpi):
-    """Asifah's own reading for the item's countries (GPI country rollup).
+def _canon(c):
+    try:
+        from country_ids import canonical
+        return canonical(c) or c
+    except Exception:
+        return c
 
-    v1.2.0 (Dec 19 2026, Rachel): an item may name the one line of ours that
+
+def _own_levels(gpi):
+    """{country: {'level', 'axes'}}: each country's own level, as its page and card show it.
+
+    v1.4.1 (Dec 27 2026): read from the five regional summaries, with the list
+    in the saved GPI as the fallback for a region that cannot be read. The
+    GPI's country_rollup is NOT this number: its max_level is the highest
+    signal that names the country, wherever it was filed, so a Turkey signal at
+    L5 put Lebanon at L5. A country in neither place is left out: unread.
+    """
+    rows = {}
+    try:
+        import gpi_map
+        import global_pressure_index as g         # already loaded in this process
+        from gpi_countries import BLUF_KEYS, _unwrap
+        rows.update((gpi or {}).get('map_countries') or {})
+        for region in gpi_map.REGIONS:
+            bluf = _unwrap(_rget(BLUF_KEYS[region]))
+            got = gpi_map.map_countries({region: bluf}, g._infer_pressure_type, g._signals_of,
+                                        g._is_deescalation)
+            if got:                              # a fresh read replaces the saved one
+                rows = {c: r for c, r in rows.items() if r.get('region') != region}
+                rows.update(got)
+    except Exception as e:
+        print('[Markets] own levels not read (non-fatal): %s' % str(e)[:120])
+    return {_canon(c): {'level': int(r['level']), 'axes': sorted(r.get('axes') or [])}
+            for c, r in rows.items() if isinstance(r, dict) and r.get('level') is not None}
+
+
+def _our_level(item, gpi, own):
+    """Asifah's own reading for the item's countries (see _own_levels).
+
+    v1.2.0 (Dec 19 2026): an item may name the one line of ours that
     answers its question -- 'osint_spoke': 'us:iran' reads Redis
     spoke:us:iran, and 'osint_field' picks the number in it (pressure_level =
-    US pressure on Iran). Iran's top level can sit at L5 on proxy fire alone,
+    US pressure on Iran). Iran's own level can rise on proxy fire alone,
     which says little about a US strike landing on Iran. If the line is
-    unread this cycle, the country rollup is used and the sentence says so.
+    unread this cycle, the country level is used and the sentence says so.
     """
     spoke_unread = False
     sp = item.get('osint_spoke')
@@ -578,21 +614,17 @@ def _our_level(item, gpi):
                     'label': item.get('osint_label') or ('the %s line' % sp.replace(':', '-').upper()),
                     'hist_suffix': ':spoke'}
         spoke_unread = True
-    if not gpi or not item.get('countries'):
-        return None
-    try:
-        from country_ids import canonical as _cn
-    except Exception:
-        _cn = lambda x: x                      # noqa: E731
-    roll = {(_cn(r.get('country')) or r.get('country')): r
-            for r in (gpi.get('country_rollup') or []) if isinstance(r, dict)}
+    # The rollup still says which kinds of signal name the country (other_axis).
+    axes = {_canon(r.get('country')): list(r.get('axes') or [])
+            for r in ((gpi or {}).get('country_rollup') or []) if isinstance(r, dict)}
     best = None
-    for c in item['countries']:
-        r = roll.get(_cn(c) or c)
-        if r and r.get('max_level') is not None:
-            lv = int(r['max_level'])
-            if best is None or lv > best['level']:
-                best = {'level': lv, 'country': c, 'axes': list(r.get('axes') or [])}
+    for c in item.get('countries') or []:
+        row = (own or {}).get(_canon(c))
+        if row and (best is None or row['level'] > best['level']):
+            # ':own' starts a new weekly series: the old one banked the rollup number,
+            # and "down from L5 a week ago" would describe this fix, not the country.
+            best = {'level': row['level'], 'country': c, 'hist_suffix': ':own',
+                    'axes': axes.get(_canon(c)) or row['axes']}
     if best and spoke_unread:
         best['spoke_unread'] = item.get('osint_label') or sp
     return best
@@ -617,7 +649,7 @@ def _market_view(mk, item, hist, now_ts):
     }
 
 
-def _read_item(item, ev, err, hist, settled_mem, gpi, now):
+def _read_item(item, ev, err, hist, settled_mem, gpi, now, own=None):
     now_ts = now.timestamp()
     out = {k: item.get(k) for k in ('id', 'label', 'source', 'ref', 'selector', 'yes_means',
                                     'axis', 'pages', 'countries', 'note', 'unit')}
@@ -702,7 +734,7 @@ def _read_item(item, ev, err, hist, settled_mem, gpi, now):
             if abs(big['change_24h']) >= JUMP_24H:
                 out['biggest_mover'] = big
 
-    out['our_level'] = _our_level(item, gpi)
+    out['our_level'] = _our_level(item, gpi, own)
     _flag(out, item)
     out['read'] = _sentence(out, item)
     try:
@@ -732,7 +764,7 @@ OSINT_HIST_PREFIX = 'osint:'
 
 
 def _our_change_7d(hist, item_id, level, now_ts):
-    """Our own GPI level now minus a week ago (None until a week is banked)."""
+    """Our own level now minus a week ago (None until a week is banked)."""
     series = hist.get(OSINT_HIST_PREFIX + item_id) or []
     d = _hist_change(series, now_ts, level, 24 * 7, 18)
     return int(round(d)) if d is not None else None
@@ -770,6 +802,11 @@ def _vs_osint(out, item, hist, now_ts):
     c = ol.get('label') or _cname(ol['country'])
     lv = ol['level']
     ok_axes = _AXIS_OK.get(item.get('axis'), {item.get('axis')})
+    if ol.get('hist_suffix') == ':own' and not ol.get('axes') and item.get('axis') == 'economic':
+        # v1.4.1: a quiet tracker with no signal on record says nothing about a recession
+        return {'verdict': 'other_axis',
+                'line': 'Asifah reads %s at L%d, but no economic signal of ours is on record this cycle, so '
+                        'there is no like-for-like comparison here.' % (c, lv)}
     if ol.get('axes') and not (set(ol['axes']) & ok_axes):
         return {'verdict': 'other_axis',
                 'line': 'Asifah reads %s at L%d, but from %s signals, not %s ones, so there is no '
@@ -1019,6 +1056,7 @@ def build(reason='scheduled'):
         hist = _rget(HISTORY_KEY) or {}
         settled_mem = _rget(SETTLED_KEY) or {}
         gpi = _rget('gpi:global:latest')
+        own = _own_levels(gpi)
         items, errors = [], {'polymarket': 0, 'kalshi': 0}
         events = {}                               # v1.4.0: {item id: event} for the cross-exchange pass
         counts = {'polymarket': 0, 'kalshi': 0}
@@ -1040,7 +1078,7 @@ def build(reason='scheduled'):
             if ev:
                 events[item['id']] = ev
             try:
-                rec = _read_item(item, ev, err, hist, settled_mem, gpi, now)
+                rec = _read_item(item, ev, err, hist, settled_mem, gpi, now, own)
             except Exception as e:
                 rec = {'id': item.get('id'), 'label': item.get('label'), 'status': 'unavailable',
                        'error': 'read crashed: %s' % str(e)[:120], 'flags': [], 'pages': item.get('pages')}
@@ -1098,6 +1136,7 @@ def build(reason='scheduled'):
             'label': "Traders' odds on public prediction markets (Polymarket, Kalshi). "
                      "Context only: these never change an Asifah level.",
             'items': items,
+            'own_levels': {c: r['level'] for c, r in own.items()},   # v1.4.1: attention_layer.py reads these
             'disagreements': _disagreements(items, calib=calib_sum),
             'venue_splits': [pr for pr in cross['pairs'] if pr.get('split')],
             'cross_venue_pairs': len(cross['pairs']),
@@ -1117,6 +1156,7 @@ def build(reason='scheduled'):
                                      'why': i.get('error') or i.get('read')}
                                     for i in items if i.get('status') in ('unavailable', 'no_open_market')],
                 'gpi_levels_read': bool(gpi),
+                'own_levels_read': len(own),
                 'cross_venue': {'pairs': len(cross['pairs']),
                                 'linked': sum(1 for pr in cross['pairs'] if pr['how'] == 'linked'),
                                 'matched': sum(1 for pr in cross['pairs'] if pr['how'] == 'matched'),

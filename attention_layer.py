@@ -9,7 +9,7 @@ WHAT IT IS
     * commentary            (think_tank_feeds.py    -> commentary:latest)
     * public attention      (wikipedia_attention.py -> wiki:latest)   v1.1.0
     * (later) Reddit
-  next to Asifah's own level (GPI country rollup -> gpi:global:latest).
+  next to Asifah's own level (own_levels in pm:latest).
 
   Nothing here is scored. Nothing here raises or lowers a level. Its value
   is the moments when the layers DISAGREE with the sensors:
@@ -44,7 +44,7 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '1.1.0'
+__version__ = '1.1.1'   # Dec 27 2026: reads the country's own level, not the GPI rollup's highest signal
 
 UPSTASH_REDIS_URL = os.environ.get('UPSTASH_REDIS_URL')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN')
@@ -116,13 +116,17 @@ def _rget(key):
 
 def _sources():
     return {'markets': _rget('pm:latest'), 'commentary': _rget('commentary:latest'),
-            'gpi': _rget('gpi:global:latest'), 'wiki': _rget('wiki:latest')}
+            'wiki': _rget('wiki:latest')}
 
 
-def _our_level(c, gpi):
-    for r in (gpi or {}).get('country_rollup') or []:
-        if isinstance(r, dict) and canon(r.get('country')) == c and r.get('max_level') is not None:
-            return int(r['max_level'])
+def _our_level(c, markets):
+    """The country's own level, as its page shows it (prediction_markets.py saves
+    the list). Dec 27 2026: this read the GPI rollup's max_level, which is the
+    highest signal that names the country from any theatre (Turkey L5 on a page
+    that reads L1). None = unread."""
+    for k, v in ((markets or {}).get('own_levels') or {}).items():
+        if canon(k) == c:
+            return int(v)
     return None
 
 
@@ -163,11 +167,11 @@ def country(c, src=None):
     """Everything 'beside the score' for one country."""
     c = canon(c)
     src = src or _sources()
-    m, cm, gpi = src.get('markets'), src.get('commentary'), src.get('gpi')
+    m, cm = src.get('markets'), src.get('commentary')
     wk = src.get('wiki')
     wa = ((wk or {}).get('countries') or {}).get(c)
     wa_pub = {k: v for k, v in (wa or {}).items() if k != 'articles'} if wa else None
-    lvl = _our_level(c, gpi)
+    lvl = _our_level(c, m)
     mk = _market_items(c, m)
     moves = _market_pressure_moves(mk)
     att = ((cm or {}).get('attention') or {}).get(c)
