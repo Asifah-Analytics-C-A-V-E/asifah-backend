@@ -140,6 +140,13 @@ def test_last_look_at_each_row():
     assert r['source'] == 'presstv.co.uk'
     r = t({'topic': 'iran_hormuz', 'headline': 'Iran’s Revolutionary Guards Say They Destroyed US Unmanned Vessel in Strait of Hormuz - ASHARQ AL-AWSAT English', 'source': 'Source not named'})
     assert r['source'] == 'ASHARQ AL-AWSAT English' and r['headline'].endswith('Hormuz')
+    g = 'https://news.google.com/rss/articles/x'
+    for head, feed, outlet in (("Trump says he'll sign chip export control bill that Congress passed unanimously - ABC News - Breaking News, Latest News and Videos", 'Semiconductor Supply', 'ABC News'),
+                               ('Trump says he’ll sign chip export bill, but ‘details’ are up to him - The Hill', 'Semiconductor Supply', 'The Hill'),
+                               ("Rare Earth Stocks Jump As China Vows Payback For Chip Law - Investor's Business Daily", 'China REE', "Investor's Business Daily")):
+        r = t({'topic': 'trump_on_china', 'headline': head, 'source': feed, 'url': g})
+        assert r['source'] == outlet and r['headline'] == head.split(' - ')[0], r
+    assert t({'topic': 'trump_on_iran', 'headline': 'After "great meeting" with Eisenkot, Trump tells Axios Iran strikes "not urgent"', 'source': 'Axios', 'url': 'https://www.axios.com/x'})['source'] == 'Axios'
     long = '❗️IRGC warns US AI hubs and Gulf oil flows face ruin ' + 'if war restarts ' * 20
     r = t({'topic': 'iran_hormuz', 'headline': long[:220], 'source': 'Telegram @x'})
     assert r['headline'].startswith('IRGC warns') and r['headline'].endswith('…')

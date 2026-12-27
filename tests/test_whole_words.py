@@ -1,4 +1,4 @@
-"""python tests/test_whole_words.py  --  the strict count that runs beside the live commodity rule."""
+"""python tests/test_whole_words.py  --  a commodity counts when its word stands alone."""
 import os
 import sys
 
@@ -6,27 +6,57 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import commodity_tracker as ct
 
 
-def a(title, desc=''):
-    return {'title': title, 'description': desc, 'source': {'name': 'x'}, 'url': 'https://example.com'}
+def goods(title, desc=''):
+    a = {'title': title, 'description': desc, 'source': {'name': 'x'}, 'url': 'https://example.com'}
+    return {s['commodity'] for s in ct.analyze_article_commodity(a)['signals']}
 
 
-def test_words():
-    n = ct._strictly_about
-    assert not n(a('Oil price falls as traders eye OPEC'), 'rice') and n(a('India lifts rice export ban'), 'rice')
-    assert not n(a('Fed holds rates', '<a href="https://news.google.com/rss/articles/CBMirice9rice">Fed holds rates</a>'), 'rice')
-    assert n(a('Copper miners strike in Chile'), 'copper') and n(a('Nvidia chips blocked'), 'semiconductors')
-    assert not n(a('Goldman cuts its forecast'), 'gold') and n(a('Gold hits a record'), 'gold')
+def test_part_of_another_word():
+    assert goods('Global prices ease as traders eye the holidays') == set()
+    assert 'rice' not in goods('Copper price falls') and 'copper' in goods('Copper price falls')
+    assert 'lithium' not in goods('Food security is a priority - Coalition For A Prosperous America')
+    assert 'gold' not in goods('Goldman cuts its forecast')
+    assert goods('The noisiest London Underground journeys, measured') == set()
+
+
+def test_letters_inside_a_link():
+    link = '<a href="https://news.google.com/rss/articles/CBMihAFBVVlngHpqDapRice9gcl?oc=5">The noisiest journeys</a>&nbsp;<font color="#6f6f6f">FT</font>'
+    assert goods('The noisiest journeys', link) == set()
+    assert goods('The noisiest journeys', 'see https://news.google.com/x/lng/rice') == set()
+    assert goods('Quiet day', '<a href="https://x.com/1">India lifts its rice export ban</a>') == {'rice'}
+
+
+def test_forms_that_still_count():
+    for text, good in (('India lifts its rice export ban', 'rice'), ('Non-basmati shipments resume', 'rice'), ('Rice: what to know', 'rice'),
+                       ('LNG-fuelled ships order book grows', 'natural_gas'), ("Qatar's LNG output", 'natural_gas'), ('LNG', 'natural_gas'),
+                       ('Chinese chipmakers seek exemption', 'semiconductors'), ('Microchips smuggled in fish crates', 'semiconductors'),
+                       ('Nvidia chips blocked', 'semiconductors'), ('TSMC to build a third plant', 'semiconductors'), ('Rival 3nm node delayed', 'semiconductors'),
+                       ('Goldfields shut after attack', 'gold'), ('Coalmine collapse in Shanxi', 'coal'), ('Sugarcane growers strike', 'sugar'),
+                       ('Diamonds from Botswana', 'diamonds'), ('Fertilizers held at the border', 'potash'), ('OPEC+ agrees a cut', 'oil'),
+                       ('Copper, gold and silver rally', 'silver'), ('Газпром остановил поставки', 'natural_gas'), ('природный газ дорожает', 'natural_gas'),
+                       ('中国天然气进口', 'natural_gas'), ('中国锂电池出口', 'lithium'), ('Precio del litio sube en Chile', 'lithium')):
+        assert good in goods(text), (text, good)
+
+
+def test_every_search_word_finds_itself():
     for cid, words in ct.COMMODITY_KEYWORDS.items():
         for k in words:
-            assert n(a('News: %s today' % k), cid), (cid, k)
+            for text in ('News: %s today' % k, k, '"%s"' % k, '(%s),' % k):
+                assert cid in goods(text), (cid, k, text)
 
 
-def test_log_only():
-    goods, countries = ct._log_whole_word_check({'rice': 50, 'oil': 60}, {'india': 45}, [('rice', 0.7, [('india', 1.0)])] * 10 + [('oil', 1.0, [('india', 1.0)])] * 60)
-    assert round(goods['rice'], 1) == 7.0 and goods['oil'] == 60 and round(countries['india'], 1) == 67.0
+def test_never_finds_more_than_before():
+    import random
+    rnd, words = random.Random(3), [w for v in ct.COMMODITY_KEYWORDS.values() for w in v]
+    bits = words + ['price', 'coalition', 'goldman', 'buckwheat', 'platform', 'mapping', 'chipotle', 'uncoalesced']
+    for _ in range(1500):
+        t = ' '.join(rnd.choice(bits) + rnd.choice(('', 's', 'es', 'makers', '-led', 'x')) for _ in range(4))
+        old = {c for c, v in ct.COMMODITY_KEYWORDS.items() if any(k.lower() in t.lower() for k in v)}
+        assert goods(t) <= old, t
 
 
 if __name__ == '__main__':
-    test_words()
-    test_log_only()
+    for name, f in list(globals().items()):
+        if name.startswith('test_'):
+            f()
     print('ok')

@@ -4913,6 +4913,36 @@ def read_leader_interventions(country_id):
 # ARTICLE ANALYZER
 # ========================================
 
+# ── WHOLE WORDS (Dec 27 2026) ──
+# The old test was "is this text in there". It found "rice" in "price" and "litio"
+# in "Coalition", and it read the web address inside a news feed's description:
+# silicon scored on random letters of links. Now a word counts when it stands alone.
+#   counted      plural ("chips"), hyphen ("LNG-fuelled", "non-basmati"), and the
+#                joined trade words in _JOINED ("chipmakers", "goldfields")
+#   not counted  part of another word, and anything inside a tag or a link
+# Russian, Arabic, Hebrew, Chinese and accented words keep the old test, because
+# they take endings or have no spaces.
+_JOINED = r'(?:e?s|makers?|making|fields?|mines?|miners?|mining|cane)?'
+_WORD_RX = {}
+
+
+def _readable(text):
+    """The words a reader sees: no tags, no web addresses, no character codes."""
+    return re.sub(r'<[^>]*>|https?://\S+|&#?\w+;', ' ', text).lower()
+
+
+def _word_hit(kw, text):
+    """text is already _readable()."""
+    kw = kw.lower().strip()
+    if kw not in text:
+        return False
+    if not kw.isascii():
+        return True
+    if kw not in _WORD_RX:
+        _WORD_RX[kw] = re.compile(r'(?<![a-z0-9])(?:micro)?' + re.escape(kw) + _JOINED + r'(?![a-z0-9])')
+    return _WORD_RX[kw].search(text) is not None
+
+
 def analyze_article_commodity(article):
     """
     Analyze a single article for commodity signals.
@@ -4928,7 +4958,8 @@ def analyze_article_commodity(article):
     title       = (article.get('title') or '').lower()
     description = (article.get('description') or '').lower()
     content     = (article.get('content') or '').lower()
-    text        = f"{title} {description} {content}"
+    # Dec 27 2026: whole words, and never the letters of a web address (see _word_hit).
+    text        = _readable(f"{title} {description} {content}")
 
     result = {
         'commodities': set(),
@@ -4939,7 +4970,7 @@ def analyze_article_commodity(article):
 
     for commodity_id, keywords in COMMODITY_KEYWORDS.items():
         for kw in keywords:
-            if kw.lower() in text:
+            if _word_hit(kw, text):
                 result['commodities'].add(commodity_id)
                 commodity_data = COMMODITY_TYPES.get(commodity_id, {})
 
@@ -4981,47 +5012,6 @@ def analyze_article_commodity(article):
     result['countries']   = list(result['countries'])
     result['score']       = round(result['score'], 2)
     return result
-
-
-# ── WHOLE WORDS, COUNTED BESIDE THE LIVE RULE (Dec 27 2026) ──
-# The rule above finds "rice" in "price", and it reads the web address inside a
-# news feed's description. This counts the same stories the strict way and writes
-# both answers to the log. NO READING USES IT YET: the change goes to the owner of
-# the site first, with the before and after.
-_STRICT_RX = {}
-
-
-def _strict_rx(commodity_id):
-    if commodity_id not in _STRICT_RX:
-        latin = [re.escape(k.lower()) for k in COMMODITY_KEYWORDS.get(commodity_id, []) if k.isascii()]
-        other = [k.lower() for k in COMMODITY_KEYWORDS.get(commodity_id, []) if not k.isascii()]
-        _STRICT_RX[commodity_id] = (re.compile(r'(?<![a-z0-9])(?:%s)(?:e?s)?(?![a-z0-9])' % '|'.join(latin or ['(?!)'])), other)
-    return _STRICT_RX[commodity_id]
-
-
-def _strictly_about(article, commodity_id):
-    text = ' '.join(str(article.get(k) or '') for k in ('title', 'description', 'content'))
-    text = re.sub(r'<[^>]*>|https?://\S+|&\w+;', ' ', text).lower()
-    rx, other = _strict_rx(commodity_id)
-    return bool(rx.search(text)) or any(k in text for k in other)
-
-
-def _log_whole_word_check(live_goods, live_countries, hits):
-    """hits: [(commodity_id, weight, [(country_id, country_weight)])] that pass the strict count."""
-    goods, countries, n = {}, {}, {}
-    for cid, weight, where in hits:
-        goods[cid] = goods.get(cid, 0) + weight
-        n[cid] = n.get(cid, 0) + 1
-        for country, share in where:
-            countries[country] = countries.get(country, 0) + weight * share
-    for kind, live, strict in (('good', live_goods, goods), ('country', live_countries, countries)):
-        for cid, score in sorted(live.items()):
-            was, now = determine_alert_level(score), determine_alert_level(strict.get(cid, 0))
-            if was != now:
-                print('[Commodity check] %s %s: %s (%.1f) now, %s (%.1f) with whole words' % (kind, cid, was, score, now, strict.get(cid, 0)))
-        print('[Commodity check] %s: %d of %d keep their level with whole words' % (
-            kind, sum(determine_alert_level(v) == determine_alert_level(strict.get(c, 0)) for c, v in live.items()), len(live)))
-    return goods, countries
 
 
 def determine_alert_level(score):
@@ -5259,7 +5249,6 @@ def _run_full_scan(days=7):
     # Leader intervention buckets — one list per country; populated alongside
     # the main signal analysis. See LEADER_COMMODITY_INTERVENTIONS module.
     intervention_buckets  = {}   # country_id → list of intervention records
-    _strict_hits          = []   # the whole-word count, for the log only
 
     # Leaders whose words move markets, from these same stories (Dec 27 2026).
     try:
@@ -5291,9 +5280,6 @@ def _run_full_scan(days=7):
         for sig in analysis['signals']:
             all_signals.append(sig)
             cid = sig['commodity']
-            _strict = [] if _strictly_about(article, cid) else None
-            if _strict is not None:
-                _strict_hits.append((cid, sig['weight'], _strict))
             if cid in per_commodity_signals:
                 per_commodity_signals[cid].append(sig)
                 per_commodity_score[cid] += sig['weight']
@@ -5320,13 +5306,6 @@ def _run_full_scan(days=7):
                     weighted_sig['country_note']   = composite_note
                     per_country_signals[country_id].append(weighted_sig)
                     per_country_score[country_id] += sig['weight'] * country_weight
-                    if _strict is not None:
-                        _strict.append((country_id, country_weight))
-
-    try:
-        _log_whole_word_check(per_commodity_score, per_country_score, _strict_hits)
-    except Exception as _ww_err:
-        print(f"[Commodity check] skipped: {str(_ww_err)[:80]}")
 
     # Phase 4: build commodity summaries
     commodity_summaries = {}
