@@ -77,6 +77,59 @@ class Headlines(unittest.TestCase):
                 wrong.append((want, K.classify(h), h))
         self.assertEqual(wrong, [])
 
+    def test_the_second_round_of_headlines(self):
+        """Four files of lines, with the attacker's own words, deaths, ground held, landings, broken ties, cuts and traps."""
+        wrong, n = [], 0
+        for k in (2, 3, 4, 5):
+            with open(os.path.join(ROOT, 'tests', 'kuwait_headlines_%d.tsv' % k), encoding='utf-8') as f:
+                for line in f:
+                    if line.startswith('#') or not line.strip():
+                        continue
+                    attack, kind, dead, h = line.rstrip('\n').split('\t')
+                    r, n = K.attack_in(h), n + 1
+                    got = 'none' if not r else 'harm' if r['harm'] else 'claim' if r['claim'] else 'attack'
+                    if attack not in ('*', got) or kind != (K.classify(h) or 'none') or attack != '*' and int(dead) != (r['dead'] if r else 0):
+                        wrong.append((attack, got, kind, K.classify(h), dead, r and r['dead'], h))
+        self.assertGreater(n, 225)
+        self.assertEqual(wrong, [])
+
+    def test_the_level_that_two_outlets_lead_to(self):
+        """The whole rule, with the attacks of November and December taken out."""
+        cases = (
+            (3, 'launch', ("Iran's Guards say missiles destroyed Patriot at Kuwait air base", 'IRGC claims it destroyed US radar at Kuwait base')),
+            (3, 'launch', ('Dozens of US troops killed in Kuwait strike, claims Iran\'s Guards', 'Militia boasts of killing 12 Americans at Kuwait camp')),
+            (5, 'mass', ('At least 27 killed in Iranian attack on Kuwait', '27 dead as missiles strike Kuwait City')),
+            (5, 'held', ('Iran captures Bubiyan Island from Kuwait', "Kuwait's Bubiyan island falls to Iranian forces")),
+            (4, 'landing', ('Armed Iranians land on Bubiyan Island, Kuwait says', 'Gunmen come ashore on Bubiyan island in Kuwait')),
+            (4, 'cutoff', ('Iranian strikes cut power and water to most of Kuwait', 'Drone strikes leave three million people in Kuwait without water')),
+            (3, 'rupture', ("Kuwait orders Iran's ambassador to leave", 'Kuwait gives Iranian ambassador 48 hours to leave')),
+            (3, 'embassy', ('US suspends operations at Kuwait embassy', 'State Department shuts Kuwait embassy')),
+            (3, 'launch', ('Kuwait air defenses down three missiles', 'Three drones brought down over Kuwait')),
+            (2, '', ('Kuwait recalls ambassador from Tehran', 'Kuwait calls its ambassador home from Iran')),
+        )
+        seeds, K.SEEDS = K.SEEDS, []
+        try:
+            for level, trigger, heads in cases:
+                out = scan([art(h, o, day(27, 8)) for h, o in zip(heads, ('Reuters', 'AP'))], now=NOW)
+                self.assertEqual((out['level'], out['info']['trigger']), (level, trigger), heads)
+                if 'claim' in ' '.join(heads).lower():
+                    self.assertIn('nobody else confirms an attack', out['reason'])
+        finally:
+            K.SEEDS = seeds
+
+    def test_a_record_with_no_start_of_the_quiet_time_recovers(self):
+        seeds, K.SEEDS = K.SEEDS, []
+        try:
+            box = {K.KEY: {'last_scan': (NOW - timedelta(hours=8)).isoformat()}}
+            out = K.state([], box.get, lambda k, v, ttl=None: box.__setitem__(k, v) or True, NOW)
+            self.assertEqual((out['level'], out['info']['quiet_days']), (2, 0))
+            self.assertEqual(box[K.KEY]['quiet_from'], NOW.isoformat())
+            for d in range(1, 31):
+                out = K.state([], box.get, lambda k, v, ttl=None: box.__setitem__(k, v) or True, NOW + timedelta(days=d))
+            self.assertEqual(out['level'], 1)
+        finally:
+            K.SEEDS = seeds
+
     def test_who_attacked(self):
         for h, side in (('Iran-Backed Iraqi Militia Says It Struck U.S. Base in Kuwait', 'iraq'), ('Iran hits Kuwaiti air base, Iranians killed in Iraq strike', 'iran'), ('Kuwait intercepts drones', ''),
                         ('Iraqi Delegation In Tehran As Militia Claims Attack On Kuwait', 'iraq'), ('الغدر الإيراني يضرب الكويت بالمسيّرات والصواريخ', 'iran'), ('السعودية والإمارات تدينان استهداف الكويت بمسيّرات من العراق', 'iraq')):

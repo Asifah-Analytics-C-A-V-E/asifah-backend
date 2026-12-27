@@ -426,6 +426,7 @@ RED = [
 ]
 WARNINGS = [
     ('vague_threat', 'Iran or a militia threatens Kuwait with no named target', 'This is an early warning. It does not move the level.'),
+    ('recall', 'Kuwait or a neighbor calls its ambassador home', 'A recall is one step short of an expulsion, because the ambassador can return. It does not move the level.'),
     ('launchpad', 'Reports say that strikes were launched from Kuwaiti soil', 'Iran and the militias use this as their reason to attack. It does not move the level.'),
     ('reported_strike', 'Outlets report a Kuwaiti strike abroad that Kuwait does not confirm', 'The level moves only when Kuwait confirms it.'),
     ('talks_fail', 'Iraq or Kuwait rejects a border deal', 'Border disputes stay at L2 until ships or soldiers face each other.'),
@@ -600,7 +601,7 @@ def wheel_lines(S, redis_get=None, redis_set=None):
 RULE_TEXT = ('Kuwait rests at L2. Two or more outlets are needed for L3 and up, and an event stays for seven days after its newest report. L3: a launch at Kuwait that is stopped or does no reported harm, a threat by Iran or a named '
              'militia against a named target, a foiled armed plot with a foreign hand, an expelled ambassador or cut ties, a US embassy that suspends work, or a naval standoff. L4: an attack that kills, injures or hits a working site, armed '
              'men who land or clash at sea, a Kuwaiti strike abroad that Kuwait confirms, or a third attack in 30 days. L5: a foreign force holds Kuwaiti ground, attacks stop most oil exports or cut power or water to most of the country for '
-             'three days, attacks kill 20 or more people in a week, or open war with Iran or Iraq. L1: 30 days with none of these. The attacker\u2019s own words about damage do not count. The number of stories never moves the level, and no '
+             'three days, attacks kill 20 or more people in a week, or open war with Iran or Iraq. L1: 30 days with none of these. The attacker\u2019s own words about damage or deaths do not count, so a claim makes L3 at most. An ambassador who is only called home does not count. The number of stories never moves the level, and no '
              'other country\u2019s level lifts it.')
 
 
