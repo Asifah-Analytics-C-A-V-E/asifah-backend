@@ -4469,7 +4469,8 @@ def run_iran_rhetoric_scan(days=3):
 
     try:
         import level_gate
-        result = level_gate.apply(result, 'iran', ladder=ESCALATION_LEVELS, articles=articles)
+        # Large US or Israeli operations on Iranian soil, on two outlets, put Iran at L5 (us_iran_state.py).
+        result = level_gate.apply(result, 'iran', ladder=ESCALATION_LEVELS, articles=articles, **us_iran_state.floor('iran', us_iran))
         max_level = result.get('theatre_escalation_level', max_level)
     except Exception as _lg_err:
         print(f"[Iran Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
