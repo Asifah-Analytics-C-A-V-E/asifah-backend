@@ -426,6 +426,31 @@ RULES += [
               'a supply convoy or a patrol is not. Monthly reviews and running counts are not events. Syria\u2019s level stays at L3.')},
 ]
 
+# Dec 26 2026 (ng): Nigeria joins the levels (Africa: nigeria_hold.py, rhetoric_tracker_nigeria.py;
+# this server: military_tracker.py 3.25.0). The site owner's six rules.
+RULES += [
+    {'id': '2026-12-26ng', 'at': '2026-12-27T01:00:00+00:00',
+     'until': '2027-01-03T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['nigeria'],
+     'what': ('Nigeria now has a level. It rests at L3, because the insurgency in the north-east and the kidnapping gangs in the '
+              'north-west never fully stop. It goes to L4 for seven days when two outlets report one of these as fresh news: a town '
+              'or an army base overrun, a major attack in Abuja, Lagos or at the oil hubs, 50 or more people killed in one event, a '
+              'US strike without the consent of its government, or an army move on power. One event counts once. Strikes with '
+              'consent are support. A neighbor\u2019s attack does not count, and the number of stories never moves the level.')},
+    {'id': '2026-12-26nh', 'at': '2026-12-27T01:00:00+00:00',
+     'until': '2027-01-03T06:00:00+00:00', 'scope': ['wheels', 'world'],
+     'countries': ['nigeria'], 'moves': 'up',
+     'what': ('ISWAP joins the Islamic State wheel. Only reports that name ISWAP or the Islamic State count there. Reports that name Boko '
+              'Haram, or both groups, or only "jihadists", stay on Nigeria\u2019s page and count once. Nigeria also joins the US and '
+              'China wheels.')},
+    {'id': '2026-12-26ni', 'at': '2026-12-27T01:00:00+00:00',
+     'until': '2027-01-03T06:00:00+00:00', 'scope': ['pressure'],
+     'countries': ['nigeria'], 'moves': 'up',
+     'what': ('Nigeria\u2019s military card now reads this week\u2019s attacks and army operations, and its landing card also searches for '
+              'election news. Before, the military card\u2019s own signals never reached it. Both feed the pressure score, so the score '
+              'can rise once with no new event.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were

@@ -102,8 +102,8 @@ _ROSTER = {
                'albania belgium lithuania latvia estonia turkmenistan'),
     'asia': ('afghanistan australia china dprk india japan pakistan philippines south_korea taiwan vietnam', ''),
     'wha': ('argentina bolivia brazil canada chile colombia cuba el_salvador haiti honduras mexico panama paraguay peru us venezuela', ''),
-    'africa': ('burkina_faso car cote_d_ivoire drc ghana mali mozambique niger rwanda somalia sudan',
-               'uganda south_sudan kenya tanzania ethiopia nigeria south_africa chad equatorial_guinea '
+    'africa': ('burkina_faso car cote_d_ivoire drc ghana mali mozambique niger nigeria rwanda somalia sudan',
+               'uganda south_sudan kenya tanzania ethiopia south_africa chad equatorial_guinea '
                'guinea madagascar'),
 }
 # One tracker for three countries' cards; and the landing page's cards for
@@ -159,7 +159,7 @@ _WORDS = {
     'niger': 'nigerien niamey', 'rwanda': 'rwandan kigali kagame', 'somalia': 'somali mogadishu shabaab',
     'sudan': 'sudanese khartoum rsf darfur', 'uganda': 'ugandan kampala museveni',
     'south_sudan': 'juba', 'kenya': 'kenyan nairobi', 'tanzania': 'tanzanian',
-    'ethiopia': 'ethiopian tigray|addis ababa', 'nigeria': 'nigerian abuja', 'south_africa': 'pretoria|south african',
+    'ethiopia': 'ethiopian tigray|addis ababa', 'nigeria': 'nigerian abuja tinubu borno zamfara', 'south_africa': 'pretoria|south african',
     'chad': 'chadian ndjamena|n\'djamena', 'equatorial_guinea': 'malabo', 'guinea': 'conakry',
     'madagascar': 'malagasy antananarivo',
 }
