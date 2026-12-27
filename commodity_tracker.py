@@ -99,6 +99,7 @@ import threading
 from market_day_change import futures_previous_close as _futures_previous_close   # Dec 24 2026
 import leader_voices as _lv              # Dec 27 2026: one rule for "who said it"
 import leader_voices_api as _lv_api
+import kept_searches as _kept           # Dec 27 2026: a refused search keeps its last stories
 
 # Yahoo Finance for sparklines
 try:
@@ -3745,7 +3746,7 @@ def fetch_all_sparklines(force=False):
 # ========================================
 
 def fetch_commodity_rss(feed_name, feed_url, max_articles=15):
-    """Fetch articles from a single commodity-relevant RSS feed."""
+    """Fetch articles from a single commodity-relevant RSS feed. None = it could not be read."""
     articles = []
     try:
         headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
@@ -3753,7 +3754,7 @@ def fetch_commodity_rss(feed_name, feed_url, max_articles=15):
 
         if response.status_code != 200:
             print(f"[Commodity RSS] {feed_name}: HTTP {response.status_code}")
-            return []
+            return None
 
         root = ET.fromstring(response.content)
         items = root.findall('.//item')
@@ -3793,21 +3794,24 @@ def fetch_commodity_rss(feed_name, feed_url, max_articles=15):
 
     except ET.ParseError as e:
         print(f"[Commodity RSS] {feed_name}: XML parse error: {str(e)[:100]}")
-        return []
+        return None
     except Exception as e:
         print(f"[Commodity RSS] {feed_name}: Error: {str(e)[:100]}")
-        return []
+        return None
 
 
 def fetch_all_commodity_rss():
-    """Aggregate from all configured commodity RSS feeds."""
-    all_articles = []
+    """All configured commodity RSS feeds: (articles, {failed feed: when its kept stories were read})."""
+    read = {}
     for feed_name, feed_url in COMMODITY_RSS_FEEDS.items():
-        articles = fetch_commodity_rss(feed_name, feed_url)
-        all_articles.extend(articles)
+        read[feed_name] = fetch_commodity_rss(feed_name, feed_url)
         time.sleep(0.4)
+    all_articles, failed = _kept.stand_in(
+        read, lambda: _ctx_redis_get_strict(_kept.KEY),
+        lambda keep: _ctx_redis_set(_kept.KEY, keep, ttl=_kept.KEEP_HOURS * 3600),
+        tidy=lambda d: ' '.join(_readable(d).split()))
     print(f"[Commodity RSS] Total: {len(all_articles)} articles")
-    return all_articles
+    return all_articles, failed
 
 
 # ========================================
@@ -4943,6 +4947,12 @@ def _word_hit(kw, text):
     return _WORD_RX[kw].search(text) is not None
 
 
+def _goods_named(text):
+    """The commodities a text names."""
+    text = _readable(text)
+    return [cid for cid, kws in COMMODITY_KEYWORDS.items() if any(_word_hit(kw, text) for kw in kws)]
+
+
 def analyze_article_commodity(article):
     """
     Analyze a single article for commodity signals.
@@ -5217,7 +5227,7 @@ def _run_full_scan(days=7):
 
     # Phase 1: fetch all signal sources in parallel-ish sequence
     print("[Commodity Tracker] Phase 1: Fetching data...")
-    rss_articles     = fetch_all_commodity_rss()
+    rss_articles, failed_searches = fetch_all_commodity_rss()
     gdelt_articles   = fetch_all_gdelt_commodity(days)
     newsapi_articles = fetch_all_newsapi_commodity(days)
     reddit_posts     = fetch_reddit_commodity(days)
@@ -5308,6 +5318,7 @@ def _run_full_scan(days=7):
                     per_country_score[country_id] += sig['weight'] * country_weight
 
     # Phase 4: build commodity summaries
+    search_notes = _kept.notes(failed_searches, COMMODITY_RSS_FEEDS, _goods_named)
     commodity_summaries = {}
     for cid, cdata in COMMODITY_TYPES.items():
         sigs = sorted(per_commodity_signals[cid], key=lambda s: s['weight'], reverse=True)
@@ -5329,6 +5340,7 @@ def _run_full_scan(days=7):
             'top_signals':    sigs[:8],
             'alert_level':    determine_alert_level(score),
             'domestic_price_stress': _domestic_price_stress(cid),
+            'search_failed':  search_notes.get(cid),      # None = every search for it was read
         }
 
     # Phase 5: build country summaries
