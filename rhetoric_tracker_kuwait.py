@@ -1,6 +1,6 @@
 """
 rhetoric_tracker_kuwait.py -- Asifah Analytics -- Middle East backend
-v1.0.1 -- 27 December 2026
+v1.0.2 -- 27 December 2026
 
 KUWAIT RHETORIC TRACKER. The analyst layer behind kuwait-stability.html.
 
@@ -56,7 +56,7 @@ except ImportError:
     feedparser = None
     print('[Kuwait Rhetoric] feedparser unavailable -- RSS disabled')
 
-MODULE_VERSION = '1.0.1'
+MODULE_VERSION = '1.0.2'
 
 UPSTASH_REDIS_URL = os.environ.get('UPSTASH_REDIS_URL') or os.environ.get('UPSTASH_REDIS_REST_URL')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('UPSTASH_REDIS_REST_TOKEN')
@@ -483,8 +483,10 @@ def _signals(level, info, A, watch, good):
     sigs = []
 
     def add(lv, kind, icon, short, long_, prio, axis='kinetic', mean='', sources=()):
+        # The regional page and the GPI show one text only, so it has to say what happened (Dec 27 2026).
+        whole = 'Kuwait: ' + short[11:] if short.startswith('Kuwait was ') else short if short.startswith('Kuwait') else 'Kuwait: ' + short
         sigs.append({'level': lv, 'type': kind, 'priority': prio, 'category': kind, 'pressure_type': axis, 'theatre': 'kuwait', 'icon': icon, 'color': SIG_COLOR.get(lv, '#6b7280'),
-                     'short_text': ('%s %s' if short.startswith('Kuwait') else '%s Kuwait: %s') % (FLAG, short), 'long_text': long_, 'meaning': mean, 'sources': [s for s in sources if s and s.get('title')][:3]})
+                     'short_text': ('%s %s' if short.startswith('Kuwait') else '%s Kuwait: %s') % (FLAG, short), 'long_text': long_, 'feed_text': (whole + ' ' + long_).strip(), 'meaning': mean, 'sources': [s for s in sources if s and s.get('title')][:3]})
     red = {r[0]: r for r in RED}
     events = info['events'][:3]
     if any(e['id'] in ('campaign', 'harm') for e in events):                 # the launch is inside them
