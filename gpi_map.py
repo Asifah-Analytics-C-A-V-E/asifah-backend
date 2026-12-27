@@ -1,6 +1,6 @@
 """
 Asifah Analytics -- WHAT THE GPI MAP KNOWS ABOUT EACH COUNTRY
-v1.0.0 -- 27 December 2026  |  ME backend (called once per GPI build)
+v1.1.0 -- 27 December 2026  |  ME backend (called once per GPI build)
 
 WHY THIS EXISTS
 The GPI map coloured a country only when one of its signals was in the GPI's
@@ -18,12 +18,24 @@ already fetched:
   axes     the strongest signal per pressure type, from ALL of the region's
            signals and not only from the short list
 
+v1.1.0: NO TYPE IS NOT ZERO PRESSURE
+Some trackers send a word ('elevated') or nothing where a signal's level belongs.
+Such a signal set no type, so on Dec 27 2026 Ukraine, Poland and Qatar at L4,
+Moldova at L3 and Greece, the Philippines and North Korea at L2 had no type, and
+the Overlap view counted zero for them. A country at L2 or higher with no type at
+L2 or higher now gets one, at the country's own level: the type that its reason
+names, or else the type of its first signal that came with no number (a signal
+that states no type counts as kinetic, as everywhere in the GPI). With neither, it
+stays empty.
+
 WHAT IT DOES NOT DO
 It feeds the map and nothing else. No level, score, ranking, narrative or voice
 reads it. It makes no request and stores nothing of its own.
 """
 
-__version__ = '1.0.0'
+import re
+
+__version__ = '1.1.0'
 
 REGIONS = ('africa', 'asia', 'europe', 'me', 'wha')
 NOT_COUNTRIES = {'global', 'regional', 'region', 'africa', 'asia', 'asia_pacific', 'europe', 'me',
@@ -31,6 +43,22 @@ NOT_COUNTRIES = {'global', 'regional', 'region', 'africa', 'asia', 'asia_pacific
 SAME = {'saudi': 'saudi_arabia', 'north_korea': 'dprk', 'united_states': 'us', 'usa': 'us',
         'united_kingdom': 'uk', 'turkiye': 'turkey'}
 WHY_MAX = 240
+
+# What the reason sentence must say for it to name a type. The first match wins, so
+# an attack on a gas ship is an attack. 'War' alone names no type: "Sudan's war and
+# the Nile" is Egypt's diplomacy.
+_NAMES = (
+    ('kinetic', re.compile(r'\b(attack\w*|air ?strikes?|drone strikes?|foreign strike|strikes? (?:on|killed|hit)|'
+                           r'drones?|missiles?|rockets?|shelling|bomb\w*|kill(?:s|ed|ing)|fighting|ground war|'
+                           r'patrols?|abducted|clash\w*)\b', re.I)),
+    ('humanitarian', re.compile(r'\b(famine|hunger|displace\w*|refugees|cholera|from their homes)\b', re.I)),
+    ('economic', re.compile(r'\b(gas|oil|exports?|tariffs?|sanctions|trade|currency|debt)\b', re.I)),
+    ('governance', re.compile(r'\b(coup|elections?|parliament|court|protest(?:s|ers))\b', re.I)),
+)
+_QUOTED = re.compile(r'\u201c[^\u201d]*\u201d')
+# "Iran threatened X twice this week. These statements do not change the level."
+_NO_EFFECT = re.compile(r'[^.]*\.\s*(?:This does|These statements do) not change the level\.?')
+_GOOD_NEWS = re.compile(r'\bGREEN:|resilience|hardening')
 
 
 def _level(value):
@@ -45,9 +73,15 @@ def _key(theatre):
     return SAME.get(k, k)
 
 
+def _type_named(reason):
+    """The pressure type that a reason sentence plainly names, or ''."""
+    text = _QUOTED.sub(' ', _NO_EFFECT.sub(' ', str(reason or '')))
+    return next((axis for axis, words in _NAMES if words.search(text)), '')
+
+
 def map_countries(blufs, axis_of, signals_of, is_offramp):
     """{country: {'region', 'level', 'why', 'axes'}} for the map."""
-    out = {}
+    out, unread = {}, {}      # unread: the type its reason names, then those of its signals with no number
     for region in REGIONS:
         bluf = (blufs or {}).get(region)
         if not isinstance(bluf, dict):
@@ -62,15 +96,23 @@ def map_countries(blufs, axis_of, signals_of, is_offramp):
                 continue
             why = line.get('level_reason')
             why = str(why.get('reason') or '') if isinstance(why, dict) else ''
+            named = _type_named(why)
             if len(why) > WHY_MAX:
                 why = why[:WHY_MAX].rsplit(' ', 1)[0] + '\u2026'
             out[k] = {'region': region, 'level': level, 'why': why, 'axes': {}}
+            unread[k] = [named] if named else []
         for sig in signals_of(bluf):
             row = out.get(_key(sig.get('theatre'))) if isinstance(sig, dict) else None
-            level = _level(sig.get('level')) if row else None
             # An off-ramp is good news. It never adds pressure to the map.
-            if level is None or row['region'] != region or is_offramp(sig):
+            if not row or row['region'] != region or is_offramp(sig):
                 continue
-            axis = axis_of(sig)
+            level, axis = _level(sig.get('level')), axis_of(sig)
+            if level is None:
+                if not _GOOD_NEWS.search('%s %s' % (sig.get('category') or '', sig.get('short_text') or '')):
+                    unread[_key(sig.get('theatre'))].append(axis)
+                continue
             row['axes'][axis] = max(level, row['axes'].get(axis, 0))
+    for k, row in out.items():
+        if row['level'] >= 2 and unread[k] and max(row['axes'].values(), default=0) < 2:
+            row['axes'][unread[k][0]] = row['level']
     return out

@@ -53,6 +53,48 @@ odd = gpi_map.map_countries(odd, g._infer_pressure_type, g._signals_of, g._is_de
 assert sorted(odd) == ['saudi_arabia', 'yemen'] and odd['yemen']['why'] == ''
 print('ok  the map list')
 
+# ── v1.1.0: a country under pressure has a type (the live data of Dec 27 2026) ──
+def one(country, level, reason, signals=()):
+    r = region({country: level}, list(signals))
+    r['theatre_summary'][country]['level_reason']['reason'] = reason
+    m = gpi_map.map_countries({'me': r}, g._infer_pressure_type, g._signals_of, g._is_deescalation)[country]
+    assert m['level'] == level                                 # the country's level never moves
+    return m['axes']
+
+
+def bare(theatre, category, text, level=None, ptype=None, **kw):
+    s = dict({'theatre': theatre, 'category': category, 'short_text': text}, **kw)
+    s.update({'level': level} if level else {}, **({'pressure_type': ptype} if ptype else {}))
+    return s
+
+
+iran_wheel = bare('qatar', 'crosstheater', 'Iran wheel active -- the file Doha mediates', 'elevated', 'diplomatic')
+LIVE = [
+    ('ukraine', 4, 'Russia\u2019s war on Ukraine keeps it at L4 or higher. The level comes from news on Russian attacks on Ukraine.',
+     [bare('ukraine', 'us_posture', 'UKRAINE: US: mediating', 'elevated')], {'kinetic': 4}),
+    ('poland', 4, 'The level comes from news on Russian pressure on Poland.',
+     [bare('poland', 'attribution_resilience', 'POLAND: GREEN: Polish services publicly attributing to Russia', None, 'diplomatic'),
+      bare('poland', 'hybrid_tempo', 'POLAND: Hybrid tempo high', None, 'kinetic')], {'kinetic': 4}),
+    ('moldova', 3, 'The level comes from news on Russian pressure on Moldova.',
+     [bare('moldova', 'war_spillover', 'Russian Drones Over Moldova: breached', 'elevated', 'kinetic')], {'kinetic': 3}),
+    ('qatar', 4, 'The level comes from news on Qatar\u2019s gas fields and gas exports.', [iran_wheel], {'economic': 4}),
+    ('philippines', 2, 'China patrols near Sabina Shoal, which the Philippines also claims.', [], {'kinetic': 2}),
+    ('dprk', 2, 'South Korea and the US spoke or acted on North Korea this week.',
+     [bare('dprk', 'border_dyads', 'Border activity elevated', None, 'kinetic')], {'kinetic': 2}),
+    # nothing names a type, or only a quoted headline or a line that changes no level does: stay empty
+    ('panama', 2, 'The main report this week: \u201cSoldiers killed in an attack abroad\u201d (a paper).', [], {}),
+    ('canada', 2, 'Talks went on. Iran threatened Canada with missiles. This does not change the level.', [], {}),
+    ('greenland', 2, 'This week\u2019s reports together set the level.',
+     [bare('greenland', 'talks', 'Talks', 'elevated', 'diplomatic', direction='de-escalation')], {}),
+    # below L2, and where a numbered signal already gives a type, nothing is added
+    ('india', 1, 'Attacks were reported.', [bare('india', 'x', 'y', 'elevated', 'kinetic')], {}),
+    ('egypt', 3, 'The level comes from news on Sudan\u2019s war and the Nile.', [sig('egypt', 3, 5, 'diplomatic')], {'diplomatic': 3}),
+    ('saudi_arabia', 4, 'The level comes from news on attacks on Saudi Arabia.', [sig('saudi_arabia', 4, 5, 'economic')], {'economic': 4}),
+]
+for country, level, reason, signals, want in LIVE:
+    assert one(country, level, reason, signals) == want, (country, one(country, level, reason, signals))
+print('ok  a country at L2 or higher has the type its own data names, and no guess')
+
 
 # ── the whole build, with and without the new list ──────────────────────
 def build(with_map):
