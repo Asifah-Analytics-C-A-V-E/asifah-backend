@@ -10,7 +10,7 @@ IRAQ'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
       abroad     an attack launched from Iraq on another country
       militia    a militia attack that kills people in Iraq
       clash      state and militia forces clash, with deaths
-  L3  threat     a militia threatens a named target
+  L3  threat     a militia threatens a named target, or attacks one and kills nobody
       standoff   the state and a militia are in a standoff
       strike     a foreign strike, when the reports do not say if Baghdad approved
   L2  where Iraq rests
@@ -21,6 +21,14 @@ IRAQ'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
 A STRIKE AND BAGHDAD'S APPROVAL
   With approval it is support, and it does not count. Two outlets that report that Baghdad
   condemned it, or that it broke Iraq's sovereignty, mean no approval: L4. Until then: L3.
+
+HOW THE WORDS ARE READ
+  * "Drone kills two" and "fires rockets at" are attacks. "Sends missiles to" is not.
+  * An interception still counts: the attack was launched.
+  * When a state accuses a militia, that is a report. The militia's denial is not one.
+  * "Several cities" means that the headline says so, or that it names three or more.
+  * A state raid on a militia is a standoff. With deaths it is a clash.
+  * A building counts as taken only when the militia takes it, not the army or a crowd.
 
 WHAT DOES NOT COUNT
   * An event in Kuwait or Syria that is only filed under Iraq.
@@ -70,39 +78,55 @@ def _rx(*parts):
 _KH = r"\bkata['\u2019]?[ie]+b\s+(?:he[sz]bollah|hi[sz]b[aou]llah)\b|\bkh\b(?= )|كتائب\s+[\"\u00ab]?حزب الله"
 _NAMED_MILITIA = _rx(_KH, r"\b(?:asa['\u2019]?ib|nujaba|kata['\u2019]?ib sayy?id|islamic resistance in iraq|ashab al-?kahf|saraya awliya)\b",
                      r"عصائب|النجباء|سيد الشهداء|المقاومة الإسلامية في العراق|أصحاب الكهف|سرايا أولياء")
-_MILITIA = _rx(_NAMED_MILITIA.pattern, r"\b(?:pmf|hashd|popular mobili[sz]ation)\b", r"\bmilitias?\b|\bpro-iran(?:ian)? (?:group|faction|armed)\w*|\b(?:armed|iran-backed|resistance) (?:group|faction)s?\b",
-               r"الحشد|الفصائل|فصائل|ميليشيا\w*|مليشيا\w*|\"?الكتائب\"?")
+_MILITIA = _rx(_NAMED_MILITIA.pattern, r"\b(?:pmf|hashd|popular mobili[sz]ation)\b", r"\bmilitia(?:s|m[ae]n)?\b|\biraqi militants\b|\bpro-iran(?:ian)? (?:group|faction|armed)\w*|\b(?:armed|iran-backed|resistance) (?:iraqi |shi['\u2019]?i(?:te|a)? )?(?:group|faction)s?\b|\biraqi (?:\S+ )?faction(?:s\b|\b)",
+               r"الحشد|الفصائل|فصائل|فصيل|ميليشيا\w*|مليشيا\w*|\"?الكتائب\"?")
 _IRAQ = _rx(r"\biraqi?s?\b", r"\b(?:baghdad|basra|erbil|irbil|mosul|kirkuk|anbar|diyala|najaf|karbala|nasiriya\w*|dhi qar|sinjar|babil|jurf al-?sakh\w+|green zone|duhok|dohuk|sulaymaniyah)\b",
             r"عراق|بغداد|البصرة|أربيل|الموصل|كركوك|الأنبار|ديالى|ذي قار|الناصرية|البطحاء|دهوك|السليمانية|سنجار|بابل|كربلاء|النجف|جرف الصخر|المنطقة الخضراء|الزيدي")
-_STATE = _rx(r"\biraqi? (?:\w+ ){0,2}?(?:forces?|army|troops|government|police|authorities|security|pm|prime minister)\b", r"\b(?:iraq|baghdad|zaidi|al-zaidi|counter[- ]terrorism (?:service|forces?))\b",
-             r"العراق(?!ية)|بغداد|الحكومة|القوات (?:الأمنية|العراقية)|الجيش العراقي|مكافحة الإرهاب|الزيدي|الداخلية|الأمن")
+_STATE = _rx(r"\biraqi? (?:\w+ ){0,2}?(?:forces?|army|troops|soldiers?|policem[ae]n|officers?|commandos|military|government|police|authorities|security|pm|prime minister)\b", r"\b(?:iraq|baghdad|zaidi|al-zaidi|counter[- ]terrorism (?:service|forces?))\b",
+             r"العراق(?!ية)|بغداد|الحكومة|القوات (?:الأمنية|العراقية)|الجيش العراقي|مكافحة الإرهاب|الزيدي|الداخلية|الأمن|الجيش(?! (?:الأمريكي|الأميركي|الإسرائيلي|التركي|الأردني))|جنود|جندي|الشرطة")
 _FOREIGN = _rx(r"\bu\.?s\.?\b|\bamerican?s?\b|\bpentagon\b|\bcentcom\b|\bisrael\w*\b|\bidf\b|\biran(?:ian)?\b|\birgc\b|\bturk\w+\b|\bt[uü]rkiye\b|\bforeign\b",
-               r"أمريك\w*|أميرك\w*|الأمريكي\w*|الأميركي\w*|واشنطن|إسرائيل\w*|اسرائيل\w*|تركي\w*|إيرانية")
+               r"البنتاغون|أمريك\w*|أميرك\w*|الأمريكي\w*|الأميركي\w*|واشنطن|إسرائيل\w*|اسرائيل\w*|تركي\w*|إيران\w*")
 
 # ── What ────────────────────────────────────────────────────────────────
 _STRIKE = _rx(r"\b(?:air ?|drone |missile |rocket )?strikes?\b(?! (?:a |the )?(?:deal|back|down|by workers)\b)", r"\bstruck\b", r"\bbomb(?:s|ed|ing|ings)\b", r"\bairstrikes?\b", r"\battack(?:s|ed)?\b", r"\btarget(?:s|ed)\b",
-              r"ضربة|ضربات|غارة|غارات|قصف|استهداف|تستهدف|استهدفت|الهجوم|هجوم")
-_AIR = _rx(r"\b(?:air ?|drone |missile )?strikes?\b", r"\bstruck\b", r"\bairstrikes?\b", r"\bbomb(?:s|ed)\b|\b(?:jets|warplanes) (?:hit|target)", r"ضربة|ضربات|غارة|غارات|قصف|نفذ الهجوم")
-_KILL = _rx(r"\bkill(?:s|ed|ing)?\b(?! (?:the )?(?:deal|talks))", r"\bdead\b|\bdeaths?\b|\bdies?\b|\bslain\b|\bmartyr\w*", r"مقتل|قتل\w*|قتيل|قتلى|يقتل|تقتل|أودى|ضحايا|استشهاد|شهداء|بحياة")
-_CLAIM = _rx(r"\bclaims?\b|\bclaimed\b|\bsays? it (?:struck|hit|targeted|attacked)\b|\basserts?\b|\blaunch(?:es|ed)\b|\bfires?\b|\bfired\b|\bstrikes?\b|\bstruck\b|\btarget(?:s|ed)\b|\bresponsib\w+",
-             r"تتبن\w*|تبن\w*|يتبن\w*|تعلن|تستهدف|استهدف\w*|تقصف|قصف|تهاجم|أطلق\w*")
+              r"ضربة|ضربات|غارة|غارات|قصف|استهداف|(?:ت|ي)ستهدف|استهدفت?|الهجوم|هجوم|(?:ت|ي)هاجم|هاجمت?|يقتلون")
+# "Drone kills two" and "fires rockets at" are attacks too, with no word "strike" in them.
+_WEAPON = r"(?:bombs?|drones?|uavs?|missiles?|rockets?|mortars?|jets|warplanes|aircraft|helicopters?)"
+_WEAPON_AR = r"(?:طائرات? مسير(?:ة|ات)|مسير(?:ة|ات)|صواريخ|صاروخ|قذائف|طائرات|مقاتلات|طائرة)"
+_HITS = r"(?:kills?|killed|hits?|strikes?|struck|targets?|targeted|pounds?|pounded|destroys?|destroyed|wounds?|injures?|attacks?|attacked|bombs?|bombed)"
+_HITS_AR = r"(?:(?:ت|ي)قتل|قتلت?|(?:ت|ي)ستهدف|استهدفت?|(?:ت|ي)ضرب|ضربت?|(?:ت|ي)قصف|قصفت?|(?:ت|ي)هاجم|هاجمت?|أصابت?|(?:ت|ي)صيب|(?:ت|ي)دمر|دمرت?|سقطت? على|تسقط على)"
+_SENDS = r"(?:launch(?:es|ed|ing)?|fires?|fired|firing|lob(?:s|bed)?|shoots?|rain(?:s|ed)?)"
+_SENDS_AR = r"(?:(?:ت|ي)طلق|أطلق(?:ت|نا|وا)?|إطلاق|(?:ت|ي)رسل|أرسلت?)"
+_FIRE = _rx(r"\b" + _WEAPON + r"\b(?!\s+(?:maker|deal|sale|factory|show))(?:\s+\S+){0,2}?\s+" + _HITS + r"\b", r"\b" + _SENDS + r"\s+(?!down\b)(?:(?!at\b|against\b|from\b|on\b|down\b)\S+\s+){0,4}?" + _WEAPON + r"\b(?!\s+defen[cs]e)", r"\b(?:sends?|sent)\s+(?:\S+\s+){0,3}?" + _WEAPON + r"\s+(?:at|towards?|into|against|across)\b", r"\b" + _WEAPON + r"\s+(?:were\s+|was\s+)?(?:launched|fired|sent)\b",
+            r"\b" + _HITS + r"\s+(?:\S+\s+){1,6}?(?:with|using)\s+(?:\S+\s+){0,2}?" + _WEAPON + r"\b", r"\bfir(?:es|ed) (?:on|at)\b|\bopen(?:s|ed) fire\b|\bambush\w*|\bassassinat\w+", r"(?:إطلاق|(?:ت|ي)طلق|أطلق\w*|(?:ت|ي)فتح(?:ون)?|فتحت?) النار|(?:ت|ي)غتال|اغتيال|كمين|بنيران", _WEAPON_AR + r"(?:\s+\S+)?\s+(?:أطلق\w*|انطلقت)",
+            _WEAPON_AR + r"(?:\s+\S+){0,2}?\s+" + _HITS_AR, _HITS_AR + r"(?:\s+\S+){0,4}?\s+ب" + _WEAPON_AR, _SENDS_AR + r"(?:\s+\S+){0,2}?\s+" + _WEAPON_AR)
+_AIR = _rx(r"\b(?:air ?|drone |missile )?strikes?\b", r"\bstruck\b", r"\bairstrikes?\b", r"\bbomb(?:s|ed)\b|\b(?:jets|warplanes) (?:hit|target)|\bpounds?\b|\bshell(?:s|ed)\b|\bshelling\b|\b(?:helicopters?|gunships?|special forces|troops|commandos) (?:attack|raid)(?:s|ed)?\b", r"ضربة|ضربات|غارة|غارات|قصف|نفذ الهجوم|(?:يستهدف|استهدف|يقصف)")
+_KILL = _rx(r"\bkill(?:s|ed|ing)?\b(?! (?:the )?(?:deal|talks))", r"\bdead\b|\bdeaths?\b|\bdies?\b|\bslain\b|\bmartyr\w*|\bassassinate[sd]\b|\bgunned down\b|\bshot dead\b", r"مقتل|قتل\w*|قتيل|قتلى|يقتل|تقتل|أودى|ضحايا|استشهاد|شهداء|بحياة")
 _ABROAD = _rx(r"\bkuwait\w*\b|\bjordan(?:ian)?\b|\bsaudi\w*\b|\bbahrain\w*\b|\bqatar\w*\b|\buae\b|\bemirat\w+\b|\bisrael\b|\beilat\b|\bhaifa\b|\bsyria\b|\bgulf state",
               r"الكويت|كويتي|الأردن|السعودية|البحرين|قطر|الإمارات|إسرائيل|حيفا|إيلات|سوريا")
-_THREAT = _rx(r"\bthreat(?:s|en|ens|ened|ening)?\b|\bwarn(?:s|ed|ing|ings)?\b|\bvow(?:s|ed)?\b|\bultimatum\b|\bmove away\b|\bevacuat\w+", r"تهدد|يهدد|هددت|تهديد\w*|تتوعد|يتوعد|توعد\w*|تحذر|يحذر|حذرت|تحذير\w*|تمهل|مهلة|إنذار")
+_THREAT = _rx(r"\bthreat(?:s|en|ens|ened|ening)?\b|\bwarn(?:s|ed|ing|ings)?\b|\bvow(?:s|ed)?\b|\bultimatum\b|\bdeadline\b|\bmove away\b|\bevacuat\w+", r"تهدد|يهدد|هددت|تهديد\w*|تتوعد|يتوعد|توعد\w*|تحذر|يحذر|حذرت|تحذير\w*|تمهل|مهلة|إنذار")
 _TARGET = _rx(r"\bembass(?:y|ies)\b|\bconsulates?\b|\bbases?\b|\bpm\b|\bprime minister\b|\bzaidi\b|\bgovernment\b|\bu\.?s\.?\b|\bamerican?s?\b|\btroops\b|\bresidents\b|\bbanks?\b|\bkuwait\b|\bsaudi\b|\bisrael\b|\bbaghdad\b|\boil ?fields?\b|\bairport\b",
               r"السفارة|سفارة|القنصلية|قاعدة|القواعد|الزيدي|رئيس الوزراء|الحكومة|الأمريكي\w*|الأميركي\w*|أمريكا|سكان|مصرف|بنك|الكويت|السعودية|إسرائيل|المطار")
 _STANDOFF = _rx(r"\barrest(?:s|ed|ing)?\b|\bdetain(?:s|ed)?\b|\b(?:high(?:est)?|maximum|full) (?:alert|readiness)\b|\breadiness\b|\bstand-?off\b|\bclash(?:es|ed)?\b|\bconfront\w*|\biron fist\b|\bdeploy(?:s|ed|ment)?\b|\bbesieg\w+|\bsurround\w*|"
                 r"\bcrackdown\b",
                 r"اعتقال\w*|تعتقل|يعتقل|توقيف|استنفار|التأهب|تأهب|انتشار|مواجهة|اشتباك\w*|تصاعد التوتر|يحاصر|تحاصر|بيد من حديد")
-_CLASH = _rx(r"\bclash(?:es|ed)?\b|\bfighting\b|\bgun ?(?:battle|fight)s?\b|\bfirefights?\b|\bbattles?\b", r"اشتباك\w*|معارك|قتال")
-_CITIES = _rx(r"\bseveral (?:iraqi )?cities\b|\bmultiple (?:iraqi )?cities\b|\bacross (?:iraq|the country)\b|\bspreads? to\b|\bnationwide\b", r"عدة مدن|مدن عدة|محافظات عدة|عدة محافظات|أنحاء العراق")
-_TAKES = _rx(r"\b(?:storm(?:s|ed)?|overr[ua]ns?|seize[sd]?|capture[sd]?|tak(?:es|en) (?:over|control)|took (?:over|control)|occup(?:y|ies|ied))\b", r"تقتحم|يقتحمون|اقتح\w+|اقتحام|تسيطر على|سيطر\w* على|تستولي")
-_STATE_SITE = _rx(r"\bembassy\b|\bgreen zone\b|\bparliament\b|\bministry\b|\bpalace\b|\bgovernment (?:building|headquarters|offices?)\b|\bgovernorate\b|\bairport\b", r"السفارة|المنطقة الخضراء|البرلمان|وزارة|القصر|مبنى المحافظة|مبنى حكومي|المطار")
+_CLASH = _rx(r"\bclash(?:es|ed)?\b|\bfighting\b|\bfights?\b(?!\s+(?:for|to|over|back|against corruption|corruption|graft|poverty|fires?|covid)\b)|\bfought\b|\bgun ?(?:battle|fight)s?\b|\bfirefights?\b|\bshoot-?outs?\b|\bbattl(?:e|es|ed|ing)\b|\bexchang(?:e|es|ed) (?:of )?(?:gun)?fire\b|\btrad(?:e|es|ed) (?:gun)?fire\b",
+             r"اشتباك\w*|(?:ت|ي)شتبك|معارك|معركة|قتال|(?:ت|ي)قاتل|مواجهات|تبادل (?:ل?إطلاق )?النار")
+# "Several cities": the headline says so, or it names three or more.
+_CITIES = _rx(r"\b(?:several|multiple|many|various|three|four|five|six|\d+) (?:\w+ ){0,2}?(?:cities|provinces|governorates)\b|\bacross (?:iraq|the country)\b|\bspreads? to\b|\bnationwide\b",
+              r"(?:عدة|ثلاث|أربع|خمس) (?:مدن|محافظات)|(?:مدن|محافظات) عدة|أنحاء العراق")
+_CITY_NAMES = tuple(_rx(p) for p in (r"baghdad|بغداد", r"basra|البصرة", r"karbala|كربلاء", r"najaf|النجف", r"mosul|الموصل", r"kirkuk|كركوك", r"[ei]rbil|أربيل", r"nasiriya|الناصرية", r"amara|العمارة", r"diwaniya|الديوانية",
+                                    r"\bkut\b|الكوت", r"hilla|الحلة", r"samawa|السماوة", r"samarra|سامراء", r"tikrit|تكريت", r"ramadi|الرمادي", r"falluja|الفلوجة", r"baquba|بعقوبة"))
+_TAKES = r"(?:storm(?:s|ed)?|overr[ua]ns?|seiz(?:e|es|ed)|captur(?:e|es|ed)|tak(?:e|es|en) (?:over|control of)|took (?:over|control of)|occup(?:y|ies|ied)|breach(?:es|ed)?|br(?:eak|eaks|oke) into)"
+_TAKES_AR = r"(?:(?:ت|ي)قتحم(?:ون)?|اقتحمت?|اقتحموا|(?:ت|ي)سيطر(?:ون)? على|سيطرت? على|(?:ت|ي)ستولي(?:ون)? على|استولت? على|(?:ت|ي)حتل|احتلت?)"
+_STATE_SITE = _rx(r"\bembassy\b|\bgreen zone\b|\bparliament\b|\bministry\b(?! (?:says?|said|confirms?))|\bpalace\b|\bairport\b|\bgovernorate\b|\bcity hall\b|\bcourthouse\b|\bstate (?:tv|television)\b|\bgovernor['\u2019]?s?['\u2019]? (?:office|residence|building|headquarters|compound)\b|"
+                  r"\b(?:government|provincial|council|police|state|federal|security|intelligence|municipal\w*) (?:\w+ )?(?:buildings?|headquarters|offices?|complex|council|station)\b",
+                  r"السفارة|المنطقة الخضراء|البرلمان|مجلس النواب|وزارة|القصر|المطار|مطار|(?:مبنى|ديوان|مقر|مكتب) (?:ال)?(?:محافظ\w*|حكوم\w*|الشرطة|شرطة)|مجلس (?:ال)?محافظة|مبنى حكومي")
 
 # ── What is not an event ────────────────────────────────────────────────
-_MAYBE = _rx(r"\b(?:could|would|may|might|if|plans?|planned|prepar\w+|consider\w*|fears?|risk\w*|possible|potential|ready to|threat\w*|warn\w*|vow\w*|avert\w*|foil\w*|thwart\w*|den(?:y|ies|ied)|intercept\w*)\b",
-             r"قد |ربما|يهدد|تهدد|تهديد|تحذر|تحذير|تتوعد|مخاوف|احتمال|إحباط|تنفي|ينفي|نفي")
-_OLD = _rx(r"\b(?:anniversar\w+|years? (?:ago|after|since|on)|last (?:year|month)|19\d\d|20[01]\d|202[0-5]|timeline|explained|explainer|history|what (?:is|we know)|who (?:is|are)|opinion|analysis|exercise|drills?|film|documentary)\b|^(?:why|how|what)\b|\?|\b(?:courts?|judge|trial|sentenc\w+|convict\w+|charg(?:es|ed) (?:with|over|in)|indict\w*|prosecut\w*|extradit\w*|lawsuit|sued|sanctions?|sanctioned|jailed)\b",
+_MAYBE = _rx(r"\b(?:could|would|will|may|might|if|weigh\w*|mull\w*|eye[sd]?|eyeing|urg(?:e|es|ed|ing)|calls? for (?:\w+ ){0,2}?(?:strikes?|attacks?|action)|votes?|options?|plans?|plann\w+|plot\w*|prepar\w+|consider\w*|fears?|risk\w*|possible|potential|ready to|threat\w*|warn\w*|vow\w*|avert\w*|foil\w*|thwart\w*|den(?:y|ies|ied)|intercept\w*|reject\w* (?:\w+ )?(?:claims?|accusations?|responsibility|reports?)|not behind|no (?:role|link|hand|part)|disavow\w*|distanc\w+)\b",
+             r"قد |ربما|يهدد|تهدد|تهديد|تحذر|تحذير|تتوعد|مخاوف|احتمال|إحباط|تنفي(?!ذ)|ينفي|نفي(?!ذ)|نفت|نفى|لا علاقة|تتبرأ")
+_OLD = _rx(r"\b(?:anniversar\w+|years? (?:ago|after|since|on)|last (?:year|month)|19\d\d|20[01]\d|202[0-5]|timeline|explained|explainer|history|what (?:is|we know)|who (?:is|are)|opinion|analysis|exercise|drills?|film|documentary)\b|^(?:why|how|what)\b|\?|\b(?:courts?|judges? (?:rules?|orders?|sentences?|dismiss\w*)|trial|sentenc\w+|convict\w+|charg(?:es|ed) (?:with|over|in)|indict\w*|prosecut\w*|extradit\w*|lawsuit|sued|sanctions?|sanctioned|jailed)\b",
            r"ذكرى|قبل (?:عام|سنوات|أعوام)|(?<!\d)(?:19\d\d|20[01]\d|202[0-5])(?!\d)|تحليل|محاكمة|محكمة|القضاء|عقوبات|من هي|من هو|ما هي|لماذا|كيف|؟|مناورات|تمرين")
 _ISIS = _rx(r"\bisis\b|\bislamic state\b|\bisil\b|\bdaesh\b", r"داعش|تنظيم الدولة")
 _APPROVED = _rx(r"\bjoint(?:ly)?\b|\bin coordination with (?:iraq|baghdad)|\bat (?:iraq|baghdad)(?:['\u2019]s)? request|(?<!without )(?<!without the )\b(?:baghdad|iraq|zaidi)(?:['\u2019]s|i)? (?:government )?(?:approval|consent|permission)\b|\b(?:iraq|baghdad|zaidi) (?:approved|authori[sz]ed|agreed to|requested)\b|\bwith (?:the )?(?:approval|consent) of (?:iraq|baghdad)",
@@ -123,7 +147,7 @@ SAY = {
     'abroad':   'an attack was launched from Iraq on another country',
     'militia':  'a militia attack killed people in Iraq',
     'clash':    'state and militia forces clashed, and people died',
-    'threat':   'a militia threatened a named target',
+    'threat':   'a militia threatened or attacked a named target',
     'standoff': 'the state and a militia are in a standoff',
 }
 # What each event can set off: in Iraq, in the region, and in the world.
@@ -144,37 +168,52 @@ STRIKE_UNSAID_LEVEL = 3
 
 def classify(head):
     """The kind of event that one headline reports, or ''."""
-    h = re.sub(r"\s+", ' ', str(head or '')).strip()
+    h = re.sub(r"[\u064b-\u0652\u0640]", '', str(head or ''))          # Arabic vowel marks
+    h = re.sub(r"\s+", ' ', h).strip()
     militia, named = _MILITIA.search(h), _NAMED_MILITIA.search(h)
     if not (_IRAQ.search(h) or named) or _OLD.search(h):
         return ''
-    sure, isis = not _MAYBE.search(h), _ISIS.search(h)
+    fact = _BACKGROUND.sub(' ', h)                  # "after threats" does not make the attack a threat
+    sure, isis = not _MAYBE.search(fact), _ISIS.search(h)
     state = bool(_STATE.search(_NAMED_MILITIA.sub(' ', h)))
+    act = bool(_STRIKE.search(h) or _FIRE.search(h))
+    clash = bool(_CLASH.search(h)) and not _POLITICS.search(h)
     if militia and sure and not isis:
-        if _TAKES.search(h) and _STATE_SITE.search(h):
+        if _takes_state_site(h):
             return 'takeover'
-        if state and _CLASH.search(h):
-            if _CITIES.search(h):
+        if state and (clash or _STATE_HITS.search(h)):
+            if _CITIES.search(h) or sum(bool(c.search(h)) for c in _CITY_NAMES) >= 3:
                 return 'fighting'
             if _KILL.search(h):
                 return 'clash'
-    if _ABROAD.search(h) and not isis:
-        if militia and sure and _STRIKE.search(h) and _CLAIM.search(h) and _by_militia(h):
+    if (_ABROAD.search(h) or _ISRAELI_PLACE.search(h)) and not isis:
+        # An interception is still an attack. When a state accuses a militia, that is a report of who did it.
+        if militia and act and not _MAYBE.search(_STOPPED.sub(' ', fact)) and (_by_militia(h) or _ACCUSED.search(h)):
             return 'abroad'
         if _FROM_IRAQ.search(h) and not _DOUBT.search(h):
             return 'abroad'
-    if (sure or _refused(h)) and not _DOUBT.search(h) and _is_strike(h):
+    if (sure or _refused(h)) and not _DOUBT.search(fact) and _is_strike(h):
         return 'strike'
-    if militia and sure and not isis and _STRIKE.search(h) and _KILL.search(h) and _by_militia(h) and not _ABROAD.search(h):
+    if militia and sure and not isis and act and _KILL.search(h) and _by_militia(h) and not _ABROAD.search(h):
         return 'militia'
     if not militia or isis or _CALM.search(h):
         return ''                       # an order to stand down is not a new threat
     bare = _KH_RX.sub(' ', h)
     if _THREAT.search(h) and _militia_speaks(h) and (_TARGET.search(bare) if _HARD_THREAT.search(h) else _TARGET_NAMED.search(bare)):
         return 'threat'
-    if state and _STANDOFF.search(h) and (_CLASH.search(h) or _MILITIA_ONLY.search(h)):
+    if sure and act and _by_militia(h) and _TARGET_NAMED.search(bare) and not _ABROAD.search(h):
+        return 'threat'                 # an attack on a named target that killed nobody
+    if state and (clash or _STATE_HITS.search(h) or (_STANDOFF.search(h) and _MILITIA_ONLY.search(h))):
         return 'standoff'
     return ''
+
+
+def _takes_state_site(h):
+    """A militia takes a state building or an embassy: the building stands after the verb, or before "stormed by"."""
+    m = _TAKER.search(h)
+    if not m or _CONTRACT.search(h):
+        return False
+    return bool(_STATE_SITE.search(h[m.end():]) or (_BY_TAKER.search(m.group(0)) and _STATE_SITE.search(h[:m.start()])))
 
 
 def _refused(h):
@@ -184,32 +223,54 @@ def _refused(h):
 
 
 def _is_strike(h):
-    if _ISIS.search(h) or _APPROVED.search(h) or _ABROAD_ONLY.search(h) or _AT_SEA.search(h):
+    if _ISIS.search(h) or _APPROVED.search(h) or _ABROAD_ONLY.search(h) or _AT_SEA.search(h) or _WORDS_ONLY.search(h):
         return False
-    return bool(_AIR.search(h) and _FOREIGN.search(h) and _by_foreign(h)) or _refused(h)
+    return bool((_AIR.search(h) or _FIRE.search(h) or _HIT_BY_STATE.search(h)) and _FOREIGN.search(h) and _by_foreign(h) and not _DOWNED.search(h)) or _refused(h)
 
 
 # "Could", "denies" and "foils" as in _MAYBE, but a warning or an interception is no doubt that it happened.
-_AT_SEA = _rx(r"\b(?:tankers?|vessels?|ships?|shipping|shipments?|boats?)\b", r"ناقلة|ناقلات|سفينة|سفن")      # the Hormuz page reads attacks on ships
-_DOUBT = _rx(r"\b(?:could|would|may|might|if|plans?|planned|prepar\w+|consider\w*|fears?|risk\w*|possible|potential|ready to|threaten\w*|vow\w*|avert\w*|foil\w*|thwart\w*|den(?:y|ies|ied))\b", r"قد |ربما|يهدد|تهدد|مخاوف|احتمال|إحباط|تنفي|ينفي|نفي")
+_AT_SEA = _rx(r"\b(?:tankers?|vessels?|ships?|shipping|(?:oil|crude) shipments?)\b", r"ناقلة|ناقلات|سفينة|سفن")      # the Hormuz page reads attacks on ships
+_DOUBT = _rx(r"\b(?:could|would|will|may|might|if|weigh\w*|mull\w*|eye[sd]?|eyeing|urg(?:e|es|ed|ing)|calls? for (?:\w+ ){0,2}?(?:strikes?|attacks?|action)|votes?|options?|plans?|plann\w+|plot\w*|prepar\w+|consider\w*|fears?|risk\w*|possible|potential|ready to|threaten\w*|vow\w*|avert\w*|foil\w*|thwart\w*|den(?:y|ies|ied))\b", r"قد |ربما|يهدد|تهدد|مخاوف|احتمال|إحباط|تنفي(?!ذ)|ينفي|نفي(?!ذ)|نفت|نفى|لا علاقة|تتبرأ")
 _FROM_IRAQ = _rx(r"\b(?:drones?|missiles?|rockets?|attacks?)\b[^.]{0,30}\b(?:launched|fired|came|coming|originat\w+)?\s*from (?:\w+ )?iraq(?:i (?:territory|soil))?\b", r"(?:مسيرات|مسيّرات|مسيرة|صواريخ|هجوم)[^.]{0,30}(?:من العراق|من الأراضي العراقية)")
 _SOVEREIGN = _rx(r"\bsovereignty\b", r"سياد")
 _VERB = _rx(r"\b(?:condemn\w*|denounce\w*|slam\w*|protest\w*|summons|reject\w*|warns?|tells)\b", r"يدين|تدين|يستنكر|تستنكر|يندد|تندد")      # who speaks stands before it
 _NOT_STATE = _rx(r"\b(?:bloc|parliamentary|party|coalition framework|cleric|militia|faction)\b", r"كتلة|الإطار|حزب (?!الله)|فصيل")
-_HARD_THREAT = _rx(r"\bthreat(?:s|en|ens|ened|ening)?\b|\bvow(?:s|ed)? to\b|\bultimatum\b|\bevacuat\w+", r"تهدد|يهدد|هددت|تهديد\w*|تتوعد|يتوعد|توعد\w*|تمهل|مهلة|إنذار")
+_HARD_THREAT = _rx(r"\bthreat(?:s|en|ens|ened|ening)?\b|\bvow(?:s|ed)? to\b|\bultimatum\b|\bdeadline\b|\bevacuat\w+", r"تهدد|يهدد|هددت|تهديد\w*|تتوعد|يتوعد|توعد\w*|تمهل|مهلة|إنذار")
 _TARGET_NAMED = _rx(r"\bembass(?:y|ies)\b|\bconsulates?\b|\bbases?\b|\btroops\b|\bpm\b|\bprime minister\b|\bzaidi\b|\bresidents\b|\bbanks?\b|\boil ?fields?\b|\bairport\b|\bkuwait\b", r"السفارة|سفارة|القنصلية|قاعدة|القواعد|الزيدي|رئيس الوزراء|سكان|مصرف|بنك|المطار|الكويت")
 # "PMF" alone is also a state force: it deploys and arrests with the army every week.
-_MILITIA_ONLY = _rx(_NAMED_MILITIA.pattern, r"\bmilitias?\b|\bpro-iran(?:ian)? (?:group|faction|armed)\w*|\b(?:armed|iran-backed|resistance) (?:group|faction)s?\b", r"الفصائل|فصائل|ميليشيا\w*|مليشيا\w*|الكتائب")
+_MILITIA_ONLY = _rx(_NAMED_MILITIA.pattern, r"\bmilitia(?:s|m[ae]n)?\b|\biraqi militants\b|\bpro-iran(?:ian)? (?:group|faction|armed)\w*|\b(?:armed|iran-backed|resistance) (?:iraqi |shi['\u2019]?i(?:te|a)? )?(?:group|faction)s?\b|\biraqi (?:\S+ )?faction(?:s\b|\b)", r"الفصائل|فصائل|فصيل|ميليشيا\w*|مليشيا\w*|الكتائب")
 _KH_RX = re.compile(_KH, re.I)
 # A strike "in Kuwait" or "in Syria" with no place in Iraq is not on Iraqi soil.
-_ABROAD_ONLY = re.compile(r"\b(?:in|on|at) (?:\w+ ){0,3}?(?:kuwait|syria|jordan|israel|lebanon|yemen|iran|saudi arabia|bahrain|qatar)\b(?!.*\bin (?:\w+ ){0,2}?iraq\b)|في (?:الكويت|سوريا|الأردن|لبنان|إيران|اليمن)", re.I)
+_ABROAD_ONLY = re.compile(r"\b(?:in|on|at) (?:(?!iraq|after|over|following)\w+ ){0,3}?(?:kuwait|syria|jordan|israel|lebanon|yemen|iran|saudi arabia|bahrain|qatar)\b(?!.*\bin (?:\w+ ){0,2}?iraq\b)|في (?:الكويت|سوريا|الأردن|لبنان|إيران|اليمن)", re.I)
 _M = r"(?:" + _MILITIA.pattern + r")"
-_DOES = r"(?:claims?|claimed|says?|said|asserts?|attacks?|attacked|kills?|killed|launch\w*|fires?|fired|strikes?|struck|hits?|targets?|targeted|bombs?|ambush\w*|shells?)"
-_BY_M = re.compile(_M + r"(?:['\u2019]s)?(?:\s+\S+){0,3}?\s+" + _DOES + r"\b|\b(?:by|blamed on|claimed by)\s+(?:\S+\s+){0,3}?" + _M
-                   + r"|(?:" + _MILITIA.pattern + r")[\"\u00bb]?(?:\s+\S+){0,3}?\s+(?:تتبن\w*|تبن\w*|تعلن|تستهدف|استهدف\w*|تقصف|تهاجم|تقتل)|(?:تتبن\w*|تبن\w*|تعلن)\s+(?:\S+\s+){0,2}?(?:كتائب|عصائب|فصائل)|(?:هجوم|قصف|بنيران)\s+(?:\S+\s+){0,2}?(?:كتائب|عصائب|ميليشيا|مليشيا|فصائل)", re.I)
-_F = r"(?:u\.?s\.?(?!\w)|american?|israeli?|iranian?|iran|irgc|turkish|turkey|t[uü]rkiye|foreign)"
-_BY_F = re.compile(r"(?<!\w)" + _F + r"(?:['\u2019]s)?\s+(?:\w+\s+){0,2}?(?:air ?strikes?|strikes?|struck|drones?|missiles?|jets (?:hit|strike|struck|bomb)|warplanes|bombs?|bombed|attacks?|raids?)\b|\b(?:strikes?|struck|attack|airstrikes?)\b[^.]{0,40}\b(?:by|blamed on)\s+(?:the\s+)?" + _F
-                   + r"|(?:ضربة|ضربات|غارة|غارات|قصف|هجوم)\s+(?:\S+\s+){0,1}?(?:أمريكي\w*|أميركي\w*|إسرائيلي\w*|اسرائيلي\w*|تركي\w*|إيراني\w*)|(?:الجيش|الطيران) (?:الأمريكي|الأميركي|الإسرائيلي|التركي) (?:\S+\s+){0,2}?(?:نفذ|يقصف|يستهدف|قصف|استهدف)", re.I)
+# The words between a group and its act. "US strikes the group after the Kuwait attack" is not its attack.
+_GAP = r"(?:\s+(?!(?:after|over|following|amid|as|while|when|if|despite)\b|بعد|إثر)\S+)"
+_PASSIVE = r"(?!\s+(?:in|by|near|during|at|when)\b)"
+_DOES = r"(?:claims?|claimed|says? it|says?|said|asserts?|attacks?|kills?|launch\w*|fires?|strikes?|hits?|targets?|bombs?|ambush\w*|shells?|sends?|sent|opens?|opened|assassinate[sd]|(?:attacked|killed|fired|struck|targeted|bombed)" + _PASSIVE + r")"
+_DOES_AR = r"(?:تتبن\w*|تبن\w*|تعلن|تستهدف|استهدف\w*|تقصف|قصف(?:ت|نا)|تهاجم|هاجم(?:ت|نا)|تقتل|قتلت|تضرب|ضربت|تطلق|أطلق(?:ت|نا)|نفذت|ترسل|أرسلت|(?:ت|ي)فتح(?:ون)?|يطلقون|يهاجمون|يستهدفون|يقصفون|يقتلون|(?:ت|ي)غتال)"
+_BY_M = re.compile(_M + r"(?:['\u2019]s)?" + _GAP + r"{0,3}?\s+" + _DOES + r"\b|\b(?:by|blamed on|claimed by)\s+(?:(?!" + _HITS + r"\b)\S+\s+){0,3}?" + _M
+                   + r"|" + _M + r"[\"\u00bb:]*" + _GAP + r"{0,3}?\s+" + _DOES_AR + r"|(?:تتبن\w*|تبن\w*|تعلن)\s+(?:\S+\s+){0,2}?(?:كتائب|عصائب|فصائل)|(?:هجوم|قصف|بنيران|أطلقتها?|نفذتها?|شنتها?|أرسلتها)\s+(?:\S+\s+){0,2}?(?:كتائب|عصائب|ميليشيا|مليشيا|فصائل)", re.I)
+_ACCUSED = re.compile(r"\b(?:accuse[sd]?|blame[sd]?)\s+(?:(?!of\b|for\b|" + _HITS + r"\b)\S+\s+){0,3}?" + _M + r"|(?:(?:ت|ي)تهم|اتهمت?|(?:ت|ي)حمل)\s+(?:\S+\s+){0,1}?" + _M, re.I)
+# The militia must be the one who takes the building: the army also storms and seizes.
+_TAKER = re.compile(_M + _GAP + r"{0,3}?\s+" + _TAKES + r"\b(?!\s+by\b)|\b" + _TAKES + r"\s+(?:\w+\s+)?by\s+(?:\S+\s+){0,2}?" + _M + r"|" + _M + r"[\"\u00bb]?" + _GAP + r"{0,3}?\s+" + _TAKES_AR + r"|(?:من قبل|على يد|على أيدي)\s+(?:\S+\s+){0,2}?" + _M, re.I)
+_BY_TAKER = _rx(r"\bby\b", r"من قبل|على يد|على أيدي")
+_CONTRACT = _rx(r"\bcontracts?\b|\bprivate\b|\bfirms?\b|\bhand(?:s|ed)? over\b|\bhandover\b", r"عقد|شركة|تسليم")
+_STATE_HITS = re.compile(r"\b(?:iraq|iraqi (?:\w+ ){0,2}?(?:army|forces?|troops|soldiers|police|jets|military)|baghdad)\s+(?:\S+\s+){0,1}?(?:shell(?:s|ed)|fir(?:es?|ed) (?:on|at)|raid(?:s|ed)?|storm(?:s|ed)?|(?:(?<=army )|(?<=forces ))(?:attack(?:s|ed)?|strikes?(?! deal)|struck)|bomb(?:s|ed)?|sends? drones against)\s+(?:\S+\s+){0,3}?" + _M
+                         + r"|(?:الجيش العراقي|القوات (?:العراقية|الأمنية)|قوات الأمن|مكافحة الإرهاب)\s+(?:\S+\s+){0,1}?(?:" + _HITS_AR + r"|(?:ت|ي)قتحم|(?:ت|ي)داهم)\s+(?:\S+\s+){0,3}?" + _M, re.I)
+_WORDS_ONLY = _rx(r"\battack(?:s|ed)? (?:the |iraqi |iraq's )*(?:pm|prime minister|president|premier|us|u\.s\.|critics|rivals|media|position)\b|\bat (?:the )?un\b")
+_POLITICS = _rx(r"\b(?:over|on|about) (?:the |a |new |state )*(?:budget|pay|salar\w+|laws?|bills?|seats?|posts?|jobs?|contracts?|revenues?|reforms?|integration|funding|vote|election\w*|cabinet)\b|\b(?:legal|political|court|budget|verbal|electoral) (?:battle|fight|clash)|\bwar of words\b|\bwildfires?\b",
+                r"الموازنة|الرواتب|قانون|الانتخابات|مقاعد|حقائب|سياسي\w*")
+_ISRAELI_PLACE = _rx(r"\bisraeli (?:border|town|city|base|port|airport|territory|soil|settlement)\b")
+_BACKGROUND = _rx(r"\b(?:after|amid|despite|following)\s+(?:\S+\s+){0,3}?(?:threats?|warnings?)\b", r"(?:بعد|رغم|وسط)\s+(?:\S+\s+){0,1}?(?:تهديد\w*|تحذير\w*)")
+_STOPPED = _rx(r"\bintercept\w*\b")
+_DOWNED = _rx(r"\b(?:shoots?|shot|brings?|brought) down\b|\bdowns\b|\bcrash\w*", r"يسقط (?:طائرة|مسيرة)|تسقط (?:طائرة|مسيرة)|إسقاط|تحطم")
+_F = r"(?:u\.?s\.?(?!\w)|americans?|pentagon|centcom|israeli?|iranian?|iran|irgc|turkish|turkey|t[uü]rkiye|foreign)"
+_BY_F = re.compile(r"(?<!\w)" + _F + r"(?:['\u2019]s)?\s+(?:\w+\s+){0,2}?(?:air ?strikes?|strikes?|struck|drones?|missiles?|(?:jets|warplanes|aircraft|helicopters?|gunships?|artillery) (?:hits?|strikes?|struck|bombs?|bombed|pounds?|pounded|attacks?|targets?|shells?|shelled|kills?|destroys?)|warplanes|bombs?|bombed|attacks?|raids?|shells|shelled)\b|\b(?:kill\w*|hits?|destroy\w*)\b[^.]{0,60}\bu\.?s\.? (?:blamed|accused|suspected)\b|\b(?:strikes?|struck|attack|airstrikes?)\b[^.]{0,40}\b(?:by|blamed on)\s+(?:the\s+)?" + _F
+                   + r"|(?:ضربة|ضربات|غارة|غارات|قصف|هجوم)\s+(?:\S+\s+){0,1}?(?:أمريكي\w*|أميركي\w*|إسرائيلي\w*|اسرائيلي\w*|تركي\w*|إيراني\w*)|(?:الجيش|(?:ال)?طيران|القيادة المركزية) (?:ال)?(?:أمريكي|أميركي|إسرائيلي|تركي)\w*\s+(?:\S+\s+){0,2}?(?:نفذ|يقصف|يستهدف|قصف|استهدف)|البنتاغون\s+(?:\S+\s+){0,2}?(?:تنفيذ|نفذ|ضرب|قصف)\w*|" + _WEAPON_AR + r"\s+(?:\S+\s+){0,1}?(?:أمريكي|أميركي|إسرائيلي|اسرائيلي|تركي|إيراني)\w*|(?:تركيا|إيران|إسرائيل|اسرائيل|أمريكا|أميركا|واشنطن)\s+(?:\S+\s+){0,1}?(?:" + _HITS_AR + r"|" + _SENDS_AR + r")", re.I)
+# "Israel targets a militia base": the verb is weak, so a military target must follow it.
+_HIT_BY_STATE = re.compile(r"(?<!\w)(?:u\.?s\.?|america|israel|iran|turkey|t[uü]rkiye|irgc|idf|centcom)(?:['\u2019]s)?\s+(?:military\s+|army\s+|forces\s+|troops\s+)?(?:hits?|targets?|attacks?|kills?|bombs?|raids?|destroys?)\s+(?:\S+\s+){0,4}?"
+                           r"(?:bases?|headquarters|depots?|camps?|commanders?|convoys?|vehicles?|cars?|sites?|positions?|fighters|warehouses?|militi\w+|militants)\b(?!.*\b(?:visa|sanctions?|funding|financ\w+|reward|economic|asset)\b)"
+                           r"|(?:الجيش|الطيران|القوات)\s+(?:الأمريكي|الأميركي|الإسرائيلي|التركي|الإيراني)\w*\s+(?:\S+\s+){0,1}?" + _HITS_AR, re.I)
 _SITE_OF_F = re.compile(r"\b(?:on|against|at|targets?|targeted|hits?|struck|near)\s+(?:an?\s+|the\s+)?u\.?s\.?\s+(?:base|embassy|consulate|troops|forces|diplomatic)", re.I)
 _SPEAKS = re.compile(_M + r"[\"\u00bb]?(?:['\u2019]s)?(?:\s+\S+){0,5}?\s+(?:threat\w*|warn\w*|vow\w*|orders?|gives?|issues?|ultimatum|evacuat\w+)\b|\b(?:after|over|following|amid|to)\s+(?:\S+\s+){0,3}?" + _M + r"(?:\s+\S+){0,3}?\s+(?:threat\w*|warning\w*|ultimatum)"
                      r"|(?:" + _MILITIA.pattern + r")[\"\u00bb]?(?:\s+\S+){0,3}?\s+(?:تهدد|هددت|تتوعد|توعدت|تحذر|حذرت|تمهل)|(?:تهديد\w*|تحذير\w*|إنذار)\s+(?:\S+\s+){0,2}?(?:كتائب|عصائب|فصائل|الكتائب)", re.I)
@@ -220,7 +281,7 @@ def _by_militia(h):
 
 
 def _by_foreign(h):
-    return bool(_BY_F.search(_SITE_OF_F.sub(' ', h)))
+    return bool(_BY_F.search(_SITE_OF_F.sub(' ', h)) or _HIT_BY_STATE.search(h))
 
 
 def _militia_speaks(h):
