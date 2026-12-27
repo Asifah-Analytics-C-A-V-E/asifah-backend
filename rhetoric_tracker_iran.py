@@ -3550,8 +3550,14 @@ def classify_articles(articles, proxy_activation_level):
 #   L2  threat / warning / ultimatum
 #   L1  actor + Iran in the same headline, 3+ times
 # De-escalation headlines (talks, ceasefire, deal, letter) never count.
-# These levels feed ONLY the two adversary buckets. They do not touch the
-# theatre level, the score, the command-node bonus or the actor baselines.
+# These levels feed the two adversary buckets. They never raise the theatre level
+# by themselves, but 3+ outlets at L4 are one of the two supports that let a
+# reading of L4 stand (level_gate.py), so a wrong L4 here can lift Iran.
+#
+# Dec 27 2026: L4 is read by us_iran_state.classify(), the one house reader for
+# "did the US or Israel strike Iran?". Before, three misreads lifted Iran from L3
+# to L4: a threat ("US will hit"), a Telegram post counted as an outlet, and
+# Israeli news from Lebanon that named Iran only in the outlet, Iran International.
 
 _INB_ACTORS = {
     'israel': re.compile(r"\b(israel|israeli|idf|iaf|netanyahu|bibi|katz|zamir|mossad|dermer)\b|"
@@ -3570,10 +3576,14 @@ _INB_PREP = re.compile(r"\b(weighs?|weighing|considers?|considering|options|prep
                        r"briefs?|briefed|date set|countdown|mobiliz\w*|positions?)\b|תקיפה|לקראת|היערכות|"
                        r"החלטה|התאריך|יעדים|استعداد|تحضير|آماده|بررسی گزینه", re.I)
 _INB_THREAT = re.compile(r"\b(warns?|warned|threat\w*|ultimatum|vows?|vowed|can strike|will strike|"
-                         r"would strike|retaliat\w*|consequences|red line)\b|מאיים|איום|אזהרה|"
+                         r"(?:will|would|could|may|might|can|going to) (?:\w+ )?(?:hit|bomb|attack|target)|retaliat\w*|consequences|red line)\b|מאיים|איום|אזהרה|"
                          r"يهدد|تهديد|يحذر|تهدید|هشدار", re.I)
 _INB_DEESC = re.compile(r"\b(talks|negotiat\w*|ceasefire|cease-fire|truce|deal|agreement|letter|mediat\w*|"
                         r"diplomac\w*|de-escalat\w*|indirect)\b|מגעים|הפסקת אש|مفاوضات|هدنة|مذاکره|آتش‌بس", re.I)
+
+
+_INB_SOCIAL = re.compile(r"(?:^|[\W_])(?:t\.me|telegram|reddit|youtube|x\.com|twitter|bsky|bluesky|facebook|instagram)(?:\W|$)", re.I)
+_INB_OTHER_SCRIPT = re.compile(r"[\u0590-\u05ff\u067e\u0686\u0698\u06af\u06a9\u06cc]")      # Hebrew, and letters that only Persian uses
 
 
 def _inb_outlet(article):
@@ -3594,33 +3604,50 @@ def _score_inbound_pressure(articles):
     """-> {'israel': {...}, 'us': {...}} each with level, label, outlets, evidence."""
     out = {}
     for actor, actor_rx in _INB_ACTORS.items():
+        kinds = {}
         tiers = {4: {}, 3: {}, 2: {}, 1: {}}   # level -> {outlet: title}
+        own4 = set()                           # L4 outlets whose story has the outlet's own date
         seen = set()
         for a in articles or []:
             title = (a.get('title', '') or '').strip()
             if not title or title in seen:
                 continue
             seen.add(title)
-            t = title.lower()
-            am, im = actor_rx.search(t), _INB_IRAN.search(t)
-            if not (am and im) or am.start() > im.start():
-                continue
-            if _INB_DEESC.search(t):
-                continue
             outlet = _inb_outlet(a)
+            head = title.rsplit(' - ', 1)[0].strip() if ' - ' in title and outlet == title.rsplit(' - ', 1)[-1].strip().lower() else title
+            t = head.lower()                  # without the outlet: "Iran International" is not Iran
+            am, im = actor_rx.search(t), _INB_IRAN.search(t)
+            if head not in kinds:
+                kinds[head] = us_iran_state.classify(head) if actor_rx.search(t) else ('', '')
+            kind, by = kinds[head]
+            struck = kind in ('act', 'war') and by == actor       # also when the headline names only the Guards or a place
+            if not struck and (not (am and im) or am.start() > im.start()):
+                continue
+            if not struck and _INB_DEESC.search(t):
+                continue
+            social = bool(_INB_SOCIAL.search('%s %s %s' % (outlet, a.get('url') or '', a.get('source') or '')))
             # Order matters: "weighs strikes" / "briefs on strike options" is
             # preparation, not a strike -- the planning verb wins over the noun.
-            if _INB_PREP.search(t):
+            if struck:
+                lvl = 4
+            elif _INB_PREP.search(t):
                 lvl = 3
             elif _INB_KINETIC.search(t) and not _INB_THREAT.search(t):
-                lvl = 4
+                lvl = 4 if _INB_OTHER_SCRIPT.search(t) else 1     # the house reader reads no Hebrew or Persian
             elif _INB_THREAT.search(t):
                 lvl = 2
             else:
                 lvl = 1
+            if social:
+                lvl = min(lvl, 2)             # a post is not an outlet: L3 and L4 need two outlets
+            if lvl == 4 and us_iran_state.article_dated(a):
+                own4.add(outlet)
             tiers[lvl].setdefault(outlet, title[:140])
         level, reason = 0, 'no actor-on-Iran headlines this cycle'
         for lv in (4, 3):
+            if lv == 4 and len(tiers[4]) >= 2 and not own4:      # Google can put a new date on a story from July
+                level, reason = 3, f'{len(tiers[4])} outlets report a strike, but only Google gives the date, so this stays at L3'
+                break
             if len(tiers[lv]) >= 2:
                 level, reason = lv, f'{len(tiers[lv])} outlets'
                 break
