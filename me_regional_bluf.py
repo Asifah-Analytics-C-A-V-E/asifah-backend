@@ -852,7 +852,7 @@ _NON_VECTOR_KEYS = {
     'spoke_reads', 'wheel_convergence', 'patron_subtags', 'raw',
     # Dec 23 2026: added by the shared level_gate.py / cadence block to every
     # tracker -- they carry a 'level' but are not vectors.
-    'level_gate', 'level_explainer', 'scan_cadence',
+    'level_gate', 'level_explainer', 'scan_cadence', 'level_hold',
 }
 
 # Calendar / clock / window vectors are MULTIPLIERS, never standalone signals
@@ -2688,7 +2688,20 @@ def _level_reasons(trackers):
         import level_reasons
         entries = {t: (d.get('raw') or {}, (d.get('levels') or {}).get('threat', 0),
                        THEATRE_DISPLAY_NAMES.get(t)) for t, d in (trackers or {}).items()}
-        return {t: r for t, r in level_reasons.build_region(entries).items() if r}
+        out = {t: r for t, r in level_reasons.build_region(entries).items() if r}
+        # Dec 27 2026: a hold file (iraq_hold.py) knows the event that sets the level.
+        for t, r in out.items():
+            held = (entries[t][0] or {}).get('level_hold')
+            top = (held.get('events') or [None])[0] if isinstance(held, dict) else None
+            if not top or r.get('basis') == 'scan_health' or held.get('floor') != entries[t][1]:
+                continue
+            say, item = str(top.get('say') or ''), top.get('item') or {}
+            r['reason'] = '%s, and %d outlets report it. %s' % (say[:1].upper() + say[1:], top.get('outlets') or 2, held.get('line') or '')
+            r.update(headline=item.get('title', ''), outlet=item.get('outlet', ''), basis='event',
+                     source='Source: \u201c%s\u201d (%s).' % (str(item.get('title') or '').rstrip('.'), item.get('outlet', '')),
+                     url=item['url'] if str(item.get('url', '')).startswith('https://') and 'news.google.com' not in item['url'] else '')
+            r['text'] = ' '.join(x for x in (r.get('lead'), r['reason'], r['source']) if x)
+        return out
     except Exception as e:
         print(f"[ME BLUF] level reasons unavailable: {str(e)[:160]}")
         return {}

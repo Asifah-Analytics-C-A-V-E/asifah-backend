@@ -506,6 +506,28 @@ RULES += [
               'removal is still L5.')},
 ]
 
+# Dec 27 2026 (ia to ic): Iraq's agreed level rules (iraq_hold.py) and its ISIS lane.
+RULES += [
+    {'id': '2026-12-27ia', 'at': '2026-12-27T18:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['levels', 'pressure', 'world'],
+     'countries': ['iraq'], 'moves': 'up',
+     'what': ('Iraq now reads what the state, the militias and foreign powers do. It rests at L2. Two outlets are needed for L3 and up, and an event '
+              'stays for seven days after its newest report. L3: a militia threatens a named target, the state and a militia are in a standoff, or a '
+              'foreign strike when the reports do not say if Baghdad approved it. L4: a foreign strike without Baghdad\u2019s approval, a deadly militia '
+              'attack, an attack launched from Iraq on another country, or a clash between state and militia forces with deaths. L5: the state and the '
+              'militias fight in several cities, or a militia overruns the embassy or a state building. L1: 30 quiet days. A strike that Baghdad approved '
+              'is support. A small ISIS attack alone does not reach L4. The events of Dec 21 to 27 were not read before, so the rise is the new rule.')},
+    {'id': '2026-12-27ib', 'at': '2026-12-27T18:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['levels', 'pressure'],
+     'countries': ['iraq'], 'moves': 'down',
+     'what': ('Iraq\u2019s ISIS lane counts only stories that name the group. The name of Iraq\u2019s Counter-Terrorism Service counted as ISIS before.')},
+    {'id': '2026-12-27ic', 'at': '2026-12-27T18:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['wheels', 'world'],
+     'countries': ['iraq', 'israel'],
+     'what': ('Iran\u2019s line to Iraq reads only what the Iran-backed militias do. Before, it copied Iraq\u2019s whole level. Iraq\u2019s own crisis no longer '
+              'shows as a threat to Israel, unless an attack from Iraq is aimed at Israel.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were
