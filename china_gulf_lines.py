@@ -181,6 +181,22 @@ _REVIEW = re.compile(r"(?<!\w)" + _REVIEWS + _w(5) + r"(?:" + _THEIR_DEAL + r"|"
 _EXPEL = re.compile(r"(?<!\w)(?:expel(?:s|led)?|orders? out|kick(?:s|ed) out|oust(?:s|ed)|evict(?:s|ed)|throws? out|threw out|(?:ت|ي)طرد|طردت?|طرد)" + _w(3) + r"(?:" + _CN + _w(2) + r"(?:" + _CO + r"|advis\w+|military|officers?|engineers?|staff|personnel|diplomats?|instructors?)|" + _FIRM + r"|(?:شركات?|مستشار\w*|خبراء) (?:\S+ )?صيني\w*)|\b(?:orders?|ordered|tells?|told|gives?)" + _w(1) + _CN + _w(2) + r"(?:" + _CO + r"|advis\w+|personnel|staff)" + _w(3) + r"(?:leave|out|depart)\b", re.I)
 _SITE = r"(?:oil ?fields?|fields?|ports?|terminals?|assets?|stakes?|refiner\w+|plants?|operations?|facilit\w+|mines?|حقل|حقول|ميناء|أصول|منشآت)"
 _SEIZE = re.compile(r"(?<!\w)(?:seiz(?:e|es|ed)|tak(?:e|es|en|ing) (?:over|back|control of)|took (?:over|back|control of)|nationali[sz]\w+|confiscat\w+|expropriat\w+|(?:ت|ي)سيطر على|(?:ت|ي)ستولي على|تأميم|(?:ت|ي)ؤمم|مصادرة|(?:ت|ي)صادر|(?:ت|ي)تولى)" + _w(3) + r"(?:" + _CN + r"(?:-\w+)?" + _w(3) + _SITE + r"|" + _SITE + r"(?:\s+\S+){0,4}?\s+(?:from|run by|operated by|of|من)\s+(?:\S+\s+)?" + _CN + r"|\S+\s+(?:from)\s+" + _FIRM + r")", re.I)
+# "Orders Huawei out", "gives Huawei a month to leave", "Huawei expelled from": the name stands between the verb and "out", or in front.
+_WHOM = r"(?:the\s+)?(?:" + _CN + r"\s+(?:\w+\s+){0,2}?(?:" + _CO + r"|advis\w+|officers?|engineers?|staff|personnel|instructors?)|" + _FIRM + r")(?:\s+(?:staff|personnel|workers|teams?|engineers?))?"
+_AWAY = r"(?:out(?=\s*(?:$|[,;.])|\s+(?:within|by|after|over|in)\b|\s+of\s+(?:the\s+|its\s+)?(?:country|kingdom|sultanate|emirates|market|%s))|to\s+(?:leave|depart|quit|pull out|get out)\b)"
+_OUT_ACTIVE = r"%s(?:\s+[^\s;|]+){0,2}?\s+(?:orders?|ordered|tells?|told|gives?|gave|kick(?:s|ed)?|throws?|threw|forc(?:e|es|ed)|push(?:es|ed)?|boot(?:s|ed)?)\s+" + _WHOM + r"\s+(?:(?:a|\d+|one|two|three|six|until)\s+\w+\s+)?" + _AWAY
+_OUT_PASSIVE = _WHOM + r"\s+(?:(?:is|are|was|were|being|gets?|(?:has|have) been)\s+)?(?:(?:ordered|told|kicked|thrown|forced|pushed|booted)\s+(?:out\s+of|to\s+leave)|(?:expelled|evicted|ousted|kicked out)\s+(?:from|by))\s+(?:the\s+)?%s(?!\s+(?:\w+\s+)?(?:fair|expo|show|summit|conference|cup|league|tender|auction|index)\b)"
+_NOT_SO = re.compile(r"\b(?:den(?:y|ies|ied)|refus(?:e|es|ed)|rejects?|rejected|never|false(?:ly)?)\b|(?:ت|ي)نفي", re.I)
+
+# Another state that tells Chinese firms to go is not China leaving, and not this state's order.
+_TOLD_BY = re.compile(r"(?:" + _USA + r"|" + _OTHER.pattern + r")(?:\s+[^\s;|]+){0,2}?\s+(?:orders?|ordered|tells?|told|urges?|urged|asks?|asked|warns?|warned|wants?|pressures?)\s+" + _WHOM, re.I)
+
+def _sent_out(q, h):
+    """The state tells a Chinese firm or team to go, and no other state is the one that says so."""
+    m = re.search(_OUT_ACTIVE % (q, q) + "|" + _OUT_PASSIVE % q, h, re.I)
+    return bool(m and not _NOT_SO.search(h) and not _OTHER.search(m.group(0)))
+
+
 _LEAVE = re.compile(r"(?:" + _CN + _w(3) + _CO + r"|\b" + _FIRM + r")(?:\s+\S+){0,2}?\s+(?:pull(?:s|ed|ing)? out|quits?|exit(?:s|ed)?|leav(?:e|es|ing)|left|withdr[ae]w\w*|abandon(?:s|ed)?|walks? away)\b|" + r"(?:انسحاب|تنسحب|(?:ت|ي)غادر)\s+(?:\S+\s+){0,2}?(?:شركات?|الشركات)\s+(?:\S+\s+)?(?:ال)?صيني\w*|(?:شركات?|الشركات)\s+(?:\S+\s+)?(?:ال)?صيني\w*\s+تنسحب", re.I)
 _PAUSE = re.compile(_CN + _w(4) + r"(?:evacuat\w+|suspend(?:s|ed)? (?:work|operations|production|staff)|halt(?:s|ed)? (?:work|operations|production)|pull(?:s|ed) (?:staff|workers))\b|\b(?:evacuat\w+)" + _w(3) + _CN, re.I)
 _CUTS = re.compile(_CN + _w(4) + r"(?:cuts?(?: off)?|halt(?:s|ed)?|stop(?:s|ped)?|suspend(?:s|ed)?|fre(?:ezes|eze|oze)|bans?|banned|blocks?|blocked|withholds?|withheld|sever(?:s|ed)?|shuts? off|(?:ت|ي)وقف|(?:ت|ي)علق|(?:ت|ي)قطع|أوقفت|قطعت)(?!\w)" + r"(?:\s+\S+){0,6}?\s+" + r"(?:oil|crude|purchas\w+|buying|imports?|arms|weapons?|deliver\w+|exports?|suppl\w+|parts|components?|missiles?|shipments?|cargo(?:es)?|lifting|loadings|barrels|contacts?|aid|support|loans?|النفط|نفط|مشتريات|شراء|أسلحة|الأسلحة|واردات|قطع|دعم)(?!\w)", re.I)
@@ -353,11 +369,11 @@ def _state(p, h):
     party = not crowd or _party(p, h)
 
     # An act between the two
-    if _EXPEL.search(h) and re.search(q + r".*" + _CN, h, re.I):
+    if _sent_out(q, h) or _EXPEL.search(h) and re.search(q + r".*" + _CN, h, re.I):
         return 'review' if hedged else 'expel'
     if _SEIZE.search(h) and re.search(q + r".*" + _CN, h, re.I):
         return 'review' if hedged else 'seize'
-    if _LEAVE.search(h):
+    if _LEAVE.search(h) and not _TOLD_BY.search(h):
         return 'pause' if hedged else 'leave'
     if _CUTS.search(h) and _FORCE.search(h):
         return 'leverage' if hedged else 'cutoff'
