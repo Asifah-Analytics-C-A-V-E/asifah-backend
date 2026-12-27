@@ -665,7 +665,8 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
         )
 
     if delta_dir == 'falling':
-        situation_parts.append('The news volume is lower than its recent average. Lower volume is not proof of calm.')
+        # delta compares the 0-100 signal score, not the number of articles.
+        situation_parts.append('The warning signals are weaker than in recent scans. That is not proof of calm.')
 
     # ── Contested-arena synthesis (Turkey + Gulf + Israel + absent Iran) ──
     external_stakes = []
