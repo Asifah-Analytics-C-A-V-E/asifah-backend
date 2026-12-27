@@ -1,0 +1,33 @@
+# Accidents, and lines that rule an attack out (Dec 27 2026).
+# attack (harm, attack, claim, none; * = either) <tab> kind of event <tab> dead <tab> headline
+none	none	0	Kuwait firefighters battle blaze at Shuaiba refinery, no attack suspected
+none	none	0	Fire at Kuwait's Mina al-Ahmadi refinery was not an attack, KNPC says
+none	none	0	Explosion at Kuwait oil facility caused by technical fault
+none	none	0	Accidental fire kills two workers at Kuwait refinery
+none	none	0	Kuwait rules out attack after blast at power plant
+none	none	0	Blast at Kuwait port was an accident, not a drone strike
+none	none	0	Kuwait: refinery fire not linked to any missile attack
+none	none	0	No sign of attack in Kuwait airport fire, officials say
+none	none	0	Explosion heard in Kuwait City was controlled detonation, army says
+none	none	0	Kuwait says sirens sounded by mistake
+none	none	0	Kuwait blackout caused by technical fault, not strike, ministry says
+none	none	0	Electrical fault blamed for fire at Kuwait's Az-Zour refinery
+none	none	0	Kuwait refinery hit by fire during maintenance work, three injured
+none	none	0	US drone crashes in Kuwait after engine failure
+none	none	0	Gas tank explosion injures four in Kuwait
+none	none	0	Kuwait false alarm: air raid sirens triggered in error
+none	none	0	حريق في مصفاة الشعيبة بالكويت ولا شبهة هجوم
+none	none	0	الكويت: انفجار المصفاة ناجم عن خلل فني وليس هجوماً
+none	none	0	حريق عرضي في ميناء الشويخ بالكويت
+none	none	0	الإطفاء الكويتي: الحريق سببه تماس كهربائي
+none	none	0	الكويت تنفي تعرض مصفاة لهجوم
+# Real attacks that share those words
+harm	none	0	Fire at Kuwait refinery after drone attack, no casualties
+harm	none	0	Iranian drones set Kuwait's Shuaiba refinery ablaze
+harm	none	2	Kuwait says refinery fire that killed two was a drone attack, not an accident
+harm	none	0	Firefighters battle blaze at Kuwait refinery hit by Iranian missile
+harm	none	0	Kuwait rules out accident, blames drone for blast at power plant
+attack	none	0	Kuwait intercepts drones, no damage or injuries
+harm	none	3	Strike on Kuwait airport injures dozens, kills three; technical teams assess damage
+harm	none	0	حريق في مصفاة كويتية بعد هجوم بمسيرة
+attack	none	0	Iran denies attack on Kuwait after army downs three drones
