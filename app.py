@@ -2022,7 +2022,7 @@ GDELT_BASE_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 # Reddit User Agent
 # v3.2.0 (Sep 21 2026) — honest UA. The spoofed Chrome string that lived here
 # was the only disguise on the platform and the only UA Reddit refused.
-ME_BACKEND_VERSION = '3.9.6'   # Dec 26 2026: Jordan's list holds the last 7 days only; 3.9.5 Dec 24 2026 (b): headline lists show news outlets only (saved reads too); 3.9.4 Dec 24 2026: Jordan the country, not the name; Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
+ME_BACKEND_VERSION = '3.9.7'   # Dec 26 2026 (b), Dec 27: headlines like "Jordan executes nine men" count as Jordan the country; 3.9.6 Dec 26 2026: Jordan's list holds the last 7 days only; 3.9.5 Dec 24 2026 (b): headline lists show news outlets only (saved reads too); 3.9.4 Dec 24 2026: Jordan the country, not the name; Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
 
 # v3.3.0 -- cross-instance job ownership (Render runs 2 instances of this
 # backend; background threads must not run twice). Optional import so the
@@ -3042,9 +3042,29 @@ _JORDAN_REGION_RX = re.compile(
     r"saudi arabia|riyadh|qatar|uae|emirates|kuwait|bahrain|oman|yemen|turkey|turkiye|"
     r"middle east\w*|arabs?|gulf states|levant|isis|islamic state|unrwa|unhcr|imf|captagon|"
     r"us troops|u\.s\. troops|air ?drops?|abraham accords|muslim brotherhood)(?![a-z])")
+# Dec 26 2026: things only a state does, or places and topics of the country.
+# "Jordan executes nine men convicted of terrorism" was thrown out before this,
+# because no other country stood in the headline. The verbs leave out what a
+# politician or a player called Jordan could do (slams, demands, scores, signs).
+# West Jordan and South Jordan are towns in Utah.
+_JORDAN_STATE_RX = re.compile(
+    r"(?<![a-z])(?:(?<!west )(?<!south )(?<!judge )jordan (?:executes?|executed|hangs (?:to death|(?:\d+|\w+) (?:men|people|prisoners|convicts?|convicted|militants)|"
+    r"(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen)(?![a-z]))|"
+    r"hanged|intercepts?|intercepted|shoots? down|shot down|downs|extradites?|deports?|expels?|"
+    r"foils?|foiled|thwarts?|thwarted|jails?|sentences?|evacuates?|airlifts?|mobili[sz]es?|"
+    r"(?:re)?closes (?:its|the)? ?(?:border|airspace|crossing)|reopens (?:its|the)? ?(?:border|airspace|crossing)|"
+    r"recalls (?:its )?ambassador|summons \w+ ambassador|"
+    r"inflation|tourism|gdp|central bank|dinar|exports|unemployment|water (?:crisis|shortage)|"
+    r"death penalty|executions?|terror (?:cell|plot|attack))|"
+    r"jordan'?s (?:\d{4} )?budget|[-|] jordan news$|jordan (?:declares|announces) (?:\w+ )?holidays?|"
+    r"karak|swaqa|madaba|ajloun|jerash|wadi rum|ma'an|jordanian dinar|zaatari|za'atari)(?![a-z])")
 # "in Jordan", "across Jordan" where no surname follows.
 _JORDAN_PLACE_RX = re.compile(
     r"\b(?:[Ii]n|[Ii]nto|[Aa]cross|[Ii]nside|[Nn]eighbou?ring|[Kk]ingdom [Oo]f)\s+Jordan(?!\s+[A-Z0-9]|[\w'\u2019-])")
+# The river as a holy place or a park, not as the border.
+_JORDAN_RIVER_VISIT_RX = re.compile(
+    r"\bjordan river\b(?=.*\b(?:bapti\w*|jesus|sacred|pilgrim\w*|parkway|trail|temple|utah)\b)|"
+    r"\b(?:bapti\w*|jesus|sacred|pilgrim\w*|parkway|trail|temple|utah)\b(?=.*\bjordan river\b)", re.I)
 _JORDAN_WORD_RX = re.compile(r"(?<![a-z])jordan(?![a-z])", re.I)
 
 
@@ -3057,9 +3077,13 @@ def _is_jordan_the_country(article):
     if not _JORDAN_WORD_RX.search(text):
         return True   # kept on other grounds, e.g. an Arabic or Hebrew headline
     rest = _JORDAN_NAME_RX.sub(' ', text)
+    if _JORDAN_RIVER_VISIT_RX.search(rest):
+        rest = re.sub(r'(?i)\bjordan river\b', ' ', rest)
     if not _JORDAN_WORD_RX.search(rest):
         return False
     if _JORDAN_PLACE_RX.search(rest):
+        return True
+    if _JORDAN_STATE_RX.search(' '.join(pressure_index._fold(rest).replace('\u2019', "'").split())):
         return True
     return bool(_JORDAN_REGION_RX.search(pressure_index._fold(rest)))
 
@@ -3129,7 +3153,7 @@ def _jordan_headlines(scoring_result, articles, limit=15, days=7):
         title = ' '.join(str(article.get('title') or '').split())
         if len(headlines) >= limit:
             break
-        if not title or title.lower() in seen:
+        if not title or title.lower() in seen or title.lower().startswith('untitled'):
             continue
         seen.add(title.lower())
         source = article.get('source')
