@@ -511,6 +511,11 @@ def _hizballah_acts(scan_data):
     phrase = str(wing.get('escalation_phrase') or '').lower()
     fire = wing_level >= 4 and (not phrase or bool(_HIZ_FIRE_RX.search(phrase)))
     threat = wing_level >= 3 and (not phrase or bool(_HIZ_FIRE_RX.search(phrase) or _HIZ_THREAT_RX.search(phrase)))
+    # Dec 27 2026: 'hizballah attack' is the tracker's own label for the reports
+    # counted in who_acted, so it is not a second source. On Dec 27 one misread
+    # headline set the red line this way.
+    if phrase == 'hizballah attack' and 'who_acted' in scan_data:
+        fire = threat = False
     act = act or fire
     if act:
         why = 'Hizballah attacked Israel this week'

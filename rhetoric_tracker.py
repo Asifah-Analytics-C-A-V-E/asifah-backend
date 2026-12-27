@@ -2570,6 +2570,70 @@ def hez_targeted(text):
     return bool(_HIT_BEFORE_RX.search(t) or _TARGET_AFTER_RX.search(t))
 
 
+# v2.4.6 (Dec 27 2026): who fired? "Who is Bilal Abu Issa ... Hizballah's chief of
+# staff, whom Israel targets?" (An-Nahar) and "Hezbollah says Israeli drone attack
+# killed two" name Hizballah first, but Israel acts. The part of a headline where
+# Israel acts is taken out before the headline is read for an attack BY Hizballah.
+_ISR_AR = r"(?:(?:ال)?(?:غار|ضرب)(?:ة|ات)\s+)?(?:ال)?(?:إ|ا)سرائيل(?:ي(?:ة)?)?|الاحتلال|العدو|(?:ال)?جيش\s+ال(?:إ|ا)سرائيلي"
+_ISRAEL_ACTS_RX = re.compile(
+    r"(?<!\bat )(?<!\bon )(?<!\binto )(?<!\btoward )(?<!\btowards )(?<!\bagainst )(?<!\bnorthern )(?<!\bin )(?<!\bacross )"
+    r"(?<!attacks )(?<!attacked )(?<!targets )(?<!targeted )(?<!shells )(?<!shelled )(?<!hits )(?<!strikes )"
+    r"\b(?:israel(?:i|['\u2019]s)?|idf)\s+(?:(?!israel|idf|after|as|and|while|amid)\w+\s+){0,3}?(?:drone attacks?|attacks?|fires|fired|launches|launched)\b"
+    r"|\bin\s+(?:an?\s+)?(?:suspected\s+)?israeli?\s+(?:drone\s+)?attacks?\b"
+    # Arabic puts the verb first. "Whom Israel targets" is one word plus Israel; "targeted
+    # Israel" has Israel as the target only when rockets, drones or the like come first.
+    r"|\S*ستهدف(?:ت)?(?:ه|ها|هم|هما)\s+(?:" + _ISR_AR + r")"
+    r"|(?<!على )(?<!ضد )(?<!نحو )(?<!باتجاه )(?<!لعبر )(?<!\S)(?:" + _ISR_AR + r")\s+(?:\S+\s+){0,2}?(?:تستهدف|استهدفت)\S*"
+    r"|(?:تستهدف|استهدفت)\s+(?:" + _ISR_AR + r")(?=\s|$)")
+_AR_WEAPON_RX = re.compile(r"صواريخ|صاروخ|مسي(?:ّ)?ر(?:ة|ات)|المقاومة|عملي(?:ة|ات)|هجم(?:ة|ات)|قذائف|رشق(?:ة|ات)|طائرات")
+
+
+def _without_israel_acting(head):
+    """The headline without the parts where Israel is the one that attacks."""
+    def cut(m):
+        by_verb = m.group(0).startswith(('تستهدف ', 'استهدفت '))
+        return m.group(0) if by_verb and _AR_WEAPON_RX.search(head[:m.start()]) else ' '
+    return _ISRAEL_ACTS_RX.sub(cut, head)
+
+
+# A Hizballah weapon that hits Israel is a Hizballah attack, whatever Israel does next:
+# "Hezbollah rockets hit Israel, IDF launches strikes in response". The words must stand
+# next to each other, so "Hezbollah rocket depot struck by Israel" does not match.
+_W = r"[^\s,;:.!?]+"
+_EN_ARM = r"(?:rockets?|missiles?|drones?|uavs?|projectiles?|mortars?|shells?)(?:\s+(?:fire|attack|barrage|salvo|volley))?"
+_EN_LANDS = (r"(?:hits?|lands?|landed|strikes?|struck|slams?|slammed|explodes?|exploded|crash(?:es|ed)?|falls?|fell|impacts?|impacted|"
+             r"kill(?:s|ed)?|wound(?:s|ed)?|injur(?:es|ed)|damage[sd]?)")
+_EN_ISR = (r"(?:israeli?|galilee|kiryat shmona|metula|nahariya|shlomi|margaliot|haifa|tel aviv|safed)\b(?:['\u2019]s)?"
+           r"(?!\s+(?:air ?)?(?:strikes?|raids?|attacks?(?! helicopter)|bombing|operation|says?|fears?|warns?|could|may|might)\b)")
+_EN_NEAR = (r"(?:(?:in|on|at|into|inside|near|the|a|an|northern|southern|central|upper|western|occupied|town of|city of|"
+            r"\d+|one|two|three|four|five|six|several|dozens|soldiers?|troops|people|civilians|man|woman|and|other|others)\s+){0,5}")
+_AR_HEZ = r"(?:ل)?حزب\s+الله[\"»”]?"
+_AR_ISR = r"\S{0,3}(?:إسرائيل|اسرائيل|احتلال|الجليل|جليل|كريات شمونة|المطلة|نهاريا|حيفا|تل أبيب)\S*"
+_AR_GAP = r"(?:(?!\S*غار|\S*قصف|بعد|إثر|ردا|رداً|بسبب|من\s)" + _W + r"\s+)"
+_AR_SITE = (r"(?:ال|ب|ل)?(?:قاعدة|قواعد|موقع|موقعا|موقعاً|مواقع|موقعين|ثكنة|ثكنات|تجمع|تجمعا|تجمعاً|تجمعات|دبابة|دبابات|آلية|آليات|جنود|جنودا|قوة|قوات|"
+            r"مستوطنة|مستوطنات|مقر|مقرا|هدف|هدفا|أهداف|أهدافا|رادار|منظومة|مرابض|نقطة|مبنى|بلدة|شمال)")
+_HE_ISR = r"[בלהמ]{0,2}(?:ישראל\S*|גליל|צפון|קריית שמונה|מטולה|נהריה|חיפה|שלומי|צפת)"
+_HIZ_HITS_RX = re.compile(
+    _HEZ_RX + r"(?:['\u2019]s)?\s+(?:(?!israel|idf|say|claim|unit|hail|prais|welcom|condemn|mourn|houthi|iran|hamas|yemen|iraq|den(?:y|ies))\w+\s+){0,2}?" + _EN_ARM
+    + r"(?:\s+(?:fired\s+)?from\s+(?:south(?:ern)?\s+)?lebanon)?\s+" + _EN_LANDS + r"\s+" + _EN_NEAR + _EN_ISR
+    + r"|" + _EN_ARM + r"\s+(?:fired\s+|launched\s+)?from\s+(?:south(?:ern)?\s+)?lebanon\s+" + _EN_LANDS + r"\s+" + _EN_NEAR + _EN_ISR
+    + r"|\b(?:israeli?|galilee|kiryat shmona|metula|nahariya)\s+(?:(?!hezbollah|hizballah|says?|strikes?|raids?)" + _W + r"\s+){0,3}?(?:hit|struck)\s+by\s+(?:"
+    + _W + r"\s+){0,2}?" + _HEZ_RX + r"(?:['\u2019]s)?\s+(?:" + _W + r"\s+)?" + _EN_ARM
+    + r"|" + _HEZ_RX + r"\s+(?:(?:rocket|drone|missile|mortar|sniper|cross-border|deadly|new|launches|claims)\s+){0,2}attacks?\s+(?:on|against)\s+" + _EN_NEAR + _EN_ISR
+    + r"|" + _HEZ_RX + r"\s+(?:strikes|struck|hits)\s+" + _EN_NEAR + r"israeli\s+(?:\w+\s+)?(?:posts?|bases?|troops|soldiers|tanks?|positions?|barracks|"
+    r"forces|sites?|towns?|vehicles?|convoys?|outposts?)\b(?!\s+(?:says?|carried|launched|hit)\b)"
+    # Arabic: Hizballah's rocket hits Israel; Hizballah attacks an Israeli base; it says that it targeted one.
+    + r"|(?:صواريخ|صاروخ|مسي(?:ّ)?ر(?:ة|ات)|قذائف|قذيفة)\s+(?:" + _W + r"\s+)?(?:" + _AR_HEZ + r"|من لبنان)\s+"
+    r"(?:تصيب|يصيب|أصابت|أصاب|تضرب|يضرب|ضربت|ضرب|تسقط|يسقط|سقطت|سقط)\s+" + _AR_GAP + r"{0,2}?" + _AR_ISR
+    + r"|" + _AR_HEZ + r"\s+(?:يستهدف|يقصف|يضرب)\s+" + _AR_GAP + r"{0,2}?" + _AR_ISR
+    + r"|" + _AR_HEZ + r"\s+(?:يهاجم|هاجم|استهدف|قصف)\s+" + _AR_SITE + r"\s+" + _AR_GAP + r"{0,2}?" + _AR_ISR
+    + r"|" + _AR_HEZ + r"\s*:?\s+(?:يعلن|أعلن|يتبنى|تبنى)\s+(?:" + _W + r"\s+)?(?:استهداف|استهدافه|قصف|مهاجمة|ضرب|هجوم(?:ا|اً)? على|الهجوم على)\s+"
+    + _AR_SITE + r"\s+" + _AR_GAP + r"{0,2}?" + _AR_ISR
+    # Hebrew: a Hizballah rocket or drone hit, fell in or landed in Israel.
+    + r"|(?:רקט(?:ה|ות)|טיל(?:ים)?|כטב[\"״]?מ?ם?(?:ים)?|מל[\"״]?ט(?:ים)?|רחפ(?:ן|נים)|פצמ[\"״]?ר(?:ים)?)\s+(?:של\s+)?(?:חיזבאללה|חזבאללה|מלבנון)\s+"
+    r"(?:פגע(?:ה|ו)?|פוגע(?:ת|ים|ות)?|נפל(?:ה|ו)?|נחת(?:ה|ו)?|התפוצ(?:ץ|צה|צו)|התרסק(?:ה|ו)?)\s+(?:" + _W + r"\s+){0,2}?" + _HE_ISR)
+
+
 def kinetic_event(head, desc=''):
     """(level, kind, places) for a headline that reports a real strike or attack
     this week, or (0, None, []). `head` is the lower-cased headline without the
@@ -2591,8 +2655,11 @@ def kinetic_event(head, desc=''):
     elsewhere = story_elsewhere(head)
     # Hizballah, or fire from Lebanon, attacking Israel: Hizballah is named
     # before Israel, or the fire comes "from Lebanon".
+    # v2.4.6: read without the parts where Israel is the one that attacks.
+    theirs = _without_israel_acting(head)
     attack = ((from_leb or (hez_at >= 0 and (isr_at < 0 or hez_at < isr_at)))
-              and _has_any(_FIRE_WORDS, head) and _has_any(_ISRAEL_TARGET, head) and not elsewhere)
+              and _has_any(_FIRE_WORDS, theirs) and _has_any(_ISRAEL_TARGET, theirs) and not elsewhere)
+    attack = attack or (bool(_HIZ_HITS_RX.search(head)) and not elsewhere)
     if attack:
         return (5 if _has_any(_BARRAGE_WORDS, head) else 4), 'hizballah_attack', places
     # An Israeli strike in Lebanon: Israel acts, on a Lebanese place, or on a
@@ -2732,11 +2799,24 @@ def week_sources(merged, thread):
     return {int(l): set(o) for l, o in (merged.get(thread) or {}).items() if o}
 
 
+def drop_misread_attacks(threads):
+    """Read the kept "Hizballah attack" reports again, so a report that an older
+    version misread leaves now and not when its story is 7 days old."""
+    for by_level in (threads or {}).values():
+        for by_outlet in (by_level.values() if isinstance(by_level, dict) else ()):
+            for outlet in [o for o, i in by_outlet.items() if isinstance(i, dict) and i.get('kind') == 'hizballah_attack'
+                           and kinetic_event(str(i.get('title') or '').lower())[1] != 'hizballah_attack'
+                           and len(str(i.get('title') or '')) < 160]:       # a cut title cannot be read again
+                print('[Lebanon Rhetoric] misread attack report dropped: %s' % by_outlet[outlet].get('title'))
+                del by_outlet[outlet]
+    return threads
+
+
 def load_week_evidence():
     try:
         got = _redis_get(WEEK_EVIDENCE_KEY) or {}
         if isinstance(got, dict) and got.get('rule') == WEEK_EVIDENCE_RULE:
-            return got.get('threads') or {}
+            return drop_misread_attacks(got.get('threads') or {})
     except Exception as e:
         print(f"[Lebanon Rhetoric] week evidence read failed (non-fatal): {str(e)[:80]}")
     return {}
@@ -2799,6 +2879,11 @@ def lebanon_reason(level, merged, held_from=None):
                 for outlet, it in by_outlet.items():
                     items.append(dict(it, thread=thread, level=int(l), outlet=outlet))
     order = {'hizballah_attack': 0, 'israeli_strike': 1}
+    # v2.4.6: "Hizballah attacked Israel" needs two outlets, like the red line. One
+    # outlet's report comes after the news that two outlets carry, and is named as one.
+    attacks = who_acted(merged, max(lv, 3)).get('hizballah_attack', {}).get('outlets', 0)
+    if attacks < 2:
+        order['hizballah_attack'] = 4
     items.sort(key=lambda it: str(it.get('pub') or ''), reverse=True)          # newest first ...
     items.sort(key=lambda it: (order.get(it.get('kind'), 2 if it['thread'].startswith('v:') else 3),
                                -it['level']))                                 # ... within kind and level
@@ -2823,8 +2908,8 @@ def lebanon_reason(level, merged, held_from=None):
         second = ' Israel struck targets in %s this week.' % (places or 'Lebanon')
         third = (' %s reported the strikes.' % outlets) if outlets else ''
     elif kind == 'hizballah_attack':
-        second = ' Hizballah attacked Israel this week.'
-        third = (' %s reported the attacks.' % outlets) if outlets else ''
+        second = ' Hizballah attacked Israel this week.' if attacks >= 2 else ' One outlet reports a Hizballah attack on Israel this week.'
+        third = (' %s reported the attack%s.' % (outlets, 's' if attacks >= 2 else '')) if outlets else ''
     else:
         second = ' ' + _THREAD_WORDS.get(top['thread'].split(':', 1)[-1],
                                          'Two or more outlets report direct threats this week.')
@@ -4170,7 +4255,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.4.5',   # Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.4.6',   # Dec 27 2026: an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 
