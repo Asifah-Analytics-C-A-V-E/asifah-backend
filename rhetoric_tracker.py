@@ -1939,14 +1939,14 @@ def read_for_l5(article, scan_ev):
     """One headline for the airport and army rule (lebanon_l5_rule.py), kept with its cause.
     A headline can give a fact about each of Lebanon's two airports."""
     outlet, dt = _ER.outlet_of(article), _parse_pub_date(article.get('publishedAt'))
-    head = _ER.headline_of(article)
+    head, own = _ER.headline_of(article), _L5.own_date(article.get('url'), dt)      # own: not Google's date
     for thread, cause, more in _L5.read(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt):
         put_evidence(scan_ev, thread, _L5.LEVEL if thread in (_L5.ARMED, _L5.QLAYAAT_OUT) else 4, outlet,
-                     dict(_evidence_item(article, outlet), cause=cause, now=_L5.says_now(head), **more))
+                     dict(_evidence_item(article, outlet), cause=cause, own=own, now=_L5.says_now(head), **more))
     # Dec 27 2026: six more events that bring L5 (lebanon_war_rules.py): an invasion, war,
     # 100 killed in a day, Iranian or Syrian forces fighting in Lebanon, fighting in Beirut.
     for thread, _, _ in _WAR.read(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt):
-        put_evidence(scan_ev, thread, _WAR.LEVEL, outlet, _evidence_item(article, outlet))
+        put_evidence(scan_ev, thread, _WAR.LEVEL, outlet, dict(_evidence_item(article, outlet), own=own))
 
 
 def fetch_lebanon_articles(days=3):
@@ -2753,7 +2753,8 @@ def put_evidence(scan_ev, thread, level, outlet, item):
         places = list(old.get('places') or [])
         places += [p for p in (item.get('places') or []) if p not in places]
         newest = item if str(item.get('pub') or '') >= str(old.get('pub') or '') else old
-        item = dict(newest, places=places, kind=newest.get('kind') or old.get('kind') or item.get('kind'))
+        item = dict(newest, places=places, kind=newest.get('kind') or old.get('kind') or item.get('kind'),
+                    own=_L5._own(old) or _L5._own(item))      # one of its reports has its own link and date
     by_outlet[outlet] = item
 
 
@@ -2810,7 +2811,14 @@ def merge_week_evidence(scan_ev, stored, now=None):
 
 def week_sources(merged, thread):
     """{level(int): set(outlets)} for one thread, the shape _two_outlet_level reads."""
-    return {int(l): set(o) for l, o in (merged.get(thread) or {}).items() if o}
+    out = {}
+    for l, by_outlet in (merged.get(thread) or {}).items():
+        # Dec 27 2026: Google News can give an old story a new date. L5 needs one report with the
+        # outlet's own link and date. Without it these reports count at L4.
+        level = min(int(l), 4) if not _L5._own_rooms(by_outlet) else int(l)
+        if by_outlet:
+            out.setdefault(level, set()).update(by_outlet)
+    return out
 
 
 def drop_misread_attacks(threads):
@@ -4270,7 +4278,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.6.0',   # Dec 27 2026: six more events bring L5 (lebanon_war_rules.py) | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.6.0',   # Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 

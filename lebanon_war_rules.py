@@ -1,7 +1,7 @@
 """
 lebanon_war_rules.py -- six more events that bring Lebanon to L5. No network, no Redis.
 
-THE RULES (agreed Dec 27 2026). Two outlets for each.
+THE RULES (agreed Dec 27 2026). Two outlets for each, and WHOSE DATE below.
   1  Israeli forces push into new ground in Lebanon.
   2  War is declared, or outlets report full war between Israel and Hizballah.
   3  Strikes kill 100 or more people in Lebanon in one day.
@@ -27,11 +27,17 @@ WHAT DOES NOT COUNT
   - A border clash that stays on the Syrian side.
   - Protesters, family feuds and fights in the Palestinian camps.
 
+WHOSE DATE
+  Google News can give an old story a new date, and Lebanon had an invasion, a war and mass
+  casualties earlier in 2026. So a story with only Google's date can support an event, but it
+  cannot set one. An invasion, war and 100 killed in a day need two outlets with their own link
+  and date (own_date in us_iran_state.py). The other three need one. The end of an event needs one.
+
 WHEN IT COMES DOWN
   Two outlets report the end (a ceasefire, a withdrawal, calm in Beirut). Else seven days
   after the last report, because the tracker keeps a week of reports.
 
-CHECKED Dec 27 2026 on 414 headlines (tests/lebanon_war_headlines.txt has them, with the
+CHECKED Dec 27 2026 on 423 headlines (tests/lebanon_war_headlines.txt has them, with the
 first-try results). A new wording can still be missed: two outlets are needed in any case, and
 result['l5_rule']['war_reports'] lists every report that these rules matched this week.
 
@@ -47,7 +53,7 @@ from datetime import datetime, timezone
 
 import lebanon_l5_rule as _L5
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 LEVEL = 5
 INVASION, WAR, STRIKES, IRAN, BEIRUT, SYRIA = 'war:invasion', 'war:war', 'war:mass_strikes', 'war:iran', 'war:beirut', 'war:syria'
 CEASEFIRE, ISRAEL_LEAVES, IRAN_LEAVES, SYRIA_LEAVES, BEIRUT_CALM = 'war:ceasefire', 'war:israel_leaves', 'war:iran_leaves', 'war:syria_leaves', 'war:beirut_calm'
@@ -365,6 +371,7 @@ _OVER = (
     (BEIRUT_CALM, _rx(r"\b(?:calm|quiet)\s+(?:returns|returned|restored)\b[^.]{0,20}\bbeirut\b|\barmy\b[^.]{0,30}\b(?:retakes?|regains?|restores?|clears?)\b[^.]{0,40}\bbeirut\b|\b(?:fighting|clashes)\b[^.]{0,30}\bbeirut\b[^.]{0,20}\b(?:ends?|ended|stops?|subsid\w+)\b|عودة\s+الهدوء\s+إلى\s+بيروت")),
 )
 _OVER_NOT = _rx(r"\b(?:violat\w*|breach\w*|collaps\w*|broke\w*|shaky|talks|proposal|will|could|would|may|might|if|not|no|never|demands?|urges?|calls?|until|before|after|partial\w*|refus\w*|reject\w*|gaza|hamas|kurd\w*|sdf|yemen|houthi\w*|ukraine|to withdraw|wants?|must|should)\b|\?|؟|خرق|انتهاك|غزة")
+_OWN_LINKS = {INVASION: 2, WAR: 2, STRIKES: 2}     # the others need one
 _ENDS = {INVASION: (CEASEFIRE, ISRAEL_LEAVES), WAR: (CEASEFIRE,), STRIKES: (), IRAN: (IRAN_LEAVES,), BEIRUT: (BEIRUT_CALM, _L5.ARMED_OVER), SYRIA: (SYRIA_LEAVES,)}
 
 
@@ -372,6 +379,10 @@ _ENDS = {INVASION: (CEASEFIRE, ISRAEL_LEAVES), WAR: (CEASEFIRE,), STRIKES: (), I
 _RECORD = _rx(r"\b((?:deadliest|bloodiest|worst|heaviest|highest|biggest|largest|deepest|most\s+\w+)(?:\s+[\w-]+){0,5}?|first(?:\s+\w+){0,2})\s+(?:since|in|of)\s+(?:the\s+)?(?:[\w'’-]+\s*){1,6}(?=$|[,;:.–—|]|\bas\b)"
               r"|(للمرة\s+الأولى|(?:ال)?أعنف\S*|(?:ال)?أكثر\s+دموية|(?:ال)?أكبر\S*|(?:ال)?أوسع)([^،.]{0,30}?)\s+منذ(?:\s+[^\s،.]+){1,5}")
 _THE_DAY = _rx(r"\b(?:deadliest|bloodiest|worst|highest)\s+(?:[\w-]+\s+){0,2}?(?:day|toll)\b")
+# "Hezbollah seizes on Beirut airport crisis" takes no ground.
+_FIGURE = _rx(r"\bseiz(?:e|es|ed|ing)\s+(?:up)?on\b"
+              r"|\b(?:seiz(?:e|es|ed|ing)|captur(?:e|es|ed|ing)|grabs?|took|takes?|taking)\s+(?:(?:the|an?|its|his|her|their|this)\s+)?(?:[\w-]+\s+)?(?:moments?|chance|opportunit(?:y|ies)|initiative|narrative|spotlight|momentum|headlines|attention|imagination|mood|mantle|day\b(?!\s+after)|advantage|credit|blame|aim|stock|stage|podium|floor|lead|issue|agenda)\b"
+              r"|\bstorm(?:s|ed|ing)?\s+(?:out|off|ahead|back)\b|\btak(?:e|es|ing)\s+over\s+(?:as|from)\b")
 _VOTES = _rx(r"\b(?:votes?|voted|agrees?|decides?)\s+to\s+declare\b")
 _NOT_THEM = _rx(r",?\s*\bnot\s+" + _HEZ + r"\s*,?")
 
@@ -416,7 +427,7 @@ def read(headline, summary='', year=None, outlet='', when=None):
         return []
     summary = str(summary or '')
     who, found = _speaker(head), []
-    head = _NOT_THEM.sub(' ', _VOTES.sub('declares', head))
+    head = _FIGURE.sub('uses', _NOT_THEM.sub(' ', _VOTES.sub('declares', head)))
     for part in _clauses(head):
         event = None if _NOT_NOW.search(part) else _event(part, head, summary)
         if event and event not in found:
@@ -450,9 +461,10 @@ def state(week_ev, l5, now=None):
         for thread in _ENDS[event]:
             for outlet, item in _L5._reports(week_ev, thread).items():
                 ends[outlet] = max((item, ends[outlet]), key=_L5._when) if outlet in ends else item
+        ends = ends if _L5._sets(ends) else {}
         reports, _ = _L5._after(_L5._reports(week_ev, event), ends)
         claims, _ = _L5._after(_L5._reports(week_ev, event + CLAIM), ends)
-        if _L5._confirmed(reports):
+        if _L5._sets(reports, _OWN_LINKS.get(event, 1)):
             on.append((event, reports))
         elif reports:
             one.append((event, reports))
@@ -460,7 +472,7 @@ def state(week_ev, l5, now=None):
             claimed.append((event, claims))
     l5['war'] = [e[4:] for e, _ in on]
     # Every report that these rules matched this week, to check them against the news.
-    l5['war_reports'] = {t[4:]: _L5._rows(_L5._sorted(_L5._reports(week_ev, t))) for e in EVENTS for t in (e, e + CLAIM) if week_ev.get(t)}
+    l5['war_reports'] = {t[4:]: _L5._rows(_L5._sorted(_L5._reports(week_ev, t)), 40) for e in EVENTS for t in (e, e + CLAIM) if week_ev.get(t)}
     if on:
         event, reports = on[0]
         rows = _L5._sorted(reports)
@@ -470,7 +482,7 @@ def state(week_ev, l5, now=None):
                   comes_down='The level comes down ' + ('when two outlets report %s, or seven days after the last report.' % end if end else 'seven days after the last report.'),
                   outlets=list(dict.fromkeys(str(i.get('outlet_name') or o) for o, i in rows)), reports=_L5._rows(rows))
     elif not l5['on'] and not l5['waiting'] and (one or claimed):
-        event, reports = (one or claimed)[0]
-        l5['waiting'] = _L5._one_says(reports, _SAY[event][1]) if one else 'Only one side says this so far: %s That does not count.' % _SAY[event][1]
+        event, reports = sorted(one, key=lambda e: not _L5._confirmed(e[1]))[0] if one else claimed[0]
+        l5['waiting'] = _L5._wait_for_own(reports, _SAY[event][1], _OWN_LINKS.get(event, 1)) if one and _L5._confirmed(reports) else _L5._one_says(reports, _SAY[event][1]) if one else 'Only one side says this so far: %s That does not count.' % _SAY[event][1]
         l5['waiting_reports'] = _L5._rows(_L5._sorted(reports))
     return l5

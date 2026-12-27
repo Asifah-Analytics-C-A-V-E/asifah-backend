@@ -93,5 +93,73 @@ for event, (a, b) in EVENTS.items():
     r = T.scan(T.ROADS + [A(b, 'BBC', 1)])
     check('%s on one outlet: the rule does not set L5' % event, not r['l5_rule']['on'] and r['l5_rule']['waiting'], r['l5_rule'])
 
+# 4. Whose date is it? Google News can give a story from the spring fighting a date of today.
+GOOGLE = 'https://news.google.com/rss/articles/CBMi%d?oc=5'
+SPRING = {   # headlines like those of March, April and May 2026, and the date in the outlet's own link
+    'invasion': [('Israel expands its ground campaign in southern Lebanon', 'Al-Monitor', 'https://www.al-monitor.com/originals/2026/03/israel-expands-its-ground-campaign-southern-lebanon'),
+                 ('Israel expands ground operation beyond Yellow Line in south Lebanon as clashes intensify', 'Internazionale', 'https://www.internazionale.it/ultime-notizie-reuters/2026/05/26/israel-expands-ground-operation')],
+    'war': [('Israel and Hezbollah enter open war', 'bne IntelliNews', 'https://www.example.com/2026/03/03/israel-and-hezbollah-enter-open-war'),
+            ('Israel declares war on Hezbollah', 'The Example Post', 'https://www.example.org/news/2026/3/2/israel-declares-war')],
+    'mass_strikes': [('Israeli strikes pummel Lebanon, killing 250 in deadliest day of war', 'The Jakarta Post', 'https://www.thejakartapost.com/world/2026/04/09/israeli-strikes-pummel-lebanon'),
+                     ("Lebanon's health ministry says Israeli strikes kill 182, the highest single-day death toll in the Israel-Hezbollah war", 'WTOP', 'https://wtop.com/news/2026/04/lebanons-health-ministry-says')],
+}
+
+
+def linked(title, source, link, hours=2):
+    return dict(A(title, source, hours), url=link)
+
+
+for event, stories in SPRING.items():
+    r = T.scan(today + [linked(t, o, GOOGLE % n, n + 1) for n, (t, o, _) in enumerate(stories)])
+    check('%s, spring stories with a new date from Google: L4, and the page says what it waits for' % event,
+          r['theatre_level'] == 4 and not r['l5_rule']['on'] and 'Google News gives the dates' in r['l5_rule']['waiting'], (r['theatre_level'], r['l5_rule']['waiting']))
+    r = T.scan(today + [linked(t, o, u) for t, o, u in stories])
+    check("%s, spring stories with the outlet's own link and a new date: L4, because the date in the link is old" % event,
+          r['theatre_level'] == 4 and not r['l5_rule']['on'], r['theatre_level'])
+    (t1, o1, _), (t2, o2, _) = stories
+    r = T.scan(today + [linked(t1, o1, 'https://a.example/' + NOW.strftime('%Y/%m/%d') + '/x'), linked(t2, o2, GOOGLE % 7)])
+    check("%s, one own link and one through Google: L4, waits for one more" % event,
+          r['theatre_level'] == 4 and 'one more report' in r['l5_rule']['waiting'], r['l5_rule']['waiting'])
+    r = T.scan(today + [linked(t1, o1, 'https://a.example/' + NOW.strftime('%Y/%m/%d') + '/x'), linked(t2, o2, 'https://b.example/story')])
+    check("%s, two outlets with their own link of today: L5" % event, r['theatre_level'] == 5 and r['l5_rule']['on'], r['theatre_level'])
+for event in ('iran', 'beirut', 'syria'):
+    a, b = EVENTS[event]
+    r = T.scan(today + [linked(a, 'Reuters', GOOGLE % 1), linked(b, 'BBC', GOOGLE % 2)])
+    check('%s, only through Google: L4' % event, r['theatre_level'] == 4 and 'Google News' in r['l5_rule']['waiting'], r['l5_rule']['waiting'])
+    r = T.scan(today + [linked(a, 'Reuters', GOOGLE % 1), linked(b, 'BBC', 'https://bbc.example/story')])
+    check('%s, one outlet with its own link and one through Google: L5' % event, r['theatre_level'] == 5, r['theatre_level'])
+
+FIGHT = ('Hezbollah gunmen clash with Lebanese army in Beirut suburb', 'Lebanese army exchanges fire with Hezbollah fighters')
+r = T.scan(today + [linked(FIGHT[0], 'Reuters', GOOGLE % 1), linked(FIGHT[1], 'BBC', GOOGLE % 2)])
+check('armed Hizballah against the army, only through Google: L4 and waits', r['theatre_level'] == 4 and 'Google News' in r['l5_rule']['waiting'], (r['theatre_level'], r['l5_rule']['waiting']))
+r = T.scan(today + [linked(FIGHT[0], 'Reuters', GOOGLE % 1), linked(FIGHT[1], 'BBC', 'https://bbc.example/story')])
+check('armed Hizballah against the army, one own link: L5', r['theatre_level'] == 5, r['theatre_level'])
+STOPS = ('Beirut airport suspends all flights as Hezbollah blockade continues', 'All flights suspended at Beirut airport amid Hezbollah protests')
+both_google = [linked(STOPS[0], 'Reuters', GOOGLE % 1, 1), linked(STOPS[1], 'BBC', GOOGLE % 2, 1)]
+r = T.scan(T.STRIKES + both_google + T.QLAYAAT)
+check('both airports out, Beirut only through Google: L4 and waits', r['theatre_level'] == 4 and 'Google News' in r['l5_rule']['waiting'], (r['theatre_level'], r['l5_rule']['waiting']))
+r = T.scan(T.STRIKES + both_google + T.QLAYAAT + [linked('إغلاق مطار بيروت بالكامل', 'Telegram @lebanonnews2', 'https://t.me/lebanonnews2/1', 1)])
+check('both airports out, and a Telegram post of now says it too: L5', r['theatre_level'] == 5, (r['theatre_level'], r['l5_rule']['waiting']))
+r = T.scan(T.STRIKES + both_google)
+check('Beirut alone, only through Google: L4 as before', r['theatre_level'] == 4 and r['l5_rule']['level'] == 4, r['l5_rule']['level'])
+PHRASES = ('Ground invasion Lebanon: Israeli army launches ground invasion of Lebanon', 'Hezbollah fires rocket barrage at Israel, over 100 rockets')
+for title in PHRASES:
+    r = T.scan([linked(title, 'Reuters', GOOGLE % 1), linked(title + ' again', 'BBC', GOOGLE % 2)])
+    check('an exact L5 phrase only through Google stays below L5: %s' % title[:40], r['theatre_level'] < 5, r['theatre_level'])
+barrage = [('Hezbollah fires barrage of more than 100 rockets at northern Israel', 'Reuters'), ('Hezbollah launches massive rocket barrage at Israel', 'BBC')]
+for link, level in ((GOOGLE, 4), ('https://own.example/%d', 5)):
+    r = T.scan(today + [linked(t, o, link % n) for n, (t, o) in enumerate(barrage)])
+    check('a rocket barrage, %s: L%d' % ('only through Google' if level == 4 else 'own links', level), r['theatre_level'] == level, r['theatre_level'])
+one_room = state((W.IRAN, 'Reuters', 5, 'a'), (W.IRAN, 'AP', 4, 'b'), (W.IRAN_LEAVES, 'BBC', 2, 'c'), (W.IRAN_LEAVES, 'AFP', 1, 'd'))
+check('the end counts with its own links', not one_room['on'], one_room['on'])
+ev = week((W.IRAN, 'Reuters', 5, 'a'), (W.IRAN, 'AP', 4, 'b'), (W.IRAN_LEAVES, 'BBC', 2, 'c'), (W.IRAN_LEAVES, 'AFP', 1, 'd'))
+for item in ev[W.IRAN_LEAVES]['5'].values():
+    item['url'] = GOOGLE % 3
+check('an old end with a new date from Google does not switch the event off', W.state(ev, L5.state(ev, NOW), NOW)['on'])
+ev = {}
+T.RT.put_evidence(ev, W.IRAN, 5, 'reuters', {'title': 'a', 'url': 'https://reuters.example/a', 'pub': (NOW - timedelta(hours=5)).isoformat()})
+T.RT.put_evidence(ev, W.IRAN, 5, 'reuters', {'title': 'a', 'url': GOOGLE % 4, 'pub': (NOW - timedelta(hours=1)).isoformat()})
+check("the same outlet through Google later keeps the outlet's own date", L5._own(ev[W.IRAN]['5']['reuters']))
+
 print(fails, 'failed')
 sys.exit(1 if fails else 0)
