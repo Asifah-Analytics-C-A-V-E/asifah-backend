@@ -48,6 +48,18 @@ class Harm(unittest.TestCase):
             self.assertFalse(H.harm_in(h, 'kuwait'), h)
 
 
+class Answers(unittest.TestCase):
+    def test_an_answer_is_about_this_attack(self):
+        for h in ('Kuwait condemns drone attacks launched from Iraqi territory', 'Kuwait condemns drone attack on its territory', '\u0627\u0644\u0643\u0648\u064a\u062a \u062a\u062f\u064a\u0646 \u0627\u0644\u0647\u062c\u0645\u0627\u062a \u0628\u0645\u0633\u064a\u0631\u0627\u062a \u0645\u0646 \u0627\u0644\u0639\u0631\u0627\u0642'):
+            self.assertTrue(H.answer_of(h, 'kuwait'), h)
+        for h in ('Kuwait condemns attack on military patrol in Chad', '\u0627\u0644\u0643\u0648\u064a\u062a \u062a\u062f\u064a\u0646 \u0627\u0644\u0647\u062c\u0648\u0645 \u0639\u0644\u0649 \u062f\u0648\u0631\u064a\u0629 \u0639\u0633\u0643\u0631\u064a\u0629 \u0641\u064a \u062a\u0634\u0627\u062f'):
+            self.assertFalse(H.answer_of(h, 'kuwait'), h)
+
+    def test_a_fact_check_is_no_attack(self):
+        self.assertFalse(H.iran_hits('Old Video Does Not Depict Iranian Strikes on U.S. Bases in Kuwait', 'kuwait'))
+        self.assertTrue(H.iran_hits('Iran fires missiles at US base in Kuwait', 'kuwait'))
+
+
 class Level(unittest.TestCase):
     def test_no_damage_is_l3_and_damage_on_two_outlets_is_l4(self):
         self.assertEqual(scan(arts(*CLAIM))[0], 3)

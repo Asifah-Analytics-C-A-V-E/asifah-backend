@@ -244,6 +244,9 @@ def harm_in(h, place):
     return False
 
 
+_FACT_CHECK = _rx(r"\b(?:old|fake|doctored|ai-generated|unrelated) (?:video|footage|photos?|images?|clips?)\b|\b(?:video|footage|photos?|images?|clips?)\W+(?:does|do|did|is|are|was)(?: not|n['\u2019]t)\b|\bfact.?check\w*|\bmisleading\b|\bdebunk\w*", r"(?:فيديو|مقطع|صورة|صور) قديم\w*|فيديو مضلل|تدقيق|لا (?:يظهر|يوثق|يصور)")
+
+
 def answer_of(h, place):
     """True when the target's own government answers the attack: it condemns, summons or warns."""
     h = str(h or '').lstrip(' "\u201c\u00ab')
@@ -264,7 +267,7 @@ def _host_reports(place):
 
 def iran_hits(h, place):
     """True when Iran itself, and not a militia, attacks a target in that place."""
-    if not PLACES[place].search(h) or _MILITIA.search(_PRO_IRAN.sub(' ', h)) or _OLD.search(h) or _MAYBE.search(_STOPPED.sub(' ', h)):
+    if not PLACES[place].search(h) or _FACT_CHECK.search(h) or _MILITIA.search(_PRO_IRAN.sub(' ', h)) or _OLD.search(h) or _MAYBE.search(_STOPPED.sub(' ', h)):
         return False
     if _host_reports(place).search(h):
         return True                                 # "Kuwait intercepts Iranian missiles", "Kuwait accuses Iran of an attack"

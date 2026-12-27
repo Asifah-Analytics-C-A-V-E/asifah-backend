@@ -40,6 +40,12 @@ class Result(unittest.TestCase):
         self.assertLessEqual(max(a['level'] for a in r['actor_summaries'].values()), 2)
         self.assertEqual(box['spoke:iran:kuwait']['level'], 0)
 
+    def test_sport_and_old_pages_stay_out(self):
+        for title in ('Kuwait SC vs Al-Fahaheel: Emir Cup Preview and Tips - Football.com', 'Sheikh J\u0101bir al-A\u1e25mad al-J\u0101bir al-\u1e62ab\u0101\u1e25 | Kuwaiti Ruler & Emir - Britannica',
+                      "Sheikh Mishal Al-Ahmad Al-Jaber Al-Sabah Ascends as Kuwait's New Emir - The Media Line"):
+            self.assertEqual(R.passes_country_gate({'title': title, 'source': 'Google News'}), '', title)
+        self.assertEqual(R.passes_country_gate({'title': 'Emir of Kuwait, King of Jordan discuss regional developments - Asharq', 'source': 'Google News'}), 'kuwait')
+
     def test_loud_news_never_lifts_the_level(self):
         arts = [art('Iran threatens Kuwait over US presence, part %d' % i, 'Outlet %d' % i, now=FAR) for i in range(40)]
         self.assertEqual(build(arts, FAR)[0]['theatre_level'], 2)

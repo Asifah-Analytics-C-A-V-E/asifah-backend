@@ -1,6 +1,6 @@
 """
 rhetoric_tracker_kuwait.py -- Asifah Analytics -- Middle East backend
-v1.0.0 -- 27 December 2026
+v1.0.1 -- 27 December 2026
 
 KUWAIT RHETORIC TRACKER. The analyst layer behind kuwait-stability.html.
 
@@ -56,7 +56,7 @@ except ImportError:
     feedparser = None
     print('[Kuwait Rhetoric] feedparser unavailable -- RSS disabled')
 
-MODULE_VERSION = '1.0.0'
+MODULE_VERSION = '1.0.1'
 
 UPSTASH_REDIS_URL = os.environ.get('UPSTASH_REDIS_URL') or os.environ.get('UPSTASH_REDIS_REST_URL')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('UPSTASH_REDIS_REST_TOKEN')
@@ -309,6 +309,9 @@ _HOME_MOVE = _c(r"\brevok\w*|\bstrip\w*|\bwithdr\w*|\bsuspend\w*|\bdissol\w*|\ba
 _ROUTINE = _c(r"\bcongratulat\w*|\bcables?\b|\bcondolences?\b|\bgreetings?\b|\bnational day\b|\btemperatures?\b|\bweather\b|\bexchange rate\b|\bprayer\b|\brecipe\w*|\btourism\b|\bfestival\b|\bmall\b|\bconcert\b|\breal estate\b|تهنئة|يهنئ|برقية|تعزية|الطقس|مهرجان|أسعار صرف")
 
 
+_NOT_A_NEWSROOM = _c(r"\bbritannica\b|\bwikipedia\b|\bfootball\.com\b|\bsofascore\b|\bflashscore\b")
+
+
 def headline(a):
     return hold._norm(hold._ER.headline_of(a))
 
@@ -318,7 +321,7 @@ def passes_country_gate(a):
     t = headline(a)
     if hold.classify(t) in ('standoff', 'us_iran_deal'):
         return 'kuwait' if hold._KUWAIT.search(t) else 'wider'
-    if not hold._KUWAIT.search(t) or hold._NOT_NEWS.search(t) or _ROUTINE.search(t):
+    if not hold._KUWAIT.search(t) or hold._NOT_NEWS.search(t) or _ROUTINE.search(t) or hold._EMIR_KNOWN.search(t) or _NOT_A_NEWSROOM.search(str(a.get('title') or '') + ' ' + str(a.get('source') or '')):
         return ''
     return 'kuwait'
 
@@ -637,7 +640,7 @@ def build_result(S, articles, counts, recency, hubs, days, started):
         'spokes': {k: {'level': A[k]['level'], 'node_class': ((hubs or {}).get(k) or {}).get('node_class', '')} for k in ('iran', 'us')},
         'ripple_lines': [dict({'id': k, 'name': ACTORS[k]['name'], 'icon': ACTORS[k]['icon'], 'level': A[k]['level'], 'lit': A[k]['level'] >= 2, 'plain': A[k].get('plain', ''),
                                'item': (A[k]['top_articles'] or [None])[0] if A[k]['level'] >= 2 else None}, **MEANING[k]) for k in ACTORS],
-        'article_count': len(S['gated']), 'total_articles_scanned': len(S['gated']), 'articles_scanned': len(articles), 'articles_rejected_by_gate': S['rejected'],
+        'article_count': len(S['gated']), 'total_articles': len(S['gated']), 'total_articles_scanned': len(S['gated']), 'articles_scanned': len(articles), 'articles_rejected_by_gate': S['rejected'],
         'evidence_rules': {'stale_dropped': (recency or {}).get('dropped_stale', 0), 'not_about_country': S['rejected']},
         'source_breakdown': counts, 'recency': recency, 'days_analyzed': days, 'scan_date': iso, 'last_updated': iso, 'scanned_at': iso, 'cached': False,
         'scan_time_seconds': round(time.time() - started, 1),
