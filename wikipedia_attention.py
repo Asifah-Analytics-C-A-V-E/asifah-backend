@@ -1,5 +1,6 @@
 """
 Asifah Analytics -- WIKIPEDIA ATTENTION  (ME backend)
+v1.1.0  (Dec 27 2026: every country with a page is watched; each read also feeds shock_watch.py)
 v1.0.0  (Nov 6 2026)
 
 WHAT IT MEASURES
@@ -62,7 +63,9 @@ from urllib.parse import quote
 
 import requests
 
-__version__ = '1.0.0'
+import shock_watch
+
+__version__ = '1.1.0'
 
 UA = {'User-Agent': 'AsifahAnalytics-WikiAttention/1.0 (+https://www.asifahanalytics.com; OSINT research)'}
 API = 'https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/%s/all-access/user/%s/daily/%s/%s'
@@ -171,6 +174,24 @@ WATCHLIST = {
     'peru':         [(_EN, 'Peru')],
     'paraguay':     [(_EN, 'Paraguay'), ('es.wikipedia', 'Paraguay')],
     'canada':       [(_EN, 'Canada')],
+    # Dec 27 2026: the countries with a page that were not watched yet. Ids are
+    # the canonical ones (country_ids.py): Cote d'Ivoire is ivory_coast.
+    'bolivia':      [(_EN, 'Bolivia')],
+    'honduras':     [(_EN, 'Honduras')],
+    'ghana':        [(_EN, 'Ghana')],
+    'ivory_coast':  [(_EN, 'Ivory Coast')],
+    'rwanda':       [(_EN, 'Rwanda')],
+    'tanzania':     [(_EN, 'Tanzania')],
+    'madagascar':   [(_EN, 'Madagascar')],
+    'guinea':       [(_EN, 'Guinea')],
+    'equatorial_guinea': [(_EN, 'Equatorial Guinea')],
+    'car':          [(_EN, 'Central African Republic')],
+    'romania':      [(_EN, 'Romania')],
+    'bulgaria':     [(_EN, 'Bulgaria')],
+    'finland':      [(_EN, 'Finland')],
+    'estonia':      [(_EN, 'Estonia')],
+    'latvia':       [(_EN, 'Latvia')],
+    'lithuania':    [(_EN, 'Lithuania')],
 }
 
 _state = {'running': False, 'last_run': None}
@@ -321,10 +342,12 @@ def scan():
                 series = [by_day.get(d, 0) for d in days]
                 a = assess(series, project)
                 a.update(project=project, title=title, series=series[-30:])
+                a['shock'] = shock_watch.judge(series, days)      # judged on all 41 days
                 rows.append(a)
                 health.append({'country': cid, 'project': project, 'title': title, 'ok': True,
                                'state': a['state']})
             countries[cid] = country_summary(rows)
+            countries[cid]['shock'] = shock_watch.of_country(rows)
         ok = sum(1 for h in health if h['ok'])
         payload = {
             'version': __version__, 'generated_at': datetime.now(timezone.utc).isoformat(),
@@ -335,6 +358,10 @@ def scan():
             'note': 'Public attention beside the score: never part of it. Pageviews lag a day.',
         }
         _rset(LATEST_KEY, payload, TTL)
+        try:
+            shock_watch.refresh(payload, _rget, _rset)
+        except Exception as e:
+            print('[Shock Watch] not updated: %s' % str(e)[:150])
         print('[WikiAttention] %d/%d articles read, %d spikes (%.0fs)'
               % (ok, len(health), len(payload['spikes']), time.time() - t0))
         return payload
@@ -394,6 +421,7 @@ def register_wiki_routes(app, start=True):
         return jsonify({'country': cid, 'generated_at': p.get('generated_at'),
                         'record': (p.get('countries') or {}).get(cid)})
 
+    shock_watch.register_shock_routes(app, _rget)
     if start and not _started['v']:
         _started['v'] = True
         threading.Thread(target=_loop, daemon=True).start()

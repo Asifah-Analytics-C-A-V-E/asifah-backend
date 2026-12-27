@@ -4162,10 +4162,14 @@ def _narrative_market_fragility(blufs):
             if frag.get('match_trend'):
                 base += ' ' + frag['match_trend']
             return base
+        # Dec 27 2026: one shared condition can read as "100%", so say how many.
+        if isinstance(ms.get('shared_n'), int) and ms['shared_n'] < 2:
+            return (' No close historical analog: the nearest is %s, which shares %d condition(s) '
+                    'with today. That is too little for a comparison.' % (analog['label'], ms['shared_n']))
         # Thin match: name it, but say plainly that it does not carry weight.
         return (' No close historical analog: the nearest is %s at only %s feature '
                 'overlap, which is context rather than a fit. Present conditions are '
-                'not well described by anything in a ~100-year library -- itself a '
+                'not well described by anything in a library of episodes since 1973 -- itself a '
                 'finding, not a gap.' % (analog['label'], pct))
 
     def _sync_phrase():

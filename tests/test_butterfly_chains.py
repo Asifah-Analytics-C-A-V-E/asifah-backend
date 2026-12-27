@@ -32,7 +32,7 @@ CASES = [
     ('south_africa', 'South Africa plans to limit chrome ore exports', {'chrome': 'warning'}),
     ('south_africa', 'South Africa bans raw chrome exports', {'chrome': 'cut'}),
     ('south_africa', 'Flood shuts Marikana platinum mine in South Africa', {'platinum': 'cut'}),
-    ('south_africa', 'Fire shuts Samancor chrome smelter', {}),   # missed on purpose: "smelter" is not in the site list
+    ('south_africa', 'Fire shuts Samancor chrome smelter', {'chrome': 'cut'}),
     ('south_africa', 'South African platinum miners sign five-year wage deal, ending strike', {}),
     ('south_africa', 'Platinum price hits record as South Africa output falls', {}),
     ('south_africa', 'Sibanye shares tumble after platinum mine closure', {}),
@@ -133,6 +133,42 @@ CASES = [
     ('morocco', 'Morocco Phosphate Giant Offers US$486M Bond', {}),
     ('morocco', 'Morocco Gains Phosphate Market Share as Hormuz Disrupts Gulf Exports', {}),
     ('morocco', 'OCP cuts phosphate production as sulphur runs short', {'phosphate': 'cut'}),
+    ('morocco', 'Morocco’s OCP to cut production in 2Q', {'phosphate': 'warning'}),
+    ('morocco', 'Morocco cuts MAP exports by 61% amid rising raw material costs', {'phosphate': 'cut'}),
+    ('morocco', 'Storm shuts Jorf Lasfar phosphate terminal', {'phosphate': 'cut'}),
+    ('morocco', 'US suspends duties on Moroccan phosphate imports', {}),
+    ('morocco', "Morocco's OCP shifts to low-sulphur fertiliser, resumes full output", {}),
+    ('morocco', 'OCP H1 2026: Sulfur Costs Triple as EBITDA Falls 28.5%', {}),
+    ('morocco', 'OCP quarterly revenue hit by plant shutdown', {}),
+    ('morocco', 'Phosphate prices jump, lifting Morocco export income', {}),
+    ('morocco', 'Ecuador halts OCP pipeline as river erosion advances', {}),
+    ('morocco', 'OCP crude pipeline shut after landslide', {}),
+    # South Africa, what the first search missed (real headlines of 2026)
+    ('south_africa', 'Implats suspends Rustenburg shafts for week-long safety reset', {'platinum': 'cut'}),
+    ('south_africa', 'Implats suspends Rustenburg operations after two fatal locomotive accidents', {'platinum': 'cut'}),
+    ('south_africa', 'Impala Platinum Halts Rustenburg Complex After Six Worker Fatalities', {'platinum': 'cut'}),
+    ('south_africa', 'Sibanye-Stillwater to shut Kwezi platinum shaft costing 1,000 jobs', {'platinum': 'warning'}),
+    ('south_africa', 'SA chrome miners halt exports over rail failure', {'chrome': 'cut'}),
+    ('south_africa', 'Northam halts operations at Zondereinde after underground fire', {'platinum': 'cut'}),
+    ('south_africa', 'Glencore Confirms All Ferrochrome Furnaces Have Restarted in South Africa', {}),
+    ('south_africa', 'Ferrochrome revival could cut SA chrome exports by a third', {}),
+    ('south_africa', 'Transnet Suspends Operations on South Africa’s Main Iron Ore Export Line', {}),   # iron ore is not one of its three goods
+    ('south_africa', 'Transnet cyber attack shuts down five container terminals', {}),   # missed on purpose: it names no good
+    ('south_africa', 'Rustenburg water supply disrupted for third day', {}),
+    # Prices and company results still count for nothing.
+    ('south_africa', 'Implats’ output falls amid focus on safety after five deaths', {}),
+    ('south_africa', 'Northam Platinum results hit by shaft closure', {}),
+    ('south_africa', 'Implats half-year profit slumps after shaft closure', {}),
+    ('south_africa', 'Valterra quarterly production hit by flood at platinum mine', {}),
+    ('south_africa', 'Sibanye shares slide as platinum smelter shuts', {}),
+    ('south_africa', 'Platinum price jumps after South African mine closure', {}),
+    ('south_africa', 'Chrome ore price climbs as South African smelters shut', {}),
+    ('south_africa', 'Valterra Platinum’s market cap soars to R450bn, final R11.5bn dividend declared', {}),
+    ('south_africa', 'Valterra keeps guidance unchanged despite lower third quarter PGM output', {}),
+    ('south_africa', 'Valterra Platinum reports strong financial results amid safety concerns', {}),
+    # A tariff that is suspended stops no trade. A halt over a tariff does.
+    ('brazil', 'Trump suspends tariffs on Brazilian coffee imports', {}),
+    ('brazil', 'Brazil halts coffee exports over tariffs', {'coffee': 'cut'}),
 ]
 
 
@@ -184,6 +220,19 @@ def test_failed_search_is_not_quiet():
         assert {c['id']: c['state'] for c in sc.run([], lambda *a: [], NOW + timedelta(hours=60), 0)['chains']}['drc'] == 'unread'
     finally:
         sc._lv._get, sc._lv._set = get, put
+
+
+def test_searches():
+    """Google may ignore words past the 32nd, so a search that grows too long stops working without a word."""
+    from urllib.parse import parse_qs, urlparse
+    for (name, url), c in zip(sc.feeds(), sc.CHAINS):
+        q = parse_qs(urlparse(url).query)['q'][0]
+        words = [w for w in q.replace('(', ' ').replace(')', ' ').replace('"', ' ').split() if w != 'OR']
+        assert len(words) <= 32, '%s: %d words' % (name, len(words))
+        assert q.count('(') == q.count(')') and q.endswith('when:7d')
+        assert ('suspends' in q) == (c['id'] in ('south_africa', 'morocco')), 'the other six searches stay as they were'
+    # Another OCP is not a Moroccan story, so it is not in the count of stories read either.
+    assert sc.read(BY['morocco'], [art('Ecuador halts OCP pipeline', 'Reuters')], NOW)['stories_read'] == 0
 
 
 def fp(**kw):

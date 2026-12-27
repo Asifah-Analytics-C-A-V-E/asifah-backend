@@ -7,8 +7,9 @@ Hariri) and Qlayaat (Rene Mouawad) in the north, open since Dec 23 2026. Two out
       operate for any reason (weather, safety, a blockade, a stop of flights).
   L5  Armed Hizballah members are fighting the Lebanese army.
   L4  Beirut airport is blocked or has stopped all flights, and Qlayaat works.
-These are not the only ways to L5. War, a ground invasion and large rocket fire are read by
-the vectors in rhetoric_tracker.py.
+These are not the only ways to L5. Six more events (an invasion, war, 100 killed in a day,
+Iranian or Syrian forces, fighting in Beirut) are in lebanon_war_rules.py. Large rocket fire is
+read by the vectors in rhetoric_tracker.py.
 
 QLAYAAT
   - It has about one flight a day. A day with no flight is not a stop. It counts as working
@@ -27,6 +28,11 @@ HOW A REPORT COUNTS
   - Two different outlets, and at least one that is not a Telegram channel. An outlet's
     site, Arabic edition and Telegram channel are one outlet.
   - This week's reports only. The tracker keeps them until they are 7 days old.
+  - Google News can give an old story a new date. So for L5 at least one report must have the
+    outlet's own link and date (own_date in us_iran_state.py). A story that comes only through
+    Google can support it. For the airports, which are read as a live state, the time of a
+    Telegram post counts too: few outlets write about an airport, and most of their stories come
+    through Google, so a stricter check could hide a real closure. L4 needs no such report.
   - "The airport road is closed" is about the road. Roads are taken out first.
   - Plans, threats, denials, questions, old stories and partial closures do not count.
   - "Airport closes: 36 flights cancelled" is a closure. Once the airport itself is said to
@@ -59,7 +65,9 @@ read(headline, ...) and state(week_evidence, now) use no network. The clock only
 import re
 from datetime import datetime, timedelta, timezone
 
-__version__ = '2.0.0'
+from us_iran_state import own_date
+
+__version__ = '2.1.0'
 
 LEVEL = 5
 AIRPORT, AIRPORT_OPEN, ARMED, ARMED_OVER = 'l5:airport_stopped', 'l5:airport_open', 'l5:armed_vs_army', 'l5:fighting_over'
@@ -577,6 +585,35 @@ def _confirmed(reports):
     return len({_newsroom(o) for o in reports}) >= 2 and any(not _telegram(o, i) for o, i in reports.items())
 
 
+def _own(item):
+    """True when the date of this report is the outlet's own, not Google's."""
+    if 'own' in item:
+        return bool(item['own'])
+    try:
+        return own_date(item.get('url'), datetime.strptime(_when(item), '%Y%m%d%H%M%S').replace(tzinfo=timezone.utc))
+    except ValueError:                 # no date at all
+        return False
+
+
+def _own_rooms(reports, telegram=False):
+    """The newsrooms whose report has the outlet's own link and date."""
+    return {_newsroom(o) for o, i in reports.items() if _own(i) and (telegram or not _telegram(o, i))}
+
+
+def _sets(reports, own=1, telegram=False):
+    """Two outlets, and `own` of them with their own link and date: enough to set L5."""
+    return _confirmed(reports) and len(_own_rooms(reports, telegram)) >= own
+
+
+def _wait_for_own(reports, reason, own=1):
+    """Two outlets report it, but only Google gives the dates."""
+    missing = own - len(_own_rooms(reports))
+    return ('%s report this: %s Google News gives the date%s, and it can give an old story a new date. The level waits for %s.'
+            % (_two_names(reports), reason, '' if missing < own else 's',
+               "one more report with the outlet's own link" if missing < own else "a report with the outlet's own link" if own == 1
+               else "%d reports with the outlets' own links" % missing))
+
+
 def _after(reports, over):
     """Drop reports from before two outlets said that it is over."""
     if not _confirmed(over):
@@ -695,9 +732,9 @@ def _resumed_line(plans, opened, resumed):
     return 'Flights have resumed at Beirut airport%s. %s report this.' % (after, _two_names({o: i for o, i in opened.items() if _when(i) >= since}))
 
 
-def _rows(reports):
+def _rows(reports, most=6):
     return [{'title': i.get('title', ''), 'url': i.get('url', ''), 'published': i.get('pub', ''), 'source': i.get('outlet_name') or o}
-            for o, i in reports][:6]
+            for o, i in reports][:most]
 
 
 def _sorted(reports):
@@ -786,12 +823,12 @@ def state(week_ev, now=None):
         beirut, b_reports, b_reason = 'open', {}, ''
     out.update(beirut=beirut, qlayaat='out' if ql else 'open')
     # 2. L5: armed members against the army, or both airports out.
-    if _confirmed(armed):
+    if _sets(armed):
         rows = _sorted(armed)
         out.update(on=True, level=LEVEL, event='armed_hizballah_vs_army', short='Armed Hizballah members are fighting the Lebanese army',
                    reason='Armed Hizballah members are fighting the Lebanese army.',
                    comes_down='The level comes down when two outlets report that the fighting ended.')
-    elif b_reports and ql:
+    elif b_reports and ql and _sets(b_reports, telegram=True):
         rows = [r for pair in zip(_sorted(b_reports)[:3], _sorted(ql_out)[:3]) for r in pair]
         out.update(on=True, level=LEVEL, event='both_airports_out', short='Both airports in Lebanon are out',
                    reason='Both airports in Lebanon are out. %s %s' % (b_reason, ql_reason), cause=_main_cause(told or list(b_reports.values())),
@@ -803,21 +840,24 @@ def state(week_ev, now=None):
     if b_reports:
         out['level'], out['l4_line'] = 4, '%s %s' % (b_reason, STAYS_L4)
         out['cause'] = _main_cause(told or list(b_reports.values()))
-        if ql_out:
+        if ql:                         # both are out, but Google alone dates the reports about Beirut
+            out['waiting'] = '%s %s' % (ql_reason, _wait_for_own(b_reports, b_reason))
+            out['waiting_reports'] = _rows(_sorted(b_reports))
+        elif ql_out:
             out['waiting'] = '%s %s' % (b_reason, _one_says(ql_out, ql_reason))
             out['waiting_reports'] = _rows(_sorted(ql_out))
         else:
             out['airport_note'] = '%s %s %s' % (b_reason, STAYS_L4, '%s report flights at Qlayaat this week.' % _two_names(ql_flying)
                                                 if _confirmed(ql_flying) else 'No two outlets report that Qlayaat is out.')
-    elif armed:
-        out['waiting'] = _one_says(armed, 'Armed Hizballah members are fighting the Lebanese army.')
-        out['waiting_reports'] = _rows(_sorted(armed))
-    elif stopped:
+    elif stopped and not armed:
         line = _one_says(stopped, 'Beirut airport has stopped all flights' + _because(told))
         if ql:
             out.update(waiting='%s %s' % (ql_reason, line), waiting_reports=_rows(_sorted(stopped)))
         else:
             out['airport_note'] = line
+    if armed and not out['waiting']:
+        out['waiting'] = (_wait_for_own if _confirmed(armed) else _one_says)(armed, 'Armed Hizballah members are fighting the Lebanese army.')
+        out['waiting_reports'] = _rows(_sorted(armed))
     # 4. A closure of Beirut that is announced.
     ahead = [plans[d] for d in sorted(plans) if _digits(plans[d]['starts'][0]) > _digits(now.isoformat())]
     undated = [i for i in undated if _when(i) >= day_ago]
