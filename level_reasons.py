@@ -57,7 +57,7 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 import re
 from datetime import datetime, timezone, timedelta
 
-VERSION = '1.1.0'   # Dec 24 2026: no neighbor-level lifts; threats aimed at a country (rhetoric_pattern) | 1.0.1: a failed scan's scan_health note replaces the reason
+VERSION = '1.1.1'   # Dec 27 2026: two lines of news are about two subjects | 1.1.0: Dec 24 2026: no neighbor-level lifts; threats aimed at a country (rhetoric_pattern) | 1.0.1: a failed scan's scan_health note replaces the reason
 
 # The site's ladder (level_gate.PLATFORM_LADDER), in lower case.
 _WORD = {0: 'monitoring', 1: 'rhetoric', 2: 'warning', 3: 'confrontation', 4: 'coercion',
@@ -553,9 +553,14 @@ def _pick(theatre, raw, level, now):
     if above:
         return 'held', [one(above[0])]
     if level >= 3:
-        two = sorted([t for t in ths if 2 <= t[1] < level], key=lambda t: (t[1],) + order(t), reverse=True)[:2]
-        if len(two) == 2:
-            return 'converging', [one(t) for t in two]
+        below = sorted([t for t in ths if 2 <= t[1] < level], key=lambda t: (t[1],) + order(t), reverse=True)
+        # Dec 27 2026: two lines of news must be about two subjects. Qatar's gas
+        # company and the gas line it feeds are one, and the reason named it twice.
+        by_topic = {}
+        for t in below:
+            by_topic.setdefault(topic(theatre, t[0], t[3]), t)
+        if len(below) >= 2:
+            return 'converging', [one(t) for t in list(by_topic.values())[:2]]
     return None, []
 
 
@@ -710,7 +715,7 @@ def _build(theatre, raw, level, name, others, now):
                 tops = [p[0] for p in picked]
                 tids = [p[2] for p in picked]
                 item = next((p[1] for p in picked if p[1]), None)
-                if how == 'converging':
+                if how == 'converging' and len(tops) == 2:
                     parts.append('Two lines of news point the same way. The level comes from news on %s, and on %s.'
                                  % (tops[0], tops[1]))
                 else:
