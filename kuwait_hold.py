@@ -1,6 +1,6 @@
 """
 kuwait_hold.py -- Asifah Analytics -- Middle East backend
-v1.1.0 -- 27 December 2026
+v1.1.1 -- 27 December 2026
 
 KUWAIT'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
 
@@ -44,7 +44,8 @@ ONE ATTACK, MANY HEADLINES
 WHAT DOES NOT COUNT
   * Kuwait's words about an attack on somebody else. Kuwaiti tankers at sea: the Hormuz
     reading covers them. A tanker hit in a Kuwaiti port counts.
-  * Sport, business, court cases, road accidents, fires and heart attacks.
+  * Sport, business, court cases, road accidents, fires and heart attacks. A line that rules
+    an attack out ("no attack suspected") or names a fault or an accident as the cause.
   * The 1990 invasion, attacks of past months, "could", "fears" and "denies".
   * Social posts. They are not outlets.
 
@@ -60,7 +61,7 @@ from datetime import datetime, timezone, timedelta
 import evidence_rules as _ER
 import syria_flashpoints as _sf          # the shared readers of dates, outlets and links
 
-__version__ = '1.1.0'
+__version__ = '1.1.1'
 KEY = 'kuwait:hold_state'
 RESTING_LEVEL = 2
 KEEP_DAYS = 7
@@ -161,8 +162,32 @@ _CIVIL_SITE = r"(?:airport|terminal|port\b|harbou?r|refiner(?:y|ies)|oil (?:faci
 _CIVIL_AR = r"(?:مطار|ميناء|مصفاة|مصافي|محطة|محطات|منشأة نفطية|منشآت نفطية|خزان\w*|تحلية|منفذ|معبر|سفارة|مستشفى)"
 _BASE = _rx(r"\b(?:air ?)?bases?\b|\bcamp\b|\bbarracks\b|\bair defen[cs]e (?:site|facility|system)\b|\bradar\b|" + _CIVIL_SITE, r"قاعدة|قواعد|معسكر|" + _CIVIL_AR)
 _SITE_HIT = re.compile(r"\b(?:hits?|struck|strikes?|slam(?:s|med) into|crash(?:es|ed) into|lands? (?:on|at|in)|landed (?:on|at|in))\W+(?:(?!after\b|as\b|near\b)[\w'\u2019-]+\W+){0,5}?" + _CIVIL_SITE + r"|\b" + _CIVIL_SITE + r"\W+(?:[\w'\u2019-]+\W+){0,2}?(?:hit|struck|damaged) (?:by|in)\b|(?:(?:ت|ي)صيب|أصابت?|(?:ت|ي)ضرب|إصابة)\s+(?:\S+\s+){0,2}?" + _CIVIL_AR, re.I)
+_BLAST_AT = re.compile(r"\b(?:blasts?|explosions?)\W+(?:at|in|inside|hits?|rocks?)\W+(?:(?!near\b)[\w'-]+\W+){0,3}?" + _CIVIL_SITE, re.I)
 _THEIR_DEAD = _rx(r"\b(?:commanders?|irgc|guards|iranians|militants?|militiam[ae]n|fighters|attackers?|assailants?|infiltrators?)\b(?:\W+\w+){0,3}?\W+(?:killed|dead|die[sd]?|wounded|injured)\b|\bkill(?:s|ed|ing)?\W+(?:\w+\W+){0,3}?(?:commanders?|irgc|guards|iranians|militants?|militiam[ae]n|fighters|assailants?|infiltrators?)\b")
 _REVENGE = _rx(r"\b(?:retaliat\w+|revenge|aveng\w+|in response|reprisal|response) (?:for|to|of)\b.*$", r"(?:ثأر|انتقام|رد)اً? (?:ل|على).*$")
+
+# ── Accidents ───────────────────────────────────────────────────────────
+_HOSTILE = r"(?:attack(?:s|ed)?|strikes?|sabotage|hostile \w+|(?:drone|missile|rocket) (?:attack|strike|hit)s?|drones?|missiles?|foul play|terror\w*)"
+_HOSTILE_AR = r"(?:ل)?(?:ال)?(?:هجوم\w*|هجمات|اعتداء\w*|استهداف\w*|قصف|عمل (?:إرهابي|تخريبي|عدائي))"
+_RULED_OUT = re.compile(r"\b(?:no|not|nor|without|isn't|wasn't|aren't|weren't)\W+(?:(?:a|an|any|the|of|to|by|from|in|for|signs?|evidence|indications?|suspicions?|hints?|links?|linked|related|connected|tied|caused|due|result|outcome|act|such|iranian|enemy|hostile|deliberate|terror\w*|militia|drone|missile|rocket|been|being)\W+){0,6}?" + _HOSTILE + r"\b(?!\W+(?:damage|casualt\w+|(?:kill|hurt|injur)\w*))|\b(?:rul(?:es?|ed|ing) out|excludes?|excluded|dismiss(?:es|ed))\W+(?:[\w'-]+\W+){0,3}?" + _HOSTILE + r"\b|\b" + _HOSTILE + r"\W+(?:is |was |has been )?(?:ruled out|not suspected|excluded)\b"
+                        r"|(?:ولا|لا|ليس|ليست|وليس|وليست|دون|لم)\s+(?:(?:شبهة|شبهات|علاقة|له|لها|أي|عن|من|وجود|تتعرض|يتعرض|لأي|ناجم\w*|نتيجة|بسبب|بفعل|مؤشرات|على|دليل|يكن|تكن|بأي|مرتبط\w*)\s+){0,4}?" + _HOSTILE_AR + r"|(?:(?:ت|ي)ستبعد|استبعاد|استبعدت?|(?:ت|ي)نفي|نفت?|نفى)\s+(?:(?:تعرض|وجود|وقوع|حدوث|حصول|فرضية|أي|أن|يكون|شبهة|مصفاة|مطار|ميناء|محطة|منشأة|منشآت|البلاد|الانفجار|الحريق)\s+){0,4}?" + _HOSTILE_AR, re.I)
+_ACCIDENT = _rx(r"\b(?:accident(?:al|ally)?|(?:technical|electrical|mechanical|engine) (?:\w+ )?(?:faults?|failures?|malfunctions?|glitch\w*|problems?|errors?)|malfunction\w*|short.?circuits?|(?:during|routine|scheduled) (?:\w+ )?maintenance|gas (?:tank|cylinder|leak|canister)|controlled (?:detonation|explosion|blast)|by mistake|in error|mistaken(?:ly)?|false alarm|human error|test(?:ing)? of sirens)\b",
+                r"عرضي\w*|خلل|عطل|تماس كهربائي|ماس كهربائي|حادث|بالخطأ|إنذار كاذب|تفجير مسيطر|أعمال صيانة|تسرب غاز")
+_NO_ACCIDENT = _rx(r"\b(?:not|no|never|wasn't|isn't|rul(?:es?|ed) out)\W+(?:\w+\W+){0,2}?(?:accident\w*|(?:technical|electrical|mechanical) \w+|malfunction\w*)\b", r"(?:ليس|وليس|لا|(?:ت|ي)ستبعد)\s+(?:\S+\s+)?(?:حادث\w*|عرضي\w*|خلل\w*|عطل\w*)")
+
+
+def no_attack(h):
+    """The headline rules an attack out, or it names an accident as the cause."""
+    if _NO_ACCIDENT.search(h):
+        return False
+    if _RULED_OUT.search(h):
+        return not _ALARM.search(_RULED_OUT.sub(' ', h)) or bool(_ACCIDENT.search(h))
+    if not _ACCIDENT.search(h):
+        return False
+    if re.search(r"\b(?:crash\w*|sirens?)\b|صفارات|تحطم", h, re.I):
+        return True
+    return not re.search(r"\b" + _WEAPON + r"\b|" + _WEAPON_AR + r"|\b(?:attack(?:s|ed)?|strikes?|struck|bomb(?:s|ed|ing)?|shell(?:s|ed|ing))\b|قصف|استهداف", _ACCIDENT.sub(' ', h), re.I)
+
 
 # ── Whose words? ────────────────────────────────────────────────────────
 # What the attacker says about damage or deaths does not count. Its words make a launch at most.
@@ -313,7 +338,7 @@ def harm_in(h, claim=False):
                     dead = max(dead, _number(m.group(1)))
             if _KILLED.search(part) and not dead:
                 dead = 1
-        if _DAMAGE.search(part) and (_BASE.search(part) or _BASE.search(h)) and not re.search(r"\b(?:destroy\w*|shot down|neutrali[sz]\w+)\W+(?:\w+\W+){0,4}?" + _WEAPON, part, re.I) or _SITE_HIT.search(part):
+        if _DAMAGE.search(part) and (_BASE.search(part) or _BASE.search(h)) and not re.search(r"\b(?:destroy\w*|shot down|neutrali[sz]\w+)\W+(?:\w+\W+){0,4}?" + _WEAPON, part, re.I) or _SITE_HIT.search(part) or _BLAST_AT.search(part) and re.search(r"\b" + _WEAPON + r"\b|" + _WEAPON_AR, h, re.I):
             hurt = True
     return hurt, dead
 
@@ -328,6 +353,8 @@ def attack_in(h):
     """{'side', 'alarm', 'claim', 'us', 'harm', 'dead'} when the headline reports an attack on Kuwait, else None."""
     h = _norm(h)
     if not _KUWAIT.search(h) or _NOT_NEWS.search(h) or _OLD.search(h):
+        return None
+    if no_attack(h):
         return None
     quoted, rest = their_words(h)
     if quoted:
@@ -372,7 +399,7 @@ def _attack_in(h):
         return None
     if speaker and not alarm and not aimed and (_IRAQ.search(h) or side) and re.search(r"\b(?:remarks?|statement|border|airspace use|maps?)\b", h, re.I) and not re.search(r"\battacks?\b|\bdrones?\b|\bmissiles?\b", h, re.I):
         return None
-    if not (alarm or aimed or speaker or re.search(r"\bkuwait\b", h, re.I) and _SITE_HIT.search(h)):
+    if not (alarm or aimed or speaker or re.search(r"\bkuwait\b", h, re.I) and (_SITE_HIT.search(h) or _DAMAGE.search(h) and _BASE.search(h) and re.search(r"\b" + _WEAPON + r"\b", h, re.I))):
         return None
     if not alarm and re.search(r"\bthreat(?:s|en|ens|ened|ening)?\b|\bvow(?:s|ed)?\b|\bwarn(?:s|ed|ing)?\b|(?:ت|ي)هدد|تهديد", h, re.I) and not re.search(r"\b(?:attack(?:s|ed)?|strikes?|struck|hits?|launch\w*|fire[sd]|drones?|missiles?)\b(?=.*\bkuwait)(?!.*\bwill\b)", re.sub(r"\bthreat\w*\W+(?:to\W+)?\w+|\bvow\w*\W+(?:to\W+)?\w+|\bwarn\w*\W+(?:of\W+|to\W+)?(?:it will\W+)?\w+", ' ', h), re.I):
         return None                                     # a threat, not an attack
@@ -427,7 +454,7 @@ def classify(head):
             return 'war'
     if sure and _KW_STRIKES.search(h):
         return 'strikes' if _CONFIRMS.search(h) else 'reported_strike'
-    lost_elsewhere = any((_STOPPED.search(q) or _GONE.search(q)) and _others(q) and not _KUWAIT.search(q) for q in _PARTS.split(h))
+    lost_elsewhere = no_attack(h) or any((_STOPPED.search(q) or _GONE.search(q)) and _others(q) and not _KUWAIT.search(q) for q in _PARTS.split(h))
     if sure and not lost_elsewhere and (_CUT_OIL.search(h) or _CUT_GRID.search(h)) and not _PARTLY.search(h) and not _BACK_OR_NOT.search(h) and _HIT_WORD.search(h):
         return 'cutoff'
     if sure and not lost_elsewhere and _HIT_WORD.search(h) and not _PARTLY.search(h) and not _BACK_OR_NOT.search(h) and (_UTILITY.search(h) and _GONE.search(h) and _WIDE.search(h) or _OIL_OUT.search(h) and _STOPPED.search(h) and not _aimed_elsewhere(h)):

@@ -78,9 +78,9 @@ class Headlines(unittest.TestCase):
         self.assertEqual(wrong, [])
 
     def test_the_second_round_of_headlines(self):
-        """Four files of lines, with the attacker's own words, deaths, ground held, landings, broken ties, cuts and traps."""
+        """Six files of lines, with the attacker's own words, deaths, ground held, landings, broken ties, cuts, accidents and traps."""
         wrong, n = [], 0
-        for k in (2, 3, 4, 5):
+        for k in (2, 3, 4, 5, 6, 7):
             with open(os.path.join(ROOT, 'tests', 'kuwait_headlines_%d.tsv' % k), encoding='utf-8') as f:
                 for line in f:
                     if line.startswith('#') or not line.strip():
