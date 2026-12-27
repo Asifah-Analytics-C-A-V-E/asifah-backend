@@ -1053,6 +1053,7 @@ MILITARY_ACTORS = {
             "south korea's joint chiefs", 'south korean defence ministry', 'south korean defense ministry',
             'kf-21', 'hyunmoo', 'south korea missile defence', 'south korea missile defense',
             'south korea nuclear submarine', 'south korean nuclear submarine', 'south korean warship',
+            'nuclear-powered submarine', 'nuclear submarine plan', 'aegis destroyer', 'jcs chief',   # count only beside South Korea's name
             'south korean destroyer',
             # US forces and the alliance
             'us forces korea', 'u.s. forces korea', 'usfk', 'camp humphreys', 'osan air base', 'kunsan air base',
@@ -1191,6 +1192,11 @@ MILITARY_ACTORS = {
         'feeds_into': ['regional_tension', 'russia_proxy_pressure'],
         'keywords': [
             # Missile / launch events (broad)
+            # Yonhap writes "N. Korea", and most outlets write "North Korean missile"
+            'n. korea fires', 'n. korea launches', 'n. korea test', 'n. korea missile', 'n. korean missile',
+            'n. korean troops', 'n. korean leader', 'n. korea warns', 'n. korea threatens', 'n. korea slams',
+            'north korean missile', 'north korean troops', 'north korean soldiers', 'north korean military',
+            'north korean nuclear', 'north korean warship', 'north korean submarine', 'north korean drone',
             'north korea missile', 'dprk missile', 'north korea launches',
             'dprk launches', 'north korea fires', 'dprk fires',
             'north korea ballistic', 'dprk ballistic',
@@ -5680,7 +5686,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.25.0'   # Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.26.0'   # Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -5858,6 +5864,10 @@ DEFENSE_RSS_FEEDS = {
     'SOUTHCOM (Google)': 'https://news.google.com/rss/search?q=southcom+military+OR+us+southern+command+OR+operation+martillo&hl=en&gl=US&ceid=US:en',
     # v3.15 (Nov 2 2026) -- INDOPACOM had no dedicated feed besides USNI.
     'West Philippine Sea (Google)': 'https://news.google.com/rss/search?q=%22west+philippine+sea%22+OR+%22china+coast+guard%22+philippines&hl=en-PH&gl=PH&ceid=PH:en',
+    # v3.26.0 (Dec 27 2026) -- the two Koreas. Each actor above lists its own 'rss_feeds', but no code
+    # reads that list, so neither card had a news source of its own and North Korea's stood empty.
+    'North Korea Military (Google)': 'https://news.google.com/rss/search?q=(%22north+korea%22+OR+%22n.+korea%22+OR+dprk+OR+pyongyang)+(missile+OR+military+OR+troops+OR+nuclear+OR+launch)+when:7d&hl=en&gl=US&ceid=US:en',
+    'South Korea Military (Google)': 'https://news.google.com/rss/search?q=%22south+korea%22+(military+OR+troops+OR+usfk+OR+%22joint+chiefs%22+OR+warship+OR+submarine)+when:7d&hl=en&gl=US&ceid=US:en',
     'INDOPACOM (Google)': 'https://news.google.com/rss/search?q=indopacom+OR+%22seventh+fleet%22+OR+%227th+fleet%22+deployed&hl=en&gl=US&ceid=US:en',
 }
 
@@ -9247,6 +9257,13 @@ _US_NAMES = (r"\bu\.s\.|\bunited states\b|\bamericans?\b|\bpentagon\b|\buss [a-z
              r"\b(?:nimitz|eisenhower|carl vinson|theodore roosevelt|abraham lincoln|george washington|"
              r"stennis|harry s\.? truman|ronald reagan|gerald r?\.? ?ford|w\.? bush)\b")
 
+# Old Korea stories that a news search gives this week's date. A leader who has left office is named as
+# if still in it. "Former President Yoon" is news of today. A headline with no such mark and no earlier
+# year can't be told from new.
+KOREA_PAST = (r"(?<!former )(?<!ex )(?<!ex-)(?<!late )\bpresident (?:park geun[- ]hye|moon jae[- ]in|moon|"
+              r"yoon suk[- ]yeol|yoon|lee myung[- ]bak|barack obama|obama|joe biden|biden)\b|"
+              r"(?<!late )\bkim jong[- ]il (?:orders?|vows?|warns?|threatens?|says?|visits?|inspects?|oversees?|meets?)\b")
+
 NEEDS_COUNTRY_NAME = {
     'colombia': {
         'names': r"\bcolombia\b|\bcolombian(?:s|[oa]s?)?\b|\bbogot[aá]\b|\bcatatumbo\b|\bcauca\b|\barauca\b|"
@@ -9284,6 +9301,7 @@ NEEDS_COUNTRY_NAME = {
     'north_korea': {
         'names': r"\bnorth korean?s?\b|\bn\.? ?korean?\b|\bdprk\b|\bpyongyang\b|\bkim jong|\bkim yo[ -]jong|"
                  r"북한|조선|김정은|평양|北朝鮮|朝鲜",
+        'past': KOREA_PAST,
         'keywords': ('ship-to-ship transfer', 'central military commission', 'workers party plenum',
                      'seventh nuclear test', '7th nuclear test', 'lofted trajectory', 'dmz incident',
                      'yalu river', 'tumen river', '탄도미사일'),
@@ -9346,8 +9364,11 @@ NEEDS_COUNTRY_NAME = {
         'keywords': ('rotation and resupply', 'maritime cooperative activity'),
     },
     'south_korea': {
-        'names': r"\bsouth korean?s?\b|\bs\.? ?korean?\b|\brok\b|\bseoul\b|\bkorean?\b",
-        'keywords': ('combined forces command', 'military demarcation line',
+        'names': r"\bsouth korean?s?\b|\bs\.? ?korean?\b|\brok\b|\bseoul\b|(?<!north )(?<!n\. )(?<!inter-)\bkorean?\b",
+        # An old story under a new date (see Colombia): earlier South Korean and US presidents in office.
+        'past': KOREA_PAST,
+        'keywords': ('nuclear-powered submarine', 'nuclear submarine plan', 'aegis destroyer', 'jcs chief',
+                     'combined forces command', 'military demarcation line',
                      'wartime operational control', 'freedom edge'),
     },
     'japan': {
