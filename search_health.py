@@ -1,6 +1,6 @@
 """
 search_health.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 backends)
-v1.0.0 -- 26 December 2026
+v1.2.0 -- 27 December 2026
 
 A FAILED SEARCH IS NOT A QUIET COUNTRY.
 
@@ -52,18 +52,40 @@ but never to press Google harder while it is refusing us:
     only in plain scan threads, which have no deadline;
   - the refused answer is dropped before the pause, so a retry holds no extra
     memory. Only the second answer goes back to the tracker.
-At most RETRY_PER_SCAN x (RETRY_PAUSE + one search) is added to a scan.
+At most RETRY_PER_SCAN x (RETRY_PAUSE + one search) is added to a scan, and WAIT_MAX
+once where the wait below applies.
+
+WAIT OUT THE BUSY MINUTE (v1.2.0)
+Between noon Dec 26 and the afternoon of Dec 27 2026, Google refused 176 searches
+on the five servers. 161 of them (91%) came 60 to 150 seconds after a clock mark
+that divides by five minutes, most just after the hour and the half hour. The
+two-second retry falls in the same busy minute, so it was refused too. Now, when
+Google refuses a search in that window (WINDOW_FROM to WINDOW_TO seconds after a
+five-minute mark):
+  - the scan waits until the window has passed, plus up to WAIT_SPREAD seconds, so
+    that the scans don't all come back at the same second, and then retries once;
+  - every other scan that is about to search in that same window waits as well,
+    before it asks, so that one refusal doesn't become ten;
+  - a scan waits at most once in DEFAULT_WINDOW seconds, so at most WAIT_MAX is
+    added to it. A second refusal in the same scan gets the short retry above;
+  - only a scan's own background thread waits: never a page request, the main
+    thread or a ThreadPoolExecutor worker. Those keep the rules above.
+On a server that Google doesn't refuse, nothing waits. To switch it off without a
+new version: set SEARCH_WINDOW_WAIT=0 on the server.
 
 PUBLIC API
   install()                     -> True when the watch is on (safe to call twice)
   check(window_seconds, now)    -> {'searches', 'failed', 'retried', 'recovered', 'scope', 'lost'}
 """
 
+import os
+import random
+import sys
 import threading
 import time
 from collections import deque
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 FAILED_SHARE = 1 / 3
 FAILED_COUNT = 2
@@ -77,8 +99,16 @@ RETRY_BACKOFF_FAILS = 3         # this many backend failures ...
 RETRY_BACKOFF_SECONDS = 60      # ... in this many seconds: no retries
 RETRY_SLOW = 8.0                # seconds: a slower first try is not repeated
 
+WINDOW_EVERY = 300              # seconds: Google's busy minute comes after each five-minute mark ...
+WINDOW_FROM = 50                # ... from here ...
+WINDOW_TO = 155                 # ... to here
+WAIT_SPREAD = 20                # seconds over which the waiting scans come back
+WAIT_MAX = WINDOW_TO - WINDOW_FROM + WAIT_SPREAD
+
 _records = deque(maxlen=_MAX_RECORDS)   # (time, thread id, ok, retried)
 _retries = deque(maxlen=RETRY_PER_WINDOW * 4)   # (time, thread id)
+_mine = threading.local()       # .waited_at: when this thread last waited out a busy minute
+_refused_at = 0.0               # when Google last refused a search on this server
 _lock = threading.Lock()
 _installed = False
 
@@ -100,6 +130,72 @@ def _note(url, ok, retried=False):
                                                                       str(url)[:140]))
     except Exception:
         pass
+
+
+def _window_left(now=None):
+    """Seconds until Google's busy minute has passed; 0 outside it."""
+    at = (now or time.time()) % WINDOW_EVERY
+    return WINDOW_TO - at if WINDOW_FROM <= at < WINDOW_TO else 0
+
+
+def _is_scan_thread():
+    """A scan's own background thread. A page request, the main thread and a pool
+    worker have someone or something waiting for them."""
+    t = threading.current_thread()
+    if t is threading.main_thread() or t.name.startswith('ThreadPoolExecutor'):
+        return False
+    flask = sys.modules.get('flask')
+    return not (flask and flask.has_request_context())
+
+
+def _wait_seconds(now=None):
+    """How long this thread should wait for the busy minute to pass; 0 for no wait.
+    Reserves the wait when it says yes. Never raises."""
+    try:
+        now = now or time.time()
+        left = _window_left(now)
+        if not left or os.environ.get('SEARCH_WINDOW_WAIT') == '0' or not _is_scan_thread():
+            return 0
+        if now - getattr(_mine, 'waited_at', 0) < DEFAULT_WINDOW:
+            return 0
+        _mine.waited_at = now
+        return left + random.uniform(0, WAIT_SPREAD)
+    except Exception:
+        return 0
+
+
+def _hold():
+    """Before a search: Google has already refused one on this server in this busy
+    minute, so don't ask until it has passed."""
+    try:
+        now = time.time()
+        if _window_left(now) and now - _refused_at < WINDOW_TO - WINDOW_FROM:
+            pause = _wait_seconds(now)
+            if pause:
+                print('[Search Health] Google is refusing searches: this scan waits %d s' % pause)
+                time.sleep(pause)
+    except Exception:
+        pass
+
+
+def _retry_pause(took, status=None):
+    """A search was refused: seconds to pause before the one retry, or None for no retry."""
+    global _refused_at
+    try:
+        if not _status_worth_retry(status):
+            return None
+        now = time.time()
+        _refused_at = now
+        if took <= RETRY_SLOW:
+            pause = _wait_seconds(now)
+            if pause:
+                print('[Search Health] Google refused a search: this scan waits %d s and retries' % pause)
+                return pause
+            if _may_retry(took, now):
+                return RETRY_PAUSE
+    except Exception:
+        pass
+    return None
 
 
 def _may_retry(took, now=None):
@@ -158,16 +254,18 @@ def install():
         if not getattr(parse, '_search_health', False):
             def watched_parse(url_file_stream_or_string, *a, **kw):
                 search = isinstance(url_file_stream_or_string, str) and _is_search(url_file_stream_or_string)
+                if not search:
+                    return parse(url_file_stream_or_string, *a, **kw)
+                _hold()
                 started = time.time()
                 feed = parse(url_file_stream_or_string, *a, **kw)
-                if not search:
-                    return feed
                 retried = False
                 try:
                     ok = _feed_ok(feed)
-                    if not ok and _status_worth_retry(feed.get('status')) and _may_retry(time.time() - started):
+                    pause = None if ok else _retry_pause(time.time() - started, feed.get('status'))
+                    if pause is not None:
                         feed = None             # drop the refused answer before the pause
-                        time.sleep(RETRY_PAUSE)
+                        time.sleep(pause)
                         retried = True
                         feed = parse(url_file_stream_or_string, *a, **kw)
                         ok = _feed_ok(feed)
@@ -189,12 +287,14 @@ def install():
                 if not search:
                     return request(self, method, url, *a, **kw)
                 streamed = bool(kw.get('stream'))
+                _hold()
                 started = time.time()
                 try:
                     resp = request(self, method, url, *a, **kw)
                 except Exception:
-                    if not streamed and _may_retry(time.time() - started):
-                        time.sleep(RETRY_PAUSE)
+                    pause = None if streamed else _retry_pause(time.time() - started)
+                    if pause is not None:
+                        time.sleep(pause)
                         try:
                             resp = request(self, method, url, *a, **kw)
                         except Exception:
@@ -207,10 +307,10 @@ def install():
                 retried = False
                 try:
                     ok = _response_ok(resp, streamed)
-                    if not ok and not streamed and _status_worth_retry(resp.status_code) \
-                            and _may_retry(time.time() - started):
+                    pause = None if ok or streamed else _retry_pause(time.time() - started, resp.status_code)
+                    if pause is not None:
                         resp.close()            # drop the refused answer before the pause
-                        time.sleep(RETRY_PAUSE)
+                        time.sleep(pause)
                         retried = True
                         resp = request(self, method, url, *a, **kw)
                         ok = _response_ok(resp, streamed)
@@ -250,6 +350,7 @@ def check(window_seconds=None, now=None):
                 keep = [r for r in _retries if r[1] != me]   # this scan's retry count ends with it
                 _retries.clear()
                 _retries.extend(keep)
+        _mine.waited_at = 0
         if mine:
             rows, scope = mine, 'own'
         else:
