@@ -409,9 +409,9 @@ RULES += [
     {'id': '2026-12-27ww', 'at': '2026-12-27T17:45:00+00:00',
      'until': '2026-12-29T06:00:00+00:00', 'scope': ['world'], 'countries': None, 'moves': 'down',
      'what': ('Commodity news now counts whole words only. Before, "rice" was found inside "price", and random letters in web links '
-              'counted as news. On the first day rice goes from surge to elevated, natural gas and phosphate from high to elevated, and '
-              'silicon from elevated to normal. Commodity pressure for Singapore and Turkmenistan goes from surge to high, and for '
-              'Lithuania from high to elevated. Nothing happened in these markets to cause that. No country level changes.')},
+              'counted as news. On the stories of Dec 27, rice goes from surge to elevated, natural gas and phosphate from high to elevated, and '
+              'silicon from elevated to normal. The commodity pressure of a few countries falls too. '
+              'Nothing happened in these markets to cause that. No country level changes.')},
 ]
 
 # Dec 26 2026 (z5): Syria's six flashpoints (syria_flashpoints.py 1.1.0, Syria interpreter 1.2.0).
