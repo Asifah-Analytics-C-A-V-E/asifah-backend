@@ -1939,7 +1939,7 @@ COUNTRY_COMMODITY_EXPOSURE = {
         'copper':       {'role': 'consumer',          'weight': 1.5, 'rank': 1,
                          'note': "World's #1 copper consumer (~14-15M tonnes/yr, ~55% of global demand). Power grid + EV + appliances + construction all major drivers. China dominates downstream smelting/refining (~50% global smelter capacity). State Grid Corporation of China + State Power Investment Corporation are the largest individual copper buyers globally. Watch: SHFE copper inventory, Yangshan port concentrate imports, China property-sector stimulus signals."},
         'oil':          {'role': 'consumer',          'weight': 1.5, 'rank': 1,
-                         'note': "World's #2 oil consumer (~15-16M bpd); world's #1 crude oil importer. CNPC + Sinopec + CNOOC majors. STRATEGIC PETROLEUM RESERVE expansion ongoing — China is the canonical 'discount-crude buyer' (sanctioned Russian + Iranian + Venezuelan crude flows preferentially to Chinese teapot refiners). Refined product export quotas are policy lever. Watch: customs crude import data, teapot refinery activity, SPR fill rate."},
+                         'note': "World's #2 oil consumer (~15-16M bpd); world's #1 crude oil importer. CNPC + Sinopec + CNOOC majors. STRATEGIC PETROLEUM RESERVE expansion ongoing — China buys sanctioned crude at a discount, mostly Russian now. It was the main buyer of Iranian oil until the 2026 war and the US blockade: the last cargoes arrived in mid-October 2026, and Saudi and Iraqi crude filled most of the gap. In November 2026 Saudi Arabia was the top supplier (12.0 million tonnes, up 60% in a year), ahead of Russia (9.8 million). Refined product export quotas are policy lever. Watch: customs crude import data, teapot refinery activity, SPR fill rate."},
         'gold':         {'role': 'producer',          'weight': 1.5, 'rank': 1,
                          'note': "World's #1 gold producer (~370 tonnes/yr, ~10% global) AND #1 consumer (~1,000 tonnes/yr jewelry + investment + central bank). PBOC has bought gold for 23+ consecutive months (2022-2024); central bank reserves disclosure historically opaque (suspected actual holdings 2-3x reported). DEDOLLARIZATION SIGNAL: PBOC gold buying is the canonical visible indicator of Chinese strategic reserve diversification away from USD. Shanghai Gold Exchange (SGE) competing with London + COMEX for global benchmark status. Watch: PBOC monthly gold reserve disclosures, SGE volumes, premium-to-London spread."},
         'natural_gas':  {'role': 'consumer',          'weight': 1.4, 'rank': 1,
@@ -2489,7 +2489,7 @@ COUNTRY_COMMODITY_EXPOSURE = {
         'nitrogen':     {'role': 'producer', 'weight': 1.2,
                          'note': "Gulf ammonia / urea producer (QAFCO at Mesaieed -- among the world's largest single urea sites), gas-based off the North Field. Hormuz transit exposure on exports. Watch: QAFCO output + expansion, North Field gas allocation, Asia / India urea contract flows."},
         'natural_gas':  {'role': 'producer',         'weight': 1.5, 'rank': 1,
-                         'note': "World's #2 LNG exporter (~80 MMT/yr, behind USA briefly); North Field (shared with Iran's South Pars) is the world's largest single gas field. QatarEnergy state operator; ConocoPhillips + ExxonMobil + Shell + TotalEnergies + Eni JV partners. North Field Expansion (NFE) program brings capacity to 142 MMTPA by 2027. Strategic supplier to EU (post-Ukraine) + Asia. Watch: NFE construction milestones, Qatar-EU long-term contract signings, North Field operational status."},
+                         'note': "World's #2 LNG exporter (~80 MMT/yr, behind USA briefly); North Field (shared with Iran's South Pars) is the world's largest single gas field. QatarEnergy state operator; ConocoPhillips + ExxonMobil + Shell + TotalEnergies + Eni JV partners. North Field Expansion (NFE) program brings capacity to 142 MMTPA by 2027. Strategic supplier to EU (post-Ukraine) + Asia. CHINA was its largest buyer in 2025, but sales to China fell 57.6% in the first seven months of 2026, because the cargoes must pass Hormuz. Four Chinese lenders gave QatarEnergy a $3 billion loan in October 2026. Watch: NFE construction milestones, long-term contract signings with China and the EU, LNG carriers through Hormuz."},
         'sulfur':       {'role': 'producer',          'weight': 1.4,
                          'regime_flags': ['cascade_exposure_active'],
                          'note': "Qatar is a major Gulf sulfur producer (sour-gas processing by-product at North Field + Ras Laffan); ~5 Mt/yr exports. Hormuz closure exposure: Qatar's gas + sulfur exports transit the Strait. Cascade chain: Hormuz closure → Gulf sulfur trapped → Chinese + Indonesian + Chilean copper/nickel/phosphate processing disruption."},
@@ -2915,6 +2915,15 @@ _set('bolivia', 'oil', {'role': 'consumer', 'weight': 1.0, 'data_as_of': '2026-1
              "vessel-tracking data. Fuel subsidies drained the dollars that pay for the imports; when they were cut in "
              "Dec 2025 (fuel prices jumped 86-162%), protests forced the decree to be replaced within weeks. Crude spikes "
              "land as fuel queues, a dollar squeeze and roadblocks."})
+
+# ── D2. IRAQ: oil (Dec 27 2026, with China's lines to the Gulf) ──
+_set('iraq', 'oil', {'role': 'producer', 'weight': 1.4, 'data_as_of': '2026-12',
+     'note': "One of the largest producers in OPEC, and oil pays for almost the whole state budget. Most of it leaves through Basra and "
+             "the Strait of Hormuz, so trouble there stops the income of the state. CHINA is the main outside player: Chinese state firms "
+             "pumped two thirds to three quarters of Iraq's oil (Atlantic Council, January 2026), and China bought 6.7 million tonnes in "
+             "November 2026, up 51% in a year. Washington is coming back: ExxonMobil (Majnoon) and Chevron (West Qurna 2) signed outline "
+             "terms in December 2026, and the US controls Iraq's access to dollars. Watch: Basra loadings, contract reviews, attacks on "
+             "oilfields, and who wins the next fields."})
 
 # ── A. Afghanistan: 'importer' -> 'consumer' (same meaning, renders in colour) ──
 for _c in ('oil', 'wheat'):

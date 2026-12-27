@@ -235,5 +235,54 @@ check('no date is no own date', S.own_date('https://a.example/x', None) is False
 ended = dict(event('US strikes Iranian radar site near Jask', 0), url='https://a.example/2026/12/20/x', first=(NOW - timedelta(days=7)).isoformat())
 check('a ceasefire that attacks ended stays ended', S._check(dict(S.FIRST, ended=ended))['ended'] == ended)
 
+# 15. large operations: the one reading that moves a level (Iran to L5, the US to L4)
+with open(os.path.join(HERE, 'us_iran_war_headlines.tsv'), encoding='utf-8') as f:
+    rows = [l.rstrip('\n').split('\t') for l in f if l.strip()]
+false = [h for w, h in rows if w != 'war' and S.classify(h)[0] == 'war']
+found = [h for w, h in rows if w == 'war' and S.classify(h)[0] == 'war']
+total = sum(w == 'war' for w, h in rows)
+check('no false war in %d other headlines' % (len(rows) - total), not false, false[:5])
+check('%d of %d war headlines read (seven in ten is enough, a real war has hundreds)' % (len(found), total), len(found) >= 0.7 * total)
+other = [h for w, h in [l.rstrip('\n').split('\t') for l in open(os.path.join(HERE, 'us_iran_headlines.tsv'), encoding='utf-8') if l.strip()] if not w.startswith('war') and S.classify(h)[0] == 'war']
+check('and none in the main list', not other, other)
+
+G._redis_get = lambda key: None
+G._redis_set = lambda key, value, ttl: None
+LADDER = {n: {'label': str(n), 'color': '#000'} for n in range(7)}
+def iran_level(value, now, raw=4):
+    r = {'theatre_escalation_level': raw, 'theatre_level': raw, 'actors': {'irgc': {'escalation_level': 3}, 'khamenei': {'escalation_level': 2}}}
+    return G.apply(r, 'iran', ladder=LADDER, articles=[], now=now, **S.floor('iran', value, now))
+wars = [art('US and Israel launch massive strikes across Iran', 'Outlet A'), art('US resumes major combat operations against Iran', 'Outlet B')]
+st = Store()
+p = S.state([], st.get, st.put, NOW)
+check('today: limited attacks move no level (Iran L3)', S.floor('iran', p, NOW) == {} and iran_level(p, NOW)['theatre_escalation_level'] == 3)
+p = S.state(wars[:1], Store().get, Store().put, NOW)
+check('one outlet moves no level', p['state'] != 'war' and S.floor('iran', p, NOW) == {}, p)
+july = [dict(a, url=G_ % i) for i, a in enumerate(wars)]
+p = S.state(july, Store().get, Store().put, NOW)
+check('two old war stories with new dates from Google move no level', p['state'] != 'war' and S.floor('iran', p, NOW) == {}, p)
+copied = 'US and Israel launch massive wave of air strikes on missile bases and airfields across Iran, officials say'
+p = S.state([art(copied, 'Copy Site One'), art(copied, 'Copy Site Two')], Store().get, Store().put, NOW)
+check('one copied text moves no level', p['state'] != 'war', p)
+p = S.state([art('Iran says US launched massive strikes across Iran', 'Outlet A'), art('Tehran claims Israel and US began major offensive on Iran', 'Outlet B')], Store().get, Store().put, NOW)
+check('the word of one side moves no level', p['state'] != 'war', p)
+st = Store()
+p = S.state(wars, st.get, st.put, NOW)
+r = iran_level(p, NOW)
+check('two outlets: Iran L5, and the sentence says why', p['state'] == 'war' and r['theatre_escalation_level'] == 5 and r['theatre_level'] == 5 and 'large US or Israeli operations' in r['level_explainer']['sentence'], (p, r.get('level_explainer')))
+check('the US rule asks for L4', S.floor('us', p, NOW)['floor'] == 4 and S.floor('iraq', p, NOW) == {})
+for d in range(2, 14, 2):
+    p = S.state([], st.get, st.put, NOW + timedelta(days=d))
+check('12 days later it still stands', p['state'] == 'war' and iran_level(p, NOW + timedelta(days=12))['theatre_escalation_level'] == 5, p)
+p = S.state([], st.get, st.put, NOW + timedelta(days=15))
+check('after 14 days with no such report, the usual rules decide', p['state'] != 'war' and iran_level(p, NOW + timedelta(days=15))['theatre_escalation_level'] == 3, p)
+st = Store()
+S.state(wars, st.get, st.put, NOW)
+later = NOW + timedelta(days=2)
+p = S.state([art('US and Iran agree to ceasefire', 'Outlet A', now=later), art('US-Iran ceasefire takes effect', 'Outlet B', now=later)], st.get, st.put, later)
+check('a ceasefire that holds ends it at once', p['state'] == 'ceasefire' and S.floor('iran', p, later) == {}, p)
+check('an old answer moves no level', S.floor('iran', dict(S.payload(dict(S.FIRST, war=event('US and Israel launch massive strikes across Iran', 1)), NOW), ts=(NOW - timedelta(days=4)).isoformat()), NOW) == {})
+check('bad input moves no level', all(S.floor('iran', v) == {} for v in (None, {}, 'x', {'state': 'war'}, {'state': 'war', 'version': '1.2.0', 'newest': {'when': 'x'}, 'ts': 'y'})))
+
 print('\n%d failed' % len(fails) if fails else '\nall passed')
 sys.exit(1 if fails else 0)

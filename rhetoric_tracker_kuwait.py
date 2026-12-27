@@ -707,6 +707,11 @@ def scan_kuwait_rhetoric(force=False, days=7):
         voices = []
     S = score_articles(articles, redis_get=_redis_get, redis_set=_redis_set)
     hubs = wheel_lines(S, _redis_get, _redis_set)
+    try:                            # Dec 27 2026: an attack here on Chinese workers belongs to the attacker's line, not to Kuwait
+        import china_gulf_lines
+        china_gulf_lines.run('kuwait', articles)
+    except Exception as e:
+        print('[China lines] kuwait skipped: %s' % str(e)[:80])
     result = watch_threats(build_result(S, articles, counts, recency, hubs, days, t0), articles)
     result['voice_of_lane'] = {'label': 'State media, watched and never scored', 'items': voices[:8]}
     save_cache(result)
