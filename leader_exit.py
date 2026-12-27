@@ -92,7 +92,7 @@ T = {
     'china': dict(place=r"chin(?:a|ese)", why='there is no known heir, and world trade, Taiwan and 14 neighbors wait to see who takes over', gov={'coup': 4}, people=[
         ('President Xi', r"xi(?: jinping)?", r"president|leader", _all(4))], native=[(r"习近平|習近平", '')]),
     'iran': dict(place=r"iran(?:ian)?", why='when the last supreme leader was killed in 2026, war followed and oil came close to $120 a barrel', people=[
-        ('Iran\u2019s supreme leader', r"(?:ayatollah |sayyid |seyed )?mojtaba (?:hosseini )?khamenei|supreme leader khamenei", r"supreme leader|new supreme leader", _all(4))],
+        ('Iran\u2019s supreme leader, Mojtaba Khamenei,', r"(?:ayatollah |sayyid |seyed )?mojtaba (?:hosseini )?khamenei|supreme leader khamenei", r"supreme leader|new supreme leader", _all(4))],
         spread=[(5, 'Two or more outlets report that another state killed Iran\u2019s supreme leader', [r"\b(?:israel\w*|idf|mossad|us|u\.s\.|american?|centcom|اسرائيل\w*|امريكي\w*|اسراييل\w*|ישראל\w*)(?!\w)", r"\b(?:strikes?|air ?strikes?|kill(?:s|ed)?|assassinat\w+|attacks?|raid|bomb\w*|missiles?|operation)\b|غار[ةه]|حمله|تقتل|اغتال\w*|חיסל\w*"], {'same': 'killed'})],
         native=[(r"مجتب[يى] خامنه[ \u200c]?ا?ي|مجتب[يى] خامنيي?|المرشد (?:الايراني|الاعل[يى])(?: الايراني)?|رهبر (?:ايران|انقلاب|جمهور[يى] اسلام[يى])|המנהיג העליון של איראן|מוג'?תבא חמינאי", '')]),
     'dprk': dict(place=r"n(?:orth|\.)? ?korean?|dprk", why='control of the nuclear weapons is in question, and South Korea, Japan, China and the US all have to act at once', gov={'coup': 4}, people=[
@@ -215,13 +215,13 @@ _NO = _c(
     r"|传闻|傳聞|谣|謠|若|如果|假如|是否|可能|促|要求|呼吁|呼籲|未|没有|沒有|不会|不會|拒|否认|否認|图谋|圖謀|未遂|周年|週年|唁电|唁電|致电|致電|慰问|慰問|조의|조문|前總統|前总统|预言|預言|후계|만약|설\b|촉구|요구|부인|가짜|루머|시도|전 대통령|기각|부결|될까|하나|추진")
 
 _END = (r"(?=\s*(?:$|[.,;:!|()\"'\u2013\u2014]|-\s)|\s(?:%s)\b)")
-_AFTER = r"at|aged|citing|due|because|in|on|by|near|after|following|amid|as|and|over|under|during|with|while|today|overnight|suddenly|unexpectedly|hours|days|weeks|just|state|reports?|sources|officials?|kremlin|white|along|alongside|despite|early|peacefully|minutes|sparking|leaving|triggering|plunging|deputy|vice"
+_AFTER = r"at|presidency(?! of)|the presidency(?! of)|aged|citing|due|because|in|on|by|near|after|following|amid|as|and|over|under|during|with|while|today|overnight|suddenly|unexpectedly|hours|days|weeks|just|state|reports?|sources|officials?|kremlin|white|along|alongside|despite|early|peacefully|minutes|sparking|leaving|triggering|plunging|deputy|vice"
 _LEADIN = (r"(?:(?:the|breaking|breaking news|live|live updates|just in|urgent|update|flash|watch|video|photos|mr|president|prime minister|pm|premier|leader|supreme leader|crown prince|king|speaker|parliament speaker|army chief|military chief|economy minister|"
            r"field marshal|general|gen\.?|ayatollah|sheikh|strongman|ruler|dictator|chinese|embattled|longtime|long-time|veteran|ailing|acting|interim|new|\d\d-year-old|%s)(?:'s)?:? )*")
 _START = (r"(?:^|[:;,.!|()\"\u2013\u2014] ?|- |\b(?:as|and|with|that|but|while|says?|said|confirms?|confirmed|announces?|announced|reports?|reported|declares?|declared|media|tv)\b )")
 _BE = r"(?:has been |have been |is |was |been |being )?"
 _NOTFROM = r"(?! from (?!office|power|the presidency|presidency|post\b|the post|premiership|a |heart|cancer|illness|complications|injuries))"
-_JOB = r"(?! as (?:party|anc|chair\w*|head of (?!state|government)|director|commander|minister of|finance|foreign|defen[cs]e|interior|military|host|ceo|captain|coach|[a-z]+ (?:party|minister|chief|chair)\b(?<!prime minister)))"
+_JOB = r"(?! as (?:mps?\b|mayor|governor|senator|lawmaker|member of|party|anc|chair\w*|head of (?!state|government)|director|commander|minister of|finance|foreign|defen[cs]e|interior|military|host|ceo|captain|coach|(?:(?!(?:prime|president|premier|pm|and)\b)[a-z]+ ){1,3}(?:party|minister|chief|chair\w*)\b(?<!prime minister)))"
 _V = {
     'dies': r"(?:(?:has |have |suddenly |reportedly )?(?:died|dies|passed away|passes away)|(?:is |found |pronounced |declared |confirmed )?dead(?! (?:in the water|on arrival|wrong|set|last|heat|end|serious|against|at odds|ahead|silence|line|lock|weight|cat|man))|succumbs)" + _NOTFROM,
     'killed': _BE + r"(?:killed(?! (?:off|time|it|in (?:polls?|ratings|debate)))|assassinated|shot dead|shot and killed|fatally shot|murdered|slain|killed)",
@@ -240,7 +240,7 @@ _ARMY = r"(?:army|military|troops|soldiers|generals?|junta|officers|coup leaders
 _N = {
     'dies': (r"وفا[ةه]|رحيل|درگذشت|مرگ|умер|скончался|помер|פטירת|מותו של|انتقال", r"توف[يى]|درگذشت|انتقال کر|وفات پا|умер|скончался|помер|мертв|מת\b|נפטר|הלך לעולמו|逝世|去世|病逝|死亡|身亡|사망|별세|급사|öldu|oldu(?= mu)|hayatını kaybetti|vefat etti"),
     'killed': (r"مقتل|اغتيال|استشهاد|ترور|شهادت|убит|убили|погиб|вбито|вбили|убито|загинув|נרצח|נהרג|חוסל|רצח", r"قتل\b|كشته شد|به شهادت رسيد|ترور شد|جاں بحق|شہید|убит|убили|погиб|вбито|вбили|убито|загинув|נרצח|נהרג|חוסל|遇刺身亡|被杀|被殺|遭暗杀身亡|遭暗殺身亡|遇害|피살|암살|öldürüldü|oldürüldü|olduruldu|suikast sonucu"),
-    'resigns': (r"استقال[ةه]|تنح[يى]|استعف[اى]\w*|отставка|התפטר\w*", r"يستقيل|استقال(?!\w)|يقدم استقالته|يعلن استقالته|تستقيل|استعفا داد|استعف[یيى] دے|مستعف[یيى]|подал в отставку|ушел в отставку|уходит в отставку|пішов у відставку|подав у відставку|התפטר\w*|מתפטר|הודיע על התפטרותו|辞职|辭職|辞任|下台|请辞|請辭|사임|하야|사퇴|istifa etti"),
+    'resigns': (r"استقال[ةه]|تنح[يى]|استعف[اى]\w*|отставка|התפטר\w*", r"يستقيل|استقال(?!\w)|يقدم استقالته|يعلن استقالته|تستقيل|استعفا داد|استعف[یيى] دے|مستعف[یيى]|подал в отставку|ушел в отставку|уходит в отставку|пішов у відставку|подав у відставку|התפטר\w*|מתפטר|הודיע על התפטרותו|辞职|辭職|辞任|下台|请辞|請辭|辞去总统|辭去總統|사임|하야|사퇴|istifa etti"),
     'removed': (r"عزل|اقال[ةه]|الاطاح[ةه] ب|حجب الثق[ةه] عن|отстранен|свергнут|усунут|הדחת", r"برکنار شد|отстранен|свергнут|отстранили|свергли|усунуто|הודח|遭罢免|遭罷免|被罢免|被罷免|被免职|被免職|罷免案通過|罢免案通过|彈劾案成立|파면|실각|축출|برطرف|عدم اعتماد کامياب"),
     'impeached': (r"", r"탄핵소추안 가결|탄핵안 가결|탄핵소추안 국회 통과|弹劾案通过|彈劾案通過"),
 }
@@ -266,6 +266,25 @@ _LV = {
 _LREM = r"(?:congreso|senado|parlamento|asamblea|parlement|assemblee|camara)\b(?: (?:de )?(?:\w+))?(?: aprueba| vota)? (?:destituye|destituyo|destituir|vaca|vaco|remueve|removio|destitue)(?: a| al)?"
 
 
+# "The government falls short of its target" is no fall.
+_IDIOM = (r"(?! (?:short|behind|foul|silent|quiet|flat|ill|asleep|victim|prey|back|below|under|within|down|further|deeper|away|from grace|out (?:with|over|of)|in (?:line|step|love|with|(?:the )?(?:\w+ )?(?:polls?|ratings?|rankings?|popularity|esteem|approval))|"
+          r"into (?:line|step|debt|deficit|recession|arrears|(?:a |the )?(?:\w+ )?trap)|to (?:(?:a |an |its |the )?(?:new |record |all-time |historic |lowest |low\b|third|second|fourth|last)|\d)|for (?:a |an |the )?(?:\w+ )?(?:scam|hoax|trick|trap|bait|lie|lies))\b)")
+
+# A leader who gives up the post of party chair and stays in office. Used for every country but
+# China and North Korea, where the party post is the power.
+_PARTY = (r"(?:(?:[\w'-]+ ){0,4}(?:party|parti)|dpp|kmt|tpp|anc|da|ldp|bjp|congress|labour|labor|tor(?:y|ies)|conservatives?|liberals?|lib dems?|ndp|bloc|snp|plaid(?: cymru)?|dup|sinn fein|gop|republicans?|democrats?|democratic|maga|akp|chp|likud|amal(?: movement)?|"
+          r"pml-?n|pti|ppp|united russia|servant of the people|fuerza popular|gerb|pnl|psd|usr|ncp|national coalition|la libertad avanza|psuv|coalition|(?:[\w'-]+ ){0,2}(?:movement|alliance|caucus))")
+_POST = r"(?:(?:parliamentary |national |federal |interim |acting |top |party |vice |deputy )*(?:chair\w*|leader(?:ship)?(?! (?:challenge|contest|race|crisis|battle|election|vote|rival|bid|hopeful|calls|says))|head|heads|chief|president|presidency|general secretary|secretary general|boss|helm|posts?|roles?|positions?|jobs?|duties))"
+_GIVES_UP = r"\b(?:resign\w*|quits?|step(?:s|ped|ping)? down|stand(?:s|ing)? down|stood down|gives? up|gave up|relinquish\w*|leaves|left|hands? over|remov\w+|oust\w*|dismissed|sacked|replaced|deposed|unseated|toppled|stripped of)"
+_PARTY_POST = _c(_GIVES_UP + r"(?: [\w'-]+){0,4}?(?: (?:as|from|of|over))?(?: (?:the|his|her|its|their|ruling|governing|own|post of|position of|role of|job of|[a-z]+'s))* (?:" + _PARTY + r"(?:'s)? " + _POST + r"|" + _POST + r" (?:of|in|at|for) (?:the |his |her |its |their |ruling |governing |[a-z]+'s )*" + _PARTY + r")\b"
+                 r"|" + _GIVES_UP + r"(?: [\w'-]+){0,4}? as (?:the |his |her )?(?:chair\w*|party (?!leadership (?:challenge|contest|race|crisis|battle|election|vote))\w+)\b"
+                 r"|\b(?:president[ea]|presidencia|jefatura|liderazgo|direccion|lider|cargo) (?:de|del|de la|en el|en la) (?:su )?(?:partido|fuerza popular|libertad avanza|psuv|coalicion|movimiento)|\b(?:presidence|direction|tete) (?:du|de son|de la) (?:parti|formation|mouvement)|\b(?:parti|akp|partisi)\w* (?:genel )?baskan"
+                 r"|رياس[ةه] (?:ال)?(?:حزب|حرك[ةه]|تيار)|رييس\w* (?:لل|ل|ال)?(?:حزب|حرك[ةه]|تيار)|پارٹی (?:کی )?صدارت|پارٹی صدر|ראשות (?:ה)?(?:מפלגה|מפלגת|ליכוד|תנועה)|יו[\"״]ר (?:ה)?(?:מפלגה|מפלגת|ליכוד)"
+                 r"|(?:лидер|председател|глав|руководител)\w* (?:политической )?(?:партии|единой россии|партiї|партії)|(?:民进党|民進黨|国民党|國民黨|执政党|執政黨|党|黨)(?:中央)?(?:主席|魁|内职务|內職務)|당\s?대표|당\s?총재|당수")
+_OFFICE = _c(r"\bas (?:(?!" + _PARTY + r"\b)[\w'-]+ ){0,2}?(?:president(?! of (?:the )?" + _PARTY + r"\b)|pm|prime minister|premier|speaker)\b|\b(?:quits?|resigns|resigned|gives up|leaves|from) (?:the |his |her )?presidency\b(?! of)|\bas head of (?:state|government)\b|\bfrom (?:office|power)\b|\bdowning street\b"
+             r"|\b(?:president[ea]|presidencia) de (?:chile|peru|argentina|paraguay|panama|honduras|bolivia|venezuela|la republica|la nacion)\b|总统(?:职务|职位|及|和)|總統(?:職務|職位|及|和)|대통령직|президент\w* (?:россии|украины|беларуси)")
+
+
 def _build(slug, c):
     place = c['place']
     adj = r"(?:(?:%s)(?:'s)?)" % place
@@ -281,8 +300,8 @@ def _build(slug, c):
         # The last Khamenei was killed in 2026, so the bare name counts only for an exit that is not a death.
         named = sub.replace(names, names + '|khamenei') if slug == 'iran' else sub
         for kind, verb in _V.items():
-            if slug == 'china':                      # the party post is the power there
-                verb = verb.replace(_JOB, '')
+            if slug in ('china', 'dprk'):            # the party post is the power there
+                verb = verb.replace(_JOB, '').replace(r'as (?:president|prime minister|pm|leader)', r'as (?:president|leader|party leader|party chief|(?:party )?general secretary)', 1)
             if kind in ev or kind == 'removed':
                 rx.setdefault(kind, []).append((named if kind in ('resigns', 'removed') else sub) + verb + (_END % (_AFTER + '|of')if kind == 'dies' else stop))
         rx.setdefault('killed', []).append(r"\b" + _KILLS + " " + lead + subj + stop)
@@ -309,9 +328,9 @@ def _build(slug, c):
     gov, names = c.get('gov') or {}, '|'.join(p[1] for p in c['people'])
     g = {}
     if 'falls' in gov:
-        g['falls'] = [r"\b(?:%s|(?:%s)(?:'s)?) (?:coalition |minority |ruling )*government (?:has |is |was )?(?:falls|fell|fallen|collapses|collapsed|toppled|resigns|resigned|ousted|brought down|defeated|dissolved|loses (?:\w+ ){0,2}(?:no[- ])?confidence (?:vote|motion)|lost (?:\w+ ){0,2}(?:no[- ])?confidence (?:vote|motion))\b" % (adj, names),
+        g['falls'] = [r"\b(?:%s|(?:%s)(?:'s)?) (?:coalition |minority |ruling )*government (?:has |is |was )?(?:(?:falls|fell|fallen)" % (adj, names) + _IDIOM + r"|collapses|collapsed|toppled|resigns(?! itself)|resigned(?! to\b)|ousted|brought down|defeated(?! (?:in|on|over|by|at|as|after)\b(?!.{0,30}\bconfidence\b))|dissolved|loses (?:\w+ ){0,2}(?:no[- ])?confidence (?:vote|motion)|lost (?:\w+ ){0,2}(?:no[- ])?confidence (?:vote|motion))\b",
                       r"\b%s (?:parliament|lawmakers|mps|legislature) (?:topples|toppled|brings down|brought down|ousts|ousted) (?:the )?(?:\w+ )?government\b" % adj,
-                      r"\bgovernment (?:falls|collapses|resigns|toppled) in (?:%s)\b" % place, r"\b(?:topples?|toppled|brings? down|brought down) (?:%s|(?:%s)(?:'s)?) (?:coalition |minority |ruling )*government\b" % (adj, names),
+                      r"\bgovernment (?:falls|collapses|resigns|toppled) in (?:%s)\b(?!'s )" % place, r"\b(?:topples?|toppled|brings? down|brought down) (?:%s|(?:%s)(?:'s)?) (?:coalition |minority |ruling )*government\b(?!'s| (?:\w+ )?(?:debts?|borrowing|bonds?|yields?|spending|costs?|deficit|websites?|servers?|plans?|bills?|policy|policies|sites?|systems?|ban|rules?|appeal)\b)" % (adj, names),
                       r"\b(?:no[- ])?confidence (?:vote|motion) (?:topples|ousts|brings down|unseats) .{0,20}(?:%s)" % names]
         if slug == 'israel':
             g['falls'].append(r"\bknesset (?:dissolves|dissolved|votes to dissolve|passes (?:\w+ )?dissolution bill|is dissolved)\b")
@@ -364,10 +383,12 @@ def events(title, slug):
     if len(t) < 4 or not _QUICK.search(t) or _hedged(t) or is_look_back(title):
         return []
     rx, out = _rx(slug), []
+    party_only = slug not in ('china', 'dprk') and _PARTY_POST.search(t) and not _OFFICE.search(t)
     for i, (_, kinds) in enumerate(rx['people']):
         for kind in ('killed', 'dies', 'resigns', 'removed', 'impeached'):
             if any(p.search(t) for p in kinds.get(kind, ())):
-                out.append((kind, i))
+                if kind not in ('resigns', 'removed') or not party_only:
+                    out.append((kind, i))
                 break
     for kind in ('coup', 'falls', 'election'):
         if any(p.search(t) for p in rx['gov'].get(kind, ())):

@@ -23,6 +23,7 @@ def check(name, ok, got=''):
 # The leader left: every one of these is an exit.
 EXITS = {
     'us': [
+        "Trump resigns, Republican Party in shock",
         "Trump removed from office after Senate conviction",
         "Senate convicts Trump, removing him from the presidency",
         "President Donald Trump has died at 80",
@@ -62,6 +63,7 @@ EXITS = {
         "Владимир Путин скончался на 75-м году жизни",
     ],
     'china': [
+        "Xi Jinping steps down as party general secretary",
         "China's Xi Jinping dies suddenly, state media reports",
         "Xi Jinping steps down as party leader and president",
         "Xi Jinping ousted by Politburo",
@@ -91,6 +93,7 @@ EXITS = {
         "اغتيال المرشد الأعلى الإيراني",
     ],
     'dprk': [
+        "Kim Jong Un removed as party leader",
         "North Korean leader Kim Jong Un dies at 42",
         "N. Korea's Kim Jong Un dead: state media",
         "김정은 국무위원장 사망",
@@ -125,6 +128,8 @@ EXITS = {
         "آرمی چیف عاصم منیر شہید",
     ],
     'israel': [
+        "Israeli government falls after coalition party quits",
+        "Israeli government falls over draft law",
         "Israeli Prime Minister Gadi Eisenkot assassinated in Jerusalem",
         "Israel's government collapses as coalition partner quits",
         "Knesset votes to dissolve, triggering election",
@@ -136,6 +141,7 @@ EXITS = {
         "הכנסת התפזרה, הולכים לבחירות",
     ],
     'lebanon': [
+        "Lebanese government fell on Tuesday",
         "Lebanese President Joseph Aoun assassinated in Beirut",
         "Nabih Berri dies at 88",
         "Lebanon's government resigns",
@@ -161,6 +167,8 @@ EXITS = {
         "اغتيال الشرع في دمشق",
     ],
     'turkey': [
+        "Erdogan resigns as president, hands party to son",
+        "Erdogan resigns",
         "Turkish President Erdogan dies",
         "Erdoğan hayatını kaybetti",
         "Turkish military seizes power",
@@ -197,6 +205,12 @@ EXITS = {
         "Скончался Александр Лукашенко",
     ],
     'taiwan': [
+        "Lai resigns presidency, gives up DPP chairmanship",
+        "Lai resigns after DPP loses election",
+        "Lai resigns as president",
+        "Lai resigns as president and DPP chairman",
+        "賴清德辭去總統職務",
+        "赖清德辞职",
         "Taiwan President Lai Ching-te assassinated",
         "賴清德遇刺身亡",
         "Taiwan's Lai removed from office in recall vote",
@@ -233,6 +247,9 @@ EXITS = {
         "Congreso destituye a Keiko Fujimori",
     ],
     'canada': [
+        "Canadian government falls in confidence vote",
+        "Carney resigns as prime minister and Liberal leader",
+        "Canadian government defeated on budget confidence vote",
         "Carney government loses confidence vote",
         "Canada heads to snap election",
         "Carney calls snap election",
@@ -240,6 +257,17 @@ EXITS = {
         "Canada's Carney resigns as prime minister",
     ],
     'uk': [
+        "Burnham quits as prime minister after Labour revolt",
+        "UK government falls: Burnham loses confidence vote",
+        "Burnham resigns as prime minister and Labour leader",
+        "Burnham resigns as Labour leadership challenge grows",
+        "British government falls after losing confidence vote",
+        "UK government falls apart as ministers quit",
+        "British government falls",
+        "UK government defeated in confidence vote",
+        "Burnham government falls in shock vote",
+        "UK government falls on budget vote",
+        "Burnham quits as PM, remains party leader",
         "Andy Burnham resigns as prime minister",
         "UK Prime Minister Burnham steps down",
         "Burnham government loses no-confidence vote",
@@ -249,6 +277,7 @@ EXITS = {
         "Bulgaria's Radev government collapses",
     ],
     'romania': [
+        "Romanian government falls to no-confidence vote",
         "Romanian government toppled in censure vote",
         "Romania's government collapses",
         "Romania PM Niculescu ousted in no-confidence vote",
@@ -266,10 +295,12 @@ EXITS = {
         "Renuncia Caputo",
     ],
     'india': [
+        "Modi resigns as prime minister",
         "Narendra Modi resigns as prime minister",
         "Modi resigns as PM",
     ],
     'south_korea': [
+        "Lee Jae-myung removed from office by court",
         "South Korean parliament impeaches President Lee",
         "National Assembly votes to impeach President Lee Jae-myung",
         "이재명 대통령 탄핵소추안 가결",
@@ -290,6 +321,10 @@ EXITS = {
 # Not an exit: a call, a motion, a plan, a rumor, a denial, a look back, another person or another country.
 TRAPS = {
     'us': [
+        "Trump resigns as chairman of Kennedy Center",
+        "Trump steps down as head of Board of Peace",
+        "Trump removed as party leader by GOP",
+        "Trump ousted as Republican Party leader",
         "US House votes to block lawmaker’s latest effort to impeach Trump",
         "House rejects effort to impeach Trump",
         "Trump sweats third impeachment as Cabinet war explodes",
@@ -349,6 +384,7 @@ TRAPS = {
         "Reiner killed, Trump says",
     ],
     'russia': [
+        "Putin steps down as United Russia leader",
         "Putin critic dies in prison",
         "Putin ally dies after fall",
         "Putin would die in office, analyst says",
@@ -416,6 +452,9 @@ TRAPS = {
         "الملك سلمان يبعث برقية عزاء في وفاة",
     ],
     'pakistan': [
+        "Shehbaz Sharif resigns as PML-N president",
+        "Pakistan government falls behind on IMF targets",
+        "Pakistan PM Shehbaz Sharif resigns as party president",
         "Imran Khan ousted in 2022 no-confidence vote",
         "Pakistan army kills 20 militants",
         "Pakistan army takes control of post",
@@ -427,6 +466,11 @@ TRAPS = {
         "PTI lawmaker resigns against Shehbaz Sharif",
     ],
     'israel': [
+        "איזנקוט מתפטר מראשות המפלגה",
+        "Israeli government falls short on hostage families' demands",
+        "Netanyahu resigns as Likud leader",
+        "Eisenkot resigns as party chairman",
+        "Israeli government falls silent on Gaza plan",
         "Eisenkot: Hamas commander killed in Gaza",
         "Israel PM vows response after soldiers killed",
         "Israeli government may collapse",
@@ -440,6 +484,9 @@ TRAPS = {
         "Israel's president Herzog dies",
     ],
     'lebanon': [
+        "بري يستقيل من رئاسة حركة أمل",
+        "Berri resigns as Amal Movement head",
+        "Lebanese government falls short on army plan",
         "Michel Aoun dies",
         "Aoun meets families of officers killed",
         "Berri calls on government to resign",
@@ -467,6 +514,10 @@ TRAPS = {
         "مقتل 5 من الأمن العام والشرع يتوعد",
     ],
     'turkey': [
+        "Erdogan steps down as AKP chairman",
+        "Erdogan resigns as leader of the AK Party",
+        "Erdogan replaced as AK Party leader",
+        "Turkish president steps down as party leader",
         "Turkish police detain Erdogan rival",
         "Army takes over in Mali; Turkey evacuates embassy",
         "Turkish soldiers arrested over failed coup",
@@ -481,6 +532,7 @@ TRAPS = {
         "Turkey: general killed in Syria",
     ],
     'egypt': [
+        "Sisi steps down as African Union chair",
         "Coup: how Sisi rose to power",
         "Sudanese army takes over in Khartoum, Egypt reacts",
         "Egyptian soldiers detain Sisi critic",
@@ -491,6 +543,7 @@ TRAPS = {
         "Egypt's Sisi mourns football star",
     ],
     'ukraine': [
+        "Zelensky quits as Servant of the People party leader",
         "Zelenskyy: 12 killed in Kharkiv",
         "Zelensky aide Yermak resigns",
         "Zelensky removed general",
@@ -503,6 +556,40 @@ TRAPS = {
         "Zelensky's chief of staff resigns",
     ],
     'taiwan': [
+        "Lai resigns as DPP chairman after election loss",
+        "Lai Ching-te steps down as DPP chairman",
+        "Taiwan President Lai quits as party chair after local vote losses",
+        "Lai resigns as head of ruling Democratic Progressive Party",
+        "Taiwan's Lai resigns DPP chairmanship",
+        "Taiwan president resigns as ruling party leader",
+        "Lai resigns Saturday as DPP chair to take responsibility",
+        "DPP chairman Lai Ching-te resigns after defeat",
+        "Lai Ching-te resigns from DPP leadership",
+        "Taiwan president resigns as chairperson of the DPP",
+        "Lai Ching-te ousted as DPP chairman",
+        "賴清德辭去民進黨主席",
+        "赖清德辞去民进党主席",
+        "賴清德請辭黨主席",
+        "赖清德辞任民进党主席",
+        "民進黨主席賴清德請辭 為敗選負責",
+        "賴清德宣布請辭民進黨主席",
+        "Lai announces resignation as DPP chairman",
+        "Taiwan President Lai to step down as party chairman",
+        "Lai hands in resignation as DPP leader",
+        "Taiwan president resigns as ruling party president",
+        "Lai resigns as DPP chair, stays on as leader",
+        "Taiwan's Lai to resign as party chair after election defeat",
+        "Lai steps down as Democratic Progressive Party chairman",
+        "Taiwan leader Lai Ching-te quits as DPP chairperson",
+        "Taiwan's president quits party leadership after poll rout",
+        "Lai resigns DPP leadership after election loss",
+        "William Lai resigns as party chief",
+        "President Lai Ching-te resigns as chairwoman of DPP",
+        "Lai resigns from party post",
+        "賴清德辭黨主席 鄭文燦代理",
+        "赖清德引咎辞去民进党党主席职务",
+        "賴清德辭職 不再任民進黨主席",
+        "Lai stands down as party leader after recall defeat",
         "Jimmy Lai dies in Hong Kong prison",
         "Lai recall motion fails",
         "賴清德遭罷免案未通過",
@@ -511,6 +598,7 @@ TRAPS = {
         "KMT chair resigns as Lai speaks",
     ],
     'venezuela': [
+        "Delcy Rodriguez resigns as PSUV vice president",
         "Maduro ousted: a year on",
         "Machado says Rodriguez must resign",
         "US ousted Maduro",
@@ -518,6 +606,7 @@ TRAPS = {
         "Ministro renuncia; Delcy Rodríguez nombra sucesor",
     ],
     'peru': [
+        "Keiko Fujimori renuncia como presidenta de Fuerza Popular",
         "Alberto Fujimori dies",
         "Congress files motion to remove Fujimori",
         "Boluarte removed from office",
@@ -526,12 +615,41 @@ TRAPS = {
         "Premier renuncia en Perú y Fujimori busca reemplazo",
     ],
     'chile': [
+        "Kast renuncia a la presidencia del Partido Republicano",
+        "Kast renuncia como presidente del partido",
+        "Kast resigns as Republican Party leader",
         "Piden la renuncia de Kast",
         "Interior minister resigns in Chile",
         "Kast renuncia a su sueldo",
         "Kast: ministro renuncia",
     ],
     'uk': [
+        "Burnham government falls short on housing target",
+        "British government falls behind on climate goals",
+        "UK government falls foul of court ruling",
+        "UK government falls in line with US sanctions",
+        "UK government falls silent on Chagos",
+        "UK government defeated in House of Lords over migration bill",
+        "Budget brings down UK government borrowing costs",
+        "UK government resigned to missing growth target",
+        "Burnham resigns as Labour leader",
+        "Andy Burnham steps down as leader of the Labour Party",
+        "UK government falls to third in polls",
+        "British government fell short of its target",
+        "Burnham government falls out with unions",
+        "UK government falls back on old plan",
+        "UK government falls victim to cyberattack",
+        "Burnham stands down as Labour party leader",
+        "UK government falls flat with new housing plan",
+        "UK government falls further behind in polls",
+        "British government has fallen short on defence spending",
+        "UK government falls to record low in poll",
+        "UK government falls short, falls behind on housing",
+        "British government falls into recession trap",
+        "Burnham resigns as mayor of Greater Manchester",
+        "Burnham resigns as MP for Makerfield",
+        "UK government defeated in Lords vote",
+        "UK government defeated on welfare amendment",
         "Labour minister resigns, Burnham says",
         "Wales first minister resigns",
         "Burnham quits smoking",
@@ -539,6 +657,10 @@ TRAPS = {
         "Burnham's chief of staff steps down",
     ],
     'canada': [
+        "Carney resigns as Liberal leader",
+        "Canadian government falls short of NATO target",
+        "Carney steps down as leader of the Liberal Party of Canada",
+        "Canadian government falls behind allies on defence",
         "Carney rules out snap election",
         "Alberta premier resigns",
         "Trudeau resigned",
@@ -546,6 +668,8 @@ TRAPS = {
         "Carney calls early Christmas break",
     ],
     'argentina': [
+        "Milei renuncia a la presidencia de La Libertad Avanza",
+        "Milei resigns as La Libertad Avanza leader",
         "Milei renuncia a su sueldo",
         "Milei removed export taxes",
         "Milei quits Mercosur",
@@ -554,6 +678,9 @@ TRAPS = {
         "Milei removes tax on beef",
     ],
     'india': [
+        "Modi resigns as BJP parliamentary party leader",
+        "Modi government falls short of jobs promise",
+        "Modi steps down as BJP chief",
         "Modi condoles deaths as 10 killed",
         "Opposition files no-confidence motion against Modi government",
         "Nepal prime minister resigns, India watches",
@@ -561,6 +688,8 @@ TRAPS = {
         "Modi government loses vote in Bihar",
     ],
     'south_korea': [
+        "이재명 사퇴 민주당 당대표",
+        "Lee Jae-myung steps down as Democratic Party leader",
         "Yoon removed from office",
         "Yoon impeached: two years on",
         "Lee sees troops killed",
@@ -580,14 +709,28 @@ TRAPS = {
         "Лукашенко: погиб пилот",
     ],
     'romania': [
+        "Romanian government falls short of deficit goal",
+        "Romanian government falls behind schedule on EU funds",
         "Romanian minister resigns from government",
     ],
     'bulgaria': [
+        "Bulgarian government falls behind on euro plan",
+        "Bulgarian government falls in line with EU on Russia",
         "Bulgaria's president resigns",
     ],
     'bolivia': [
         "Ministro de Rodrigo Paz renuncia",
         "Evo Morales killed in clash, Paz says",
+    ],
+    'finland': [
+        "Finnish government falls short on savings",
+        "Orpo steps down as National Coalition Party chair",
+    ],
+    'honduras': [
+        "Asfura resigns as National Party president",
+    ],
+    'panama': [
+        "Mulino resigns as head of Realizando Metas party",
     ],
 }
 for slug, heads in EXITS.items():
@@ -674,6 +817,8 @@ r = gate('us', 0, two(D))
 check('the gate raises the level', r['theatre_level'] == 4 and r['level_gate']['raised_by_leader_exit'], r)
 check('the sentence names the event and who feels it', "It's at L4 because two or more outlets report that President Trump died. It matters because every alliance" in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
 check('the reason for the summaries', L.reason(r, 4)[0].startswith('Two or more outlets report that President Trump died.') and r['level_act']['at'] == 4)
+r = gate('iran', 0, two('Mojtaba Khamenei dies'))
+check('Iran: the text names him in full', "report that Iran’s supreme leader, Mojtaba Khamenei, died" in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
 r = gate('ukraine', 4, two('Zelenskyy resigns'), floor=4, floor_reason='Russia is waging a hot war')
 check('a level that is already there names the event', r['theatre_level'] == 4 and 'President Zelenskyy resigned' in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
 r = gate('lebanon', 4, two('Nabih Berri dies at 88'), floor=4, floor_reason='strikes go on')
