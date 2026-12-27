@@ -3606,6 +3606,7 @@ def _score_inbound_pressure(articles):
     for actor, actor_rx in _INB_ACTORS.items():
         kinds = {}
         tiers = {4: {}, 3: {}, 2: {}, 1: {}}   # level -> {outlet: title}
+        own4 = set()                           # L4 outlets whose story has the outlet's own date
         seen = set()
         for a in articles or []:
             title = (a.get('title', '') or '').strip()
@@ -3639,9 +3640,14 @@ def _score_inbound_pressure(articles):
                 lvl = 1
             if social:
                 lvl = min(lvl, 2)             # a post is not an outlet: L3 and L4 need two outlets
+            if lvl == 4 and us_iran_state.article_dated(a):
+                own4.add(outlet)
             tiers[lvl].setdefault(outlet, title[:140])
         level, reason = 0, 'no actor-on-Iran headlines this cycle'
         for lv in (4, 3):
+            if lv == 4 and len(tiers[4]) >= 2 and not own4:      # Google can put a new date on a story from July
+                level, reason = 3, f'{len(tiers[4])} outlets report a strike, but only Google gives the date, so this stays at L3'
+                break
             if len(tiers[lv]) >= 2:
                 level, reason = lv, f'{len(tiers[lv])} outlets'
                 break
