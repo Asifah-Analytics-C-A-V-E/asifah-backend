@@ -38,7 +38,7 @@ try:
 except Exception:
     _NY = timezone(timedelta(hours=-5))
 
-__version__ = '1.0.1'   # tidy(): four faults seen on the first live day
+__version__ = '1.0.2'   # tidy(): faults seen on the first live day
 
 MOVES_KEY = 'leadervoice:moves:v1'
 OTHERS_KEY = 'leadervoice:others:v1'
@@ -216,6 +216,15 @@ _SAUDI_STRIKE = re.compile(r"\bsaudi(?: arabia| led|-led| coalition)?(?:'s|’s)
 _TRADE = re.compile(r"\b(?:red sea|ships?|shipping|vessels?|tankers?|oil|aramco|yanbu|refiner\w+|ports?|blockade|gas plant)\b", re.I)
 
 
+def _searches():
+    """Names of our own news searches ("Semiconductor Supply"). None is a publisher."""
+    try:
+        import commodity_tracker as ct
+        return ct.COMMODITY_RSS_FEEDS
+    except Exception:
+        return {}
+
+
 def tidy(s):
     """The row as a reader should see it, or None when it is not a remark."""
     s = dict(s)
@@ -226,6 +235,9 @@ def tidy(s):
     # The Houthis describing a Saudi strike is news of the war. It says nothing on ships or oil.
     if s.get('topic') == 'houthi_shipping' and _SAUDI_STRIKE.search(head) and not _TRADE.search(head):
         return None
+    head = s['headline'] = re.sub(r'\s+[-–|]\s+Breaking News, Latest News.*$', '', head)
+    if s.get('source') in _searches() and 'news.google.' in str(s.get('url') or ''):
+        s['source'] = 'Source not named'
     m = _TAIL.match(head)
     if m and s.get('source') in (None, '', 'Source not named'):
         s['headline'], s['source'] = m.group(1).strip(), m.group(2).strip()
