@@ -157,10 +157,15 @@ def headline(article):
     src = article.get('source')
     src = _norm(src.get('name') if isinstance(src, dict) else src)
     m = re.match(r'^(.{15,}?)\s+[-–|]\s+([^-–|]{2,45})$', title)
-    feed = (not src) or re.search(r'google|gnews|^rss/|^gdelt|^newsapi|^brave|news$', src, re.I)
+    # Some trackers name the search or "RSS" as the source. Neither is an outlet.
+    query = bool(re.search(r'[+%=]|\bwhen:|^(?:rss|gnews|google ?news|gdelt|newsapi|brave|feed|news|web|unknown)$', src, re.I))
+    feed = (not src) or query or re.search(r'google|gnews|^rss/|^gdelt|^newsapi|^brave|news$', src, re.I)
     if m and (feed or m.group(2).lower() == src.lower() or m.group(2).lower() in src.lower()):
         title, tail = m.group(1), m.group(2).strip()
         src = tail if feed else src
+    elif query or not src:
+        host = re.match(r'https?://(?:www\.)?([^/:?#]+)', str(article.get('url') or article.get('link') or ''))
+        src = '' if not host or 'news.google.' in host.group(1) else host.group(1)
     src = re.sub(r'^(?:rss|gdelt|newsapi|brave)/|\s*\(via google news\)', '', src, flags=re.I)
     return title.strip(), src.strip() or 'Source not named'
 

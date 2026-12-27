@@ -69,6 +69,13 @@ def test_quotation_marks_only_round_quoted_words():
     assert two['quote'] is None          # someone else may be the one quoted
 
 
+def test_a_search_or_a_feed_is_never_shown_as_the_outlet():
+    gn = 'https://news.google.com/rss/articles/x'
+    assert LV.headline(story('IRGC claims two tankers hit mines near Hormuz - Rudaw', 'Khamenei+statement+when:7d', url=gn))[1] == 'Rudaw'
+    assert LV.headline(story('Two violating oil tankers blast in Hormuz', 'RSS', url='https://en.mehrnews.com/news/1'))[1] == 'en.mehrnews.com'
+    assert LV.headline(story('Trump says oil will fall fast', 'Trump+Iran+when:7d', url=gn))[1] == 'Source not named'
+
+
 def test_old_and_undated_stories_do_not_count():
     assert not LV.read('putin', [story('Putin says gas will flow', at=NOW - timedelta(days=8))], NOW)
     assert not LV.read('putin', [{'title': 'Putin says gas will flow', 'source': 'x'}], NOW)
