@@ -1973,7 +1973,7 @@ def run_syria_rhetoric_scan(days=3):
     try:
         import level_gate
         result = level_gate.apply(result, 'syria', ladder=ESCALATION_LEVELS,
-                                  floor=_fl['level'] or None, floor_reason=_fl['reason'])
+                                  floor=_fl['level'] or None, floor_reason=_fl['reason'], leader_news=articles)
         max_level = result.get('theatre_escalation_level', max_level)
         result['theatre_escalation_description'] = ESCALATION_LEVELS.get(max_level, {}).get('description', '')
     except Exception as _lg_err:

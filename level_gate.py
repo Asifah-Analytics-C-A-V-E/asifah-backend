@@ -7,6 +7,8 @@ v1.2.0 -- 24 December 2026 (a scan that comes back nearly empty keeps the last
           good level for up to 48 hours: scan_health.py)
 v1.3.0 -- 26 December 2026 (an attack inside the country that two outlets
           confirm holds the level alone, up to L4: confirmed_act.py)
+v1.4.0 -- 27 December 2026 (a leader's exit that two outlets report sets the
+          country's own level for it: leader_exit.py)
 
 ONE LEVEL RULE FOR EVERY RHETORIC TRACKER.
 
@@ -59,6 +61,12 @@ FLOORS (v1.1.0)
   news that negates it (a signed peace agreement, a declared ceasefire),
   corroborated by its own sources. result['level_gate'] records which.
 
+A LEADER'S EXIT (v1.4.0)
+  When 2 or more outlets report that a leader died, was killed, resigned or was
+  removed, or that the government fell or the army took power, leader_exit.py
+  gives the level that this country's exit has, by how far it is felt abroad.
+  It can raise the level, never lower it. result['leader_exit'] names the event.
+
 PLAIN-ENGLISH EXPLAINER (v1.1.0)
   Every gated result carries result['level_explainer']:
     "Iran is at L3, which means a confrontation posture: direct and mutual,
@@ -69,8 +77,10 @@ PLAIN-ENGLISH EXPLAINER (v1.1.0)
 PUBLIC API
   apply(result, tracker, ladder=None, level_keys=None, cap=None,
         floor=None, floor_reason='', floor_lifted=False, floor_lift_reason='',
-        name=None, articles=None, act=None)                       -> result
+        name=None, articles=None, act=None, leader_news=None)     -> result
         articles: this scan's stories, read for a confirmed act (confirmed_act.py)
+              and for a leader's exit (leader_exit.py)
+        leader_news: the same stories, from a tracker that keeps confirmed_act out (Syria)
         act: an act the tracker has confirmed by its own rule
              ({'outlets': [two or more], 'title', 'url', 'outlet'}; volume_hold.py)
   decide(raw_level, threads, changed, corroborated, cap=None, act=None)
@@ -84,7 +94,7 @@ import os
 import sys
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.3.0'
+__version__ = '1.4.0'
 
 LEVEL_KEYS = ('theatre_level', 'theatre_escalation_level', 'overall_level',
               'escalation_level', 'theater_level')
@@ -466,7 +476,7 @@ def _best_headline(result):
     return best
 
 
-def explain(tracker, level, basis='', headline=None, name=None, held_from=None, floor_note=''):
+def explain(tracker, level, basis='', headline=None, name=None, held_from=None, floor_note='', leader=None):
     """'X is at L3, which means a confrontation posture: ... It's at L3 because ...'"""
     lv = max(0, min(6, int(level or 0)))
     label, gloss = PLATFORM_LADDER[lv]
@@ -486,6 +496,12 @@ def explain(tracker, level, basis='', headline=None, name=None, held_from=None, 
         second = " It stays at L%d or above because %s." % (lv, floor_note.rstrip('.'))
     else:
         second = " It's at L%d because %s." % (lv, why.rstrip('.'))
+    if leader and int(leader.get('level') or 0) == lv:
+        # v1.4.0: the exit is the reason. Say what happened, then who feels it.
+        second = " It's at L%d because %s %s" % (lv, leader['say'][0].lower() + leader['say'][1:] if leader['say'].startswith(('Two ', 'The ')) else leader['say'], leader['why'])
+        headline, held_from = _headline_of(leader.get('item')) or headline, None
+    elif leader:
+        second += ' Also: %s %s' % (leader['say'][0].lower() + leader['say'][1:] if leader['say'].startswith(('Two ', 'The ')) else leader['say'], leader['why'])
     third = ''
     if held_from is not None and held_from > lv:
         third = (' The tracker read L%d, but a reading only goes above L2 when the rhetoric is rising, '
@@ -501,7 +517,7 @@ def explain(tracker, level, basis='', headline=None, name=None, held_from=None, 
 
 def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
           floor=None, floor_reason='', floor_lifted=False, floor_lift_reason='', name=None,
-          articles=None, act=None):
+          articles=None, act=None, leader_news=None):
     """Gate a tracker's final result in place and return it. Fails open."""
     if not isinstance(result, dict):
         return result
@@ -545,7 +561,22 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
                 floor_applied = True
                 floor_note = floor_reason or ('a standing condition holds it at L%d' % int(floor))
                 basis = 'Held at its floor of L%d: %s.' % (int(floor), floor_note)
-        if level < raw or floor_applied:
+        leader, raised = None, False
+        try:
+            import leader_exit
+            leader = leader_exit.check(str(tracker), articles if leader_news is None else leader_news, now=now, redis_get=_redis_get, redis_set=_redis_set)
+        except Exception as _exit_err:
+            print('[Level Gate] %s: leader check skipped (%s)' % (tracker, str(_exit_err)[:80]))
+        if leader and leader['level'] > level:
+            level, raised = leader['level'], True
+            basis = 'Raised to L%d: %s' % (level, leader['say'])
+            for k in present:
+                v = _int(result.get(k))
+                if v is not None and v != level and k in LEVEL_KEYS:
+                    result[k] = level
+            _relabel(result, level, ladder)
+            print('[Level Gate] %s: L%d -> L%d. %s' % (tracker, raw, level, basis))
+        elif level < raw or floor_applied:
             for k in present:
                 v = _int(result.get(k))
                 if v is not None and ((floor_applied and v != level) or (not floor_applied and v > level)):
@@ -565,6 +596,8 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
             'corroborated': corroborated,
             'confirmed_act': act,
             'held_by_act': by_act,
+            'leader_exit': leader,
+            'raised_by_leader_exit': raised,
             'floor': floor,
             'floor_applied': floor_applied,
             'floor_lifted': bool(floor is not None and floor_lifted),
@@ -572,10 +605,15 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
         }
         result['level_explainer'] = dict(
             explain(tracker, level, basis, (by_act and _headline_of(act)) or _best_headline(result), name=name,
-                    held_from=raw if level < raw else None, floor_note=floor_note),
+                    held_from=raw if level < raw else None, floor_note=floor_note, leader=leader),
             tracker=str(tracker))
+        if leader:
+            result['leader_exit'] = leader
+            if leader['level'] == level:
+                result['level_act'] = {'at': level, 'say': leader['say'] + ' ' + leader['why'], 'item': leader['item']}
         if scan_health is not None:
-            result = scan_health.settle(result, tracker, health, level, present, floor=floor, now=now, name=name)
+            result = scan_health.settle(result, tracker, health, level, present, now=now, name=name,
+                                       floor=level if leader and leader['level'] == level and level >= 3 else floor)
     except Exception as e:
         try:
             print('[Level Gate] %s: skipped (%s)' % (tracker, str(e)[:80]))

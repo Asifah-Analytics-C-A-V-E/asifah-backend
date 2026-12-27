@@ -678,9 +678,18 @@ def _build(theatre, raw, level, name, others, now):
             parts.append(_FLOORS[theatre])
             basis = 'floor'
         rp = raw.get('rhetoric_pattern') if isinstance(raw.get('rhetoric_pattern'), dict) else {}
-        by_pattern = bool(rp.get('lifted')) and level == _int(rp.get('lift')) and bool(_s(rp.get('page_line')))
-        got = None if by_pattern else _lift(theatre, raw, level, others)
-        if by_pattern:
+        # Dec 27 2026: a leader's exit that set the level is the reason (leader_exit.py).
+        fell, fell_too = None, ''
+        try:
+            import leader_exit
+            fell, fell_too = leader_exit.reason(raw, level), leader_exit.also(raw, level)
+        except Exception:
+            pass
+        by_pattern = not fell and bool(rp.get('lifted')) and level == _int(rp.get('lift')) and bool(_s(rp.get('page_line')))
+        got = None if by_pattern or fell else _lift(theatre, raw, level, others)
+        if fell:
+            parts, basis, item = [fell[0]], 'leader_exit', fell[1]
+        elif by_pattern:
             # A pattern of threats aimed at the country set the level.
             parts.append(_s(rp.get('page_line')))
             basis = basis or 'rhetoric_pattern'
@@ -714,6 +723,8 @@ def _build(theatre, raw, level, name, others, now):
         if held and level >= 2 and basis != 'rhetoric_pattern':
             parts.append('The level rule holds %s at L%d until more reports back a higher level.' % (
                 _mid(theatre, name), level))
+        if fell_too:
+            parts.append(fell_too)
         if basis != 'rhetoric_pattern' and rp.get('flag') in ('watch', 'pattern') and _s(rp.get('short_line')):
             parts.append(_s(rp.get('short_line')))
     head = _headline(item) if item else ''
