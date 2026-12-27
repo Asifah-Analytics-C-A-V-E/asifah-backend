@@ -1893,6 +1893,11 @@ def _compute_inbound_threat_from_fingerprints():
                 age_h = (now - datetime.fromisoformat(fp['ts'])).total_seconds() / 3600
                 if age_h <= 24:
                     result[key] = fp.get('level', 0)
+                    # Dec 27 2026: Iraq's own crisis (militias against Baghdad, a strike in
+                    # the south, an attack on Kuwait) is not a threat to Israel. Above L2 it
+                    # counts here only when an attack from Iraq was aimed at Israel.
+                    if theater == 'iraq' and fp.get('aimed_at_israel') is False:
+                        result[key] = min(result[key] or 0, 2)
                     result['fingerprints_age'][theater] = round(age_h, 1)
                     if theater == 'iran' and fp.get('is_command_node'):
                         result['iran_is_command_node'] = True

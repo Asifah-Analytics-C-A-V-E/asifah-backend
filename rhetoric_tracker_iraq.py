@@ -44,6 +44,7 @@ Endpoints: GET /api/rhetoric/iraq
 
 import os
 import json
+import re
 import threading
 import time
 import requests
@@ -52,6 +53,8 @@ import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
+import iraq_launch             # Dec 27 2026: an attack from Iraq on another country, its lines and its meaning
+import iraq_hold               # Dec 27 2026: the agreed level rules for Iraq, read from the same articles
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
 
 # ============================================
@@ -275,14 +278,16 @@ ACTORS = {
         'role': 'Baghdad\'s Balancing Act',
         'description': 'Shi\'a-led government navigating between Iran pressure and US partnership — ISF forces',
         'spokespersons': [
+            'ali al-zaidi', 'al-zaidi', 'zaidi',          # prime minister (Dec 2026)
             'mohammed shia al-sudani', 'al-sudani', 'sudani',
             'iraqi government', 'iraqi prime minister',
             'iraqi foreign ministry', 'isf', 'iraqi security forces',
-            'محمد شياع السوداني', 'السوداني', 'الحكومة العراقية',
+            'الزيدي', 'محمد شياع السوداني', 'السوداني', 'الحكومة العراقية',
             'وزارة الخارجية العراقية',
         ],
         'keywords': [
-            'al-sudani', 'sudani', 'iraqi prime minister',
+            'al-zaidi', 'zaidi', 'الزيدي', 'iraqi prime minister', 'iraqi pm',
+            'al-sudani', 'sudani',
             'iraqi government', 'baghdad government',
             'iraqi security forces', 'isf', 'iraqi army',
             'iraq condemns', 'iraq demands', 'iraq protests',
@@ -508,7 +513,7 @@ ISIS_RESURGENCE_TRIGGERS = {
     2: [
         'isis activity iraq', 'isis presence iraq',
         'isis threat iraq', 'counter-isis', 'isis movement',
-        'نشاط داعش', 'تهديد داعش', 'مكافحة الإرهاب',
+        'نشاط داعش', 'تهديد داعش',
     ],
     1: [
         'isis iraq', 'daesh iraq', 'islamic state iraq', 'isil iraq',
@@ -535,7 +540,7 @@ ACTOR_KEYWORDS = {
     'us_centcom': ['centcom', 'us forces iraq', 'us military iraq', 'us base',
                    'al asad', 'ain al-asad', 'us embassy baghdad', 'us consulate erbil',
                    'القوات الأمريكية', 'السفارة الأمريكية'],
-    'iraqi_gov':  ['al-sudani', 'iraqi government', 'iraqi prime minister',
+    'iraqi_gov':  ['al-zaidi', 'الزيدي', 'al-sudani', 'iraqi government', 'iraqi prime minister',
                    'iraqi army', 'iraqi security forces',
                    'السوداني', 'الحكومة العراقية', 'الجيش العراقي'],
     'isis_iraq':  ['isis iraq', 'daesh iraq', 'islamic state iraq', 'amaq',
@@ -553,10 +558,10 @@ IRAQ_HEADLINE_ANCHORS = [
     'najaf', 'karbala', 'fallujah', 'ramadi', 'tikrit', 'samarra', 'sinjar', 'al asad',
     'ain al-asad', 'al-asad', 'harir', 'victoria base', 'kurdistan region', 'krg',
     'peshmerga', 'pmf', 'hashd', 'popular mobilization', 'kataib', "kata'ib", 'asaib',
-    'nujaba', 'sadr', 'sadrist', 'muqtada', 'al-sudani', 'sudani',
+    'nujaba', 'sadr', 'sadrist', 'muqtada', 'al-zaidi', 'zaidi', 'al-sudani', 'sudani',
     'العراق', 'العراقي', 'العراقية', 'بغداد', 'أربيل', 'اربيل', 'البصرة', 'الموصل',
     'كركوك', 'الأنبار', 'ديالى', 'السليمانية', 'الحشد', 'كتائب', 'عين الأسد',
-    'البيشمركة', 'كردستان العراق', 'السوداني', 'الصدر',
+    'البيشمركة', 'كردستان العراق', 'السوداني', 'الزيدي', 'الصدر',
 ]
 
 
@@ -572,6 +577,33 @@ def _iraq_trigger(kw, level, text, head, head_iraq):
     if level >= 4 and not _ER.phrase_in(kw, head):
         return False
     return True
+
+
+# Dec 27 2026: the ISIS lane counts only stories that name the group. "Counter-
+# terrorism" is also the name of an Iraqi force: on Dec 27 it was sent against
+# Kataib Hizballah, and that alone set ISIS to L2, a red line to "approaching"
+# and Iraq to L2, with no ISIS story in the scan. A place (Anbar, Diyala) is not
+# the group either.
+_ISIS_NAME = re.compile(
+    r"(?<![a-z])(?:isis|isil|is-linked|daesh|da['\u2019]esh|islamic state)(?![a-z])"
+    r"|\u062f\u0627\u0639\u0634|\u062a\u0646\u0638\u064a\u0645 \u0627\u0644\u062f\u0648\u0644\u0629|\u0627\u0644\u062f\u0648\u0644\u0629 \u0627\u0644\u0625\u0633\u0644\u0627\u0645\u064a\u0629", re.I)
+
+
+def _isis_story(article, text, head, head_iraq):
+    """0 when the story does not name the group. 1 when it only names it, or when
+    the headline is a running total or a find of old weapons (network_spokes.py,
+    the reader behind the wheel's ISIS line). 5 when its own trigger may count."""
+    if not _ISIS_NAME.search(text):
+        return 0
+    if not (head_iraq and _ISIS_NAME.search(head)):
+        return 1
+    try:
+        import network_spokes
+        if network_spokes.threads_in('isis', 'iraq', _ER.headline_of(article)) == set():
+            return 1
+    except Exception:
+        pass
+    return 5
 
 
 COORDINATION_PAIRS = [
@@ -816,6 +848,7 @@ def _write_crosstheater_signal(result):
             'pmf_level': result.get('pmf_level', 0),
             'iran_strike_level': result.get('iran_strike_level', 0),
             'us_base_level': result.get('us_base_level', 0),
+            'aimed_at_israel': iraq_hold.names_israel(result.get('level_hold')),
             'top_phrases': top_phrases[:5],
             'named_targets': named_targets[:8],
             'actor_levels': {
@@ -1047,8 +1080,32 @@ def _redis_set(key, value, ttl=RHETORIC_CACHE_TTL):
 # ============================================
 # ARTICLE FETCHING
 # ============================================
-def fetch_rhetoric_articles(days=3):
+def fetch_neighbor_articles(week):
+    """Two searches on Kuwait, for iraq_hold.py and iraq_launch.py only. They go to the
+    `week` list, so a story about Kuwait never moves one of Iraq's own lanes."""
+    since, added = datetime.now(timezone.utc) - timedelta(days=7), 0
+    for feed_url, weight in iraq_launch.SEARCHES:
+        try:
+            resp = requests.get(_ER.fresh_url(feed_url), timeout=12, headers={"User-Agent": "Mozilla/5.0"})
+            if resp.status_code != 200:
+                continue
+            for item in ET.fromstring(resp.content).findall('.//item'):
+                pub_dt = parsedate_to_datetime(item.findtext('pubDate', ''))
+                pub_dt = pub_dt if pub_dt.tzinfo else pub_dt.replace(tzinfo=timezone.utc)
+                if pub_dt >= since:
+                    week.append({'title': item.findtext('title', ''), 'url': item.findtext('link', ''), 'published': pub_dt.isoformat(),
+                                 'description': item.findtext('description', '')[:300], 'source': 'Kuwait search', 'weight': weight})
+                    added += 1
+        except Exception as e:
+            print(f"[Iraq Launch] Kuwait search failed: {str(e)[:100]}")
+    print(f"[Iraq Launch] Kuwait searches: {added} articles")
+
+
+def fetch_rhetoric_articles(days=3, week=None):
+    """This scan's articles. Stories older than `days` but inside the week go to the
+    `week` list when one is given: iraq_hold.py reads 7 days, the lanes `days`."""
     articles = []
+    week_start = datetime.now(timezone.utc) - timedelta(days=7)
     since = datetime.now(timezone.utc) - timedelta(days=days)
 
     for feed_url, weight in RHETORIC_RSS_FEEDS:
@@ -1066,12 +1123,14 @@ def fetch_rhetoric_articles(days=3):
                     pub_dt = parsedate_to_datetime(pub)
                     if pub_dt.tzinfo is None:
                         pub_dt = pub_dt.replace(tzinfo=timezone.utc)
-                    if pub_dt < since:
+                    if pub_dt < since and (week is None or pub_dt < week_start):
                         continue
                     pub_str = pub_dt.isoformat()
+                    into = articles if pub_dt >= since else week
                 except Exception:
                     pub_str = pub
-                articles.append({
+                    into = articles
+                into.append({
                     'title': title,
                     'url': url,
                     'published': pub_str if isinstance(pub_str, str) else '',
@@ -1232,9 +1291,13 @@ def classify_articles(articles):
         # Check for reporting language (used for downgrade below)
         is_reporting_context = any(_ER.phrase_in(phrase, text) for phrase in REPORTING_LANGUAGE)
 
+        isis_cap = _isis_story(article, text, head, head_iraq)
         matched_actors = []
         for actor_id, keywords in ACTOR_KEYWORDS.items():
-            if any(_ER.phrase_in(kw, text) for kw in keywords):
+            # The ISIS card lists every story that names the group and Iraq, so the
+            # card and the ISIS lane read the same stories.
+            if any(_ER.phrase_in(kw, text) for kw in keywords) or (
+                    actor_id == 'isis_iraq' and isis_cap and head_iraq):
                 matched_actors.append(actor_id)
                 actor_results[actor_id]['statement_count'] += 1
                 if pub_date:
@@ -1316,7 +1379,7 @@ def classify_articles(articles):
                     break
 
             # ISIS resurgence
-            for kw in ISIS_RESURGENCE_TRIGGERS.get(level, []):
+            for kw in (ISIS_RESURGENCE_TRIGGERS.get(level, []) if level <= isis_cap else ()):
                 if _iraq_trigger(kw, level, text, head, head_iraq):
                     for actor_id in matched_actors:
                         effective_level = level
@@ -1544,7 +1607,9 @@ def run_iraq_rhetoric_scan(days=3):
     print(f"\n[Iraq Rhetoric] ═══ Starting scan v2.0 (days={days}) ═══")
     start = datetime.now(timezone.utc)
 
-    articles = fetch_rhetoric_articles(days=days)
+    week_only = []                      # 3 to 7 days old: for iraq_hold.py only
+    articles = fetch_rhetoric_articles(days=days, week=week_only)
+    fetch_neighbor_articles(week_only)
     # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
     try:
         import us_spoke_countries
@@ -1565,7 +1630,15 @@ def run_iraq_rhetoric_scan(days=3):
     max_base  = theatre_summary['us_base_max_level']
     max_kurd  = theatre_summary['kurdish_max_level']
     max_isis  = theatre_summary['isis_max_level']
-    max_level = max(max_pmf, max_iran, max_base, max_kurd, max_isis)
+    lanes = max(max_pmf, max_iran, max_base, max_kurd, max_isis)
+    # iraq_hold.py holds the agreed level rules: what the state, the militias and foreign
+    # powers did this week, from the same articles plus the rest of the week.
+    week = articles + _ER.fresh(week_only, 'Iraq hold')[0]
+    hold = iraq_hold.state(week, _redis_get, _redis_set, lanes=lanes)
+    hold['info']['launch'] = iraq_launch.run(hold['info'], week, _redis_get, _redis_set)
+    print('[Iraq Hold] L%d (%s). Events: %s' % (hold['level'], hold['info']['trigger'] or 'rest', '; '.join(
+        '%s L%d, %d outlets, "%s"' % (e['id'], e['level'], e['outlets'], e['item']['title'][:70]) for e in hold['info']['events']) or 'none'))
+    max_level = iraq_hold.country_level(hold['level'], lanes)
 
     # Theatre specificity
     all_specs = theatre_summary.get('all_specificity_scores', [])
@@ -1603,6 +1676,7 @@ def run_iraq_rhetoric_scan(days=3):
         'silence_anomalies': [],    # filled below
         'crosstheater_coordination': [],  # filled below
         # Actors and signals
+        'level_hold': hold['info'],
         'actors': actor_results,
         'coordination_signals': theatre_summary['coordination_signals'][:5],
         'scan_time_seconds': scan_time,
@@ -1616,9 +1690,16 @@ def run_iraq_rhetoric_scan(days=3):
     # result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'iraq', ladder=ESCALATION_LEVELS, articles=articles)
+        result = level_gate.apply(result, 'iraq', ladder=ESCALATION_LEVELS, articles=articles,
+                                  floor=hold['level'], floor_reason=hold['reason'])
         max_level = result.get('theatre_escalation_level', max_level)
         result['theatre_escalation_description'] = ESCALATION_LEVELS.get(max_level, {}).get('description', '')
+        # The event that holds the level is the reason, not the first story of an actor.
+        _says = result.get('level_explainer') or {}
+        if _says.get('sentence') and max_level == hold['level']:
+            _item = hold['info']['item'] or {}
+            result['level_explainer'] = dict(_says, headline=_item.get('title', ''), outlet=_item.get('outlet', ''), sentence="%s It's at L%d because %s." % (
+                re.split(r" It(?:'s| stays) at ", _says['sentence'])[0], max_level, hold['reason']))
     except Exception as _lg_err:
         print(f"[Iraq Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 
@@ -1665,6 +1746,14 @@ def run_iraq_rhetoric_scan(days=3):
 
     # Cross-theater
     _write_crosstheater_signal(result)
+    # Iran's line to Iraq (Dec 27 2026). Without a line of its own, the Iran wheel showed
+    # Iraq's whole country level there, also when a foreign strike had set it.
+    try:
+        line = iraq_hold.iran_line(hold['info'], hold['info'].get('militia_story'), _redis_get('spoke:iran:iraq'))
+        _redis_set('spoke:iran:iraq', line, ttl=30 * 3600)
+        print('[Iraq Rhetoric] spoke:iran:iraq L%d: %s' % (line['level'], line['top_signal'][:110]))
+    except Exception as e:
+        print(f"[Iraq Rhetoric] Iran line skipped: {str(e)[:100]}")
     _write_turkey_footprint(result, articles)   # Projection-Node spoke #3 (Iraq)
     result['crosstheater_coordination'] = _detect_crosstheater_coordination()
 
@@ -1763,6 +1852,11 @@ def register_iraq_rhetoric_routes(app):
             'coordination_signals': [],
             'message': 'First scan in progress — check back in 2-3 minutes',
         })
+
+    @app.route('/api/rhetoric/iraq/launch', methods=['GET'])
+    def iraq_launch_story():
+        """This week's attack from Iraq on another country, as page text for Iraq, Iran and Kuwait."""
+        return jsonify(_redis_get(iraq_launch.STORY_KEY) or {'none': True})
 
     @app.route('/api/rhetoric/iraq/summary', methods=['GET'])
     def iraq_rhetoric_summary():

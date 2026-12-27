@@ -65,13 +65,13 @@ RED_LINES = [
         'icon':     '⚔️',
         'category': 'us_facility_trigger',
         'source':   'CENTCOM doctrine -- base attacks with casualties trigger Operation Inherent Resolve response; '
-                    'Kata\'ib Hezbollah responsible for majority of 2023-2024 base attack campaign',
+                    'Kataib Hizballah responsible for majority of 2023-2024 base attack campaign',
     },
     # ── Category B: PMF / Proxy activation ───────────────────
     {
         'id':       'kataib_activation',
-        'label':    "Kata'ib Hezbollah Full Activation",
-        'detail':   "Kata'ib Hezbollah announces offensive operations -- most Iran-directed PMF faction",
+        'label':    "Kataib Hizballah Full Activation",
+        'detail':   "Kataib Hizballah announces offensive operations -- most Iran-directed PMF faction",
         'severity': 3,
         'color':    '#dc2626',
         'icon':     '🔴',
@@ -187,15 +187,14 @@ RED_LINES = [
     # ── Category F: De-escalation signals ────────────────────
     {
         'id':       'sudani_deescalation',
-        'label':    'Al-Sudani Government De-escalation Statement',
-        'detail':   'PM Sudani issues restraint/sovereignty statement -- diplomatic cover signal',
+        'label':    'Baghdad Calls for Calm',
+        'detail':   'The government calls for restraint or defends Iraq\'s sovereignty',
         'severity': 1,
         'color':    '#10b981',
         'icon':     '🤝',
         'category': 'deescalation_signal',
-        'source':   'Political analysis -- Sudani government has been broadly helpful in current crisis; '
-                    'his statements provide international cover for Iraqi sovereignty position '
-                    'while managing PMF pressure internally',
+        'source':   'Political analysis -- such statements show that Baghdad tries to hold a middle '
+                    'position between the militias and foreign powers',
     },
     {
         'id':       'iran_ceasefire_iraq_effect',
@@ -266,7 +265,7 @@ HISTORICAL_PRECEDENTS = [
     },
     {
         'id':          'kataib_base_attack_2023_2024',
-        'label':       "Kata'ib Hezbollah Base Attack Campaign (2023-2024)",
+        'label':       "Kataib Hizballah Base Attack Campaign (2023-2024)",
         'description': 'Kata\'ib led 160+ attacks on US bases following Gaza war, until Tower 22 response',
         'source':      'CENTCOM; Pentagon; ISW 2023-2024',
         'signals': {
@@ -275,9 +274,8 @@ HISTORICAL_PRECEDENTS = [
             'us_base_attacks':  True,
             'sadr_mobilized':   False,
         },
-        'outcome':     'US struck Kata\'ib leadership after Tower 22 killed 3 US soldiers. '
-                       'Kata\'ib announced suspension. Iran-backed groups broadly de-escalated. '
-                       'Pattern: attacks escalate until US responds decisively.',
+        'outcome':     'The United States struck Kataib Hizballah commanders after the Tower 22 attack killed three US soldiers. '
+                       'The group announced a pause, and attacks by Iran-backed groups fell.',
         'window_hours': 96,
         'confidence':   'High',
     },
@@ -370,11 +368,9 @@ def _score_red_lines(scan_data):
     isis_baghdad = _scan(['isis_iraq'], [
         'isis baghdad', 'daesh baghdad', 'islamic state baghdad',
         'isis mosul', 'isis attack city', 'isis urban', 'mass casualty isis',
-    ])
-    isis_sinjar = _scan(['isis_iraq'], [
-        'sinjar', 'nineveh', 'anbar isis', 'diyala isis', 'salah al-din',
-        'desert isis', 'isis resurgence', 'daesh desert',
-    ]) or isis_vec >= 2
+    ]) and isis_vec >= 3               # Dec 27 2026: L3 = an attack that two outlets report
+    # Dec 27 2026: a place name in an ISIS story (a trial in Nineveh) is not a resurgence.
+    isis_sinjar = isis_vec >= 2
     sadr_mobilize = _scan(['sadr'], [
         'sadr mobilizes', 'sadr calls', 'sadr warns', 'sadr declares',
         'saraya al-salam mobilize', 'mahdi army', 'sadr movement march',
@@ -482,7 +478,7 @@ def _score_red_lines(scan_data):
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'sudani_deescalation'),
             'status':  'APPROACHING',
-            'trigger': 'Sudani government restraint/sovereignty language -- de-escalation diplomatic cover',
+            'trigger': 'The government calls for restraint or defends Iraqi sovereignty',
         })
 
     if ceasefire_effect:
@@ -631,24 +627,33 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
         scenario_color = '#6b7280'
         scenario_icon  = '⚪'
 
+    # Dec 27 2026: iraq_hold.py says what sets Iraq's level. The page opens with that event.
+    hold = scan_data.get('level_hold') or {}
+    events = hold.get('events') or []
+    if events:
+        scenario, scenario_color, scenario_icon = {
+            5: ('ACTIVE CONFLICT -- The State and the Militias', '#dc2626', '🔴'),
+            4: ('ATTACKS -- Iraq Is a Battleground This Week', '#ef4444', '🔴'),
+        }.get(events[0].get('level'), ('STANDOFF -- The Militias Test the State', '#f97316', '🟠'))
+
     # ── Situation ──
     situation_parts = []
+    for e in events[:3]:
+        say = str(e.get('say') or '')
+        situation_parts.append('%s, and %d outlets report it.' % (say[:1].upper() + say[1:], e.get('outlets') or 2))
+    if hold.get('line') and events:
+        situation_parts.append(hold['line'])
 
     # Core question 1: Will Iraqi Shia side with Iran?
     if kataib_level >= 2 or pmf_level >= 2:
         situation_parts.append(
-            f"Kata'ib Hezbollah at L{kataib_level}, PMF/Hashd at L{pmf_level} -- "
-            f"Iran-directed factions showing {'activation' if kataib_level >= 3 else 'mobilization'} signals. "
-            f"Kata'ib is the primary IRGC Quds Force-directed faction; their signals are the most direct "
-            f"indicator of Iranian operational command in Iraq. "
-            f"NOTE: The Trump-Iran ceasefire (April 7, 2026) changes the calculus -- "
-            f"if Iran stands down, Kata'ib should follow; independent PMF factions may not."
+            f"Kataib Hizballah's own statements read L{kataib_level}, and the wider militias read L{pmf_level}. "
+            f"Kataib Hizballah is the militia closest to Iran's Quds Force, so its statements are the best sign of what Iran wants in Iraq. "
+            f"Other militias do not always follow it."
         )
-    elif theatre <= 20:
+    elif theatre <= 20 and not events:
         situation_parts.append(
-            "Iraq below active escalation threshold. "
-            f"Core question remains: will Iran-backed Shia factions activate against US forces? "
-            f"Current signals suggest restraint -- consistent with the April 7 Iran ceasefire context."
+            "Iraq is calmer than usual. The question to watch: will the Iran-backed militias act against US sites or against Baghdad?"
         )
 
     # Sadr
@@ -687,14 +692,14 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     elif delta_dir == 'falling':
         situation_parts.append(
             "Rhetoric falling against its recent average -- "
-            f"consistent with ceasefire effect on PMF posture."
+            f"the militias say less than usual."
         )
 
     # ── Key indicators ──
     indicators = []
 
     indicators.append(
-        f"KATA'IB HEZBOLLAH WATCH: Kata'ib is the primary IRGC-directed faction -- "
+        f"KATAIB HIZBALLAH WATCH: Kata'ib is the primary IRGC-directed faction -- "
         f"their signals are the most direct indicator of Iranian operational intent in Iraq. "
         f"When Kata'ib activates, US base attacks follow within 24-96h (2023-2024 pattern). "
         f"Current L{kataib_level}."
@@ -709,10 +714,8 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
         )
 
     indicators.append(
-        "IRAN CEASEFIRE EFFECT (April 7, 2026): Trump announced 2-week Iran ceasefire. "
-        "Watch whether IRGC-directed factions (Kata'ib) stand down in Iraq. "
-        "Independent PMF factions may continue operations regardless of Tehran direction. "
-        "Sudani government has been broadly helpful -- leverage his restraint calls as signal."
+        "THE STATE AND THE MILITIAS: many militias are paid by the state and answer to Iran. "
+        "Watch arrests of commanders, raids on militia bases, and who gives way first."
     )
 
     if isis_vec >= 1:
@@ -728,28 +731,29 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     if top_match and top_match['similarity'] >= 50:
         assessment_parts.append(
             f"Current pattern shows {top_match['similarity']}% similarity to "
-            f"{top_match['label']}. In that case: {top_match['outcome'].lower()}"
+            f"{top_match['label']}. In that case: {top_match['outcome']}"
         )
         assessment_parts.append(
             f"Confidence: {top_match['confidence']}. "
             f"Historical response window: {top_match['window_hours']}h. Analytical estimate only."
         )
 
+    if events and hold.get('ripple'):
+        assessment_parts = [hold['ripple']]     # the ripple comes before any old pattern
     if not assessment_parts:
         if theatre <= 25:
             assessment_parts.append(
-                "Iraq signals below active escalation threshold. "
-                "Consistent with Iran ceasefire effect on PMF posture. "
-                "Key leading indicators to watch: Kata'ib statement frequency, "
+                "No attack, standoff or threat in Iraq has two outlets behind it this week. "
+                "Watch how often Kataib Hizballah speaks, "
                 "Sadr breaking silence, and ISIS activity in Sinjar corridor."
             )
 
     # ── Watch list ──
     watch_items = [
-        "Kata'ib Hezbollah statement frequency -- primary Iran-directed activation signal",
+        "Kataib Hizballah statement frequency -- primary Iran-directed activation signal",
         "Sadr breaks silence -- direction (pro-Iran/anti-US/anti-PMF) determines threat vector",
         "US base attack language -- Al Asad, Erbil, Baghdad base attack claims",
-        "Iran ceasefire effect on PMF: do IRGC-directed factions stand down?",
+        "A stand-down order from the militias, and whether every faction obeys it",
         "ISIS activity in Sinjar/Nineveh corridor -- PMF distraction exploitation window",
         "KRG arms leverage signals -- Kurdish negotiating posture shift",
     ]
@@ -770,7 +774,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
         'generated_at':         datetime.now(timezone.utc).isoformat(),
         'confidence_note': (
             'Iraq assessment generated from open-source signal data. '
-            'PMF is not monolithic -- Kata\'ib Hezbollah is IRGC-directed; '
+            'PMF is not monolithic -- Kataib Hizballah is IRGC-directed; '
             'other factions have varying degrees of Iranian influence. '
             'Not a prediction. Verify through official channels.'
         ),
@@ -922,7 +926,7 @@ def build_top_signals(result):
             'icon':       '🚨',
             'color':      '#dc2626',
             'short_text': f'{IRAQ_FLAG} IRAQ: Kata\'ib active + Sadr silent -- pre-mobilization pattern',
-            'long_text':  (f'IRAQ: Kata\'ib Hezbollah operationally active while Muqtada al-Sadr '
+            'long_text':  (f'IRAQ: Kataib Hizballah operationally active while Muqtada al-Sadr '
                            f'has gone silent ({sadr_lvl=}, baseline departure). Historical pattern: '
                            f'Sadr silence precedes mobilization within 1-3 weeks.'),
         })
@@ -969,14 +973,31 @@ def build_top_signals(result):
             'color':      '#ef4444',
             'short_text': f'{IRAQ_FLAG} IRAQ: PMF outpacing government (L{pmf_level})',
             'long_text':  (f'IRAQ: Popular Mobilization Forces (PMF) escalation tempo exceeding '
-                           f'Iraqi government statements. Sudani losing control of state monopoly '
+                           f'Iraqi government statements. Baghdad losing control of state monopoly '
                            f'on force; PMF acting independently.'),
         })
 
     # ============================================
     # CATEGORY 6: THEATRE COMPOSITE HIGH (catch-all)
     # ============================================
-    if theatre_level >= 4 or theatre_score >= 70:
+    held = (result.get('level_hold') or {})
+    top_event = (held.get('events') or [None])[0]
+    if top_event and theatre_level >= 3:
+        # Dec 27 2026: the event that sets the level, with its source (iraq_hold.py).
+        say = str(top_event.get('say') or '')
+        item = top_event.get('item') or {}
+        signals.append({
+            'priority':   12 if theatre_level >= 5 else 11 if theatre_level == 4 else 9,
+            'category':   'theatre_high',
+            'theatre':    'iraq',
+            'level':      theatre_level,
+            'icon':       '🔴' if theatre_level >= 4 else '🟠',
+            'color':      '#dc2626' if theatre_level >= 4 else '#f97316',
+            'short_text': f'{IRAQ_FLAG} IRAQ L{theatre_level}: {say}'[:120],
+            'long_text':  (f'IRAQ at L{theatre_level}: {say}. {top_event.get("outlets")} outlets report it: '
+                           f'"{str(item.get("title") or "")[:120]}" ({item.get("outlet") or ""}).'),
+        })
+    elif theatre_level >= 4 or theatre_score >= 70:
         signals.append({
             'priority':   9,
             'category':   'theatre_high',
@@ -1027,7 +1048,7 @@ def build_top_signals(result):
     # ============================================
     # CATEGORY 9: SUDANI DIPLOMATIC DE-ESCALATION (positive signal)
     # ============================================
-    if iraqi_gov_lvl >= 2 and pmf_level <= 2 and iran_level <= 2:
+    if iraqi_gov_lvl >= 2 and pmf_level <= 2 and iran_level <= 2 and theatre_level <= 2:
         signals.append({
             'priority':   6,
             'category':   'diplomatic_active',
@@ -1035,8 +1056,8 @@ def build_top_signals(result):
             'level':      iraqi_gov_lvl,
             'icon':       '🕊️',
             'color':      '#10b981',
-            'short_text': f'{IRAQ_FLAG} IRAQ: Sudani de-escalation track active (L{iraqi_gov_lvl})',
-            'long_text':  (f'IRAQ: Prime Minister Sudani diplomatic posture active while PMF and '
+            'short_text': f'{IRAQ_FLAG} IRAQ: Baghdad calls for calm (L{iraqi_gov_lvl})',
+            'long_text':  (f'IRAQ: the government calls for restraint while PMF and '
                            f'Iran-Iraq vectors remain restrained. Government providing diplomatic '
                            f'cover; positive de-escalation signal.'),
         })

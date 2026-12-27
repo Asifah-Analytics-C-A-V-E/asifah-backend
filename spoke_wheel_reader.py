@@ -140,7 +140,7 @@ import json
 import requests
 from datetime import datetime, timezone
 
-__version__ = '1.15.0'   # Dec 27 2026: South Africa joins the US, China, Russia and Israel wheels. 1.13.1 Dec 26 2026 (c): Brazil joins the China wheel. 1.13.0 Dec 26 2026 (b): Colombia joins the US, China and Israel wheels, and its armed groups are a small hub. 1.12.0 Dec 26 2026: three small hubs for Haiti (El Salvador, the Dominican Republic, Haiti's gangs); El Salvador joins the US wheel. 1.9.0 Dec 23 2026: readability -- a borrowed headline must name the hub AND the country; a spoke whose own tracker found no evidence is drawn quiet, not lit; text is cut at a word with an ellipsis. 1.8.0 Dec 21 2026 (b): panel text -- blank and design-note signals filled from each country's latest scan (top headline + outlet for the matching actor); relationship_note; plain headlines; converged = 2+ rim spokes (peers excluded); Ghana, Cote d'Ivoire, Benin, Togo mapped to Africa; display names. 1.7.3 Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
+__version__ = '1.16.0'   # Dec 27 2026 (b): Kuwait joins the Iran and US wheels, and one cross-border event can light every line that it touches (EVENT_LINES_KEY). 1.15.0 Dec 27 2026: South Africa joins the US, China, Russia and Israel wheels. 1.13.1 Dec 26 2026 (c): Brazil joins the China wheel. 1.13.0 Dec 26 2026 (b): Colombia joins the US, China and Israel wheels, and its armed groups are a small hub. 1.12.0 Dec 26 2026: three small hubs for Haiti (El Salvador, the Dominican Republic, Haiti's gangs); El Salvador joins the US wheel. 1.9.0 Dec 23 2026: readability -- a borrowed headline must name the hub AND the country; a spoke whose own tracker found no evidence is drawn quiet, not lit; text is cut at a word with an ellipsis. 1.8.0 Dec 21 2026 (b): panel text -- blank and design-note signals filled from each country's latest scan (top headline + outlet for the matching actor); relationship_note; plain headlines; converged = 2+ rim spokes (peers excluded); Ghana, Cote d'Ivoire, Benin, Togo mapped to Africa; display names. 1.7.3 Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
 # v1.6.4 Nov 27 2026: UGANDA hub (small wheel); drc on the US and UAE wheels
 # v1.6.3 Nov 22 2026: RWANDA hub (mini wheel); car on the UAE, China and US wheels
 # v1.6.2 Nov 21 2026: lebanon on the Turkey wheel (expansion_vector)
@@ -208,6 +208,7 @@ HUB_REGISTRY = {
             # and (in Venezuela) drone ties, read by the WHA trackers.
             'venezuela': 'hemispheric_foothold', 'cuba': 'hemispheric_foothold',
             'azerbaijan': 'friction', 'saudi_arabia': 'friction',
+            'kuwait': 'friction',              # v1.16.0 -- struck by Iran and by its partners in Iraq (2026)
             'bahrain': 'friction', 'pakistan': 'friction', 'armenia': 'friction',
             'russia': 'peer', 'china': 'peer',
             'niger': 'reported_interest',      # v1.6.1 -- uranium interest, RUMOUR TIER (unconfirmed)
@@ -316,7 +317,7 @@ HUB_REGISTRY = {
             'israel': 'close_ally', 'egypt': 'security_assistance',
             'iraq': 'contested_partner', 'syria': 're_engaging', 'yemen': 'adversary',
             'lebanon': 'mediated_talks', 'libya': 'mediated_talks',
-            'qatar': 'base_host', 'uae': 'security_partner', 'saudi_arabia': 'security_partner',
+            'qatar': 'base_host', 'kuwait': 'base_host', 'uae': 'security_partner', 'saudi_arabia': 'security_partner',
             'oman': 'mediation',
             # Europe and the Caucasus
             'uk': 'guarantor_ally', 'poland': 'guarantor_ally', 'romania': 'guarantor_ally',
@@ -1071,7 +1072,36 @@ def _extract_hub_detail(fp, hub):
     return None
 
 
+EVENT_LINES_KEY = 'wheel:event_lines'
+_event_lines = {'at': 0.0, 'lines': {}}
+
+
+def _event_line(hub, country):
+    """v1.16.0 (Dec 27 2026): one event can touch several wheels. A drone attack from Iraq on a
+    US base in Kuwait belongs on Iran's lines and on the US lines, but the trackers of those
+    countries each write their own line on their own clock. The event's writer (iraq_launch.py)
+    saves all its lines under one key, {'iran:kuwait': payload, ...}, and they are read here."""
+    if time.time() - _event_lines['at'] > 60:
+        got = _redis_get_json(EVENT_LINES_KEY)
+        _event_lines.update(at=time.time(), lines=got if isinstance(got, dict) else {})
+    line = _event_lines['lines'].get('%s:%s' % (hub, country))
+    return line if isinstance(line, dict) and line.get('level') else None
+
+
 def _resolve_spoke(hub, country, collective=None):
+    """The country's own line, or the line of a cross-border event when that one is stronger
+    or the country's own line is missing or stale. The event never changes a country's level."""
+    fp, source = _resolve_own_spoke(hub, country, collective)
+    line = None if hub_kind(hub) == 'non_state' else _event_line(hub, country)
+    if not line or (_age_hours(line.get('ts')) or 0) > DEFAULT_FRESHNESS_HOURS:
+        return fp, source
+    own = 0
+    if fp and (_age_hours(fp.get('ts') or fp.get('timestamp') or fp.get('scanned_at')) or 0) <= DEFAULT_FRESHNESS_HOURS and not _no_evidence(fp):
+        own = _coerce_level(fp)
+    return (line, 'event') if _coerce_level(line) > own else (fp, source)
+
+
+def _resolve_own_spoke(hub, country, collective=None):
     """Find (hub, country) across all three conventions. First hit wins.
 
     Order is by descending confidence:

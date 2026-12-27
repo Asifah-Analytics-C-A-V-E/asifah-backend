@@ -852,7 +852,7 @@ _NON_VECTOR_KEYS = {
     'spoke_reads', 'wheel_convergence', 'patron_subtags', 'raw',
     # Dec 23 2026: added by the shared level_gate.py / cadence block to every
     # tracker -- they carry a 'level' but are not vectors.
-    'level_gate', 'level_explainer', 'scan_cadence',
+    'level_gate', 'level_explainer', 'scan_cadence', 'level_hold',
 }
 
 # Calendar / clock / window vectors are MULTIPLIERS, never standalone signals
@@ -2195,6 +2195,14 @@ def _build_bluf_prose_v2(posture, trackers, reasons=None):
     if iran_offramp:
         para2_parts.append(iran_offramp)
 
+    # Dec 27 2026: an attack from Iraq on a neighbor is a regional story, so the summary says
+    # what it means beyond Iraq (iraq_launch.py). It adds words, never a level.
+    launch = (((trackers.get('iraq') or {}).get('raw') or {}).get('level_hold') or {}).get('launch') or {}
+    if launch.get('region'):
+        border_story = '**Across the borders:** ' + launch['region']
+    else:
+        border_story = ''
+
     para3_parts = []
     if theatres_at_l3plus >= 3:
         para3_parts.append(
@@ -2225,6 +2233,8 @@ def _build_bluf_prose_v2(posture, trackers, reasons=None):
     paragraphs = [' '.join(para1_parts)]
     if para2_parts:
         paragraphs.append(' '.join(para2_parts))
+    if border_story:
+        paragraphs.append(border_story)
     if para3_parts:
         paragraphs.append(' '.join(para3_parts))
     return '\n\n'.join(paragraphs)
@@ -2559,6 +2569,10 @@ def _me_prose_v2_to_blocks(md):
         if wm:
             blocks.append({'label': 'Why This Matters', 'text': wm.group(1).strip()})
             continue
+        bm = _re.match(r'^\*\*Across the borders:\*\*\s*([\s\S]*)$', para)
+        if bm:
+            blocks.append({'label': 'Across the Borders', 'text': bm.group(1).strip()})
+            continue
         # Otherwise: other-elevated / baseline paragraph -> Theatre Reads (append)
         # strip stray ** markers for clean display
         clean = _re.sub(r'\*\*', '', para)
@@ -2688,7 +2702,20 @@ def _level_reasons(trackers):
         import level_reasons
         entries = {t: (d.get('raw') or {}, (d.get('levels') or {}).get('threat', 0),
                        THEATRE_DISPLAY_NAMES.get(t)) for t, d in (trackers or {}).items()}
-        return {t: r for t, r in level_reasons.build_region(entries).items() if r}
+        out = {t: r for t, r in level_reasons.build_region(entries).items() if r}
+        # Dec 27 2026: a hold file (iraq_hold.py) knows the event that sets the level.
+        for t, r in out.items():
+            held = (entries[t][0] or {}).get('level_hold')
+            top = (held.get('events') or [None])[0] if isinstance(held, dict) else None
+            if not top or r.get('basis') == 'scan_health' or held.get('floor') != entries[t][1]:
+                continue
+            say, item = str(top.get('say') or ''), top.get('item') or {}
+            r['reason'] = '%s, and %d outlets report it. %s' % (say[:1].upper() + say[1:], top.get('outlets') or 2, held.get('line') or '')
+            r.update(headline=item.get('title', ''), outlet=item.get('outlet', ''), basis='event',
+                     source='Source: \u201c%s\u201d (%s).' % (str(item.get('title') or '').rstrip('.'), item.get('outlet', '')),
+                     url=item['url'] if str(item.get('url', '')).startswith('https://') and 'news.google.com' not in item['url'] else '')
+            r['text'] = ' '.join(x for x in (r.get('lead'), r['reason'], r['source']) if x)
+        return out
     except Exception as e:
         print(f"[ME BLUF] level reasons unavailable: {str(e)[:160]}")
         return {}
