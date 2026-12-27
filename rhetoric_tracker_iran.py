@@ -102,6 +102,10 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeou
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
+try:
+    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 
 # Signal interpreter — So What, Red Lines, Historical Patterns + canonical top_signals
 try:
@@ -3224,6 +3228,8 @@ def fetch_rhetoric_articles(days=3):
 
     print(f"[Iran Rhetoric] GDELT: {gdelt_count} articles")
 
+    if direct_feeds:
+        articles += direct_feeds.fill('iran', articles, days)
     # Deduplicate
     seen = set()
     unique = []

@@ -59,6 +59,10 @@ import json
 import threading
 import time
 import requests
+try:
+    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 
 # ── Shared trajectory reader (v1.0.0, Jul 25 2026) ────────────────────
 # Byte-identical across ALL backends. Answers the directional question the
@@ -1350,6 +1354,8 @@ def fetch_rhetoric_articles(days=3, week=None):
     except Exception as e:
         print(f"[Syria Rhetoric] Reddit error: {e}")
 
+    if direct_feeds:
+        articles += direct_feeds.fill('syria', articles, days)
     seen = set()
     unique = []
     for a in articles:

@@ -103,6 +103,10 @@ print("[Rhetoric Tracker] Module loading...")
 # IMPORTS
 # ========================================
 import requests
+try:
+    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 
 # Oct 18 2026: GDELT goes ONLY through the shared gateway (v2.4.x): one
 # platform-wide clock (1 request / 5.5s), a shared 15-min stand-down after
@@ -2219,6 +2223,8 @@ def fetch_lebanon_articles(days=3):
         except Exception as e:
             print(f"[Rhetoric] Telegram error: {str(e)[:100]}")
 
+    if direct_feeds:
+        all_articles += direct_feeds.fill('lebanon', all_articles, days)
     # Deduplicate by URL
     seen = set()
     unique = []

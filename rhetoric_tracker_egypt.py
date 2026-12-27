@@ -68,6 +68,10 @@ import traceback
 from datetime import datetime, timezone, timedelta
 
 import requests
+try:
+    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
 import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 try:                           # Dec 24 2026: threats aimed at Egypt (shared rule, SCORING_NOTES.md)
@@ -529,6 +533,8 @@ def gather_articles(days=WINDOW_DAYS):
     have = len(arts)
     for q in NEWSAPI_QUERIES:
         arts.extend(fetch_newsapi(q, days, have=have))
+    if direct_feeds:
+        arts += direct_feeds.fill('egypt', arts, days)
     seen_u, seen_t, out = set(), set(), []
     for a in arts:
         u = (a.get('url') or '').split('?')[0]
