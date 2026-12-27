@@ -100,6 +100,15 @@ class Wiring(unittest.TestCase):
         self.assertEqual((before['max_level'], after['max_level'], after['theatres_at_l3plus'] - before['theatres_at_l3plus']), (5, 5, 1))
         self.assertEqual({t: v['level'] for t, v in before['theatre_summary'].items()}, {t: v['level'] for t, v in after['theatre_summary'].items() if t != 'kuwait'})
 
+    def test_the_regional_line_says_what_happened(self):
+        """The regional page and the GPI show long_text alone: "38 outlets report the newest event." is not enough."""
+        raw = build(WEEK)[0]
+        rows = [s for s in self.summary(raw)['top_signals'] if s.get('theatre') == 'kuwait' and s.get('feed_text')]
+        self.assertTrue(rows)
+        self.assertTrue(rows[0]['long_text'].startswith('Kuwait: attacked 4 times in 30 days, on November 26'), rows[0]['long_text'])
+        self.assertIn('outlets report the newest event.', rows[0]['long_text'])
+        self.assertNotIn('attacked', raw['top_signals'][0]['long_text'])    # Kuwait's own page shows both texts, once each
+
     def test_actor_pairs(self):
         import threat_matrix_v3 as M
         raw = build(WEEK)[0]

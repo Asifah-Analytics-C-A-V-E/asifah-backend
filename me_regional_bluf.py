@@ -1031,6 +1031,8 @@ def _extract_key_signals(trackers):
             sig.setdefault('color', '#6b7280')
             sig.setdefault('short_text', '')
             sig.setdefault('long_text', sig.get('short_text', ''))
+            if sig.get('feed_text'):   # Dec 27 2026: a text that stands alone, for pages that show one text
+                sig['long_text'] = sig['feed_text']
             all_signals.append(sig)
 
     # Global sort
