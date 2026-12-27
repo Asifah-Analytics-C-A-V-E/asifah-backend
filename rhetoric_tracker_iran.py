@@ -3321,6 +3321,7 @@ def classify_articles(articles, proxy_activation_level):
         # resolved AFTER it -- a cap can only be applied once all sources for a
         # given level are known, since corroboration is a property of the set.
         '_nuc_by_level': {},        # level -> {'social': set(), 'hard': set()}
+        '_leads': [],               # every story with a level of its own; lead_stories() picks from it
         'nuclear_rumint': {},
         'domestic_max': 0,
         'regional_max': 0,
@@ -3401,6 +3402,8 @@ def classify_articles(articles, proxy_activation_level):
         if not matched_actors:
             continue
 
+        _head = str(article.get('title', '') or '').lower()
+        _own = (0, False)           # this story's own level, and whether its headline shows why
         for actor_id in matched_actors:
             ar = actor_results[actor_id]
             ar['statement_count'] += 1
@@ -3426,6 +3429,7 @@ def classify_articles(articles, proxy_activation_level):
                             effective_level = 2
                         effective_level = _decay_level(effective_level, _rec_w)
                         _dl = _decay_level(level, _rec_w)
+                        _own = max(_own, (effective_level, kw in _head))
                         if effective_level > ar['irgc_direct_score']:
                             ar['irgc_direct_score'] = effective_level
                         if _dl > theatre_summary['irgc_direct_max']:
@@ -3461,6 +3465,7 @@ def classify_articles(articles, proxy_activation_level):
                             effective_level = 3
                         effective_level = _decay_level(effective_level, _rec_w)
                         _dl = _decay_level(level, _rec_w)
+                        _own = max(_own, (effective_level, kw in _head))
                         if effective_level > ar['nuclear_score']:
                             ar['nuclear_score'] = effective_level
                         if _dl > theatre_summary['nuclear_max']:
@@ -3471,6 +3476,7 @@ def classify_articles(articles, proxy_activation_level):
                 for kw in DOMESTIC_TRIGGERS.get(level, []):
                     if kw in text:
                         _dl = _decay_level(level, _rec_w)
+                        _own = max(_own, (_dl, kw in _head))
                         if _dl > ar['domestic_score']:
                             ar['domestic_score'] = _dl
                         if _dl > theatre_summary['domestic_max']:
@@ -3485,6 +3491,7 @@ def classify_articles(articles, proxy_activation_level):
                             effective_level = 2
                         effective_level = _decay_level(effective_level, _rec_w)
                         _dl = _decay_level(level, _rec_w)
+                        _own = max(_own, (effective_level, kw in _head))
                         if effective_level > ar['regional_score']:
                             ar['regional_score'] = effective_level
                         if _dl > theatre_summary['regional_max']:
@@ -3508,6 +3515,8 @@ def classify_articles(articles, proxy_activation_level):
                         if _dl > theatre_summary['diplomatic_max']:
                             theatre_summary['diplomatic_max'] = _dl
                         break
+        if _own[0]:
+            theatre_summary['_leads'].append((_own[0], _own[1], article))
 
     # Per-actor finalization
     for actor_id, ar in actor_results.items():
@@ -3528,6 +3537,60 @@ def classify_articles(articles, proxy_activation_level):
         ar['specificity_score'] = round(sum(specs) / len(specs), 1) if specs else 0
 
     return actor_results, theatre_summary
+
+
+# ============================================
+# THE STORY BEHIND THE LEVEL (Dec 27 2026)
+# ============================================
+# The level line says "the strongest reporting is ...". level_gate.py took the first story in
+# the busiest actor's list. That list is in feed order, so on Dec 27 the line quoted a press
+# conference for the anniversary of Soleimani's death. result['top_headlines'] now names the
+# story (rhetoric_tracker.py does the same for Lebanon). It changes no level.
+_CEREMONY_RX = re.compile(r"\banniversar|\bcommemorat|\bmemorial\b|\bmartyrdom\b|\bfuneral|\bin pictures\b|^(?:photos?|video)\b"
+                          r"|سالگرد|سالروز|یادبود|ذكرى|תמונות", re.I)
+LEAD_ACT_LEVEL = 4        # an attack between the US and Iran; only a story read at L5 is stronger
+LEAD_UNDATED_CAP = 3      # Google gives old stories new dates: without the outlet's own date, a story counts as L3 at most
+
+
+def lead_stories(leads, us_iran=None, now=None, keep=3):
+    """The strongest stories of the week, best first: [{'title', 'url', 'source', 'published', 'level'}].
+
+    1. The newest attack between the US and Iran, from us_iran_state.py (it has checked the date).
+    2. The story with the highest level of its own. Then: its headline shows why, a news outlet
+       before a social post, a date from the outlet itself, the newest.
+    A ceremony or a story older than a week never leads."""
+    now = now or datetime.now(timezone.utc)
+    rows = []
+    e = us_iran.get('newest') if isinstance(us_iran, dict) else None
+    if isinstance(e, dict) and e.get('title') and us_iran.get('state') in ('strikes', 'war'):
+        when = _parse_pub_date(e.get('when'))
+        if when and now - when <= timedelta(days=RECENCY_FULL_DAYS):
+            rows.append(((LEAD_ACT_LEVEL + 0.5, True, True, True, when.timestamp()),
+                         {'title': e['title'], 'url': e.get('url', ''), 'source': e.get('outlet', ''),
+                          'published': e['when'], 'level': LEAD_ACT_LEVEL}))
+    for level, in_head, a in leads or []:
+        title = ' '.join(str(a.get('title', '') or '').split())
+        when = _parse_pub_date(a.get('published', ''))
+        if not title or _CEREMONY_RX.search(title) or not when or now - when > timedelta(days=RECENCY_FULL_DAYS):
+            continue
+        if us_iran_state._sf._redated(a):       # the outlet itself shows an older date
+            continue
+        source = str(a.get('source', '') or '')
+        news = not _is_social_source(source) and 't.me/' not in str(a.get('url', ''))
+        dated = us_iran_state.article_dated(a, now)
+        # A post on social media backs a report. It never leads while an outlet has a story.
+        rank = 0 if not news else level if dated else min(level, LEAD_UNDATED_CAP)
+        rows.append(((rank, in_head, news, dated, when.timestamp()),
+                     {'title': title[:200], 'url': a.get('url', ''), 'source': source,
+                      'published': a.get('published', ''), 'level': level}))
+    rows.sort(key=lambda r: r[0], reverse=True)
+    out, seen = [], set()
+    for _, row in rows:
+        k = row['title'].lower()[:60]
+        if k not in seen:
+            seen.add(k)
+            out.append(row)
+    return out[:keep]
 
 
 # ============================================
@@ -4472,6 +4535,14 @@ def run_iran_rhetoric_scan(days=3):
                                           'note': 'US/Israeli pressure on Iran at L4+ from 3+ outlets'}
     except Exception as _op_err:
         print(f"[Iran Rhetoric] outside-pressure check skipped: {str(_op_err)[:80]}")
+
+    try:
+        result['top_headlines'] = lead_stories(theatre_summary.get('_leads'), us_iran)
+        if result['top_headlines']:
+            _tl = result['top_headlines'][0]
+            print(f"[Iran Rhetoric] Strongest story: L{_tl['level']} {_tl['title'][:110]} ({_tl['source'][:40]})")
+    except Exception as _tl_err:
+        print(f"[Iran Rhetoric] strongest story skipped: {str(_tl_err)[:80]}")
 
     try:
         import level_gate
