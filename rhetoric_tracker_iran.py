@@ -94,16 +94,16 @@ import json
 import threading
 import time
 import requests
-try:
-    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
-except Exception:
-    direct_feeds = None
 import xml.etree.ElementTree as ET
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
+try:
+    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 
 # Signal interpreter — So What, Red Lines, Historical Patterns + canonical top_signals
 try:
