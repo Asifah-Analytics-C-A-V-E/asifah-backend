@@ -31,7 +31,7 @@ WHEN IT COMES DOWN
   Two outlets report the end (a ceasefire, a withdrawal, calm in Beirut). Else seven days
   after the last report, because the tracker keeps a week of reports.
 
-CHECKED Dec 27 2026 on 460 headlines (tests/lebanon_war_headlines.txt has them, with the
+CHECKED Dec 27 2026 on 414 headlines (tests/lebanon_war_headlines.txt has them, with the
 first-try results). A new wording can still be missed: two outlets are needed in any case, and
 result['l5_rule']['war_reports'] lists every report that these rules matched this week.
 
