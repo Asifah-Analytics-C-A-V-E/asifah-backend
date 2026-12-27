@@ -44,7 +44,7 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '1.1.1'   # Dec 27 2026: reads the country's own level, not the GPI rollup's highest signal
+__version__ = '1.2.0'   # Dec 27 2026 (b): shock_watch.py's flag joins the others | 1.1.1 Dec 27 2026: reads the country's own level, not the GPI rollup's highest signal
 
 UPSTASH_REDIS_URL = os.environ.get('UPSTASH_REDIS_URL')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN')
@@ -87,10 +87,10 @@ _REGION_PAGES = {
     'me': 'algeria bahrain egypt iran iraq israel jordan kuwait lebanon libya morocco oman qatar '
           'saudi_arabia syria tunisia uae yemen gaza',
     'europe': 'albania armenia azerbaijan belarus belgium cyprus greece greenland hungary kazakhstan '
-              'moldova poland russia turkey turkmenistan ukraine uk',
+              'moldova poland russia turkey turkmenistan ukraine uk romania bulgaria finland estonia latvia lithuania baltics',
     'asia': 'afghanistan australia china india japan north_korea pakistan philippines south_korea taiwan vietnam',
     'africa': 'burkina_faso car chad drc equatorial_guinea ethiopia guinea kenya madagascar mali '
-              'mozambique niger nigeria rwanda somalia south_africa south_sudan sudan tanzania uganda',
+              'mozambique niger nigeria rwanda somalia south_africa south_sudan sudan tanzania uganda ghana cote_d_ivoire',
     'wha': 'argentina bolivia brazil canada chile colombia cuba el_salvador haiti honduras mexico panama paraguay peru us venezuela',
 }
 REGION_OF = {}
@@ -116,7 +116,7 @@ def _rget(key):
 
 def _sources():
     return {'markets': _rget('pm:latest'), 'commentary': _rget('commentary:latest'),
-            'wiki': _rget('wiki:latest')}
+            'wiki': _rget('wiki:latest'), 'shock': _rget('shock:watch')}
 
 
 def _our_level(c, markets):
@@ -209,6 +209,10 @@ def country(c, src=None):
                       'text': 'Asifah reads serious pressure on %s (L%d) while %s and traders have not moved. '
                               'The score is running ahead of the conversation: a crisis the world is not '
                               'watching.' % (name, lvl, who)})
+    # Dec 27 2026: a sudden jump in readers, at any level. Shown, never scored.
+    jump = next((a for a in (src.get('shock') or {}).get('active') or [] if a.get('country') == c), None)
+    if jump:
+        flags.append({'kind': 'shock_watch', 'text': jump.get('text')})
     if bal and bal.get('lopsided'):
         flags.append({'kind': 'lopsided', 'text': bal.get('sentence')})
 
