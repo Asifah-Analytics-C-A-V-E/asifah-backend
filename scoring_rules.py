@@ -485,6 +485,14 @@ RULES += [
      'countries': ['south_africa'], 'moves': 'up',
      'what': ('South Africa has a military card for the first time, and its landing card now also searches for attacks on migrants and the '
               'US trade dispute. Both feed the pressure score, so the score can rise once with no new event.')},
+    {'id': '2026-12-27zd', 'at': '2026-12-27T17:30:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['levels', 'pressure', 'world'],
+     'countries': ['south_africa'], 'moves': 'down',
+     'what': ('The ripple sets the level, not the act alone. When South Africa\'s president resigns, or when parliament or his party removes him, '
+              'the level stays at L2 and the page shows an early warning. It goes to L3 only when two outlets report that the effects '
+              'spread: the coalition breaks, an early election is called, riots or attacks hit several towns, or the effects reach other '
+              'countries (a neighbor\'s border closed, trade or power to a neighbor cut, people who flee across a border). An unlawful '
+              'removal is still L5.')},
 ]
 
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
@@ -506,6 +514,10 @@ _SEEN_LIVE = {
     ('2026-12-27T15:33:00+00:00', '2026-12-27T19:45:00+00:00'): '2026-12-26ng 2026-12-26nh',
     # Nigeria's military card and landing card feed a score that is read twice a day.
     ('2026-12-27T15:33:00+00:00', '2026-12-28T06:00:00+00:00'): '2026-12-26ni',
+    # South Africa: the Africa backend restarted at 16:59 UTC, the first scan ended at 17:12 UTC (L2), and the global read follows by 21:15 UTC.
+    ('2026-12-27T16:58:00+00:00', '2026-12-27T21:15:00+00:00'): '2026-12-27za 2026-12-27zb',
+    # Its military card and landing card feed a score that is read twice a day.
+    ('2026-12-27T16:58:00+00:00', '2026-12-28T06:00:00+00:00'): '2026-12-27zc',
     # A confirmed attack holds the level: the Africa backend restarted at 21:53 UTC, Mali read L4 at 21:59 UTC.
     ('2026-12-26T21:52:00+00:00', '2026-12-26T22:10:00+00:00'): '2026-12-26zc',
 }
