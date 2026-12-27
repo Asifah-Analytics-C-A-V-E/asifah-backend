@@ -47,6 +47,7 @@ CLOSED = [art('Beirut airport suspends all flights as Hezbollah blockade continu
 
 
 AIRPORT_FEED = []
+QLAYAAT = [art('Qlayaat airport closed as storm hits north Lebanon', 'AP', 1), art('إقفال مطار القليعات بسبب العاصفة', 'LBCI', 1)]
 
 
 def scan(articles, keep=False):
@@ -71,21 +72,40 @@ if __name__ == '__main__':
     check('blocked roads alone never reach L5', r['theatre_level'] <= 4 and not r['l5_rule']['on'], r['theatre_level'])
     r = scan(STRIKES + ROADS + CLOSED[:1])
     check('one outlet says all flights stopped: still L4, and the page says that it waits for a second',
-          r['theatre_level'] == 4 and 'second outlet is needed' in r['interpretation']['so_what']['key_indicators'][0], r['theatre_level'])
+          r['theatre_level'] == 4 and not r['l5_rule']['on'], r['theatre_level'])
     r = scan(STRIKES + ROADS + CLOSED)
     says = r['level_explainer']['sentence']
-    check('two outlets: L5 on every level field', {r[k] for k in ('theatre_level', 'theatre_escalation_level')} == {5} and r['level_gate']['level'] == 5, r['level_gate'])
+    check('Beirut stopped, Qlayaat works: L4, and the level line names the cause and what L5 needs',
+          r['theatre_level'] == 4 and 'Israel struck' in says and 'Beirut airport has stopped all flights, because of protests' in says and 'only when Qlayaat airport' in says, says)
+    r = scan(CLOSED)
+    says = r['level_explainer']['sentence']
+    check('nothing else going on: Beirut stopped is L4 by itself, and the line does not say it twice',
+          r['theatre_level'] == 4 and says.count('Beirut airport has stopped all flights') == 1, says)
+    r = scan(STRIKES + QLAYAAT)
+    check('Qlayaat out, Beirut works: L4 from the strikes alone, and the page names it',
+          r['theatre_level'] == 4 and not r['l5_rule']['level'] and r['interpretation']['so_what']['key_indicators'][0].startswith('QLAYAAT AIRPORT -- '), r['l5_rule'])
+    check('... and with nothing else going on it raises nothing', scan(QLAYAAT)['theatre_level'] < 3)
+    r = scan(STRIKES + CLOSED + QLAYAAT[:1])
+    check('Beirut stopped, one outlet says that Qlayaat is out: L4, waits for a second',
+          r['theatre_level'] == 4 and 'second outlet is needed' in r['interpretation']['so_what']['key_indicators'][0], r['l5_rule'])
+    r = scan(STRIKES + ROADS + QLAYAAT)
+    check('Beirut only blocked by road, Qlayaat out: L5', r['theatre_level'] == 5 and r['l5_rule']['beirut'] == 'blocked', r['l5_rule'])
+    r = scan(STRIKES + ROADS + CLOSED + QLAYAAT)
+    says = r['level_explainer']['sentence']
+    check('both airports out: L5 on every level field', {r[k] for k in ('theatre_level', 'theatre_escalation_level')} == {5} and r['level_gate']['level'] == 5, r['level_gate'])
     check('... and the level line says why, who and what brings it down',
-          'Beirut airport has stopped all flights, because' in says and 'Reuters' in says and 'flights resumed' in says, says)
+          'Both airports in Lebanon are out. Beirut airport has stopped all flights, because' in says and 'cannot operate, because of bad weather' in says and 'Reuters' in says and 'either airport works again' in says, says)
     check('... and the score is not touched', r['rhetoric_score'] == scan(STRIKES + ROADS)['rhetoric_score'])
-    scan(CLOSED)
-    check('nothing else going on: the shared level rule still lets L5 through', store and scan(CLOSED)['theatre_level'] == 5)
-    scan(STRIKES + CLOSED)
+    check('nothing else going on: the shared level rule still lets L5 through', scan(CLOSED + QLAYAAT)['theatre_level'] == 5)
+    scan(STRIKES + CLOSED + QLAYAAT)
     r = scan(STRIKES, keep=True)
-    check('the next scan misses both reports: L5 holds, because the week is kept', r['theatre_level'] == 5, r['theatre_level'])
+    check('the next scan misses the reports: L5 holds, because the week is kept', r['theatre_level'] == 5, r['theatre_level'])
     r = scan(STRIKES + [art('Flights resume at Beirut airport', 'Naharnet', 0), art('Beirut airport reopens', 'Al Jazeera', 0)], keep=True)
     check('two outlets say flights resumed: back to L4', r['theatre_level'] == 4 and not r['l5_rule']['on'], r['l5_rule'])
-    r = scan(STRIKES + ROADS + [art('Beirut airport to suspend all flights tomorrow morning', 'Reuters', 1),
+    scan(STRIKES + CLOSED + QLAYAAT)
+    r = scan(STRIKES + [art('Qlayaat airport reopens after storm', 'Naharnet', 0), art('استئناف الرحلات في مطار القليعات', 'MTV', 0)], keep=True)
+    check('two outlets say that Qlayaat works again, Beirut still out: back to L4', r['theatre_level'] == 4 and r['l5_rule']['qlayaat'] == 'open', r['l5_rule'])
+    r = scan(STRIKES + [art('Beirut airport to suspend all flights tomorrow morning', 'Reuters', 1),
                                 art('Beirut airport suspends flights for six hours due to road closures', 'WAM', 1), art('Beirut airport closes: 36 flights cancelled', 'Naharnet', 1)])
     check('announced for tomorrow: still L4, and the page says when it starts',
           r['theatre_level'] == 4 and 'will stop all flights' in r['interpretation']['so_what']['key_indicators'][0], (r['theatre_level'], r['l5_rule']))
@@ -99,8 +119,8 @@ if __name__ == '__main__':
           r['interpretation']['so_what']['key_indicators'][0].startswith('BEIRUT AIRPORT -- Protesters who back Hizballah block the roads'), r['l5_rule'])
     AIRPORT_FEED.extend(CLOSED)
     r = scan(STRIKES)
-    check('a closure that only the airport search finds: L5, with its cause',
-          r['theatre_level'] == 5 and 'because' in r['level_explainer']['sentence'], (r['theatre_level'], r['l5_rule']))
+    check('a closure that only the airport search finds: L4, with its cause',
+          r['theatre_level'] == 4 and 'because of protests' in r['level_explainer']['sentence'], (r['theatre_level'], r['l5_rule']))
     AIRPORT_FEED.clear()
     r = scan([art('Beirut airport suspends all flights as storm hits', 'Reuters', 1), art('Storm shuts Beirut airport', 'Naharnet', 1)])
     check('a storm: not L5, and the level line names the storm',

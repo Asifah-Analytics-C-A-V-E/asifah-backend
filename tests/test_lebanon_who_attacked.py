@@ -161,7 +161,7 @@ roads = (('LBCI', '27T04:30', 'Protesters block Beirut airport road'), ('MTV', '
 late = ('Asharq Al-Awsat', '27T10:03', 'مطار بيروت يعلّق الرحلات صباح الأحد إثر أطول اعتصام لمناصري «حزب الله»')
 
 got = L5.state(week(*ahead, *stop), datetime(2026, 12, 27, 5, 0, tzinfo=timezone.utc))
-check('two outlets report the stop: L5', got['on'] and got['event'] == 'airport_stopped')
+check('two outlets report the stop, Qlayaat works: L4', not got['on'] and got['level'] == 4 and got['beirut'] == 'stopped')
 got = L5.state(week(*ahead, *stop, *back, *roads, late), NOW)
 check('flights are back and a late story repeats the announcement: no L5, nothing waits', not got['on'] and not got['waiting'])
 check('... and the page says that flights resumed', got['airport_note'] ==
@@ -177,8 +177,8 @@ new = (('Naharnet', '27T13:00', 'Beirut airport suspends all flights again as pr
 later = datetime(2026, 12, 27, 14, 0, tzinfo=timezone.utc)
 got = L5.state(week(*ahead, *back, new[0]), later)
 check('one new report after that waits, and the line says flights had resumed',
-      not got['on'] and got['waiting'].startswith('Flights have resumed') and 'A second outlet is needed.' in got['waiting'])
-check('two new reports of a new stop: L5', L5.state(week(*ahead, *back, *new), later)['on'])
+      not got['level'] and got['airport_note'].startswith('Flights have resumed') and 'A second outlet is needed.' in got['airport_note'])
+check('two new reports of a new stop: L4', L5.state(week(*ahead, *back, *new), later)['level'] == 4)
 note = L5.state(week(*ahead, *stop, *back, ('LBCI', '27T12:00', 'Protesters block Beirut airport road'),
                      ('MTV', '27T12:10', 'Beirut airport road blocked by protesters')), later)['airport_note']
 check('roads blocked again after that are named, after the news that flights resumed',

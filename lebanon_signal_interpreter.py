@@ -2397,7 +2397,8 @@ def interpret_signals(scan_data):
             elif _l5.get('waiting'):
                 _ki.insert(0, 'LEVEL 5 WATCH -- %s' % _l5['waiting'])
             elif _l5.get('other_cause') or _l5.get('airport_note'):
-                _ki.insert(0, 'BEIRUT AIRPORT -- %s' % (_l5.get('other_cause') or _l5['airport_note']))
+                _air = _l5.get('other_cause') or _l5['airport_note']
+                _ki.insert(0, '%s AIRPORT -- %s' % ('QLAYAAT' if _air.startswith('Qlayaat') else 'BEIRUT', _air))
             so_what['key_indicators'] = _ki
             so_what['watch_list'] = _wl
             # v1.6.5 (Dec 6 2026): when the INTERNAL front drives the read, the
@@ -2624,7 +2625,7 @@ def build_top_signals(scan_data):
             'level':      5,
             'icon':       '🏛️',
             'color':      '#dc2626',
-            'short_text': '🇱🇧 LEBANON: %s' % l5.get('reason', '').rstrip('.'),
+            'short_text': '🇱🇧 LEBANON: %s' % (l5.get('short') or l5.get('reason', '').rstrip('.')),
             'long_text':  ('%s Reported by %s. %s' % (l5.get('reason', ''), ', '.join((l5.get('outlets') or [])[:3]),
                                                       l5.get('comes_down', '')))[:480],
         }]
