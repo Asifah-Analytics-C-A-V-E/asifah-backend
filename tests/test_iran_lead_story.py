@@ -77,7 +77,8 @@ def result(arts, state, with_lead):
 
 arts = [PRESS, TANKERS, WARNS, art('Khamenei calls enemy threats empty', 1), post, old]
 before, after = result(arts, ACT, False), result(arts, ACT, True)
-check('before: the press conference', 'martyrdom anniversary' in before['level_explainer']['sentence'], before['level_explainer']['sentence'])
+# lead_story.py (v1.0.0) keeps a ceremony out of the line on every page, also with no pick from this tracker
+check('no pick from the tracker: still no press conference', 'martyrdom anniversary' not in before['level_explainer']['sentence'], before['level_explainer']['sentence'])
 check('after: the attack, with its outlet',
       'the strongest reporting is "%s" (Al Jazeera).' % ACT['newest']['title'] in after['level_explainer']['sentence'], after['level_explainer']['sentence'])
 for k in ('level', 'raw_level', 'threads_at_l2_plus', 'corroborated', 'basis'):
