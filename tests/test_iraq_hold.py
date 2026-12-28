@@ -401,6 +401,67 @@ class Approval(unittest.TestCase):
             self.assertFalse(H.classify(t) == 'strike' and H._refused(t), t)
             self.assertLess(self.two(t)[0], 4, t)
 
+    NO_TARGET = [
+        'US strikes militia in Iraq without informing Baghdad',
+        'US strikes Kataib Hezbollah in Iraq without informing Baghdad',
+        "US airstrike hits Iran-backed militia in Iraq without Baghdad's approval",
+        "US drone strike kills Kataib Hezbollah commander in Iraq without Baghdad's consent",
+        'US bombs PMF base in Iraq without Iraqi approval',
+        "US strike on militia headquarters in Anbar came without Baghdad's approval",
+        "US airstrikes target Iraqi militias without Baghdad's knowledge",
+        'Israel strikes Kataib Hezbollah in Iraq without informing Baghdad',
+        "Iraq condemns Israel's strike on militia in northern Iraq",
+        "Kataib Hezbollah commander killed in US strike carried out without Baghdad's approval",
+        'Militia fighters killed as US strikes Iraq without consent of Baghdad',
+        "US strikes militia targets in Iraq without Baghdad's approval, PM says",
+        "Militia base hit in US airstrike on Iraq without Baghdad's permission",
+        'ضربة أميركية في العراق دون موافقة الكونغرس أو بغداد',
+        'US strikes PMF in Iraq, Baghdad was not informed',
+        'غارة أميركية تستهدف كتائب حزب الله في العراق دون موافقة بغداد',
+        "US strike on Iraq without Senate authorization or Baghdad's consent",
+        'US strike in Iraq without congressional approval or Iraqi consent',
+        'US strikes militia in Iraq without approval from Congress or Baghdad',
+        'US airstrike in Iraq came without the consent of Congress or the Iraqi government',
+        'US strikes Iraq without telling Congress or Baghdad',
+        "US airstrike in Iraq without Baghdad's or Congress's approval",
+        "US airstrike in Iraq had neither Congress's approval nor Baghdad's consent",
+        "US airstrike in Iraq without UN mandate and without Baghdad's approval",
+    ]
+    UNSAID_TARGET = [
+        "Kataib Hezbollah fires at US forces after US strike, without Baghdad's approval",
+        "Iraqi militia says US struck its base without Baghdad's approval",
+        "Kataib Hezbollah says US airstrike in Iraq came without Baghdad's approval",
+        "US struck Iraq without Baghdad's approval, militia says",
+        'US strikes militia in Iraq without congressional approval',
+        'US strikes Kataib Hezbollah in Iraq without Senate or UN approval',
+        'US airstrike hits militia in Iraq, killing three',
+    ]
+    YES_LIST = [
+        "US strikes militia in Iraq with Baghdad's approval",
+        "US strike in Iraq without congressional approval but with Baghdad's consent",
+        "US strike in Iraq had Baghdad's consent but came without Senate approval",
+        "US strike in Iraq without Senate authorization had Baghdad's approval",
+    ]
+    MILITIA_ATTACKS = [
+        "Iran-backed militia strikes US base in Iraq without Baghdad's approval",
+        'Kataib Hezbollah attacks US embassy in Baghdad without Iraqi government approval',
+        "Iraqi militias attacked US troops without Baghdad's approval, PM says",
+        "Militia rockets hit US base in Iraq without Baghdad's knowledge",
+        'Kataib Hezbollah drone strikes US consulate in Erbil without informing Baghdad',
+        "PMF launches strike on US troops in Iraq without Baghdad's approval",
+        'كتائب حزب الله تستهدف قاعدة أميركية في العراق دون موافقة بغداد',
+    ]
+
+    def test_a_militia_as_the_target_and_two_approvals_in_one_list(self):
+        for t in self.NO_TARGET:
+            self.assertEqual((H.classify(t), H._refused(t), self.two(t)[0]), ('strike', True, 4), t)
+        for t in self.UNSAID_TARGET:
+            self.assertEqual((H.classify(t), H._refused(t)), ('strike', False), t)
+        for t in self.YES_LIST:
+            self.assertNotEqual(H.classify(t), 'strike', t)
+        for t in self.MILITIA_ATTACKS:
+            self.assertFalse(H.classify(t) == 'strike' or H._refused(t), t)
+
     def test_the_sentence_uses_the_same_words(self):
         info = level([art("US strike in Iraq without Baghdad's approval kills three", 'A', 1), art('Iraq was not consulted before US airstrike, PM says', 'B', 1)])[1]
         self.assertEqual(info['events'][0]['say'], 'a foreign strike hit Iraq on December 26 without Baghdad\u2019s approval')

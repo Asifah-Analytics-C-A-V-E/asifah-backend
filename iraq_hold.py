@@ -155,10 +155,16 @@ _WITHOUT = _rx(_LACKS + r" (?:" + _ANY + r"|" + _BGDS + r"){0,4}" + _BGDS + r"(?
                _LACKS + r" " + _ANY + r"{0,3}" + _YES + r" (?:of|from|by|with) " + _BGD + r"\b",
                r"\bwithout (?:first )?(?:informing|telling|notifying|consulting|asking) " + _BGD + r"\b",
                r"\b(?:did not|didn['\u2019]t|never|failed to) (?:first )?(?:inform|tell|notify|consult|ask) " + _BGD + r"\b",
+               # Two approvals in one list: "without Senate authorization or Baghdad's consent".
+               r"\b(?:without (?:(?!with\b|but\b)[\w'\u2019.-]+ ){1,7}?(?:or|nor|and(?: without)?)|neither|nor) (?:" + _ANY + r"|" + _BGDS + r"){0,4}" + _BGDS + r"(?:" + _ANY + r"){0,2}(?:" + _YES + r"|knowledge)\b",
+               _LACKS + r" " + _ANY + r"{0,3}" + _BGDS + r"(?:or|nor|and) (?:[\w'\u2019.-]+ ){1,3}?" + _YES + r"\b",
+               _LACKS + r" " + _ANY + r"{0,3}" + _YES + r" (?:of|from|by|with) (?:[\w'\u2019.-]+ ){1,4}?(?:or|nor|and) " + _BGD + r"\b",
+               r"\b(?:without|did not|didn['\u2019]t|never|failed to) (?:first )?(?:inform|tell|notify|consult|ask)(?:ing)? (?:[\w'\u2019.-]+ ){1,4}?(?:or|nor|and) " + _BGD + r"\b",
                r"\b" + _BGD + r"(?: says?| said)?(?: it| that it| he)? (?:did not|didn['\u2019]t|never|had not) (?:approved?|authori[sz]ed?|agreed? to|consent(?:ed)? to)\b",
                r"\b" + _BGD + r" (?:was|were|is) (?:not|never) (?:informed|told|notified|consulted|asked)\b",
                r"\bnot (?:coordinated|approved|authori[sz]ed) (?:with|by) " + _BGD + r"\b",
-               r"(?:دون|بدون) (?:موافقة|علم|تنسيق|إذن)(?: مسبقة?)?(?: من| مع)? ?(?:بغداد|العراق|الحكومة|السلطات العراقية|الزيدي|الدولة)")
+               r"(?:دون|بدون) (?:موافقة|علم|تنسيق|إذن)(?: مسبقة?)?(?: من| مع)? ?(?:بغداد|العراق|الحكومة|السلطات العراقية|الزيدي|الدولة)",
+               r"(?:دون|بدون) (?:موافقة|علم|تنسيق|إذن) (?:\S+ ){1,4}?(?:أو |و)(?:بغداد|العراق|الحكومة العراقية)")
 _BARE = _rx(r"\bwithout " + _ANY + r"{0,3}" + _YES + r"\b(?! (?:of|from|by|with)\b)", r"(?:دون|بدون) (?:موافقة|علم|تنسيق|إذن)(?! (?:من |مع )?\S)")
 _OTHERS = _rx(r"\bcongress\w*\b|\bsenat\w+\b|\blawmakers?\b|\bdemocrats?\b|\brepublicans?\b|\bwar powers\b|\bun\b|\bu\.n\.|\bunited nations\b|\bsecurity council\b|\bnato\b|\bparliament\w*\b|\bknesset\b|\bcabinet\b", r"الكونغرس|الكونجرس|مجلس الأمن|مجلس الشيوخ|الأمم المتحدة|البرلمان|الناتو")
 
@@ -169,7 +175,7 @@ _NOT_DONE = _rx(r"\b(?:no|not|never|won['\u2019]t|can['\u2019]t|cannot|must|shou
 
 def _no_yes(h):
     """The headline says that Baghdad did not approve a strike, or that it was not asked or told."""
-    return not _NOT_DONE.search(h) and not _by_militia(h) and bool(_WITHOUT.search(h) or (_BARE.search(h) and not _OTHERS.search(h)))
+    return not _NOT_DONE.search(h) and not _militia_attacks(h) and not _FACTION_SAYS.search(h) and bool(_WITHOUT.search(h) or (_BARE.search(h) and not _OTHERS.search(h)))
 
 
 def _approved(h):
@@ -384,9 +390,15 @@ def _takes_state_site(h):
     return bool(_STATE_SITE.search(h[m.end():]) or (_BY_TAKER.search(m.group(0)) and _STATE_SITE.search(h[:m.start()])))
 
 
+# "Israel strikes a militia in Iraq": Israel is the attacker there, and not the country abroad that is hit.
+_ISRAEL_HITS = _rx(r"\bisrael(?:['\u2019]s)?(?=\s+(?:\w+\s+){0,2}?(?:air ?strikes?|strikes?|struck|bombs?|bombed|hits?|attacks?|raids?|kills?|targets?)\b)")
+_IN_IRAQ = _rx(r"\bin (?:\w+ ){0,2}?iraq\b")
+
+
 def _refused(h):
     """Baghdad condemned a strike, or a report says that it did not approve it."""
-    return bool(_NO_APPROVAL.search(h) or _no_yes(h)) and not _ISIS.search(h) and not _NOT_STATE.search(_VERB.split(h)[0]) and not _ABROAD.search(h) \
+    says_no = _NO_APPROVAL.search(h) and not _NOT_STATE.search(_VERB.split(h)[0])       # a party or a militia is not Baghdad
+    return bool(says_no or _no_yes(h)) and not _ISIS.search(h) and not _ABROAD.search(_ISRAEL_HITS.sub(' ', h) if _IN_IRAQ.search(h) else h) \
         and bool(_STRIKE.search(h)) and bool(_FOREIGN.search(h) or _SOVEREIGN.search(h))
 
 
@@ -475,6 +487,19 @@ def _by_militia(h):
 
 def _by_foreign(h):
     return bool(_BY_F.search(_SITE_OF_F.sub(' ', h)) or _HIT_BY_STATE.search(h))
+
+
+# In "US strikes a militia" and "militia fighters killed as the US strikes", the militia is the target.
+_M_HITS = re.compile(_M + _GAP + r"{0,3}?\s+(?:fires?|fired|attacks?|launch\w*|shells?|strikes?|hits|targets?|bombs?|rockets?|claims?)\b", re.I)
+_FACTION_SAYS = re.compile(r"(?:" + _M + r"|" + _NOT_STATE.pattern + r")(?:\s+(?!without\b)[^\s,;:]+){0,3}?(?:\s+(?:says?|said|claims?|claimed|insists?)\b|\s*:)", re.I)
+
+
+def _militia_attacks(h):
+    """A militia is the attacker, and not the target of a foreign strike."""
+    if not _by_militia(h) or not _by_foreign(h):
+        return _by_militia(h)
+    hits, foreign = _M_HITS.search(h), _BY_F.search(_SITE_OF_F.sub(' ', h)) or _HIT_BY_STATE.search(h)
+    return bool(hits) and hits.start() < foreign.start()
 
 
 def _militia_speaks(h):
