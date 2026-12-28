@@ -1,6 +1,6 @@
 """
 syria_flashpoints.py -- Asifah Analytics -- Middle East backend
-v1.2.0 -- 26 December 2026
+v1.2.1 -- 28 December 2026 (accidents); v1.2.0 -- 26 December 2026
 
 A QUIET WEEK IN SYRIA IS NOT A LOW RISK.
 
@@ -31,6 +31,9 @@ THE RULE (the house rule: SCORING_NOTES.md)
   * One story counts for one flashpoint only.
   * "Strikes a deal", an earthquake, a road crash, a court case and a football match are
     not events, whatever verb the headline uses.
+  * A fire, a crash or a collapse is an accident, also when many people die. It is an
+    event when the headline names gunmen, a bomb, an attack or a claim. "Cause unknown"
+    is not an attack. A later headline that names attackers counts on its own.
 THE COUNTRY LEVEL: active holds Syria at L3 for that week, also when the event is small.
 breached makes L4. talk and reported do not move the level. (USE_FOR_LEVEL below.)
 """
@@ -40,7 +43,7 @@ from datetime import datetime, timezone, timedelta
 
 import evidence_rules as _ER
 
-__version__ = '1.2.0'
+__version__ = '1.2.1'
 
 WINDOW_DAYS = 7
 GRAVE_DEATHS = 5
@@ -94,19 +97,52 @@ _IDIOM = _rx(
     r"\b(?:diplomatic|charm|trade|economic|investment|media|pr|publicity|cultural|legal) (?:offensive|blitz|assault|invasion)\b",
     r"\bcaptures? (?:\w+ ){0,2}?(?:life|moments?|attention|hearts?|imagination|beauty|spirit|mood|images?|footage)\b", r"\bpush(?:es|ed|ing)? for\b", r"\btargets? (?:\w+ ){0,2}?(?:markets?|tourism|tourists|investors?|investment|growth|exports?|trade)\b", r"\bheart attacks?\b", r"\bverbal(?:ly)? attack",
     r"كسر حاجز|حاجز (?:الصمت|الثقة|الخوف)|مسيرة (?:شموع|سلمية|تضامن\w*|احتجاج\w*|حاشدة|طلاب\w*|دراجات)")
-# Nature, traffic, illness, sport, courts and memorials. Real fire in the same headline
+# Nature, illness, sport, courts and memorials. Real fire in the same headline
 # ("shelling sparks a wildfire") still counts.
 _NOT_WAR = _rx(
-    r"\b(?:earth)?quakes?\b", r"\baftershocks?\b", r"\btremors?\b", r"\b(?:wild|forest|house|bush|factory|market)[ -]?fires?\b", r"\bblaze\b", r"\bflood(?:s|ed|ing|waters?)?\b", r"\b(?:sand|snow|rain|dust|thunder)-?storms?\b",
-    r"\b(?:winter |powerful |deadly |heavy )?storms? (?:kills?|hits?|batters?|lashes|leaves?|sweeps?)\b", r"\bheat ?waves?\b", r"\bcold (?:snap|wave)\b", r"\bdrought\b", r"\bheavy (?:snow|rain)\w*\b", r"\bdrown\w*\b", r"\belectrocut\w*\b", r"\b(?:family|domestic|personal|land) (?:dispute|feud|row)\b", r"\battack(?:ed|s)? online\b", r"\blandslides?\b", r"\bavalanches?\b",
-    r"\b(?:road|traffic|car|bus|truck|plane|train|boat|helicopter|minibus)\b[^.]{0,20}\b(?:crash\w*|accidents?|collisions?|overturn\w*|capsiz\w*)\b", r"\bcrash(?:es|ed)?\b", r"\baccident(?:s|al|ally)?\b", r"\bgas (?:explosion|leak|blast)\b", r"\bbuilding collapse\b",
+    r"\b(?:earth)?quakes?\b", r"\baftershocks?\b", r"\btremors?\b", r"\bflood(?:s|ed|ing|waters?)?\b", r"\b(?:sand|snow|rain|dust|thunder)-?storms?\b",
+    r"\b(?:winter |powerful |deadly |heavy )?storms? (?:kills?|hits?|batters?|lashes|leaves?|sweeps?)\b", r"\bheat ?waves?\b", r"\bcold (?:snap|wave)\b", r"\bdrought\b", r"\bheavy (?:snow|rain)\w*\b", r"\b(?:family|domestic|personal|land) (?:dispute|feud|row)\b", r"\battack(?:ed|s)? online\b", r"\blandslides?\b", r"\bavalanches?\b",
     r"\bcholera\b", r"\bmeasles\b", r"\boutbreak\b", r"\bpoison(?:ing|ed)\b", r"\bunexploded\b", r"\bwar remnants?\b", r"\bleft-?over\b", r"\bland ?mines?\b",
     r"\b(?:football|soccer|basketball|qualifiers?|asian cup|world cup|friendly match|striker|midfielder|goalkeeper|semi-?finals?)\b",
     r"\b(?:in|to|before|by) (?:a |an |the )?(?:\w+ )?(?:court|tribunal)\b", r"\b(?:on|stands?|goes on|war crimes) trial\b", r"\btrial (?:of|opens|begins|over)\b", r"\bsentenc\w*\b", r"\bjail(?:s|ed)\b", r"\bconvict\w*\b", r"\bprosecut\w*\b",
     r"\bfunerals? (?:held|for|of)\b", r"\bmourn(?:s|ed|ing)?\b", r"\bmemorial\b", r"\bcommemorat\w*\b", r"\bdocumentary\b",
-    r"سقوط (?:جدار|من)|انهيار|غرق|خلاف عائلي|صعق|ثلوج|زلزال|هزة أرضية|حريق|حرائق|سيول|فيضان|عاصفة|حادث|مخلفات|لغم|ألغام|كوليرا|تسمم|الدوري|مباراة|كأس|منتخب|محكمة|محاكمة|تشييع",
-    r"רעידת אדמה|שריפ\w*|שיטפ\w*|סופה|תאונ\w*|משחק|נבחרת|בית המשפט|כתב אישום|נידון")
+    r"خلاف عائلي|ثلوج|زلزال|هزة أرضية|سيول|فيضان|عاصفة|مخلفات|لغم|ألغام|كوليرا|تسمم|الدوري|مباراة|كأس|منتخب|محكمة|محاكمة|تشييع",
+    r"רעידת אדמה|שיטפ\w*|סופה|משחק|נבחרת|בית המשפט|כתב אישום|נידון")
 _ARMED = _rx(r"\bshell(?:s|ed|ing)\b", r"\bmortars?\b", r"\bartillery\b", r"\bbombard\w*\b", r"\bair ?strikes?\b", r"\bdrone (?:strikes?|attacks?)\b", r"\bclash(?:es|ed)?\b", r"\bgun(?:fire|men)\b", r"\bshot down\b", r"\b(?:israeli|turkish) (?:strikes?|raids?|fire)\b", r"قصف|غارة|غارات|اشتباك", r"תקיפה|הפגזה")
+# An accident (Dec 28 2026). "18 killed in Sweida bus fire" and "Coal mine collapse kills 20 in Sweida"
+# had read as a grave event, because the lists knew house and forest fires only.
+_CEASEFIRE = _rx(r"\bcease[- ]?fires?\b")
+_ACCIDENT = _rx(
+    r"\baccident(?:s|al|ally)?\b", r"\bmishaps?\b", r"\bcrash(?:es|ed)?\b", r"\bcollisions?\b", r"\bcollid\w*\b", r"\boverturn\w*\b", r"\broll(?:s|ed)? over\b", r"\bderail\w*\b", r"\bcapsiz\w*\b", r"\bdrown\w*\b",
+    r"\b(?:plung\w*|falls?|fell|veer\w*) (?:\w+ ){0,2}?(?:into|down|off) (?:an? |the )?(?:\w+ )?(?:ravine|gorge|ditch|valley|river|canal|well|road|bridge|cliff)\b",
+    r"\b(?:wild|forest|bush|house|home|apartment|building|market|shop|factory|warehouse|depot|hospital|clinic|school|hotel|prison|camp|tents?|bakery|kitchen|bus|minibus|car|truck|vehicle|tanker|train|boat|farm|crop|refinery|church|mosque|shrine)[ -]?fires?\b",
+    r"\bfire at\b", r"\bfires? (?:in|aboard|inside|kills?|killed|guts?|engulfs?|destroys?|sweeps?|rips?|tears?|erupts?|breaks? out|broke out)\b", r"\b(?:catch(?:es)?|caught|on) fire\b", r"\bin(?:to)? flames\b", r"\bblaze\b", r"\binferno\b",
+    r"\bgas (?:explosion|leak|blast|cylinder|canister|tank)\b", r"\b(?:boiler|heater|stove|generator|fuel tank(?:er)?)\b[^.]{0,15}\b(?:explo\w*|blasts?|fires?)\b", r"\bcarbon monoxide\b", r"\bsuffocat\w*\b", r"\belectrocut\w*\b", r"\bshort[- ]circuit\w*\b", r"\blightning\b", r"\bstampedes?\b",
+    r"\b(?:mines?|pit|quarry|tunnel|well|roof|wall|ceiling|bridge|dam|building|house|school|tower)\b(?: \w+)?[ ,-]+(?:partial(?:ly)? )?(?:collaps\w*|cave-?ins?|caves? in)\b", r"\bcollaps\w* of (?:an? |the )?(?:\w+ ){0,2}?(?:mine|pit|quarry|tunnel|well|roof|wall|bridge|dam|building|house|school|tower)\b", r"\bcoal mine (?:blast|explosion|disaster|fire)\b",
+    r"\bcauses? (?:of (?:\w+ ){1,4})?(?:is |are |was |remains? |still |yet )*(?:unknown|unclear|undetermined|under investigation|not (?:yet )?(?:known|clear))\b", r"\bunknown causes?\b",
+    r"سقوط (?:جدار|من)|انهيار|غرق|صعق|حريق|حرائق|حادث|تدهور (?:حافلة|سيارة|شاحنة)|اختناق|تسرب غاز|أسطوانة غاز|لأسباب مجهولة|أسباب(?:ه|ها)? (?:مجهولة|غير معروفة)",
+    r"שריפ\w*|תאונ\w*|התהפכ\w*|קריסת")
+# Who did it. One of these words beside the accident keeps the event.
+_DONE_BY = _rx(
+    r"\battack(?:s|ed|ers?|ing)?\b", r"\bassail\w*\b", r"\bassault\w*\b", r"\bambush\w*\b", r"\braid(?:s|ed|ers|ing)?\b", r"\bbomb\w*\b", r"\bied\b", r"\bexplosive (?:devices?|belts?)\b", r"\bbooby[- ]trap\w*\b", r"\bsuicide\b", r"\bgrenades?\b", r"\brockets?\b", r"\bmissiles?\b", r"\bdrones? (?:hits?|targets?|strikes?|struck|drops?)\b", r"\bstruck by (?:an? )?(?:\w+ )?drones?\b",
+    r"\bgunm[ae]n\b", r"\bmilitants?\b", r"\bterroris\w*\b", r"\binsurgents?\b", r"\bjihad\w*\b", r"(?<!fire )(?<!fire-)\bfighters\b", r"\bmilitias?\b", r"\barmed (?:men|groups?|gangs?|factions?)\b", r"\b(?:isis|isil|daesh|islamic state)\b", r"\bclaim\w* (?:\w+ ){0,2}?(?:responsibility|attack)\b", r"\bresponsibility (?:is |was )?claimed\b",
+    r"\bshoot(?:s|ing|ings)?\b", r"\bshot (?:dead|at|by|down|and)\b", r"\bshots\b", r"\bsnip\w*\b", r"\b(?:open(?:s|ed|ing)?|exchang\w*(?: of)?|trad(?:es?|ed|ing)|under|return(?:s|ed)?|cross|tank|sniper|machine[- ]gun|army|government|regime|rebel|hostile|enemy|live|sdf|militia|tribal) fire\b", r"\b(?:troops|soldiers?|police|army|forces|guards?|snipers?|men|patrols?|tanks?|jets?|warplanes?|idf|israel) (?:\w+ )?fires? (?:at|on|in|into)\b",
+    r"\bstrikes? (?:on|by|from)\b", r"\bfighting\b", r"\bskirmish\w*\b", r"\b(?:forces|troops|army|tribes?m?e?n?) (?:\w+ ){0,2}?storm(?:s|ed)?\b", r"\bmassacres?\b", r"\barson\w*\b", r"\btorch(?:ed|es|ing)\b", r"\bset(?:s|ting)? (?:[\w'’-]+ ){0,4}?(?:fire to|on fire|ablaze|alight)\b", r"\bsabotage\b",
+    r"هجوم|هاجم|مسلح|إطلاق نار|إطلاق النار|عبوة|مفخخة|انتحاري|تفجير|قذيفة|قذائف|صاروخ|قنبلة|كمين|اغتيال|يتبنى|تتبنى|تبنى|تبنت|داعش|إرهابي|مفتعل|رصاص|استهداف|هجمات",
+    r"פיגוע|מחבל\w*|ירי|מטען|הצתה")
+_NO_ATTACK = _rx(
+    r"\b(?:no|not|without)\b(?:[ -]+(?:an?|any|the|of|to|by|signs?|evidence|linked|related|caused|result|act|israeli|iranian|iran|turkish|suspected))*[ -]+(?:attacks?|strikes?|missiles?|drones?|bombs?|bombing|terror\w*|sabotage|arson|militants?)\b(?:,? (?:is |was )?suspected)?",
+    r"\brul(?:es?|ed|ing) out (?:\w+ ){0,3}?(?:attacks?|strikes?|terror\w*|sabotage|arson|bomb\w*)\b", r"(?:ليس|لا|دون|من دون) (?:\w+ )?(?:هجوم\w*|عمل\w* إرهابي\w*|تفجير\w*)", r"ينفي (?:\w+ ){0,2}?(?:هجوم\w*|استهداف\w*)")
+
+
+def an_accident(h):
+    """The headline tells of a fire, a crash or a collapse, and names nobody who caused it."""
+    if not _ACCIDENT.search(_CEASEFIRE.sub(' ', h)):
+        return False
+    t = _NO_ATTACK.sub(' ', h)
+    return not (_ARMED.search(t) or _DONE_BY.search(t))
+
+
 _OLD = _rx(r"\banniversary\b", r"\byears? (?:after|since|ago|on)\b", r"\bin (?:20[01]\d|202[0-5])\b", r"\bsince 20\d\d\b", r"\blook(?:ing)? back\b", r"\btimeline\b", r"\bso far this year\b", r"\bthis year\b", r"ذكرى",
            # a review, a digest or a running count: old events, told again
            r"\b(?:monthly|weekly|annual|yearly|year-end|quarterly) (?:review|report|round-?up|summary|update|recap|digest)\b", r"\b(?:round-?up|recap|year in review|in review)\b", r"^syria in 20\d\d\b", r"\bsince the (?:start|beginning)\b",
@@ -249,6 +285,8 @@ def headline(a):
 
 def _event(h):
     if _WORDS_ONLY.search(h) or _IDIOM.search(h):
+        return False
+    if an_accident(h):
         return False
     return not _NOT_WAR.search(h) or bool(_ARMED.search(h))
 
