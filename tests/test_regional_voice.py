@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import sys
 import time
 import types
@@ -59,11 +60,11 @@ SAMPLES = {
             'read': 'Cuba rose from L3 to L4, a coercion posture. In Haiti, gangs killed three soldiers, and violence drove thousands of people from their homes. Haiti is also at L4. In Colombia, more than one outlet reports a drone attack on the president. Colombia is at L3, a confrontation posture. Honduras rose from L2 to L3 after more than one outlet reported a mass killing. In Brazil, police stopped an armed plot against the federal government. Ten countries are at L2 or lower.',
             'watch': ['Whether more outlets report deaths or damage from the strike on Cuba', 'Whether Russia or China answers the strike with an act', 'Whether Haiti holds its vote']},
     'africa': {'headline': 'Armed men kill at least 30 civilians in Burkina Faso, and attackers kill 34 in Mozambique',
-               'so_what': 'In Burkina Faso, attackers also abducted people in Ouagadougou, the capital, so the danger is not only in the east. In Mozambique, armed militants attacked two northern areas in one week. The attacks also drive people over the borders to Togo and Benin.',
+               'so_what': 'In Burkina Faso, attackers also abducted people in Ouagadougou, the capital, so the danger is not only in the east. Burkina Faso has fought such groups for years. The attacks also drive people over the borders to Togo and Benin.',
                'read': 'The war between the army of Sudan and the RSF militia goes on. The RSF pushed toward Blue Nile state this week, and Sudan is at L4, a coercion posture. In Mali, the army struck militant bases in the Ségou region, and fighting broke out in Bamako. Mali is also at L4. In Nigeria, armed men killed 24 to 25 people in Zamfara State. Fighting broke out in Uvira in DR Congo, which is also at L4. Nigeria is at L3, a confrontation posture. Somalia fell from L4 to L3. Six countries are at L2 or lower.',
                'watch': ['Whether the rebels in eastern DR Congo take Uvira', 'Whether the RSF militia enters Blue Nile state in Sudan', 'Whether attackers strike Ouagadougou again']},
     'asia': {'headline': 'China announces a sea operation near Taiwan, and Pakistan launches airstrikes in Afghanistan',
-             'so_what': 'Taiwan makes most of the world’s advanced chips, so a blockade there would hit nearly every economy. It could also pull in the US and Japan. In Afghanistan, the Taliban say they struck back, so two neighbours now attack each other across one border.',
+             'so_what': 'Taiwan makes most of the world’s advanced chips, so a blockade there would hit nearly every economy. It could also pull in the US and Japan. Beijing claims the island and has never ruled out force.',
              'read': 'The US opposes the Chinese operation east of Taiwan, Focus Taiwan reports. Taiwan rose from L3 to L4, a coercion posture, and China is at the same level. France 24 reports that the Pakistani airstrikes killed several people. Pakistan and Afghanistan are at L4 too. Chinese ships also used a water cannon on a Philippine ship. The Philippines rose from L2 to L3, a confrontation posture. Six countries are at L2 or lower.',
              'watch': ['Whether China sends more ships to the sea east of Taiwan', 'Whether Pakistan and the Taliban strike each other again', 'Whether the US and Japan answer the operation near Taiwan together']},
     'europe': {'headline': 'Investigators say that a likely Russian attack drone hit Poland',
@@ -171,7 +172,7 @@ ok('... and the finished text passes every hard rule', not R.check(got, me_now)[
 bare = R.complete(R.check(dict(SAMPLES['me'], read='Kuwait is at L4, a coercion posture. In Saudi Arabia, CNN reports that a Houthi missile killed two women. Libya, Oman and the UAE are quiet.'), facts_me)[0], facts_me)
 ok('code adds what the writer left out, before the last sentence', 'In Lebanon, the news is about' in bare['read'] and 'Yemen is at L5, an active conflict posture.' in bare['read']
    and bare['read'].endswith('Libya, Oman and the UAE are quiet.') and not R.check(bare, facts_me)[1], (bare, R.check(bare, facts_me)[1]))
-ok('... in a sentence for each level, and L3 is one sentence', bare['read'].count('L3') == 1, bare['read'])
+ok('... three countries in a sentence at most', bare['read'].count('L3') == 2 and 'also at L3.' in bare['read'], bare['read'])
 asia_ = SAMPLES['asia']['read']
 got = R.check(dict(SAMPLES['asia'], read=asia_ + ' Vietnam and India stay quiet, and all countries were read. Asifah read all countries this week.'), packed('asia')[0])
 ok('how many countries Asifah read is not news: code takes it out', 'were read' not in got[0]['read'] and 'Asifah read' not in got[0]['read'], got[0]['read'])
@@ -191,6 +192,30 @@ import iraq_hold
 SAY = iraq_hold.SAY['strike']
 ok('Iraq: the report that the page quotes says who struck', iraq_hold.with_striker(SAY, 'Iraq condemns U.S. strike that killed 3 Iranians and senior militia commander').startswith('a US strike hit Iraq'))
 ok('... and without a name it stays a foreign strike', iraq_hold.with_striker(SAY, 'Strike near Erbil kills three') == SAY and iraq_hold.with_striker(SAY, 'Turkish airstrikes hit Duhok').startswith('a Turkish strike'))
+
+# December 28, 1:03 PM: the second round. The Asia-Pacific draft is from the server log.
+LIVE_ASIA = {'headline': 'China announced a sea operation near Taiwan, and Pakistan struck Afghanistan with airstrikes',
+             'so_what': "Taiwan makes most of the world's advanced chips, so a blockade would hit nearly every economy and could pull in the US and Japan. Beijing claims Taiwan and has never ruled out force.",
+             'read': "Focus Taiwan Cross-Strait reports that the US opposes China's maritime operations east of Taiwan. Taiwan rose from L3 to L4, a coercion posture, after China announced the operation, and China is also at L4. "
+                     "In Afghanistan, Pakistan launched airstrikes and the Taliban say they struck back. FDD's Long War Journal reports this is the second exchange of airstrikes this month. Afghanistan and Pakistan are also at L4. "
+                     'The Philippines rose from L2 to L3 after Chinese ships used a water cannon on a Philippine ship. The Manila Standard says one Chinese ship sideswiped it.',
+             'watch': ['Whether Pakistan and the Taliban trade more airstrikes inside Afghanistan']}
+asia_now = packed('asia')[0]
+got = R.check(LIVE_ASIA, asia_now)
+ok('one move and one level in a sentence is no list', not got[1], got[1])
+cut = dict(got[0], read=got[0]['read'].replace(' Taiwan rose from L3 to L4, a coercion posture, after China announced the operation, and China is also at L4.', ''))
+done_ = R.complete(cut, asia_now)['read']
+ok('when a sentence goes, the next country is no longer "also" at that level', 'Afghanistan and Pakistan are at L4, a coercion posture.' in done_, done_)
+ok('... and a country that is named without its level gets it', re.search('(China and Taiwan|Taiwan and China) are also at L4', done_), done_)
+whole = R.complete(got[0], asia_now)['read']
+ok('a text with every level stays as it is', whole == got[0]['read'], whole)
+ok('refused: our own checklist as news', 'checklist' in broken({'so_what': SAMPLES['wha']['so_what'] + ' The checklist for Cuba tracks the steps that came before the raid.'}))
+ok('refused: "so_what" about the level', 'speaks of a level' in broken({'so_what': SAMPLES['europe']['so_what'] + " Poland's level rose because of this incident."}, 'europe'))
+ok('sent back: a level that rose "after one news site reported" it', 'rose after a report' in soft_({'read': SAMPLES['europe']['read'].replace('Poland is at L4, a coercion posture', 'Poland rose from L3 to L4, a coercion posture, after one news site reported the drone')}, 'europe'))
+ok('sent back: "so_what" that tells of the second event', 'leaves the event' in soft_({'so_what': SAMPLES['asia']['so_what'] + ' In Afghanistan, the Taliban say they struck back.'}, 'asia'))
+own = [{'theatre': 'lebanon', 'priority': 13, 'long_text': 'Israel struck targets in Lebanon this week. Strikes and rockets L4, ground L1, cross-border L2.'}]
+ok('Lebanon: the act in its own signal reaches the writer, not only the subject', R._saved_act('lebanon', own) == 'Israel struck targets in Lebanon this week.')
+ok('... and a line about levels, or about another country, never does', R._saved_act('lebanon', [{'long_text': 'Strikes and rockets hit L4 in Lebanon this week.'}]) == '' and R._saved_act('lebanon', [{'long_text': 'Israel struck Gaza this week.'}]) == '')
 
 ok('refused: a list of countries by level', 'by level' in broken({'read': 'Argentina, Brazil, Colombia and Honduras are at L3. ' + SAMPLES['wha']['read']}))
 
@@ -312,7 +337,7 @@ ok('a move below L3: no hurry', kind(base, move(chile=1)) == 'wait')
 ok('other changes: once the text is 20 hours old', kind(base, move(chile=1), 21) == 'page')
 story = dict(meta, events=dict(meta['events'], cuba='a second us strike hits cuba'))
 ok('a new main event at the same level: after four hours', kind(base, story) == 'wait' and kind(base, story, 5) == 'story')
-ok('new writing rules: each region is written once', kind(dict(base, prompt_version='regional-v4'), meta) == 'upgrade' and R._caps('upgrade', 'wha') == [('upgrade', 10)])
+ok('new writing rules: each region is written once', kind(dict(base, prompt_version='regional-v4'), meta) == 'upgrade' and R._caps('upgrade', 'wha') == [('upgrade:' + R.PROMPT_VERSION, 8)])
 
 # ── 5. one write-up from end to end, with a stand-in for the AI model ───
 store, calls, answers = {}, [], []
