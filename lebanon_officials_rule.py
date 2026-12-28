@@ -2,8 +2,8 @@
 lebanon_officials_rule.py -- attacks on senior officials in Lebanon. No network, no storage.
 
 THE RULE (agreed Dec 28 2026). Two news outlets for each.
-  L5  a senior official is killed on purpose.
-  L4  an attempt on a senior official fails, or the Lebanese state confirms a plot.
+  L5  a senior official, or a leader on the list below, is killed on purpose.
+  L4  an attempt on one of them fails, or the Lebanese state confirms a plot.
   A weapons store, seized explosives or a site closed to the state changes nothing by itself
   (lebanon_weapons_watch.py tells of those).
 
@@ -15,15 +15,32 @@ WHO COUNTS, by title and not only by name
   - The UN Special Coordinator for Lebanon (UNSCOL). This post stays.
   - The commander of UNIFIL, for as long as there is one. UNIFIL's mandate ends on Dec 31 2026
     and it leaves during 2027. No date is needed here: when the post is gone, no news names it.
-  Not in the rule: former officials, party leaders with no seat or office, Hizballah commanders,
-  Lebanon's ambassadors in other countries, ambassadors in other countries, bodyguards and family.
+  - Hizballah's members of parliament count like all the others, whoever attacks them.
+
+AND BY NAME (v1.1.0). The list is LEADERS below: change it when a post changes hands.
+  - The former prime ministers who are alive. On Dec 28 2026: Najib Mikati, Fouad Siniora, Tammam
+    Salam, Saad Hariri, Hassan Diab.
+  - Party leaders: Samir Geagea (Lebanese Forces), Samy Gemayel (Kataeb), Taymour Joumblatt
+    (Progressive Socialist Party, since May 25 2023) and his father Walid Joumblatt, who led it before.
+  - The head of Hizballah: Naim Qassem, or whoever is its secretary-general. His death would set off
+    other events, so the page says what to watch, and Lebanon's lines to Israel and Iran light up.
+    No level in those countries changes because of it.
+  Not in the rule: other former officials and former ministers, other party leaders, Hizballah's
+  military chief and its commanders, Lebanon's ambassadors abroad, ambassadors in other countries,
+  bodyguards, family, and people with the same family name.
+
+HIZBALLAH'S LEADER, AND WHO IS NOT
+  Headlines use "Hezbollah chief" and "Hezbollah leader" for commanders too. On Dec 26 2026 one said
+  "Israeli strike reportedly kills Hezbollah chief" about the military chief. So those words count only
+  when another outlet names Qassem or says "secretary-general". Israel's word alone does not count:
+  one of the outlets must tell it without "Israel says".
 
 WHAT DOES NOT COUNT
   - A natural death, an illness or an accident.
   - A rumor, a warning, a threat, a question or a denial.
   - A plot that only an unnamed source, one party or another country speaks of. The page says
     that it waits for the state.
-  - Old stories: Hariri, the tribunal, anniversaries, court cases about earlier killings.
+  - Old stories: Rafik Hariri, Nasrallah, the tribunal, anniversaries, court cases about earlier killings.
   - Sharp words: "attacks the minister over the budget" is not an attack.
   - An attack on an embassy, an office or a home with no attempt on the person.
   - Peacekeepers and patrols: the UNIFIL rules in rhetoric_tracker.py read those.
@@ -49,7 +66,7 @@ from datetime import datetime, timezone
 import lebanon_l5_rule as _L5
 import lebanon_weapons_watch as _ARMS
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 KILLED, ATTEMPT, PLOT = 'official:killed', 'official:attempt', 'official:plot'
 PLOT_CLAIM = 'official:plot_claim'
 LEVELS = {KILLED: 5, ATTEMPT: 4, PLOT: 4, PLOT_CLAIM: 3}
@@ -58,6 +75,76 @@ _OWN_LINKS = {KILLED: 2, ATTEMPT: 1, PLOT: 1}
 
 def _rx(*p):
     return re.compile('|'.join(p), re.I)
+
+
+# ── Leaders by name ─────────────────────────────────────────────────────
+# Each one becomes a single word in the headline ("ldrgeagea") before it is read, with the titles in
+# front of the name. So "former" in "former prime minister Mikati" is not read as "a former official".
+_HEZ = r"(?:hez?boll?ah|hiz?ball?ah|hizbull?ah|hezball?ah|hizboll?ah)"
+LEADERS = {     # key: (first names, family name, the family name alone is enough, Arabic, how the page names the person)
+    'mikati': (r"na[jg]ib", r"mi[kq]ati", True, r"(?:نجيب )?ميقاتي", 'Former prime minister Najib Mikati'),
+    'siniora': (r"fou?ad|fuad", r"(?:al-|el-)?s[aei]nior[ae]", True, r"(?:فؤاد )?السنيورة", 'Former prime minister Fouad Siniora'),
+    'tsalam': (r"tam+am", r"salam", False, r"تمام سلام", 'Former prime minister Tammam Salam'),
+    'shariri': (r"sa['’]?ad(?:eddine)?", r"(?:al-|el-)?hariri", False, r"سعد (?:الدين )?الحريري", 'Former prime minister Saad Hariri'),
+    'diab': (r"has+an", r"diab", False, r"حسان دياب", 'Former prime minister Hassan Diab'),
+    'geagea': (r"sam[ie]r", r"(?:gea?gea|jaa?['’]?jaa?['’]?)", True, r"(?:سمير )?جعجع", 'Samir Geagea, the leader of the Lebanese Forces party'),
+    'gemayel': (r"sam[iy]", r"(?:al-|el-)?(?:g[ae]mayel|jumayyil)", False, r"سامي الجميّ?ل", 'Samy Gemayel, the leader of the Kataeb party'),
+    'tjoumblatt': (r"ta[iy]?mou?r|teymou?r", r"j[ou]+[mn]bl+at+", False, r"تيمور جنبلاط", 'Taymour Joumblatt, the leader of the Progressive Socialist Party'),
+    'wjoumblatt': (r"walid", r"j[ou]+[mn]bl+at+", False, r"وليد جنبلاط", 'Walid Joumblatt, the former leader of the Progressive Socialist Party'),
+    'joumblatt': (r"(?!)", r"j[ou]+[mn]bl+at+", True, r"جنبلاط", 'Walid or Taymour Joumblatt'),
+    'qassem': (r"na[iy]e?m|sheikh|sheikh na[iy]e?m", r"[qk]as+[ei]m", False, r"(?:الشيخ )?نعيم قاسم|الشيخ قاسم", 'Hizballah\u2019s leader, Naim Qassem'),
+}
+_TITLE = (r"(?:(?:the|lebanon(?:['’]s)?|lebanese|former|ex|ex-lebanese|one-time|veteran|druze|christian|sunni|maronite|opposition|psp|progressive|socialist|party|forces|lf|kataeb(?:['’]s)?|phalang\w+|future|movement|" + _HEZ +
+          r"(?:['’]s)?|leader|chief|head|boss|politician|figure|mp|secretary[- ]general|prime|minister|premier|pm|dr\.?|sheikh)[\s-]+)*")
+_APART = r"(?:,\s*(?:the\s+)?(?:lebanon['’]s\s+|lebanese\s+)?(?:former|ex)[- ](?:lebanese\s+)?(?:prime minister|premier|pm|(?:[\w-]+\s+){0,3}leader),|,\s*who\s[^,;:]{3,60},)?"
+_LEAD = r"(?:leader|chief|head|president)"
+_POSTS = (      # the post without the name. "Lebanese Forces leader in Jbeil" is a local one.
+    ('geagea', r"(?:lebanese forces(?: party)?|lf)\s+" + _LEAD + r"(?!\s+(?:in|of|for)\b)|" + _LEAD + r" of (?:the )?lebanese forces\b(?! (?:in|for)\b)|رئيس (?:حزب )?القوات اللبنانية"),
+    ('gemayel', r"(?:kataeb|phalange)(?: party)?\s+" + _LEAD + r"(?!\s+(?:in|of|for)\b)|" + _LEAD + r" of (?:the )?(?:kataeb|phalange)(?: party)?\b|رئيس حزب الكتائب(?: اللبنانية)?"),
+    ('tjoumblatt', r"(?:psp|progressive socialist party)\s+" + _LEAD + r"(?!\s+(?:in|of|for)\b)|" + _LEAD + r" of (?:the )?(?:psp|progressive socialist party)\b|رئيس الحزب التقدمي الاشتراكي"),
+    ('hezsg', _HEZ + r"(?:['’]s)?\s+secretary[- ]general|secretary[- ]general of " + _HEZ + r"|(?:ال)?[أا]مين (?:ال)?عام (?:ل|لل)?حزب الله"),
+    ('hezchief', _HEZ + r"(?:['’]s)?\s+(?:top\s+|overall\s+)?(?:leader|chief|head|boss)\b(?!\s+(?:in(?!\s+(?:an?\s+)?(?:beirut|israeli|air|deadly|overnight))|of|for|on)\b)|(?:leader|head) of " + _HEZ + r"\b|زعيم حزب الله"),
+)
+# In front of a family name that stands alone: any other capital word is somebody else's first name ("Azmi Mikati").
+_BEFORE_OK = re.compile(r"(?:^|[^\w'’.-])(?:(?-i:[a-z])[\w'’-]*|on|of|to|by|for|with|against|after|as|and|in|at|kills?|killed|kill|assassinates?|assassinated|assassinate|murders?|targets?|targeted|targeting|hits?|strikes?|shoots?|guns?|attack|"
+                        r"attempt|attacks?|ambush|blast|bomb|down|foils?|plot|survives?|say|says|lebanon['’]s|lebanese|beirut|breaking|gunmen|eliminates?)\s+$", re.I)
+_KNOWN = re.compile(r"\bldr(mikati|siniora|tsalam|shariri|diab|geagea|gemayel|[tw]?joumblatt|qassem|hezsg|hezchief)\b")
+_AR_CLITIC = r"(?<!\w)(?P<pre>[ولب]?)"
+
+
+def _tag(head):
+    """The headline with each leader as one word."""
+    def alone(m):
+        before = head[:m.start()]
+        word = re.search(r"([\w'’.-]+)\s+$", before)
+        same = not word or not word.group(1)[:1].isupper() or _BEFORE_OK.search(before)
+        return 'ldr' + key if same else m.group(0)
+    for key, (first, family, bare, arabic, _) in LEADERS.items():
+        full = r"(?<![\w'’])" + _TITLE + r"(?:" + first + r")\s+" + family + r"\b" + _APART
+        if key == 'diab':        # a professor in Canada has the same name
+            full = r"(?<![\w'’])" + _TITLE + r"(?:prime minister|premier|pm)\s+(?:has+an\s+)?diab\b|(?<![\w'’])has+an diab\b(?=.*\b(?:prime minister|premier|pm)\b)" + _APART
+        elif key == 'tsalam':    # the prime minister today is a Salam too
+            full += r"|(?<![\w'’])" + _TITLE + r"(?:former|ex)[- ](?:lebanese )?(?:prime minister|premier|pm) salam\b"
+        elif key == 'qassem':
+            full += r"|(?<![\w'’])" + _TITLE + _HEZ + r"(?:['’]s)?\s+(?:leader|chief|head|boss|secretary[- ]general)\s+(?:sheikh\s+)?" + family + r"\b(?!\s+[A-Z][a-z]+(?<!Killed)(?<!Dead))"
+        elif key == 'gemayel':
+            full += r"|(?<![\w'’])" + _TITLE + r"(?:kataeb|phalange)(?: party)?\s+" + _LEAD + r"\s+" + family + r"\b"
+        head = re.sub(full, 'ldr' + key, head, flags=re.I)
+        if bare:
+            head = re.sub(r"(?<![\w'’-])(?:" + _TITLE[:-1] + r"+)" + family + r"\b" + _APART, 'ldr' + key, head, flags=re.I)
+            head = re.sub(r"(?<![\w'’-])" + family + r"\b" + _APART, alone, head, flags=re.I)
+        ar = r"(?:(?:الرئيس|الزعيم|الدكتور|الشيخ|النائب|رئيس|الحكومة|الوزراء|السابق|الأسبق|حزب|الحزب|القوات|اللبنانية|اللبناني|الكتائب|التقدمي|الاشتراكي|الدرزي|[أا]مين عام|ال[أا]مين العام (?:ل|لل)?حزب الله|زعيم حزب الله|السيد)\s+)*"
+        not_kin = r"(?<!ستريدا )(?<!كمال )(?<!نورا )(?<!داليا )(?<!أصلان )(?<!عزمي )(?<!طه )(?<!ماهر )" if bare else ''
+        head = re.sub(_AR_CLITIC + ar + not_kin + r"(?:" + arabic + r")(?!\w)", lambda m: (m.group('pre') or '') + 'ldr' + key, head)
+    if re.search(_HEZ + r"|\bnasrallah\b|\bdahi\w+", head, re.I):     # "Hezbollah's Qassem", "Qassem ... joins Nasrallah"
+        key = 'qassem'
+        head = re.sub(r"(?<![\w'’-])(?:" + _HEZ + r"(?:['’]s)?\s+)?[qk]as+[ei]m\b(?!['’]?\s+(?:sole?imani|sulaimani|taj\w*|(?-i:[A-Z][a-z]+)\s+(?-i:[A-Z][a-z]+)))", alone, head, flags=re.I)
+    for key, rx in _POSTS:
+        if key == 'hezchief':    # "Hezbollah chief Bilal Abu Issa" is somebody else, and "Hezbollah chief of staff" is not the leader
+            rx = r"(?:" + rx + r")(?!\s+(?-i:[A-Z][a-z]+\s+[A-Z][a-z]+)(?<!Killed In)(?<!In Israeli)(?<!In Beirut)(?<!Israeli Strike)|['’]s)"
+        en = r"(?<![\w'’-])(?:(?:the|lebanon's|lebanese)\s+)?(?:" + rx + r")"
+        head = re.sub(en, 'ldr' + key, head, flags=re.I)
+    return re.sub(r"\s+", ' ', head)
 
 
 # ── Who is an official ──────────────────────────────────────────────────
@@ -79,7 +166,7 @@ _STATE_EN = (r"(?:(?:the\s+)?(?:lebanese\s+|lebanon(?:'s|’s)?\s+)?(?:president
 _AMB_EN = (r"(?:(?:the\s+)?(?:" + _ADJ + r"\s+)?(?:ambassador|apostolic nuncio|nuncio|envoy(?=\s+(?:to|in)\s+(?:lebanon|beirut)))(?:\s+(?:to|in)\s+(?:lebanon|beirut))?|" + _FAR + r"\s+(?:ambassador|nuncio)|vatican(?:'s|’s)?\s+(?:ambassador|nuncio)|(?:ambassador\s+)?michel issa)")
 _UN_EN = (r"(?:(?:the\s+)?(?:un|united nations|u\.n\.)\s+special coordinator(?:\s+for\s+lebanon)?|special coordinator for lebanon|unscol (?:chief|head|coordinator)|(?:un|u\.n\.)\s+(?:envoy|coordinator)\s+(?:to|for|in)\s+lebanon|(?:jeanine )?hennis[- ]plasschaert|"
           r"unifil(?:'s|’s)?\s+(?:force\s+)?(?:commander|chief|head)|(?:commander|head|chief) of unifil)")
-_WHO_EN = r"(?P<who>" + _STATE_EN + r"|" + _AMB_EN + r"|" + _UN_EN + r")"
+_WHO_EN = r"(?P<who>ldr[a-z]+|" + _STATE_EN + r"|" + _AMB_EN + r"|" + _UN_EN + r")"
 # A name after the title: "minister Joe Raggi", "MP from Zahle", never a verb or another person.
 _GAP = (r"(?:,?\s+(?!(?:and|or|as|after|amid|over|on|at|with|who|that|whose|says?|said|told|tells|vow\w*|urge\w*|call\w*|meet\w*|visit\w*|condemn\w*|mourn\w*|den(?:y|ies|ied)|warn\w*|slam\w*|blame\w*|announce\w*|confirm\w*|order\w*|"
         r"bodyguards?|guards?|aides?|advis\w+|driver|sons?|daughter|brothers?|wife|cousin|nephew|relatives?|family|office|home|house|residence|supporters?|staff|bill|party|bloc|deputy|\w+ing|\w+(?<!\bs)es|killed|assassinated|survive\w*|escape\w*|unhurt|soldiers?|people|civilians?|hezbollah|israel\w*)\b)"
@@ -101,6 +188,22 @@ _ATTEMPT_EN = _rx(
     + _WHO_EN.replace('?P<who>', '?P<who4>') + r"(?:\s+(?!for|over|on|as|after)[\w'’.-]+){0,2}?(?:'s|’s)?\s+(?:convoy|motorcade|car|vehicle)\b",
     r"(?<![\w'’])" + _WHO_EN.replace('?P<who>', '?P<who7>') + _POSS + _GAP + r"[^,;:]{0,30}?\bas\s+(?:(?:his|her|the)\s+)?(?:convoy|motorcade|car|vehicle)\s+(?:is|was|comes?|came)\s+(?:under (?:fire|attack)|attacked|ambushed|hit|bombed)",
     r"(?<![\w'’])" + _WHO_EN.replace('?P<who>', '?P<who5>') + r"(?:\s+[\w'’.-]+){0,2}?(?:'s|’s)\s+(?:convoy|motorcade|car|vehicle)\s+(?:(?:is|was|comes?|came|has been)\s+)?(?:under (?:fire|attack)|attacked|ambushed|shot at|bombed|targeted|hit by|struck by|fired (?:on|at|upon))")
+# An Israeli strike that was aimed at one of the leaders, or that killed one ("eliminates" is Israel's word).
+_AIMED = _rx(r"\b(?:air ?strikes?|strikes?|raids?|bomb(?:s|ing)?|missiles?|drones?)\b(?:\s+(?!but|and|after|as|kill)[\w'’-]+){0,5}?\s+(?:targets?|targeted|targeting|aimed at|meant for)\s+(?P<who>ldr[a-z]+)\b" + _POSS,
+             r"\b(?:targets?|targeted|bombs?|bombed|strikes?|struck|hits?)\s+(?P<who2>ldr[a-z]+)\b" + _POSS + r"(?:\s+[\w'’-]+){0,3}?\s+(?:in|with|during)\s+(?:an?\s+|the\s+)?(?:[\w'’-]+\s+){0,3}?(?:air ?strikes?|strikes?|raids?|attack|bombing)\b",
+             r"\b(?:bomb|car bomb|blast|explosion|device|grenade)\b(?:\s+[\w-]+){0,3}?\s+(?:near|next to|beside|under)\s+(?P<who4>ldr[a-z]+)(?:['’]s)?\s+(?:convoy|motorcade|car|vehicle)\b",
+             r"\b(?P<who7>ldr[a-z]+)\s+(?:escapes?|escaped|survives?|survived|unhurt after|unharmed after|safe after)\s+(?:an?\s+)?(?:israeli\s+)?(?:sniper|raid|air ?raid|strike|shots|bomb)\b",
+             r"(?<!\w)(?:قناص|مسلح|مسلحون|مسيرة|عبوة|انفجار|كمين|محاولة)\s+(?:\S+\s+)?(?:(?:ي|ت)?ستهدف(?:ون)?|استهدف(?:ت|وا)?)\s+(?P<who5>ldr[a-z]+)",
+             r"(?<!\w)إصابة\s+(?P<who6>ldr[a-z]+)\s+بجروح(?:\s+\S+){0,3}?\s+(?:إطلاق|انفجار|هجوم|تفجير|كمين|محاولة)",
+             r"(?<!\w)(?:غارة|غارات|ضربة|قصف)(?:\s+\S+){0,3}?\s+(?:(?:ي|ت)?ستهدف|استهدفت?)\s+(?P<who3>ldr[a-z]+)")
+_ELIMINATED = _rx(r"\b(?:eliminates?|eliminated|takes? out|took out|slays?|slain)\s+(?P<who>ldr[a-z]+)\b" + _POSS, r"\b(?P<who7>ldr[a-z]+)\s+(?:is |was )?slain (?:in|by)\b", r"\b(?:after|following) (?:the )?(?:assassination|killing|murder) of (?P<who8>ldr[a-z]+)\b(?=\s*(?:$|[,;.]|(?:in|by|near)\b))" + _POSS,
+                  r"\b(?P<who2>ldr[a-z]+)\s+(?:is\s+|was\s+|has been\s+)?eliminated(?=\s+(?:in|by)\b|\s*[,.;]|$)",
+                  r"(?<!\w)(?P<who5>ldr[a-z]+)\s+(?:\S+\s+){0,2}?(?:بعد|إثر|في)\s+(?:استشهاده|اغتياله|مقتله)(?!\w)", r"(?<!\w)(?:ينعى|تنعى|نعى|نعت)\s+(?:\S+\s+){0,3}?(?P<who9>ldr[a-z]+)\s+(?:إثر|في|بعد)\s+(?:غارة|انفجار|هجوم|تفجير|إطلاق)",
+                  r"\b(?:killing|assassination|death) of (?P<who3>ldr[a-z]+)\b(?=.*\b(?:strike|raid|attack|bombing|israel\w*|confirm\w*)\b)" + _POSS,
+                  r"\b(?:announces?|announced|confirms?|confirmed|declares?|after)\s+(?:the\s+)?elimination of (?P<who6>ldr[a-z]+)\b" + _POSS,
+                  r"\bconfirms?\s+(?:the\s+)?(?:death|killing|assassination|martyrdom) of (?P<who4>ldr[a-z]+)\b" + _POSS)
+_ISRAEL_SAYS = _rx(r"\b(?:israel|israeli (?:army|military|pm|prime minister|defen[cs]e minister|minister|officials?|media)|idf|netanyahu|katz)\b[^,;:]{0,25}\b(?:says?|said|announces?|announced|confirms?|confirmed|declares?|believes?|reports?)\b", r"[,:-]\s*(?:israel|idf|israeli \w+)\s+(?:says?|said|announces?|confirms?)\b",
+                   r"^\W*(?:israel|idf|israeli army|netanyahu|katz)\s*:", r"(?:إسرائيل|الجيش الإسرائيلي|نتنياهو|كاتس|جيش الاحتلال)\s*(?::|(?:ي|ت)?علن|أعلن\S*|(?:ي|ت)?ؤكد|أكد\S*|(?:ي|ت)قول)|(?:أعلن|أعلنت)\s+(?:إسرائيل|الجيش الإسرائيلي|نتنياهو|كاتس)")
 _PLOT_FIRST = _rx(r"\b(?:plots?|plan(?:s|ned)?)\s+to\s+(?:bomb|attack|ambush|blow up|hit)\b")
 _PLOT_EN = _rx(r"\b(?:plots?|plotting|plotted|plann(?:ed|ing)|plan|scheme|conspir\w+|cell|network|gang)\b[^.;:]{0,45}?\b(?:to\s+)?(?:assassinat\w+|kill|murder|blow up)\s+(?:of\s+)?(?:the\s+|a\s+|an\s+|top\s+|senior\s+|several\s+|key\s+)*" + _WHO_EN.replace('?P<who>', '?P<who>'),
                r"\bassassination plots?\s+(?:against|targeting|on)\s+(?:the\s+|a\s+)?" + _WHO_EN.replace('?P<who>', '?P<who2>'),
@@ -111,7 +214,7 @@ _MANY_EN = _rx(r"\b(?:plots?|plotting|plann(?:ed|ing)|cell|network|scheme)\b[^.;
 
 # Arabic
 _NAT_AR = r"(?:ال)?(?:أميركي|أمريكي|امريكي|فرنسي|بريطاني|سعودي|إيراني|ايراني|مصري|قطري|كويتي|إماراتي|ألماني|إيطالي|إسباني|روسي|صيني|تركي|أردني|سوري|عراقي|يوناني|قبرصي|كندي|أسترالي|هولندي|بلجيكي|سويسري|ياباني|أوروبي|بابوي|عماني|بحريني|مغربي|تونسي|جزائري|أرمني|برازيلي|أرجنتيني|هندي|باكستاني|فلسطيني|يمني|ليبي|سوداني)(?:ة)?"
-_WHO_AR = (r"(?P<who>رئيس الجمهورية|الرئيس (?:اللبناني|جوزيف عون|جوزاف عون|عون|نبيه بري|بري|نواف سلام|سلام)|جوز(?:ي|ا)ف عون|رئيس (?:مجلس النواب|البرلمان)|نبيه بري|رئيس (?:الحكومة|الوزراء|مجلس الوزراء)|نواف سلام|(?:ال)?وزير(?:ة|ا)?(?: (?:ال)?\S+)?|"
+_WHO_AR = (r"(?P<who>ldr[a-z]+|رئيس الجمهورية|الرئيس (?:اللبناني|جوزيف عون|جوزاف عون|عون|نبيه بري|بري|نواف سلام|سلام)|جوز(?:ي|ا)ف عون|رئيس (?:مجلس النواب|البرلمان)|نبيه بري|رئيس (?:الحكومة|الوزراء|مجلس الوزراء)|نواف سلام|(?:ال)?وزير(?:ة|ا)?(?: (?:ال)?\S+)?|"
            r"(?:ال)?نائب(?:ة|ا)?(?! (?:العام|رئيس|مدير|قائد))(?: (?:في البرلمان|اللبناني|لبناني))?|قائد الجيش|العماد (?:رودولف )?هيكل|(?:ال)?مدير(?: عام)?(?: العام)? (?:لل|ل|ال)?(?:أمن العام|الأمن العام|أمن الدولة|قوى الأمن الداخلي|مخابرات|المخابرات)(?: في الجيش)?|رئيس (?:شعبة المعلومات|فرع المعلومات)|"
            r"(?:ال)?(?:مدعي|نائب) (?:ال)?عام(?: التمييزي| المالي)?|مفوض الحكومة|رئيس (?:مجلس القضاء الأعلى|المجلس العدلي|المحكمة العسكرية)|المحقق العدلي|قاضي التحقيق(?: الأول| العسكري)?|(?:ال)?رئيس مجلس النواب|القاضي (?:طارق )?(?:ال)?بيطار|"
            r"(?:ال)?سفير(?:ة)? (?!لبنان(?!\w)|(?:ال)?لبناني)(?:" + _NAT_AR + r"(?!\w)|\S+ (?:في|لدى) (?:لبنان|بيروت))|(?:السفير )?ميشال عيسى|"
@@ -131,13 +234,13 @@ _ATTEMPT_AR = _rx(r"(?<!\w)(?:انفجار|عبوة|تفجير|إطلاق (?:ا�
                   r"(?<!\w)(?:استهداف|تفجير|إطلاق (?:ال)?نار على|هجوم على|هجوم مسلح على|كمين ل|عبوة (?:ناسفة )?تستهدف|مسلحون يهاجمون|غارة (?:على|تستهدف))\s*(?:موكب|سيارة)\s+" + _WHO_AR.replace('?P<who>', '?P<who3>'),
                   r"(?<!\w)إصابة\s+" + _WHO_AR.replace('?P<who>', '?P<who4>') + r"(?:\s+\S+){0,4}?\s+(?:في|ب)\s*(?:محاولة اغتيال|انفجار|تفجير|إطلاق نار|هجوم|كمين)")
 _PLOT_AR = _rx(r"(?:شبكة|خلية)[^،:;.]{0,40}?" + _WHO_AR.replace('?P<who>', '?P<who2>') + r"(?:\s+\S+){0,3}?\s+لاغتياله(?:ا)?(?!\w)",
-               r"(?:(?:ال)?تخطيط|خطط(?:ت|وا)?|(?:ي|ت)خطط(?:ون)?|مخطط(?:ا)?|مخططات|خطة|مؤامرة|خلية|شبكة)\s+(?:\S+\s+){0,4}?(?:ل|بال|ال)?(?:اغتيال|تصفية)\s+(?:" + _WHO_AR + r"|(?:\S+\s+)?(?:مسؤولين|وزراء|نواب|قضاة|سفراء|شخصيات (?:سياسية|رسمية)))")
+               r"(?:(?:ال)?تخطيط|(?:ال)?تحضير|خطط(?:ت|وا)?|(?:ي|ت)خطط(?:ون)?|مخطط(?:ا)?|مخططات|خطة|مؤامرة|خلية|شبكة)\s+(?:\S+\s+){0,4}?(?:ل|بال|ال)?(?:اغتيال|تصفية|تفجير موكب|تفجير سيارة)\s+(?:" + _WHO_AR + r"|(?:\S+\s+)?(?:مسؤولين|وزراء|نواب|قضاة|سفراء|شخصيات (?:سياسية|رسمية)))")
 
 # ── What is not this rule ───────────────────────────────────────────────
-_HARIRI = _rx(r"\b(?:rafi[kc]|rafiq) (?:al-)?hariri\b|\bhariri(?:'s|’s)? (?:assassination|murder|killing|death|trial|case|tribunal)|\b(?:kamal|kemal) jumblatt?\b|\bbachir gemayel\b|\bpierre gemayel\b|\bren[eé] moua?wad\b|\bchatah\b|\bwissam (?:al-)?hassan\b|\bg[ei]bran tueni\b|\bsamir kassir\b"
+_HARIRI = _rx(r"\b(?:rafi[kc]|rafiq) (?:al-)?hariri\b|\bhariri(?:'s|’s)? (?:assassination|murder|killing|death|trial|case|tribunal)|\b(?:kamal|kemal) jumblatt?\b|\bbachir gemayel\b|\bpierre gemayel\b|\bren[eé] moua?wad\b|\bchatah\b|\bwissam (?:al-)?hassan\b|\bg[ei]bran tueni\b|\bsamir kassir\b|\bnasrallah\b|\bsafieddine\b"
               r"|\bgeorges? hawi\b|\brashid karam[ei]h?\b|\bdelamare\b|\bmeloy\b|\btribunal\b",
-              r"رفيق الحريري|اغتيال الحريري|كمال جنبلاط|بشير الجميل|بيار الجميل|رينيه معوض|محمد شطح|وسام الحسن|جبران تويني|سمير قصير|جورج حاوي|رشيد كرامي|المحكمة الدولية|المحكمة الخاصة")
-_NOT = _rx(r"\b(?:den(?:y|ies|ied)|rumou?rs?|rumou?red|false|fake|hoax|untrue|baseless|unfounded|no truth|debunk\w*|if|would|could|may|might|fears?|feared|warns?|warned|warnings?|threat\w*|vows?|calls? for|risk|possible|alleged(?:ly)?|unconfirmed|claims?(?! (?:the )?life)|claimed(?! (?:the )?life)|drill|exercise|film|series|novel|book|"
+              r"رفيق الحريري|اغتيال الحريري|كمال جنبلاط|بشير الجميل|بيار الجميل|رينيه معوض|محمد شطح|وسام الحسن|جبران تويني|نصر الله(?!\w)|صفي الدين|سمير قصير|جورج حاوي|رشيد كرامي|المحكمة الدولية|المحكمة الخاصة")
+_NOT = _rx(r"\b(?:den(?:y|ies|ied)|rumou?rs?|rumou?red|false|fake|hoax|untrue|baseless|unfounded|no truth|debunk\w*|if|would|could|may|might|fears?|feared|warns?|warned|warnings?|threat\w*|vows?|calls? for(?! (?:calm|restraint|unity))|risk|possible|alleged(?:ly)?|unconfirmed|claims?(?! (?:the )?life)|claimed(?! (?:the )?life)|drill|exercise|film|series|novel|book|"
            r"remember\w*|anniversar\w*|years? (?:ago|after|since|on)|last (?:week|month|year)|(?:weeks|months|years) after|commemorat\w*|funeral|buried|burial|mourners|trial|convict\w*|sentenc\w*|probe|inquiry|investigat\w*|court|indict\w*|case|verdict|justice for|who killed|"
            r"former|ex|late|then|retired|would-be)\b|\?",
            r"؟|(?<!\w)(?:ينفي|نفى|نفي|شائعة|شائعات|إشاعة|كاذب|مفبرك|لا صحة|إذا|تحذير|يحذر|حذر|تهديد|تهديدات|مخاوف|هاجس|احتمال|ذكرى|تشييع|جنازة|محاكمة|تحقيق|التحقيق|تحقيقات|قضية|ملف|جريمة|متهم|المتهم|متهمين|حكم|السابق|سابق|سابقا|الراحل|الأسبق|مسلسل|فيلم|بعد مرور)(?!\w)")
@@ -154,7 +257,7 @@ _CLAUSE = re.compile(r"\s*(?:[;|؛]|\s[-–—]\s|\.\s|(?<=\w):\s)\s*")
 _ISRAELI_UNIT = _rx(r"\b(?:israel\w*|idf)(?:'s|’s)?\s+(?:(?:army|military|defen[cs]e|foreign|senior|top|prime|air force|navy)\s+){0,2}$")
 _AROUND = _rx(r"\b(?:bodyguards?|guards?|aides?|advis[eo]rs?|drivers?|sons?|daughter|brothers?|wife|husband|cousin|nephew|relatives?|family|supporters?|staff|secretary|assistant|colleague|member of (?:the )?\w+ team|soldiers?|people)\s+(?:of|to|for)\s+(?:the\s+|a\s+)?$", r"(?:مرافق|حارس|حراس|سائق|شقيق|نجل|ابن|مستشار|قريب|مناصر)\s*$")
 # The state confirms a plot: its own words, or its own act in the outlet's words.
-_STATE_ACTS = _rx(r"\b(?:lebanon|lebanese (?:army|authorities|security forces|police|judiciary|government|state|intelligence|officials)|army|isf|general security|state security|internal security forces|army intelligence|security forces|police|authorities|judge|prosecutors?|military court|(?:interior|justice|defen[cs]e) ministry)\s+(?:has\s+|have\s+)?"
+_STATE_ACTS = _rx(r"\b(?:lebanon|lebanese (?:army|authorities|security forces|police|judiciary|government|state|intelligence|officials)|army|isf|general security|state security|internal security forces|army intelligence|(?:isf\s+)?information branch|security forces|police|authorities|judge|prosecutors?|military court|(?:interior|justice|defen[cs]e) ministry)\s+(?:has\s+|have\s+)?"
                   r"(?:foil\w*|thwart\w*|uncover\w*|bust\w*|dismantl\w*|arrest\w*|detain\w*|charg\w*|confirm\w*|announc\w*|reveal\w*|seiz\w*|break\w* up|broke up|says?|said)\b",
                   r"(?:الجيش(?: اللبناني)?|مخابرات الجيش|الأمن العام|أمن الدولة|قوى الأمن(?: الداخلي)?|شعبة المعلومات|القضاء(?: العسكري)?(?: اللبناني)?|لبنان|السلطات اللبنانية|وزير الداخلية|رئيس الحكومة)\s*(?::|(?:ي|ت)?(?:علن|حبط|كشف|وقف|ؤكد|فكك|ضبط)\S*|أعلن\S*|أحبط\S*|كشف\S*|أوقف\S*|أكد\S*|يدعي|ادعى)|(?:أعلن|أحبط|كشف|أوقف|أكد)(?:ت)?\s+(?:الجيش|مخابرات الجيش|الأمن العام|أمن الدولة|قوى الأمن|شعبة المعلومات|القضاء|السلطات)")
 
@@ -167,6 +270,8 @@ def _is_ours(who, m, part, head, outlet):
     """The official serves in Lebanon: a Lebanese office, an ambassador posted here, or the UN's top people here."""
     start = m.start() + m.group(0).find(who)
     before = part[:start]
+    if _KNOWN.fullmatch(who):
+        return not _AROUND.search(before) and not re.search(r"\b(?:[\w-]*in-law|father|mother|sister|uncle|grandson|friend|ally|successor|predecessor|rival|critic|follower|member|commander|official)\s+(?:of|to)\s+$|\b(?:named|called|identified as|namesake(?: of)?)\s+$|(?:يدعى|اسمه|المدعو)\s+$", before, re.I)
     if _FORMER.search(before) or _ISRAELI_UNIT.search(before) or _AROUND.search(before):
         return False
     lebanese_outlet = _ARMS._LEBANESE_OUTLET.search(str(outlet))
@@ -191,11 +296,12 @@ def _is_ours(who, m, part, head, outlet):
 
 def read(headline, summary='', year=None, outlet='', when=None):
     """[(thread, who)] for one headline: at most one."""
-    head = re.sub(r'\s+', ' ', _ARMS._clean(headline, rename=False))
+    head = _tag(re.sub(r'\s+', ' ', _ARMS._clean(headline, rename=False)))
     if not head:
         return []
     this_year = int(year or (when or datetime.now(timezone.utc)).year)
-    if _HARIRI.search(head) or any(int(y) != this_year for y in re.findall(r'\b(?:19|20)\d\d\b', head)):
+    # "Naim Qassem, who took over from Nasrallah, ..." is about today.
+    if _HARIRI.search(re.sub(r"\bnasrallah\b|نصر الله(?!\w)", ' ', head, flags=re.I) if re.search(r"\bldr(?:qassem|hezsg)\b", head) else head) or any(int(y) != this_year for y in re.findall(r'\b(?:19|20)\d\d\b', head)):
         return []
     parts = [p.strip() for p in _CLAUSE.split(head) if p.strip()]
     if not _PLOT_NOT.search(head):
@@ -212,13 +318,14 @@ def read(headline, summary='', year=None, outlet='', when=None):
     if _NOT.search(_TITLES.sub(' ', head)) or (_CHANCE.search(head) and not _WOUNDS.search(head)):
         return []
     for part in parts:
-        for thread, rxs in ((ATTEMPT, (_ATTEMPT_EN, _ATTEMPT_AR)), (KILLED, (_KILLED_EN, _KILLED_AR))):
+        for thread, rxs in ((ATTEMPT, (_ATTEMPT_EN, _ATTEMPT_AR)), (KILLED, (_KILLED_EN, _KILLED_AR, _ELIMINATED)), (ATTEMPT, (_AIMED,))):
             for rx in rxs:
                 m = rx.search(part)
                 if m and _is_ours(_pick(m), m, part, head, outlet):
                     if thread == ATTEMPT and _PLOT_FIRST.search(head):      # "plan to bomb the minister's convoy thwarted"
                         thread = PLOT if _STATE_ACTS.search(head) and not re.search(r"\bsources?\b", head, re.I) else PLOT_CLAIM
-                    return [(thread, _pick(m))]
+                    who = _pick(m)
+                    return [(thread, who + ' (Israel says)' if who.startswith('ldr') and _ISRAEL_SAYS.search(head) else who)]
     return []
 
 
@@ -234,18 +341,58 @@ _KINDS = (
 _SHORT = {KILLED: '%s was killed', ATTEMPT: '%s survived an attack', PLOT: 'The Lebanese state confirmed a plot to kill %s'}
 
 
+_HEAD_OF_HEZ = 'Hizballah\u2019s leader'
+WATCH = ('Watch what his death sets off: Hizballah\u2019s answer and who takes his place, Iran\u2019s next step, the militias in Iraq and the Houthis in Yemen, '
+         'and the talks between Israel and Lebanon.')
+WATCH_ATTEMPT = 'Watch Hizballah\u2019s answer, Iran\u2019s next step, and the talks between Israel and Lebanon.'
+
+
+def _of_hez(i):
+    return bool(re.match(r"ldr(?:qassem|hez)", str(i.get('official') or '')))
+
+
+def _sure(reports):
+    """Without the reports that do not say enough. "Hezbollah chief" alone can be a commander, so it needs
+    a report that names Qassem or the secretary-general. Israel's word needs one that tells it as a fact."""
+    named = any(re.match(r"ldr(?:qassem|hezsg)", str(i.get('official') or '')) for i in reports.values())
+    out = {o: i for o, i in reports.items() if named or not str(i.get('official') or '').startswith('ldrhezchief')}
+    known = [i for i in out.values() if str(i.get('official') or '').startswith('ldr')]
+    return out, bool(known) and len(known) == len(out) and all('(Israel says)' in i['official'] for i in known)
+
+
 def _title(reports):
     """The office as the page names it: from the reports, the most common one."""
+    hez = [i for i in reports.values() if _of_hez(i)]
+    if hez and 2 * len(hez) >= len(reports):
+        return LEADERS['qassem'][4] if any('ldrqassem' in i['official'] for i in hez) else _HEAD_OF_HEZ
+    known = [_KNOWN.match(str(i.get('official') or '')) for i in reports.values()]
+    known = [m.group(1) for m in known if m]
+    if known:                              # "Joumblatt" alone: another report can say which one
+        exact = [k for k in known if k != 'joumblatt'] or known
+        return LEADERS[max(sorted(set(exact)), key=exact.count)][4]
     kinds = [next((name for rx, name in _KINDS if re.search(rx, str(i.get('official') or ''), re.I)), 'A senior official') for i in reports.values()]
     return max(sorted(set(kinds)), key=kinds.count) if kinds else 'A senior official'
 
 
 def _low(name):
-    return name[0].lower() + name[1:] if name.startswith(('A ', 'The ')) else name
+    return name[0].lower() + name[1:] if name.startswith(('A ', 'The ', 'Former ')) else name
 
 
 def _say(thread, who):
+    if thread != PLOT and ', ' in who:
+        who += ','                         # "Samir Geagea, the leader of the Lebanese Forces party, was killed"
     return _SHORT[thread] % (_low(who) if thread == PLOT else who)
+
+
+def _lines(level, what, rows):
+    """Lebanon's lines on the Israel and Iran wheels while this event counts (spoke_wheel_reader.py). They
+    show how far the event reaches. No level in Israel or Iran changes because of them."""
+    item = rows[0][1]
+    why = {'israel': 'Israel and Hizballah are at war. An attack on Hizballah\u2019s leader puts the talks between Israel and Lebanon at risk, and Hizballah can answer across the border.',
+           'iran': 'Iran built Hizballah and arms it. An attack on its leader is an attack on Iran\u2019s closest partner, so Tehran must decide how to answer.'}
+    return {hub: {'hub': hub, 'country': 'lebanon', 'spoke': 'lebanon', 'node_class': cls, 'relationship': cls, 'level': level, 'items': len(rows), 'lean': 'pressure', 'track': 'pressure',
+                  'plain': what + '.', 'why': why[hub], 'signal_url': item.get('url', ''), 'top_signal': ('Lebanon: "%s" (%s)' % (item.get('title', ''), item.get('outlet_name') or rows[0][0]))[:180],
+                  'source': 'lebanon_officials_rule ' + __version__, 'event': 'hizballah_leader'} for hub, cls in (('israel', 'adversary'), ('iran', 'proxy'))}
 
 
 DOWN = 'The level comes down seven days after the last report that this happened.'
@@ -257,13 +404,17 @@ def state(week_ev, l5, now=None):
     week_ev, l5 = week_ev or {}, dict(l5)
     l5.setdefault('official_line', '')
     l5.setdefault('official_note', '')
+    l5.setdefault('official_watch', '')
     got = {t: _L5._reports(week_ev, t) for t in LEVELS}
     l5['official_reports'] = {t.split(':')[1]: _L5._rows(_L5._sorted(r), 20) for t, r in got.items() if r}
     for thread in (KILLED, ATTEMPT, PLOT):
-        reports = got[thread]
+        reports, only_israel = _sure(got[thread])
         if not reports:
             continue
         what = _say(thread, _title(reports))
+        if thread == KILLED and only_israel:
+            l5['official_note'] = l5['official_note'] or 'Israel says that it killed %s. No outlet reports it as a fact yet, so it does not change the level.' % _low(_title(reports))
+            continue
         if not _L5._sets(reports, _OWN_LINKS[thread]):
             line = _L5._wait_for_own(reports, what + '.', _OWN_LINKS[thread]) if _L5._confirmed(reports) else _L5._one_says(reports, what + '.')
             l5['official_note'] = l5['official_note'] or line
@@ -275,12 +426,16 @@ def state(week_ev, l5, now=None):
             else:
                 l5.update(on=True, level=5, event='official_killed', short=what, reason=what + '.', evidence_grade='corroborated', comes_down=DOWN,
                           outlets=list(dict.fromkeys(str(i.get('outlet_name') or o) for o, i in rows)), reports=_L5._rows(rows))
+            if any(_of_hez(i) for i in reports.values()):
+                l5['official_watch'], l5['official_lines'] = WATCH, _lines(5, what, rows)
         elif not l5['official_line']:
             names = _L5._two_names(reports)
-            l5['official_line'] = '%s. %s report this. That is L4. L5 needs the death of a senior official.' % (what, names)
+            l5['official_line'] = '%s. %s report this. That is L4. L5 needs the death of the person who was the target.' % (what, names)
             l5['official_event'] = thread.split(':')[1]
             l5['official_rows'] = _L5._rows(rows)
             l5['level'] = max(int(l5.get('level') or 0), 4)
+            if any(_of_hez(i) for i in reports.values()):
+                l5['official_watch'], l5['official_lines'] = WATCH_ATTEMPT, _lines(4, what, rows)
     if got[PLOT_CLAIM] and not l5['official_line'] and not l5['official_note'] and not (l5['on'] and l5['event'] == 'official_killed') and any(not _L5._telegram(o, i) for o, i in got[PLOT_CLAIM].items()):
         l5['official_note'] = 'Reports speak of a plot to kill %s. The army, the judiciary or the government has not confirmed it, so it does not change the level.' % _low(_title(got[PLOT_CLAIM])).replace('a senior official', 'senior officials')
     return l5

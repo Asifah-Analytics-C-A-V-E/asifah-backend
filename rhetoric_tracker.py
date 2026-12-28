@@ -1721,6 +1721,10 @@ def _write_crosstheater_signal(result):
             }, ttl=30 * 3600)
         except Exception as _e:
             print(f"[Lebanon Rhetoric] Hizballah spoke write error: {_e}")
+        # Dec 28 2026: Hizballah's leader is attacked: Lebanon's lines on the Israel and Iran wheels
+        # name the event while it counts. No level in Israel or Iran changes (lebanon_officials_rule.py).
+        for _hub, _line in ((result.get('l5_rule') or {}).get('official_lines') or {}).items():
+            _redis_set('spoke:%s:lebanon' % _hub, dict(_line, ts=datetime.now(timezone.utc).isoformat()), ttl=30 * 3600)
     except Exception as e:
         print(f"[Lebanon Rhetoric] Cross-theater write error: {e}")
 
@@ -2979,8 +2983,8 @@ def lebanon_reason(level, merged, held_from=None):
 def l5_reason(rule):
     """The level line when an event inside Lebanon sets L5 (lebanon_l5_rule.py)."""
     top = (rule.get('reports') or [{}])[0]
-    return {'sentence': 'Lebanon is at L5, an active conflict posture. %s %s reported this. %s'
-                        % (rule['reason'], _join(rule['outlets']), rule['comes_down']),
+    return {'sentence': ' '.join(x for x in ('Lebanon is at L5, an active conflict posture. %s %s reported this.' % (rule['reason'], _join(rule['outlets'])),
+                                             rule.get('official_watch'), rule['comes_down']) if x),
             'headline': str(top.get('title') or ''), 'outlet': str(top.get('source') or ''),
             'thread': 'l5:' + rule['event'], 'url': top.get('url', ''), 'published': top.get('published', '')}
 

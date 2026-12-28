@@ -73,6 +73,41 @@ check('Beirut airport out and a failed attempt: L4, and both are named', level(r
 r = scan(T.CLOSED + T.QLAYAAT + KILLED)
 check('both airports out and a killing: L5, and both are named', level(r) == 5 and 'Both airports' in r['l5_rule']['reason'] and 'was killed' in r['l5_rule']['reason'], r['l5_rule']['reason'])
 
+# v1.1.0: leaders by name
+FORMER = [art('Former Lebanese prime minister Najib Mikati killed in Tripoli car bombing', 'Reuters', 1), art('اغتيال الرئيس نجيب ميقاتي في طرابلس', 'LBCI', 1)]
+GEAGEA = [art('Geagea survives assassination attempt in Maarab', 'Naharnet', 1), art('نجاة سمير جعجع من محاولة اغتيال', 'LBCI', 1)]
+QASSEM = [art('Israeli strike kills Hezbollah leader Naim Qassem', 'Reuters', 1), art('Hezbollah chief killed in Israeli strike on Beirut', 'France 24', 1)]
+r = scan(QUIET + FORMER)
+check('a former prime minister on the list is killed: L5, by name', level(r) == 5 and 'Former prime minister Najib Mikati was killed.' in r['l5_rule']['reason'] and not r['l5_rule']['official_watch'], r['l5_rule'])
+r = scan(QUIET + GEAGEA)
+check('a party leader survives: L4, by name', level(r) == 4 and 'Samir Geagea, the leader of the Lebanese Forces party, survived an attack.' in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
+T.store.clear()
+r = scan(QUIET + QASSEM)
+says = r['level_explainer']['sentence']
+check("Hizballah's leader is killed: L5, by name", level(r) == 5 and 'Hizballah\u2019s leader, Naim Qassem, was killed.' in says, says)
+check('... and the page says what to watch', 'Watch what his death sets off' in says and 'the Houthis in Yemen' in r['interpretation']['so_what']['watch_list'][0], says)
+RT._write_crosstheater_signal(r)
+check('... and the lines to Israel and Iran are lit, with the event', all(T.store.get('spoke:%s:lebanon' % h, {}).get('level') == 5 and 'Naim Qassem' in T.store['spoke:%s:lebanon' % h]['plain'] for h in ('israel', 'iran')), [k for k in T.store if 'spoke' in k])
+r = scan(QUIET + FORMER)
+RT._write_crosstheater_signal(r)
+check('... and only for this event', not [k for k in T.store if k in ('spoke:israel:lebanon', 'spoke:iran:lebanon')])
+r = scan(QUIET + [art('Hezbollah leader Naim Qassem survives Israeli strike', 'Reuters', 1), art('نجاة نعيم قاسم من غارة إسرائيلية', 'LBCI', 1)])
+check('he survives: L4, and the page says what to watch', level(r) == 4 and r['l5_rule']['official_watch'] and 'survived an attack' in r['level_explainer']['sentence'], (level(r), r['l5_rule']['official_line']))
+r = scan(QUIET + [art('Hezbollah chief killed in Israeli strike on Beirut', 'France 24', 1), art('Israel kills Hezbollah chief in Beirut strike', 'AP', 1)])
+check('"Hezbollah chief" with no name, on two outlets: not L5', level(r) < 5 and not r['l5_rule']['on'], (level(r), r['l5_rule']))
+r = scan(QUIET + [art('Israel says it killed Hezbollah leader Naim Qassem in Beirut strike', 'Reuters', 1), art('IDF says it killed Hezbollah leader Naim Qassem', 'AP', 1)])
+check("only Israel's word, on two outlets: not L5, and the page says so", level(r) < 5 and 'No outlet reports it as a fact yet' in r['l5_rule']['official_note'], (level(r), r['l5_rule']['official_note']))
+r = scan(QUIET + QASSEM[:1])
+check('one outlet: it waits for a second', level(r) < 5 and r['l5_rule']['official_note'], (level(r), r['l5_rule']['official_note']))
+CHIEF = [art('Israeli air strike near Beirut kills Hezbollah military chief', 'Morning Star', 3), art('Hezbollah confirms chief of staff killed in Israeli strike south of Beirut', 'i24NEWS', 40),
+         art('Israeli Strike Reportedly Kills Hezbollah Chief At His Mistress\u2019s Home', 'i24NEWS', 24)]
+r = scan(QUIET + CHIEF)
+check("the week of Dec 26, Hizballah's military chief: L4, as before", level(r) == 4 and not r['l5_rule']['on'] and not r['l5_rule']['official_line'], (level(r), r['l5_rule']))
+r = scan(QUIET + [art('Israel threatens to kill Hezbollah leader Naim Qassem', 'Reuters', 1), art('Katz: Naim Qassem is a target for elimination', 'AP', 1)])
+check("Israel's threats against him: this rule does nothing", level(r) <= 3 and not r['l5_rule']['official_line'], (level(r), r['l5_rule']))
+r = scan(QUIET + [art('Hezbollah MP Ali Ammar killed in Beirut car bombing', 'Reuters', 1), art('اغتيال النائب علي عمار في بيروت', 'LBCI', 1)])
+check('a Hizballah member of parliament counts by title, like the others', level(r) == 5 and 'A member of the Lebanese parliament was killed' in r['l5_rule']['reason'], (level(r), r['l5_rule']))
+
 # How it steps down
 scan(QUIET + KILLED)
 later = [art("Thousands attend funeral of Lebanon's prime minister killed in Beirut", 'Reuters', 0), art("Lebanon's prime minister killed: judge opens inquiry", 'AP', 0)]
