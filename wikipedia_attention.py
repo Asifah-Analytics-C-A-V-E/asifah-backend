@@ -1,5 +1,6 @@
 """
 Asifah Analytics -- WIKIPEDIA ATTENTION  (ME backend)
+v1.1.2  (Dec 28 2026: every jump day of the last three weeks is kept for surge_score.py)
 v1.1.1  (Dec 28 2026: a second loop looks at the Shock Watch texts every 2 hours; it reads saved data only)
 v1.1.0  (Dec 27 2026: every country with a page is watched; each read also feeds shock_watch.py)
 v1.0.0  (Nov 6 2026)
@@ -66,7 +67,7 @@ import requests
 
 import shock_watch
 
-__version__ = '1.1.1'
+__version__ = '1.1.2'
 
 UA = {'User-Agent': 'AsifahAnalytics-WikiAttention/1.0 (+https://www.asifahanalytics.com; OSINT research)'}
 API = 'https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/%s/all-access/user/%s/daily/%s/%s'
@@ -344,6 +345,7 @@ def scan():
                 a = assess(series, project)
                 a.update(project=project, title=title, series=series[-30:])
                 a['shock'] = shock_watch.judge(series, days)      # judged on all 41 days
+                a['jumps'] = shock_watch.jump_days(series, days)  # for surge_score.py: about three weeks back
                 rows.append(a)
                 health.append({'country': cid, 'project': project, 'title': title, 'ok': True,
                                'state': a['state']})

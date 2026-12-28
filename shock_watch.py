@@ -1,5 +1,6 @@
 """
 Asifah Analytics -- SHOCK WATCH  (ME backend, all countries)
+v1.3.0  (Dec 28 2026)  surge_score.py keeps score: every surge, and what followed in seven days
 v1.2.1  (Dec 28 2026)  the texts are looked at every 2 hours, not only after a read of the counts
 v1.2.0  (Dec 28 2026)  alert_until: how long a new jump may show as the purple alert above the summary
 v1.1.0  (Dec 28 2026)  shock_voice.py writes what happened; a headline says whether it is newer than the jump
@@ -50,6 +51,7 @@ COST
 ROUTES
   /api/shock-watch           the active flags, for the pages
   /api/shock-watch/trial     the silent press check, day by day
+  /api/shock-watch/scorecard surges and what followed (surge_score.py), for the record
 """
 
 import json
@@ -57,7 +59,7 @@ import re
 import statistics
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.2.1'
+__version__ = '1.3.0'
 
 JUMP_RATIO = 2.5
 MIN_READERS = 1000        # below this a day's count means little
@@ -108,6 +110,18 @@ def judge(series, days):
         if ratio > hit['ratio']:
             hit.update(ratio=round(ratio, 1), peak_day=day, readers=int(series[i]), usual=int(round(usual)))
     return hit
+
+
+def jump_days(series, days):
+    """Every day at JUMP_RATIO times the usual or more, as far back as the series can say: [{day, ratio, readers, usual}]."""
+    out = []
+    for i in range(len(series)):
+        before = series[max(0, i - USUAL_FROM + 1):max(0, i - USUAL_TO + 1)]
+        usual = statistics.median(before) if len(before) >= 14 else 0
+        if usual > 0 and series[i] >= MIN_READERS and series[i] >= JUMP_RATIO * usual:
+            out.append({'day': '%s-%s-%s' % (days[i][:4], days[i][4:6], days[i][6:8]), 'ratio': round(series[i] / float(usual), 1),
+                        'readers': int(series[i]), 'usual': int(round(usual))})
+    return out
 
 
 def of_country(articles):
@@ -235,8 +249,8 @@ def press(rows, skip, now):
     return best
 
 
-def press_trial(now=None, read=None, jumped=()):
-    """One silent look at every country's saved headlines."""
+def press_trial(now=None, read=None, jumped=(), also=None):
+    """One silent look at every country's saved headlines. also(country, articles): a second reader of the same articles."""
     import gpi_countries as g
     now = now or datetime.now(timezone.utc)
     read = read or g._read_many
@@ -251,8 +265,13 @@ def press_trial(now=None, read=None, jumped=()):
         c = keys[key]
         seen += 1
         skip = {w[:6] for part in [c.replace('_', ' '), g._WORDS.get(c, '')] for w in re.findall(r'[a-z]{4,}', part)}
-        rows = []
-        for a in g._articles(obj):
+        rows, articles = [], g._articles(obj)
+        if also:
+            try:
+                also(c, articles)
+            except Exception as e:
+                print('[Surge Score] %s: skipped (%s)' % (c, str(e)[:100]))
+        for a in articles:
             if g.names_country(c, g._bare_title(a['title'])) and not g._not_a_report(c, a):
                 title, outlet = g._title_outlet(a['node'])
                 rows.append((title, outlet, a['when']))
@@ -294,11 +313,23 @@ def refresh(wiki_payload, rget, rset):
     print('[Shock Watch] %d flag(s) of %d watched: %s' % (len(out['active']), out['watched'],
           ', '.join('%s %.1fx' % (a['country'], a['ratio']) for a in out['active']) or 'none'))
     key = TRIAL_KEY % datetime.now(timezone.utc).date().isoformat()
-    if rget(key) is None:                   # once a day
-        rec = press_trial(jumped=[a['country'] for a in out['active']])
-        if rec['read']:
+    new_day, book, due, rec = rget(key) is None, None, False, None
+    try:
+        import surge_score
+        book = surge_score.Book()
+        due = book.day_is_due()
+    except Exception as e:
+        print('[Surge Score] not opened: %s' % str(e)[:150])
+    if new_day or due:                      # once a day
+        rec = press_trial(jumped=[a['country'] for a in out['active']], also=book.collect if due else None)
+        if new_day and rec['read']:
             rset(key, rec, TRIAL_TTL)
             print('[Shock Watch] silent press check: %d of %d countries' % (len(rec['flagged']), rec['read']))
+    if book:
+        try:
+            surge_score.run(wiki_payload.get('countries'), rget, flagged=(rec or {}).get('flagged'), book=book, closing=bool(due and rec and rec['read']))
+        except Exception as e:
+            print('[Surge Score] not updated: %s' % str(e)[:150])
     return out
 
 
@@ -321,4 +352,9 @@ def register_shock_routes(app, rget):
         return jsonify({'version': __version__, 'days': [d for d in days if d],
                         'note': 'Measured only. Nothing on the site reads this list.'})
 
+    try:
+        import surge_score
+        surge_score.register_score_routes(app)
+    except Exception as e:
+        print('[Surge Score] route not registered: %s' % str(e)[:120])
     print('[Shock Watch] routes registered: /api/shock-watch, /api/shock-watch/trial (v%s)' % __version__)
