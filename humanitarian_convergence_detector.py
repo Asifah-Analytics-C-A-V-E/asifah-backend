@@ -1,6 +1,15 @@
 """
 humanitarian_convergence_detector.py
 Asifah Analytics -- ME Backend Module
+v1.16.0 -- December 28, 2026 (A CASE COUNT IS NOT A DEATH COUNT)
+  DR Congo's line read "14,000 deaths, 14,000 cases". The reports give about
+  14,000 cases and 7,000 deaths. GDELT repeats the headline as its own
+  description, and the death pattern read across the join into "Surpasses
+  14,000 Cases". Now: a figure followed by a case word is never a death
+  figure; deaths can never be as high as cases in one text or one country;
+  "have died" and "infected" are read; a death figure that doubles in a day is
+  held until a second outlet prints it; and stored history days with a misread
+  are reset, so the "+N deaths since" line is right too.
 v1.15.0 -- November 6, 2026 (A SPREAD NODE NEEDS THAT DISEASE, IN THAT COUNTRY)
   Nov 6 2026 the Ebola spread panel said "Sudan: 100,000 cases". The figure came
   from a CHOLERA article ("150,000 displaced South Sudanese face cholera
@@ -1060,24 +1069,44 @@ def _extract_country_from_text(text):
 # tolls are cumulative). Provenance is carried, never implied.
 HEALTH_DEATHS_HIGH = 100        # reported deaths that make a health signal severity 3
 _NUM = r'(\d{1,3}(?:,\d{3})+|\d+)'
+# v1.16.0 (Dec 28 2026) -- A CASE COUNT IS NOT A DEATH COUNT.
+# GDELT gave "Congo's Ebola Outbreak Surpasses 14,000 Cases with Over 7,000
+# Deaths Amid Violence" with the same text as its description, and the article
+# text is "title description" with no stop between them. The verb-led death
+# pattern read "Deaths Amid Violence Congo's Ebola Outbreak Surpasses 14,000"
+# across the join and stored 14,000 deaths: the case count. Three guards:
+#   * a figure followed by a case word (cases, infections, infected,
+#     patients) is never a death figure;
+#   * the words between "deaths" and its verb may not hold a number, so the
+#     pattern cannot jump over "7,000" to the next figure;
+#   * deaths can never be higher than cases in one text (see _reported_toll).
+_NOT_CASES = (r'(?![\d,]*\s*(?:(?!(?:as|and|while|with|but|among|from)\b)[a-z]+\s+){0,2}?'
+              r'(?:cases?|infections?|infected|patients|people infected)\b)')
+_GAP = r'(?:\s+(?!(?:cases?|infections?|infected)\b)[^\s.;:\d]+){0,6}?'
 _DEATH_RX = [
     re.compile(_NUM + r'\s+(?:confirmed\s+|reported\s+|suspected\s+|probable\s+|people\s+|more\s+)?'
                r'(?:ebola\s+|marburg\s+|cholera\s+|mpox\s+|plague\s+)?'   # v1.11.0
                r'(?:deaths|dead|fatalities|killed|lives)\b', re.I),
     # v1.12.0 -- verb-first phrasing: "Hurricane kills 230", "Ebola has claimed 40 lives".
     re.compile(r'\b(?:kill(?:s|ed|ing)?|claim(?:s|ed)?|left)\s+(?:at least\s+|more than\s+|over\s+|'
-               r'nearly\s+|almost\s+|some\s+)?' + _NUM + r'(?:\s+(?:people|lives|dead|persons))?\b'
+               r'nearly\s+|almost\s+|some\s+)?' + _NUM + _NOT_CASES + r'(?:\s+(?:people|lives|dead|persons))?\b'
                r'(?!\s*(?:%|percent|km|kilometres|miles|metres|meters|homes|houses|cattle|livestock))', re.I),
-    re.compile(r'(?:death toll|deaths|dead|fatalities)(?:\s+[^\s.;]+){0,6}?\s+(?:has\s+|have\s+)?'
+    re.compile(r'(?:death toll|deaths|dead|fatalities)' + _GAP + r'\s+(?:has\s+|have\s+)?'
                r'(?:rises?|rose|climbs?|climbed|reach(?:es|ed)?|pass(?:es|ed)?|tops?|topped|'
-               r'surpass(?:es|ed)?|exceeds?|exceeded|hits?|is|at|of|now)\s+'
-               r'(?:to\s+)?(?:over\s+|more than\s+|nearly\s+|almost\s+|about\s+)?' + _NUM, re.I),
+               r'surpass(?:es|ed)?|exceeds?|exceeded|hits?|nears?|neared|nearing|stands?|stood|is|at|of|now)\s+'
+               r'(?:to\s+)?(?:over\s+|more than\s+|nearly\s+|almost\s+|about\s+|at\s+)?' + _NUM + _NOT_CASES, re.I),
+    # v1.16.0 -- "more than 7,000 have died", "7,070 people died".
+    re.compile(r'(?:at least\s+|more than\s+|over\s+|nearly\s+|almost\s+|some\s+)?' + _NUM +
+               r'\s+(?:people\s+|patients\s+|of\s+them\s+)?(?:have\s+|had\s+)?died\b', re.I),
 ]
 _CASE_RX = [
     re.compile(_NUM + r'\s+(?:confirmed\s+|reported\s+|suspected\s+|probable\s+|new\s+)?'
                r'(?:ebola\s+|marburg\s+|cholera\s+|mpox\s+|plague\s+)?cases\b', re.I),   # v1.11.0
     re.compile(r'cases\s+(?:rise|rose|climb|reach|pass|top|surpass|exceed|hit)\w*\s+'
                r'(?:to\s+)?(?:over\s+|more than\s+)?' + _NUM, re.I),
+    # v1.16.0 -- "14,000 infected", "14,032 confirmed infections".
+    re.compile(_NUM + r'\s+(?:people\s+)?(?:confirmed\s+|reported\s+|suspected\s+)?'
+               r'(?:infected|infections)\b', re.I),
 ]
 
 
@@ -1127,10 +1156,16 @@ def _reported_toll(text):
                 if n < 10_000_000:
                     best = max(best, n)
         return best
-    return (max(_best(_DEATH_RX), _ordinal(_ORDINAL_DEATH_RX),
-                _ordinal(_CARDINAL_DEATH_RX, _CARDINALS)),
-            max(_best(_CASE_RX), _ordinal(_ORDINAL_CASE_RX),
-                _ordinal(_CARDINAL_CASE_RX, _CARDINALS)))
+    deaths = max(_best(_DEATH_RX), _ordinal(_ORDINAL_DEATH_RX),
+                 _ordinal(_CARDINAL_DEATH_RX, _CARDINALS))
+    cases = max(_best(_CASE_RX), _ordinal(_ORDINAL_CASE_RX),
+                _ordinal(_CARDINAL_CASE_RX, _CARDINALS))
+    # v1.16.0 -- the dead are among the cases. A text whose death figure is as
+    # high as its case figure has read one number twice; drop the death figure
+    # (missing, never wrong). Small counts can be equal ("first case dies").
+    if cases >= 20 and deaths >= cases:
+        deaths = 0
+    return deaths, cases
 
 
 def _toll_phrase(deaths, cases):
@@ -1929,6 +1964,9 @@ def detect_humanitarian_signals(articles):
                     # Each figure keeps its OWN provenance: the largest death
                     # count and the largest case count may come from different
                     # articles, and must not be cited as one source.
+                    if _d:
+                        _by = t.setdefault('deaths_by_source', {})
+                        _by[source] = max(_by.get(source, 0), _d)
                     if _d > t['deaths']:
                         t.update({'deaths': _d, 'title': title, 'url': url, 'source': source})
                     if _c > t['cases']:
@@ -2038,8 +2076,17 @@ def detect_humanitarian_signals(articles):
         t = _toll.get((d['country'], d['category']))
         if not t or not (t['deaths'] or t['cases']):
             continue
+        # v1.16.0 -- the dead are among the cases. When one article's death
+        # figure tops another's case figure, use the largest death figure that
+        # does not (a misread, never a wrong number on the card).
+        _by = t.get('deaths_by_source') or {}
+        if t['cases'] >= 20 and t['deaths'] >= t['cases']:
+            t['deaths'] = max([v for v in _by.values() if v < t['cases']] or [0])
         d['reported_deaths'] = t['deaths']
         d['reported_cases'] = t['cases']
+        # How many outlets print the death figure (within 5%): a sudden doubling
+        # is held back until a second one does (apply_toll_trend).
+        d['deaths_outlets'] = sum(1 for v in _by.values() if t['deaths'] and v >= 0.95 * t['deaths'])
         d['toll_source'] = {'title': (t.get('title') or '')[:160], 'url': t.get('url', ''),
                             'source': t.get('source', ''),
                             'cases_title': (t.get('cases_title') or '')[:160],
@@ -3142,6 +3189,34 @@ NEW_SIGNAL_WINDOW_DAYS = 7
 GROWTH_MIN_PCT        = 0.10
 GROWTH_MIN_DEATHS     = 10
 GROWTH_MIN_CASES      = 20
+# v1.16.0 (Dec 28 2026) -- A DOUBLING IN A DAY WAITS FOR A SECOND OUTLET.
+# DR Congo's death figure went from about 7,000 to 14,000 in one cycle because
+# a case count was read as deaths, and the running maximum then kept it. A
+# death figure at least DOUBLING_RATIO times the last one held (and at least
+# DOUBLING_MIN_STEP more) is held at the last figure until two outlets print it.
+# The same check repairs stored history: a day whose deaths jumped that way
+# without two outlets, or whose deaths are as high as its cases, is reset to
+# the last figure held.
+DOUBLING_RATIO        = 1.8
+DOUBLING_MIN_STEP     = 50
+
+
+def _sudden_jump(new, held):
+    return held > 0 and new >= held * DOUBLING_RATIO and new - held >= DOUBLING_MIN_STEP
+
+
+def _repair_daily(daily):
+    """Reset stored days whose death figure is a misread. Returns the number fixed."""
+    held, fixed = 0, 0
+    for e in daily or []:
+        d, c = int(e.get('deaths') or 0), int(e.get('cases') or 0)
+        bad = (c >= 20 and d >= c) or (_sudden_jump(d, held) and not e.get('deaths_confirmed'))
+        if bad:
+            e['deaths'] = held
+            fixed += 1
+        else:
+            held = max(held, d)
+    return fixed
 
 
 def _days_between(a, b):
@@ -3174,8 +3249,22 @@ def apply_toll_trend(signals, history, now=None):
             continue      # v1.11.0 -- preparedness is not an outbreak; no NEW tag, no history
         rec = countries.setdefault(s['country'], {'first_seen': today, 'daily': []})
         daily = rec.setdefault('daily', [])
+        if _repair_daily(daily):
+            rec['repaired'] = today
         d = int(s.get('reported_deaths') or 0)
         c = int(s.get('reported_cases') or 0)
+        held = max([int(e.get('deaths') or 0) for e in daily if e.get('date') != today] or [0])
+        confirmed = int(s.get('deaths_outlets') or 0) >= 2
+        if _sudden_jump(d, held) and not confirmed:
+            # v1.16.0 -- held back until a second outlet prints it.
+            s['toll_held'] = {'printed': d, 'shown': held,
+                              'why': 'deaths at least doubled in a day on one outlet; '
+                                     'held until a second outlet prints the figure'}
+            for k in ('short_text', 'long_text', 'level_basis'):
+                if s.get(k):
+                    s[k] = s[k].replace(f'{d:,} death', f'{held:,} death').replace(
+                        f'({d} deaths)', f'({held} deaths)')
+            s['reported_deaths'] = d = held
         last = daily[-1] if daily else {'deaths': 0, 'cases': 0}
         if daily and daily[-1].get('date') == today:
             daily[-1]['deaths'] = max(daily[-1]['deaths'], d)
@@ -3183,6 +3272,8 @@ def apply_toll_trend(signals, history, now=None):
         elif d or c or daily:
             daily.append({'date': today, 'deaths': max(d, last.get('deaths', 0)),
                           'cases': max(c, last.get('cases', 0))})
+        if confirmed and daily and daily[-1]['deaths'] == d and _sudden_jump(d, held):
+            daily[-1]['deaths_confirmed'] = True
         del daily[:-(TREND_LOOKBACK_DAYS + 2)]
 
         cur = daily[-1] if daily else None
@@ -3763,6 +3854,6 @@ def register_humanitarian_convergence_routes(app, redis_client=None, json_module
 # ============================================================
 # MODULE METADATA
 # ============================================================
-__version__ = '1.14.0'
+__version__ = '1.16.0'
 __module_id__ = 'humanitarian_convergence_detector'
 print(f'[Humanitarian Convergence Detector] Module loaded -- v{__version__}')
