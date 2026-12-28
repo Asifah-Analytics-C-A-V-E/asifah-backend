@@ -1935,6 +1935,32 @@ def fetch_airport_news():
     return out
 
 
+# Dec 28 2026: blasts, seized explosives, plots and blocked inspections inside Lebanon
+# (lebanon_weapons_watch.py). Two free searches. Only that card reads them, and it sets no level.
+WEAPONS_NEWS = {
+    'Lebanon explosives news':      'https://news.google.com/rss/search?q=%28Beirut+OR+Lebanon%29+%28explosion+OR+blast+OR+explosives+OR+%22car+bomb%22+OR+%22arms+depot%22+OR+%22assassination+plot%22%29&hl=en&gl=US&ceid=US:en',
+    'Lebanon explosives news (AR)': 'https://news.google.com/rss/search?q=%28%D9%84%D8%A8%D9%86%D8%A7%D9%86+OR+%D8%A8%D9%8A%D8%B1%D9%88%D8%AA+OR+%D8%A7%D9%84%D8%B6%D8%A7%D8%AD%D9%8A%D8%A9%29+%28%D8%A7%D9%86%D9%81%D8%AC%D8%A7%D8%B1+OR+%D9%85%D8%AA%D9%81%D8%AC%D8%B1%D8%A7%D8%AA+OR+%22%D8%B3%D9%8A%D8%A7%D8%B1%D8%A9+%D9%85%D9%81%D8%AE%D8%AE%D8%A9%22+OR+%22%D9%85%D8%AE%D8%B2%D9%86+%D8%A3%D8%B3%D9%84%D8%AD%D8%A9%22+OR+%22%D9%81%D9%88%D8%AC+%D8%A7%D9%84%D9%87%D9%86%D8%AF%D8%B3%D8%A9%22+OR+%22%D9%85%D8%AE%D8%B7%D8%B7+%D8%A7%D8%BA%D8%AA%D9%8A%D8%A7%D9%84%22%29&hl=ar&gl=LB&ceid=LB:ar',
+}
+
+
+def read_weapons_watch(fresh_articles):
+    """The card "hidden explosives inside Lebanon". Its week of reports is stored apart from the level evidence."""
+    try:
+        found = []
+        for name, url in WEAPONS_NEWS.items():
+            found += _fetch_rss(_ER.fresh_url(url, 2), name, 60)
+        reports = []
+        for a in list(fresh_articles) + _ER.fresh(found, 'Lebanon explosives news')[0]:
+            outlet = _ER.outlet_of(a)
+            reports.append(_ARMS.report(_ER.headline_of(a), a.get('url'), _parse_pub_date(a.get('publishedAt')), outlet, _outlet_display(a, outlet)))
+        kept = _ARMS.keep((_redis_get(_ARMS.STORE_KEY) or {}).get('reports'), reports)
+        _redis_set(_ARMS.STORE_KEY, {'reports': kept, 'saved_at': datetime.now(timezone.utc).isoformat()}, ttl=_ARMS.DAYS * 24 * 3600)
+        return _ARMS.state(kept)
+    except Exception as e:
+        print(f"[Lebanon Rhetoric] weapons watch skipped: {str(e)[:120]}")
+        return {'on': False, 'level_effect': 'none', 'error': str(e)[:120]}
+
+
 def read_for_l5(article, scan_ev):
     """One headline for the airport and army rule (lebanon_l5_rule.py), kept with its cause.
     A headline can give a fact about each of Lebanon's two airports."""
@@ -2388,6 +2414,7 @@ def _peacekeeping_phrase(kw):
 # outlet, so the level fell back to L2/L3 whenever GDELT's copy left the feed.
 import evidence_rules as _ER
 import lebanon_l5_rule as _L5     # both airports out, or armed Hizballah fights the army
+import lebanon_weapons_watch as _ARMS   # hidden explosives inside Lebanon: a card, no level
 import lebanon_war_rules as _WAR  # invasion, war, 100 killed in a day, Iran, Syria, Beirut
 
 # Words that put a HEADLINE on Lebanon. Places are kept apart from people and
@@ -4324,6 +4351,7 @@ def run_rhetoric_scan(days=3):
     if level_evidence:
         result['top_headlines'] = level_evidence[:3]
     result['l5_rule'] = l5_rule
+    result['weapons_watch'] = read_weapons_watch(_fresh_list)      # Dec 28 2026: a card, no level
     result['week_evidence'] = {
         'rule': WEEK_EVIDENCE_RULE, 'days': WEEK_EVIDENCE_DAYS,
         'threads': {th: {l: sorted(o) for l, o in by_l.items()} for th, by_l in week_ev.items()},
