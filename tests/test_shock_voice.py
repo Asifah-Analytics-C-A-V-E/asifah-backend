@@ -214,6 +214,11 @@ check('the name of a saved search is no outlet', any('Ravid' in r['outlet'] for 
 check('a saved text that a new rule bars is written again, a good one is not', [V._against_rules({'since': x, 'what': y}) for x, y in (
     ('Strikes were reported in Beirut, though the army said it conducted no strikes.', ''), ('', 'The FRN took Sange, according to SOS M\u00e9dias Burundi, which accuses Burundi.'),
     ('The United States struck Cuba on December 28.', 'China demanded an end to the threats.'))], [True, True, False])
+steps = dict(UV, since='', since_ids=[], before='', what=[{'text': 'The FRN rebels took Sange in South Kivu and moved toward the city of Uvira.', 'ids': ['b1', 'b2']}])
+check('two steps of one advance are one event', V.check(steps, f_uv)['explained'])
+beirut = [{'title': 'Fresh Israeli strikes reported in Beirut', 'outlet': 'Hindustan Times', 'link': '', 'date': '2026-12-28T00:04:18+00:00'},
+          {'title': "Israeli army says did not conduct 'any strikes overnight' in Beirut", 'outlet': 'Naharnet', 'link': '', 'date': '2026-12-28T01:09:00+00:00'}]
+check('a denied report is no newer report', (V._newer(beirut), (V._newer(beirut[:1]) or {}).get('outlet')), (None, 'Hindustan Times'))
 check('CNN keeps its capitals', V.outlet_words('cnn brasil'), 'CNN Brasil')
 
 # ── the first live texts, December 28 ──
@@ -285,6 +290,10 @@ check('a new big event on a later day gets a new text', both[0] != both[1])
 calls.clear()
 run({}, store, every, now.replace(hour=20))
 check('nothing changed: no call', calls, [])
+kept = copy.deepcopy(store)
+kept[V.VOICE_KEY % 'cuba']['newer'] = {'title': 'an older line'}
+run({}, kept, [CUBA])
+check('a text that stays gets the newer report of today, without a call', (calls, (kept[V.VOICE_KEY % 'cuba']['newer'] or {}).get('title') == 'an older line'), ([], False))
 kept = copy.deepcopy(store)
 kept[V.VOICE_KEY % 'cuba']['view']['since'] = 'Strikes were reported in Cuba on December 28, though the army denied them.'
 out = run({'Cuba': none}, kept, [CUBA])

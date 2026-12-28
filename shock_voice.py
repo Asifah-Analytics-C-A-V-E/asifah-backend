@@ -1,5 +1,7 @@
 """
 shock_voice.py -- Asifah Analytics -- ME backend
+v1.1.4 -- 28 December 2026: the steps of one advance may stand in one sentence ("took Sange and moved toward
+                             Uvira"). A newer report that another outlet denies is not shown
 v1.1.3 -- 28 December 2026: after the third live read. An act that another report denies does not open the text.
                              The first sentence rests on two outlets that tell one event. "US hits Cuba with
                              sanctions" is no strike. The name of a saved search is no outlet
@@ -67,7 +69,7 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.1.3'
+__version__ = '1.1.4'
 PROMPT_VERSION = 'shock-v4'          # part of the fingerprint: a new prompt rewrites once
 
 MODEL = os.environ.get('SHOCK_VOICE_MODEL', 'claude-haiku-5-5')
@@ -256,7 +258,7 @@ THE ORDER (MINTO): what happened comes first, then why it matters. Another line,
 WHAT HAPPENED
 - "reports_then" are news headlines from the days of the jump and the two days before it. "what" states the main event or crisis that they tell, with its date.
 - "explained" is true when at least two different outlets in "reports_then" report the same event or the same crisis. A threat of force, a warship off the coast or a warning of war is a crisis, also when each headline tells another part of it. You do not have to prove that it made people read: "explained" only says that two outlets tell of the same trouble in those days. Reactions to a threat (a protest note, an offer to mediate) count as reports of the threat. With fewer than two outlets, it is false. Reports with "state_media": true do not count.
-- "what" is a list of one or two sentences, 40 words at most together. Each has "text" and "ids", the reports behind that sentence. The first sentence tells one event, and two different outlets in its "ids" report that same event. Never join separate events or comments in one sentence. A plea, an opinion or a risk that somebody names is not an event. Each sentence needs reports from two different outlets. If only one outlet tells it, the sentence names that outlet: "Naharnet reports that ...". An outlet reports, it does not accuse: say who accuses whom, or leave it out.
+- "what" is a list of one or two sentences, 40 words at most together. Each has "text" and "ids", the reports behind that sentence. The first sentence tells one event, and two different outlets in its "ids" report that same event. The steps of one advance or one crisis count as one event, when the same side acts in the same area: "The FRN rebels took Sange and moved toward Uvira". Never join other separate events or comments in one sentence. A plea, an opinion or a risk that somebody names is not an event. Each sentence needs reports from two different outlets. If only one outlet tells it, the sentence names that outlet: "Naharnet reports that ...". An outlet reports, it does not accuse: say who accuses whom, or leave it out.
 - Lead with the act or the threat itself, not with a reaction to it (a condemnation, an offer to mediate, a comment). If the reports show a threat only through the reactions, say who threatens whom first, and then date the reaction.
 - When "explained" is false, never guess. If one report from those days tells an event that could be news far outside the country (an attack, a death, an arrest, a disaster, a vote), "what" holds one sentence that says so and names the outlet: "One outlet, Garowe Online, reported on December 25 that ...". A routine visit, a meeting or an agreement is no such event. Otherwise "what" is an empty list.
 
@@ -612,7 +614,8 @@ def check(obj, facts, last=False):
         if len(_outlets(then)) < 2:
             raise Broken('"explained" is true, but "what_ids" names fewer than two outlets that count')
         if len(_outlets(parts[0][1])) < 2:
-            raise Broken('the first sentence of "what" needs one event that two different outlets report. Put that event first')
+            raise Broken('the first sentence of "what" needs one event that two different outlets report. Put that event first. When two outlets '
+                         'each tell a step of the same advance or crisis, tell both steps in that sentence, with both ids. Use only ids that start with "b" in "what"')
         for text, rows in parts:
             if _names(text, rows) and _OUTLET_ACTS.search(text):
                 raise Broken('"%s..." says that an outlet does something. An outlet only reports' % text[:50])
@@ -828,7 +831,9 @@ def prose(item, rec):
 
 def _newer(since):
     """The report of an act that came after the jump and is not in the text: the page shows it as a newer report."""
-    acts = [r for r in since if _weight(r) == 2 and not is_state(r['outlet']) and not _ONLY_SAID.search(_fold(r['title']))]
+    no = {(r['date'][:10], k) for r in since for k in _FAMILY if _DENIED.search(_fold(r['title'])) and _FAMILY[k].search(_fold(r['title']))}
+    acts = [r for r in since if _weight(r) == 2 and not is_state(r['outlet']) and not _ONLY_SAID.search(_fold(r['title']))
+            and not any(day == r['date'][:10] and _FAMILY[k].search(_fold(r['title'])) for day, k in no)]
     return {k: acts[-1][k] for k in ('title', 'outlet', 'link', 'date')} if acts else None
 
 
@@ -851,6 +856,8 @@ def _refresh_country(item, rget, rset, now, ask, records, log):
     if _against_rules(rec.get('view')):
         rec.pop('view')                      # a saved text that a newer rule bars: write it again, and do not show it until then
     if rec.get('fingerprint') == fp and _fits(rec, item):
+        if rec.get('newer') != _newer(since):                     # the text stays, the newer report below it follows the news
+            rset(VOICE_KEY % c, dict(rec, newer=_newer(since)), KEEP)
         return 'reused'
     base = {'country': c, 'article': item['article'], 'first_day': item['first_day'], 'last_day': item['last_day'], 'fingerprint': fp,
             'generated_at': now.isoformat(timespec='seconds'), 'version': __version__}
