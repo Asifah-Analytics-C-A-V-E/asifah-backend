@@ -2608,6 +2608,20 @@ def scan_saudi_rhetoric(force=False, days=7):
                 result['signal_text_long'] = signal_text['long']
         except Exception as _rp_err:
             print(f"[KSA Rhetoric] rhetoric pattern skipped: {str(_rp_err)[:80]}")
+    # Dec 28 2026, the site owner's rule: a country at war rests at L3. L4 and L5 keep their own
+    # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
+    try:
+        import war_floor
+        result = war_floor.hold(result, 'saudi_arabia', all_articles, _redis_get, lambda k, v, ttl: _redis_set(k, v, ttl_hours=ttl / 3600.0),
+                                ladder={k: {'label': v} for k, v in label_map_saudi_arabia.items()})
+        if result.get('theatre_level', theatre_level) != theatre_level:
+            theatre_level = result['theatre_level']
+            result['theatre_label'] = label_map_saudi_arabia.get(theatre_level, 'Monitoring')
+            signal_text = _build_saudi_signal_text(theatre_level, theatre_score, vector_levels, actor_summaries, l5_capped)
+            result['signal_text_short'] = signal_text['short']
+            result['signal_text_long'] = signal_text['long']
+    except Exception as _wf_err:
+        print(f"[War Floor] saudi_arabia skipped: {str(_wf_err)[:80]}")
 
     save_cache(result)
 

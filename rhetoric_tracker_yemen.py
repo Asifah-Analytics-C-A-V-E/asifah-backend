@@ -567,6 +567,44 @@ GROUND_TRIGGERS = {
     ],
 }
 
+# Dec 28 2026: "Marib city falls to the Houthis" and "Houthis seize control of Marib city" on three outlets
+# read as L1, because the L5 list above knows only fixed phrases. The headline has to tell it as done, so a
+# plan, an attempt, a fear, a denial or one side's own claim does not count. Two outlets, for the same city.
+_CITIES = (('Marib', r"ma'?a?rib"), ('Taiz', r"ta'?izz?"), ('Aden', r"aden"), ('Hodeidah', r"(?:al[- ])?hod?eid\w*|(?:al[- ])?hudayda\w*"), ('Mukalla', r"(?:al[- ])?mukalla"),
+           ('Mokha', r"mokha|mocha|al[- ]makha"), ('Sanaa', r"sana'?a"), ('Saada', r"sa'?ada"), ('Seiyun', r"se[iy]y?[ou]un|sayun"), ('Ataq', r"ataq"), ('Lahij', r"lahi?j"),
+           ('Dhale', r"(?:al[- ])?dhale|(?:al[- ])?dali'?"), ('Hazm', r"(?:al[- ])?hazm"))
+_NOT_TAKEN = re.compile(r"\b(?:could|may|might|would|will|if|unless|fears?|feared|risks?|threat\w*|warns?|warned|attempts?|attempted|try|tries|tried|trying|bid|push|plans?|planned|aims?|vows?|vowed|"
+                        r"fail\w*|foil\w*|repel\w*|repuls\w*|thwart\w*|den(?:y|ies|ied)|reject\w*|prevent\w*|claim\w*|say they|not|no|never|hasn't|almost|nearly|close to|on the (?:brink|verge|edge)|brink|before|"
+                        r"battle for|fight for|to (?:seize|capture|take|retake|storm|enter)|years? (?:after|since|ago|on)|anniversary|remember\w*|how|why|since (?:it|the city) fell|when)\b", re.I)
+_PLACE_TAIL = r"(?![- ](?:based|born|native|oil|gas|dam|province|governorate|airport|road|highway|port|front|frontline|outskirts|residents|commander|governor|refinery|tribes|camp|prison|district|bank|shipments?))"
+_TAKES = (r"(?:seiz(?:e|es|ed)|captur(?:e|es|ed)|overr[au]ns?|retak(?:e|es)|retook|recaptur(?:e|es|ed)|conquer(?:s|ed)?|(?:seiz(?:e|es|ed)|tak(?:e|es)|took|gain(?:s|ed)?|win|wins|won|regain(?:s|ed)?|has|have) "
+          r"(?:full |complete |total )?control (?:of|over)|tak(?:e|es) over|took over|tak(?:e|es)|took)")
+_CITY_RX = tuple((name, re.compile(
+    r"\b%s (?:the )?(?:(?:strategic|key|besieged|oil-rich|southern|northern|port|government-held|yemeni|yemen's|entire) ){0,2}(?:city of |town of |port city of )?(?:%s)\b(?: city)?%s"
+    r"|\b(?:%s)(?:'s)?(?: city)? (?:falls|fell|has fallen|have fallen|falling to|is (?:now )?under (?:full )?(?:houthi|government) control|(?:is|was|has been )?(?:seized|captured|overrun|taken|retaken|recaptured) by|in houthi hands)\b"
+    r"|\bfall of (?:%s)\b" % (_TAKES, rx, _PLACE_TAIL, rx, rx), re.I)) for name, rx in _CITIES)
+
+
+def city_taken(head):
+    """The city that this headline says has changed hands, or ''."""
+    head = str(head or '').replace('\u2019', "'")
+    if _NOT_TAKEN.search(head) or head.rstrip().endswith('?'):
+        return ''
+    return next((name for name, rx in _CITY_RX if rx.search(head)), '')
+
+
+def _taken_cities(articles):
+    """The headlines (lower case) of a city that two or more outlets report as taken."""
+    by_city = {}
+    for a in articles:
+        head = _ER.headline_of(a)
+        city = city_taken(head)
+        if city:
+            by_city.setdefault(city, []).append((head.lower(), a))
+    import war_floor
+    return {h: city for city, rows in by_city.items() if war_floor.news_act([a for _, a in rows], city_taken) for h, _ in rows}
+
+
 # Labels wire copy attaches to the Houthis. Removed before the Iran test so a
 # label is never counted as Iran-Houthi coordination.
 _IRAN_LABELS = ('iran-backed', 'iranian-backed', 'iran backed', 'iran-aligned',
@@ -1126,6 +1164,12 @@ def classify_articles(articles):
         'proxy_mentions': [],                # v2.3.0: Houthis named with Hezbollah / Iraqi groups
     }
 
+    try:
+        taken = _taken_cities(articles)
+    except Exception as _tc_err:
+        taken = {}
+        print(f"[Yemen Rhetoric] city check skipped: {str(_tc_err)[:80]}")
+
     for article in articles:
         # v2.3.0: drop the " - Outlet" tail Google News adds to titles, so
         # "... - Times of Israel" no longer counts as Israel speaking.
@@ -1176,6 +1220,9 @@ def classify_articles(articles):
                         lv[vec] = level
                         hit[vec] = kw
                         break
+
+        if head in taken:                            # a city changed hands, on two outlets
+            lv['ground'], hit['ground'] = 5, '%s has changed hands' % taken[head]
 
         for vec, key in (('maritime', 'maritime_max_level'),
                          ('direct_strike', 'direct_strike_max_level'),
@@ -1737,6 +1784,10 @@ def _corroborate_and_split(articles):
     vec = {'maritime': {}, 'direct_strike': {}, 'ground': {}, 'somaliland': {}}
     by_target = {t: {} for t in _Y_TARGETS}
     inbound = {a: {} for a in _Y_INB_ACTORS}
+    try:
+        taken = _taken_cities(articles or [])
+    except Exception:
+        taken = {}
     seen = set()
     for a in articles or []:
         title = (a.get('title', '') or '').strip()
@@ -1753,7 +1804,7 @@ def _corroborate_and_split(articles):
         for vname, triggers in (('maritime', MARITIME_TRIGGERS), ('direct_strike', DIRECT_STRIKE_TRIGGERS),
                                 ('ground', GROUND_TRIGGERS), ('somaliland', SOMALILAND_TRIGGERS)):
             for lv in range(5, 0, -1):
-                if any(_yemen_hit(kw, lv, text, head, head_yemen) for kw in triggers.get(lv, [])):
+                if any(_yemen_hit(kw, lv, text, head, head_yemen) for kw in triggers.get(lv, [])) or (vname == 'ground' and lv == 5 and head in taken):
                     vec[vname].setdefault(lv, {}).setdefault(outlet, (title[:140], hv))
                     if vname == 'direct_strike':
                         for tname, trx in _Y_TARGETS.items():
@@ -2034,11 +2085,25 @@ def run_houthi_rhetoric_scan(days=3):
     # result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'yemen', ladder=ESCALATION_LEVELS, articles=articles)
+        try:
+            import war_floor
+            _city_act = war_floor.news_act(articles, city_taken)     # a city's fall holds L4 alone, like an attack
+        except Exception:
+            _city_act = None
+        result = level_gate.apply(result, 'yemen', ladder=ESCALATION_LEVELS, articles=articles, act=_city_act)
         max_level = result.get('theatre_escalation_level', max_level)
         result['theatre_level'] = ESCALATION_LEVELS.get(max_level, {}).get('label', 'Unknown')
     except Exception as _lg_err:
         print(f"[Yemen Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+    # Dec 28 2026, the site owner's rule: a country at war rests at L3. L4 and L5 keep their own
+    # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
+    try:
+        import war_floor
+        result = war_floor.hold(result, 'yemen', articles, _redis_get, _redis_set, ladder=ESCALATION_LEVELS)
+        max_level = result.get('theatre_escalation_level', max_level)
+        result['theatre_level'] = ESCALATION_LEVELS.get(max_level, {}).get('label', 'Unknown')
+    except Exception as _wf_err:
+        print(f"[War Floor] yemen skipped: {str(_wf_err)[:80]}")
 
     # v2.2.0: every actor carries a level (was absent -> interpreter read 0 / None),
     # never above the gated theatre maximum.
