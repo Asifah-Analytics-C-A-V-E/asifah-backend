@@ -151,5 +151,35 @@ check('a scan stores the flags', [x['country'] for x in store['shock:watch']['ac
 check('and the usual reader record as before', store['wiki:latest']['countries']['peru']['state'], 'normal')
 check('the press check is stored once a day', sum(k.startswith('shock:press') for k in store), 1)
 
+# ── a new text between two reads ──
+import shock_voice
+seen = []
+
+
+def voice(out, rget, rset):
+    seen.append([x['country'] for x in out['active']])
+    out['active'][0]['prose'] = {'said': 'new text'}
+    return out
+
+
+old_voice, shock_voice.refresh = shock_voice.refresh, voice
+check('the look between two reads saves the new text', (S.write_again(W._rget, W._rset), seen, store['shock:watch']['active'][0]['prose']['said']), (True, [['cuba']], 'new text'))
+listed = store['shock:watch']
+store['shock:watch'] = dict(listed, generated_at=(datetime.now(timezone.utc) - timedelta(hours=13)).isoformat())
+check('an old list is not kept alive', S.write_again(W._rget, W._rset), False)
+store['shock:watch'] = {'active': [], 'generated_at': listed['generated_at']}
+check('no flag, no look', (S.write_again(W._rget, W._rset), len(seen)), (False, 1))
+store['shock:watch'] = dict(listed)
+
+
+def slow(out, rget, rset):
+    store['shock:watch'] = {'active': [], 'generated_at': 'newer'}
+    return out
+
+
+shock_voice.refresh = slow
+check('a newer read is not overwritten', (S.write_again(W._rget, W._rset), store['shock:watch']['generated_at']), (False, 'newer'))
+shock_voice.refresh = old_voice
+
 print('\n%d failed' % len(fails))
 sys.exit(1 if fails else 0)

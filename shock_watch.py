@@ -1,5 +1,6 @@
 """
 Asifah Analytics -- SHOCK WATCH  (ME backend, all countries)
+v1.2.1  (Dec 28 2026)  the texts are looked at every 2 hours, not only after a read of the counts
 v1.2.0  (Dec 28 2026)  alert_until: how long a new jump may show as the purple alert above the summary
 v1.1.0  (Dec 28 2026)  shock_voice.py writes what happened; a headline says whether it is newer than the jump
 v1.0.0  (Dec 27 2026)
@@ -42,7 +43,9 @@ COST
   $0. Check 1 uses the reader counts that wikipedia_attention.py already
   downloads. The headline and check 2 use what the trackers already saved.
   No new news search, no scan. The prose is the one AI call: shock_voice.py
-  writes it only when the facts change, under its own daily caps.
+  writes it only when the facts change, under its own daily caps. It looks
+  every 2 hours (write_again), because news does not wait for the next read
+  of the counts. That look reads saved data only.
 
 ROUTES
   /api/shock-watch           the active flags, for the pages
@@ -54,7 +57,7 @@ import re
 import statistics
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.2.0'
+__version__ = '1.2.1'
 
 JUMP_RATIO = 2.5
 MIN_READERS = 1000        # below this a day's count means little
@@ -262,6 +265,22 @@ def press_trial(now=None, read=None, jumped=()):
 
 
 # ── Running it ──────────────────────────────────────────────────────────
+def write_again(rget, rset):
+    """Between two reads: the same flags, with a new text where the saved news has changed. No count is read."""
+    import shock_voice
+    out = rget(LATEST_KEY)
+    if not isinstance(out, dict) or not out.get('active'):
+        return False
+    at = out.get('generated_at')
+    if not at or datetime.now(timezone.utc) - datetime.fromisoformat(at) > timedelta(hours=12):
+        return False                                     # an old list must fade, not be saved again
+    shock_voice.refresh(out, rget, rset)
+    if (rget(LATEST_KEY) or {}).get('generated_at') != at:
+        return False                                     # a new read came in between: its list is the right one
+    rset(LATEST_KEY, out, 14 * 3600)
+    return True
+
+
 def refresh(wiki_payload, rget, rset):
     """Called by wikipedia_attention.py after each of its reads."""
     out = build(wiki_payload.get('countries'), wiki_payload.get('through_day'))

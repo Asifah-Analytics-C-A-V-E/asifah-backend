@@ -126,6 +126,29 @@ check('an unclear cause may name one lead', V.check(lead, f_som)['what'].startsw
 breaks('but must name its outlet', 'must name it', f_som, none, what=[{'text': 'UN experts say Al-Shabaab took part in attacks.', 'ids': ['b1']}])
 check('and never explains', V.check(dict(lead, why='It matters.', clause='x'), f_som)['why'], '')
 
+# ── the second live texts, December 28 ──
+pair = [{'text': 'China and other states demanded on December 25 and 26 that the US threats stop.', 'ids': ['b1', 'b2']}, two]
+check('"December 25 and 26" is two dates, not the number 26', V.check(dict(GOOD, what=pair), f)['explained'])
+breaks('and the second date needs its report too', 'December 22',
+       what=[dict(pair[0], text='China demanded on December 25 and 22 that the US threats stop.'), two])
+breaks('"December 25 and 12 people" stays a number', 'number 12', what=[dict(pair[0], text='China demanded an end to the threats on December 25 and 12 people protested.'), two])
+row = lambda i, day, outlet, head: {'id': i, 'day': day, 'outlet': outlet, 'headline': head}
+f_uv = dict(f, country='DR Congo', context=[], ripples=[], already_on_this_page=[], jump={'first_day': 'December 21', 'last_day': 'December 21', 'biggest_day': 'December 21'},
+            reports_then=[row('b1', 'December 20', 'SOS M\u00e9dias Burundi', 'RDC : Sange tombe aux mains du FRN'),
+                          row('b2', 'December 21', 'Actualite.cd', 'RDC : alors que le FRN poursuit ses offensives vers Uvira'),
+                          row('b3', 'December 21', 'La Libre', 'Les rebelles du FRN tentent de nouveau de prendre Uvira')],
+            reports_since=[row('s1', 'December 25', 'Le Monde', "Dans l'est de la RDC, les rebelles m\u00e8nent une nouvelle offensive vers Uvira"),
+                           row('s2', 'December 25', 'Antigua News', 'DR Congo army accuses Rwandan troops of killing 12 civilians in Sange'),
+                           row('s3', 'December 26', 'Jeune Afrique', 'RDC : offensive des rebelles sur Uvira'),
+                           row('s4', 'December 27', 'Reuters', 'Rebels capture Uvira in eastern Congo'), row('s5', 'December 27', 'RFI', 'RDC : les rebelles prennent Uvira')])
+UV = {'explained': True, 'what': [{'text': 'The FRN rebels advanced on Uvira on December 21.', 'ids': ['b2', 'b3']}], 'why': 'Fighting near Uvira can push more families over the border.',
+      'since': 'Rebels launched a new offensive toward Uvira on December 25.', 'since_ids': ['s1', 's2'], 'before': 'a rebel advance on Uvira', 'clause': 'Rebels launched a new offensive'}
+breaks('DR Congo: a report on another town does not confirm the place', 'only one outlet', f_uv, UV)
+breaks('DR Congo: the same offensive is not a new event', 'already tell', f_uv, UV, since_ids=['s1', 's3'])
+check('but the fall of the town is', V.check(dict(UV, since='Rebels captured Uvira on December 27.', since_ids=['s4', 's5']), f_uv)['clause'], 'Rebels captured Uvira on December 27')
+v2 = V.check(UV, f_uv, True)
+check('on the last try the weak later event is left out, not the text', (v2['since'], v2['clause'], v2['since_ids'], v2['before']), ('', 'The FRN rebels advanced on Uvira on December 21', [], ''))
+
 # ── the first live texts, December 28 ──
 breaks('Cuba "not clear" goes back: outlets tell of US threats', 'tell of a threat or an act', f, none)
 check('Niger and Somalia may stay "not clear"', (V.check(none, f_som)['explained'], len(V._heard(sheet(NIGER)[0]['reports_then']))), (False, 0))
@@ -208,9 +231,9 @@ calls.clear()
 fresh = {'rhetoric:cuba:latest': P['cuba']}
 out = run({'Cuba': bad}, fresh, [CUBA])
 check('broken twice: the fixed sentence stays', (len(calls), 'prose' in out['active'][0], out['active'][0]['text']), (2, False, 'fixed sentence'))
-run({'Cuba': bad}, fresh, [CUBA])
-run({'Cuba': bad}, fresh, [CUBA])
-check('four calls a day for one country, then none', len(calls), V.COUNTRY_CAP)
+for _ in range(V.COUNTRY_CAP):
+    run({'Cuba': bad}, fresh, [CUBA])
+check('eight calls a day for one country, then none', len(calls), V.COUNTRY_CAP)
 fresh = {'rhetoric:cuba:latest': P['cuba'], V.VOICE_KEY % 'cuba': {'view': dict(none, what=''), 'article': 'Cuba', 'first_day': '2026-12-26', 'last_day': '2026-12-27'}}
 check('an old wrong "not clear" does not stay when no better text comes', 'prose' in run({'Cuba': none}, fresh, [CUBA])['active'][0], False)
 calls.clear()
