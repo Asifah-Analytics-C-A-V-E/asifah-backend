@@ -2405,6 +2405,12 @@ def interpret_signals(scan_data):
             elif _l5.get('other_cause') or _l5.get('airport_note'):
                 _air = _l5.get('other_cause') or _l5['airport_note']
                 _ki.insert(0, '%s AIRPORT -- %s' % ('QLAYAAT' if _air.startswith('Qlayaat') else 'BEIRUT', _air))
+            # v1.6.9 (Dec 28 2026): an attack on a senior official that is L4, or that waits for a second outlet.
+            _off = _l5.get('official_line') or _l5.get('official_note')
+            if _off and not (_l5.get('on') and _l5.get('event') == 'official_killed'):
+                _ki.insert(0, 'ATTACKS ON OFFICIALS -- %s' % _off)
+            if _l5.get('official_watch'):          # an attack on Hizballah's leader: what it can set off
+                _wl.insert(0, _l5['official_watch'])
             so_what['key_indicators'] = _ki
             so_what['watch_list'] = _wl
             # v1.6.5 (Dec 6 2026): when the INTERNAL front drives the read, the
@@ -2450,7 +2456,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.6.8',
+            'interpreter_version': '1.6.9',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 
@@ -2633,7 +2639,7 @@ def build_top_signals(scan_data):
             'color':      '#dc2626',
             'short_text': '🇱🇧 LEBANON: %s' % (l5.get('short') or l5.get('reason', '').rstrip('.')),
             'long_text':  ('%s Reported by %s. %s' % (l5.get('reason', ''), ', '.join((l5.get('outlets') or [])[:3]),
-                                                      l5.get('comes_down', '')))[:480],
+                                                      l5.get('official_watch') or l5.get('comes_down', '')))[:480],
         }]
 
     # ── v1.6.0: Rhetoric shift -> BLUF (new AND firm only) ──

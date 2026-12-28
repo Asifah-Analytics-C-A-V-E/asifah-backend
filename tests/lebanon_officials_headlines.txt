@@ -1,0 +1,349 @@
+# result | headline.  killed = L5 thread, attempt / plot = L4, claim = a plot that the state has not confirmed, - = not this rule
+killed | Lebanon's prime minister Nawaf Salam assassinated in Beirut car bombing
+killed | Car bomb kills Lebanese minister in Beirut
+killed | Lebanese MP killed in Beirut car bomb attack
+killed | Lebanese army chief killed in explosion
+killed | Lebanese interior minister shot dead outside Beirut home
+killed | Gunmen assassinate top Lebanese prosecutor in Sidon
+killed | ISF chief killed in car bombing in Beirut
+killed | US ambassador to Lebanon killed in attack on convoy
+killed | US ambassador Michel Issa killed in Beirut blast
+killed | French ambassador to Lebanon killed in Beirut bombing
+killed | Saudi ambassador assassinated in Beirut
+killed | UN special coordinator for Lebanon killed in Beirut attack
+killed | UNIFIL commander killed in ambush in south Lebanon
+killed | Israeli strike kills Lebanese MP in Nabatieh
+killed | President Joseph Aoun assassinated
+killed | اغتيال رئيس الحكومة نواف سلام بتفجير في بيروت
+killed | اغتيال السفير الأميركي ميشال عيسى في بيروت
+killed | مقتل وزير الداخلية اللبناني في انفجار سيارة مفخخة
+killed | اغتيال النائب اللبناني في صيدا
+killed | مقتل قائد اليونيفيل في جنوب لبنان
+killed | اغتيال السفير الفرنسي في لبنان
+killed | مقتل المنسقة الخاصة للأمم المتحدة في لبنان بتفجير
+attempt | Lebanon's prime minister survives assassination attempt
+attempt | Lebanese minister survives car bomb attack in Beirut
+attempt | Gunmen open fire on convoy of Lebanese army commander
+attempt | US ambassador to Lebanon survives assassination attempt
+attempt | US ambassador Michel Issa escapes bomb attack in Beirut
+attempt | Bomb hits US ambassador's convoy in Beirut
+attempt | Assassination attempt on Lebanese justice minister fails
+attempt | UNIFIL commander survives roadside bomb in south Lebanon
+attempt | UN special coordinator for Lebanon unhurt after attack on car
+attempt | Lebanese MP wounded in shooting in Tripoli, Lebanon
+attempt | Failed attempt to assassinate Speaker Berri in Beirut
+attempt | محاولة اغتيال السفير الأميركي ميشال عيسى في بيروت
+attempt | نجاة رئيس الحكومة نواف سلام من محاولة اغتيال
+attempt | إطلاق نار على موكب وزير العدل في بيروت
+attempt | محاولة اغتيال قائد الجيش اللبناني
+attempt | نجاة قائد اليونيفيل من انفجار عبوة في جنوب لبنان
+plot | Lebanese army says it foiled plot to assassinate Prime Minister Salam
+plot | Lebanon foils plot to assassinate US ambassador Michel Issa
+plot | Lebanese security forces arrest cell planning to kill ministers
+plot | Plot to assassinate Lebanon's prime minister foiled, army says
+plot | Lebanese judge charges five in plot to kill US ambassador in Beirut
+plot | الجيش: إحباط مخطط لاغتيال رئيس الحكومة نواف سلام
+plot | الأمن العام اللبناني يحبط مخططا لاغتيال السفير الأميركي
+claim | Plot to assassinate Lebanon's prime minister foiled, security source says
+claim | Israel says Hezbollah plotted to assassinate Lebanese prime minister
+claim | US official says Iran planned to assassinate President Aoun of Lebanon
+claim | European diplomats warn of Iranian plot to assassinate Aoun and Salam
+claim | مصادر: مخطط لاغتيال رئيس الحكومة نواف سلام
+- | US ambassador Michel Issa meets President Aoun in Baabda
+- | US ambassador to Lebanon warns Hezbollah over weapons
+- | Lebanon summons Iranian ambassador over remarks
+- | Hezbollah MP calls for the expulsion of the US ambassador
+- | السفير الأميركي ميشال عيسى يلتقي الرئيس عون
+- | السفير الأميركي يحذر حزب الله
+- | US ambassador killed in Libya attack
+- | Russian ambassador shot dead in Ankara
+- | Israeli ambassador wounded in London shooting
+- | Lebanon's ambassador to Iraq killed in Baghdad blast
+- | Lebanese ambassador survives attack in Damascus
+- | اغتيال السفير الروسي في أنقرة
+- | مقتل سفير لبنان في بغداد بانفجار
+- | Gunman opens fire at US embassy in Beirut
+- | Rockets hit near US embassy in Awkar, Lebanon
+- | إطلاق نار على السفارة الأميركية في عوكر
+- | Two UNIFIL peacekeepers killed in south Lebanon blast
+- | UNIFIL patrol attacked in south Lebanon
+- | UNIFIL commander condemns killing of peacekeeper in south Lebanon
+- | Israeli strike kills Hezbollah commander in Beirut suburb
+- | Hezbollah chief of staff killed in Israeli strike south of Beirut
+- | اغتيال القيادي في حزب الله في غارة على الضاحية
+- | Israeli army commander killed in south Lebanon
+- | Lebanese army soldier killed in Israeli strike
+- | Lebanese minister dies after long illness
+- | Lebanese MP killed in car crash
+- | وفاة نائب لبناني بنوبة قلبية
+- | مقتل نائب لبناني في حادث سير
+- | Hariri assassination: tribunal verdict upheld
+- | Lebanon marks anniversary of Rafik Hariri assassination
+- | ذكرى اغتيال الرئيس رفيق الحريري
+- | Trial opens over killing of Lebanese minister
+- | Funeral held for assassinated Lebanese minister in Beirut
+- | Former Lebanese minister killed in Beirut shooting
+- | Bodyguard of Lebanese minister killed in Beirut shooting
+- | Lebanese minister's brother killed in Beirut shooting
+- | Lebanese PM condemns killing of soldier in south
+- | Prime Minister Salam: three killed in Israeli strike on Tyre
+- | Lebanese health minister says 12 killed in Israeli strikes
+- | Salam denies assassination attempt rumors
+- | Lebanon's prime minister fears assassination, sources say
+- | Hezbollah attacks Lebanese prime minister over disarmament plan
+- | Lebanese MPs attack finance minister over budget
+- | Lebanese army chief visits family of soldier killed in blast
+- | Was it a plot to kill Lebanon's president?
+- | Syrian president survives assassination attempt, Lebanon condemns attack
+- | Iraqi minister killed in Baghdad, Beirut sends condolences
+- | Slovakia's prime minister shot, Lebanon condemns attack
+- | US president Trump survives assassination attempt, Aoun of Lebanon says relieved
+- | Explosives truck in Lebanon revives fears of political assassinations
+- | Three explosions rock Beirut's southern suburbs
+- | Hezbollah claims confiscated truck of explosives, but denies assassination plans
+- | رئيس الحكومة يدين اغتيال جندي في الجنوب
+- | وزير الصحة: مقتل 12 في غارات إسرائيلية
+- | وزير الدفاع الإسرائيلي: اغتيال رئيس أركان حزب الله
+- | الرئيس السوري ينجو من محاولة اغتيال ولبنان يدين
+
+# v1.1.0, Dec 28 2026: former prime ministers, party leaders and the head of Hizballah. Written for this test, none is news.
+killed | Former Lebanese prime minister Najib Mikati killed in Beirut car bombing
+killed | Ex-PM Fouad Siniora assassinated in Beirut
+killed | Lebanon's former PM Saad Hariri shot dead in Beirut
+killed | Tammam Salam, former prime minister, killed in explosion
+killed | Lebanese Forces leader Samir Geagea assassinated
+killed | Car bomb kills Geagea near Maarab
+killed | Kataeb leader Samy Gemayel killed in Beirut blast
+killed | Druze leader Walid Jumblatt killed in ambush in the Chouf
+killed | PSP leader Taymour Joumblatt assassinated in Clemenceau
+killed | Former PSP leader Walid Joumblatt shot dead
+killed | Ex-prime minister Hassan Diab killed in explosion in Beirut
+killed | اغتيال رئيس حزب القوات اللبنانية سمير جعجع
+killed | مقتل النائب سامي الجميل بانفجار سيارة
+killed | اغتيال وليد جنبلاط في الشوف
+killed | اغتيال رئيس الحكومة السابق فؤاد السنيورة
+killed | اغتيال الرئيس سعد الحريري في بيروت
+killed | Israeli strike kills Hezbollah leader Naim Qassem
+killed | Hezbollah confirms leader Naim Qassem killed in Israeli strike on Beirut
+killed | Hezbollah confirms death of secretary-general Naim Qassem
+killed | IDF eliminates Hezbollah leader Qassem
+killed | Hezbollah chief Naim Kassem killed in Israeli airstrike
+killed | Hezbollah's secretary-general killed in Beirut strike
+killed | حزب الله ينعى أمينه العام: استشهاد الشيخ نعيم قاسم في غارة إسرائيلية
+killed | مقتل الأمين العام لحزب الله نعيم قاسم
+killed | Naim Qassem, who succeeded Nasrallah, killed in Israeli strike
+attempt | Geagea survives assassination attempt in Maarab
+attempt | Gunmen open fire on Samy Gemayel's convoy
+attempt | Former prime minister Mikati escapes bomb attack in Tripoli
+attempt | نجاة سمير جعجع من محاولة اغتيال
+attempt | محاولة اغتيال وليد جنبلاط
+attempt | Hezbollah leader Naim Qassem survives Israeli strike
+attempt | Israeli strike on Beirut targeted Hezbollah leader Naim Qassem
+attempt | Israel targets Hezbollah leader Naim Qassem in Beirut airstrike
+attempt | نجاة نعيم قاسم من غارة إسرائيلية
+plot | Lebanese army foils plot to assassinate Samir Geagea
+plot | الجيش: إحباط مخطط لاغتيال سمير جعجع
+claim | Plot to assassinate Walid Jumblatt foiled, sources say
+- | Geagea's bodyguard killed in shooting
+- | Bodyguard of Samir Geagea shot dead
+- | Lebanese Forces official killed in Jbeil
+- | Lebanese Forces leader in Jbeil killed
+- | Azmi Mikati killed in car bomb
+- | Elie Geagea shot dead in Bcharre
+- | Relative of Walid Jumblatt killed in Chouf
+- | Kamal Jumblatt assassination: new details emerge
+- | Former Lebanese minister killed in Beirut blast
+- | Former minister Mohammad Safadi shot dead in Tripoli
+- | Hassan Diab, professor convicted in Paris bombing, killed in Ottawa
+- | Lebanese judge indicts former prime minister Hassan Diab for murder over Beirut blast
+- | Geagea blames Hezbollah for killing of LF official
+- | Samir Geagea: Hezbollah killed Rafik Hariri
+- | Walid Jumblatt mourns killed Druze fighters
+- | Gemayel family marks anniversary of Pierre Gemayel's assassination
+- | Israeli strike kills Hezbollah chief of staff
+- | Hezbollah confirms its military chief was killed in Israeli strike near Beirut
+- | Israel kills Hezbollah commander in south Lebanon
+- | Israel threatens to kill Hezbollah leader Naim Qassem
+- | Katz: Naim Qassem is a target for elimination
+- | Qassem vows revenge after Israel kills Hezbollah chief of staff
+- | Hezbollah leader Hassan Nasrallah killed in Israeli strike on Beirut
+- | Two years after Israel killed Nasrallah, Qassem leads a weaker Hezbollah
+- | Hezbollah leader Naim Qassem dies of heart attack
+- | Naim Qassem's son killed in Israeli strike
+- | Hezbollah chief Bilal Abu Issa killed in Israeli strike
+- | Hezbollah leader in south Lebanon killed in Israeli strike
+- | Israeli strike kills aide to Hezbollah leader Naim Qassem
+- | Qassem Soleimani killed: Iran marks anniversary
+- | Druze leader killed in Suwayda
+- | مقتل مرافق سمير جعجع
+- | نعيم قاسم: اغتيال رئيس الأركان لن يمر
+- | اغتيال كمال جنبلاط: وثائق جديدة
+- | مقتل رئيس أركان حزب الله في غارة إسرائيلية
+killed | Former Lebanese prime minister Najib Mikati assassinated in Tripoli car bombing
+killed | Lebanese Forces leader Samir Geagea shot dead outside Maarab residence, party says
+killed | Hezbollah confirms Secretary-General Naim Qassem killed in Israeli strike on Beirut's southern suburbs
+killed | Druze leader Walid Jumblatt killed in ambush on Chouf mountain road
+killed | Car bomb kills Kataeb leader Sami Gemayel near Bikfaya
+killed | Lebanon's ex-PM Saad Hariri killed in Beirut blast, two decades after his father's assassination
+killed | Lebanon in shock as Fouad Saniora gunned down in Sidon
+killed | Taymour Joumblatt assassinated in Clemenceau; PSP appeals for calm
+killed | اغتيال رئيس الحكومة الأسبق تمام سلام بتفجير سيارة مفخخة في المصيطبة
+killed | حزب الله ينعى أمينه العام الشيخ نعيم قاسم بعد استشهاده في غارة إسرائيلية على الضاحية
+killed | مقتل سمير جعجع برصاص قناص في معراب
+killed | استشهاد النائب سامي الجميّل في انفجار عبوة ناسفة استهدفت موكبه
+killed | اغتيال وليد جنبلاط بإطلاق نار على سيارته في الشوف
+attempt | Geagea survives assassination attempt as gunmen open fire on convoy
+attempt | Former PM Siniora wounded in Beirut car bombing, in stable condition
+attempt | Hezbollah chief Naim Kassem survives Israeli strike on Dahiyeh, group says
+attempt | Bomb explodes near Walid Joumblatt's motorcade in Aley, Druze leader unhurt
+attempt | Samy Gemayel escapes unharmed after shots fired at his car in Metn
+attempt | Lebanon ex-premier Hassan Diab injured by roadside bomb, two guards killed
+attempt | Israeli strike targeted Hezbollah's Qasem, his fate unclear, security sources say
+- | Explosive drone hits Mikati's Beirut home; former PM was not inside
+attempt | نجاة سعد الحريري من محاولة اغتيال في بيروت
+attempt | إصابة تيمور جنبلاط بجروح طفيفة إثر إطلاق نار على موكبه في الشوف
+attempt | قناص يستهدف جعجع في معراب والرصاصة تخطئه
+attempt | انفجار عبوة لدى مرور موكب السنيورة في صيدا ونجاته بأعجوبة
+plot | Lebanese army says it foiled plot to assassinate Samir Geagea, four arrested
+plot | State Security uncovers cell planning to kill former PM Tammam Salam
+plot | Military court charges three over plan to assassinate Kataeb's Samy Gemayel
+plot | الأمن العام اللبناني يحبط مخططاً لاغتيال وليد جنبلاط
+plot | مخابرات الجيش توقف خلية كانت تخطط لتفجير موكب الرئيس نجيب ميقاتي
+- | Sources: Joumblatt warned of assassination plot, cuts back public appearances
+claim | Lebanese Forces says it has information on plan to kill Geagea
+claim | Damascus says it uncovered Hezbollah-linked plot to assassinate Saad Hariri
+claim | مصادر: مخطط لاغتيال سامي الجميل قبل الانتخابات
+claim | الحزب التقدمي الاشتراكي يكشف عن معلومات حول التحضير لاغتيال تيمور جنبلاط
+- | Geagea's bodyguard shot dead in Bsharri dispute
+- | Gunmen kill Lebanese Forces official in south Lebanon, Geagea demands answers
+- | Jumblatt aide killed in Chouf shooting, PSP urges restraint
+- | Cousin of former PM Mikati found dead in Tripoli apartment
+- | Kataeb party member stabbed to death in Ashrafieh, Samy Gemayel calls for swift justice
+- | Driver of ex-premier Siniora killed in road accident
+- | Baalbek shopkeeper named Naim Qassem killed in family feud
+- | Israeli strike kills Hezbollah field commander Ali Qassem in Nabatieh
+- | Former Lebanese finance minister Mohamad Chatah, Hariri adviser, killed in Beirut car bomb
+- | Ex-minister shot dead in Beirut; Hariri and Salam condemn killing
+- | Lebanon marks anniversary of former PM Rafik Hariri's assassination
+- | Saad Hariri returns to Beirut to mark 2005 killing of his father
+- | Walid Joumblatt lays flower on tomb of assassinated father Kamal Joumblatt
+- | Who killed Bachir Gemayel? Archive reopens old wounds
+- | Samy Gemayel: the killers of my brother Pierre must face justice
+- | Hezbollah leader Hassan Nasrallah killed in Israeli strike on Beirut
+- | Qassem vows to continue Nasrallah's path two years after his assassination
+- | Israel kills Hezbollah chief of staff Haytham Tabatabai in Beirut strike
+- | Qassem mourns top commander killed in Dahiyeh, says response will come
+- | Hezbollah military chief killed in Israeli strike, Qassem to speak Friday
+- | Israeli minister: Naim Qassem is a dead man walking
+- | Israel threatens to assassinate Hezbollah's Qassem if rocket fire resumes
+- | Geagea condemns assassination of journalist, blames weapons outside state control
+- | Former PM Hassan Diab hospitalized after heart attack
+- | Ex-prime minister Fouad Siniora dies at 83 after long illness
+- | Hezbollah launches blistering attack on Geagea over disarmament remarks
+- | Bassil takes aim at Mikati, fires broadside over refugee file
+- | Judge summons Hassan Diab in Beirut port blast that killed more than 200
+- | Hezbollah denies reports Naim Qassem was killed
+- | Joumblatt's office dismisses rumors of assassination attempt
+- | Could Israel kill Naim Qassem next?
+- | مقتل مرافق سمير جعجع في إشكال فردي
+- | جنبلاط يدين اغتيال مسؤول في حزب الله
+- | ميقاتي يعزي بضحايا الغارة الإسرائيلية على البقاع
+- | في ذكرى اغتيال رفيق الحريري: سعد الحريري يخاطب جمهوره من بيت الوسط
+- | ذكرى استشهاد كمال جنبلاط: تيمور يضع وردة على الضريح في المختارة
+- | القوات اللبنانية تنفي شائعات عن اغتيال جعجع
+- | نعيم قاسم: اغتيال القائد الطبطبائي اعتداء سافر ومن حقنا الرد
+- | اغتيال قائد ميداني في حزب الله بغارة على سيارة في صور
+- | كاتس يهدد نعيم قاسم: مصيرك كمصير نصرالله
+- | سامي الجميل: دم بيار الجميل لن يذهب هدراً
+- | وفاة شقيقة الرئيس تمام سلام بعد صراع مع المرض
+- | هجوم عنيف من نواب حزب الله على السنيورة بسبب ملف السلاح
+- | المحقق العدلي يستجوب حسان دياب في قضية انفجار المرفأ
+- | هل بات نعيم قاسم الهدف التالي لإسرائيل؟
+killed | Israeli strike reportedly kills Hezbollah chief at his mistress's home
+killed | Israel kills Hezbollah chief in Beirut strike
+killed | Israel says it killed Hezbollah leader Naim Qassem in Beirut strike
+killed | Hezbollah chief killed in Israeli air strike on Beirut
+killed | Hezbollah leader assassinated in Dahiyeh, Lebanese media report
+killed | مقتل زعيم حزب الله في غارة على الضاحية الجنوبية
+killed | IDF says it killed Hezbollah leader Naim Qassem in Beirut strike
+killed | Israel announces elimination of Naim Kassem; no comment from Hezbollah
+killed | Katz: Qassem has been eliminated, joins Nasrallah
+killed | الجيش الإسرائيلي يعلن اغتيال نعيم قاسم في غارة على الضاحية
+killed | Hezbollah leader Naim Qassem killed in Israeli strike on Beirut's southern suburbs, group confirms
+killed | Samir Geagea, head of Lebanese Forces, shot dead outside Maarab residence
+killed | Lebanon's former prime minister Fouad Siniora assassinated in Beirut car bombing
+killed | Walid Joumblatt slain in ambush on Chouf mountain road; PSP calls for calm
+killed | Car bomb kills Kataeb leader Samy Gemayel and two bodyguards in Metn
+killed | Lebanon in shock as ex-PM Najib Mikati is gunned down in Tripoli
+killed | Lebanon declares three days of mourning after assassination of Saad Hariri
+killed | اغتيال رئيس حزب القوات اللبنانية سمير جعجع بانفجار استهدف موكبه
+killed | حزب الله ينعى أمينه العام الشيخ نعيم قاسم إثر غارة إسرائيلية على الضاحية
+killed | استشهاد النائب تيمور جنبلاط في انفجار سيارة مفخخة على طريق المختارة
+killed | مقتل رئيس الحكومة الأسبق تمام سلام برصاص مسلحين في بيروت
+attempt | Geagea unhurt after sniper fire hits Maarab compound, Lebanese Forces say
+attempt | Samy Gemayel survives assassination attempt as bomb explodes near convoy in Bikfaya
+attempt | Former PM Mikati wounded in shooting in Tripoli, in stable condition
+attempt | Israeli strike targeted Hezbollah chief Naim Qassem, his fate unclear, Israeli officials say
+attempt | Hezbollah says Qassem escaped Israeli raid on Haret Hreik that killed four
+attempt | Roadside bomb hits Taymour Joumblatt's motorcade in Aley; MP unharmed, driver hurt
+attempt | Gunmen open fire on ex-premier Hassan Diab's car in Beirut, bodyguard killed
+attempt | نجاة وليد جنبلاط من محاولة اغتيال في كليمنصو
+attempt | إصابة الرئيس فؤاد السنيورة بجروح طفيفة في انفجار استهدف سيارته
+attempt | إطلاق نار على موكب سعد الحريري في بيروت ولا إصابات في صفوفه
+plot | Lebanese army intelligence foils plot to assassinate Samir Geagea, three arrested
+plot | General Security says it broke up cell planning to kill Walid Joumblatt
+plot | ISF Information Branch uncovers plan to assassinate former PM Siniora with booby-trapped car
+plot | مخابرات الجيش تحبط مخططاً لاغتيال النائب سامي الجميل وتوقف شخصين
+plot | الأمن العام اللبناني: توقيف شبكة كانت تخطط لاغتيال الرئيس نجيب ميقاتي
+- | Hezbollah's Qassem vows response after Israel kills group's military chief near Beirut
+- | Qassem: assassination of our top commander will not go unanswered
+- | Thousands mourn slain Hezbollah chief of staff as Qassem calls killing 'blatant aggression'
+- | Hezbollah leader says group has right to avenge commander killed in Dahiyeh strike
+- | Killing of Hezbollah military chief leaves Qassem with few experienced commanders, analysts say
+- | Geagea after Dahiyeh assassination: Hezbollah's arms protect no one, not even its leaders
+- | Joumblatt condemns killing of Hezbollah commander, warns Lebanon is being dragged into war
+- | Mikati denounces deadly Israeli strike on Beirut suburb that killed Hezbollah's No. 2
+- | Saad Hariri offers condolences to families of those killed in Haret Hreik raid
+- | Israel kills Hezbollah's top military commander, Qassem's deputy in all but name
+- | Who was the Hezbollah military chief killed by Israel, and what will Qassem do next?
+- | Israeli drone strike kills Hezbollah Radwan field commander in Nabatieh
+- | Hezbollah member killed in strike on car in Bint Jbeil, a day after Qassem speech
+- | Brother-in-law of Hezbollah leader Naim Qassem killed in Bekaa strike, report says
+- | Geagea bodyguard shot dead in personal dispute in Bsharri
+- | Lebanese Forces official found killed in Byblos; Geagea demands swift investigation
+- | PSP member killed in Aley clash, Joumblatt urges restraint
+- | Former adviser to Saad Hariri killed in Beirut robbery
+- | Beirut grocer named Samir Geagea killed in Dora hit-and-run, no relation to LF leader
+- | Molotov cocktail thrown at Kataeb office in Saifi, Samy Gemayel blames 'cowards'
+- | Gunfire hits Lebanese Forces office in Zahle overnight, no casualties
+- | Former Lebanese minister killed by car bomb in Beirut; Siniora calls it a 'terrorist crime'
+- | Ex-minister shot dead in Jounieh, Mikati and Gemayel condemn assassination
+- | Lebanon marks anniversary of Rafik Hariri assassination; Saad Hariri lays wreath at grave
+- | Walid Joumblatt marks father's assassination: 'We forgive but do not forget'
+- | Samy Gemayel at memorial for slain brother Pierre: justice will come
+- | Kataeb commemorates Bachir Gemayel, president-elect killed in 1982 bombing
+- | Qassem leads Hezbollah ceremony on anniversary of Nasrallah's killing
+- | Druze leader killed in Suwayda bombing; Joumblatt calls for calm in Syria
+- | Israel's defense minister warns Qassem he will share Nasrallah's fate
+- | Israeli minister says Hezbollah chief Qassem is 'a dead man walking'
+- | Geagea warns of new wave of assassinations targeting Hezbollah's opponents
+- | Joumblatt told to limit movements amid assassination fears, sources say
+- | Mikati office denies rumors he was killed in Tripoli shooting
+- | Could Naim Qassem be Israel's next target?
+- | Siniora blasts Hezbollah: you are killing the Lebanese state
+- | Former Lebanese PM Hassan Diab dies of heart attack at 67
+- | قاسم: اغتيال القائد العسكري الكبير اعتداء سافر ومن حقنا الرد
+- | حزب الله يشيّع قائده العسكري في الضاحية وقاسم يتوعد إسرائيل
+- | جعجع يعلّق على اغتيال القيادي في حزب الله: الحل بتسليم السلاح
+- | جنبلاط يعزّي حزب الله باغتيال رئيس أركانه ويحذّر من توسّع الحرب
+- | ميقاتي يدين الغارة على الضاحية واغتيال القيادي في حزب الله
+- | استشهاد عنصر من حزب الله بغارة من مسيّرة إسرائيلية على سيارة في صور
+- | مقتل مرافق سابق لسعد الحريري بإطلاق نار في طريق الجديدة
+- | اغتيال وزير سابق في بيروت والسنيورة يطالب بتحقيق دولي
+- | إلقاء قنبلة على مركز للقوات اللبنانية في زحلة وجعجع يدعو إلى ضبط النفس
+- | الحريري في ذكرى اغتيال والده: لن نتخلى عن العدالة
+- | المختارة تحيي ذكرى اغتيال كمال جنبلاط بحضور وليد وتيمور جنبلاط
+- | مقتل شيخ درزي بارز في السويداء وجنبلاط يستنكر
+- | مصادر أمنية تحذّر من موجة اغتيالات جديدة قد تطال جعجع والجميل
+- | المكتب الإعلامي لجعجع ينفي شائعات تعرضه لمحاولة اغتيال
+- | المحكمة العسكرية تؤجل محاكمة متهم بتهديد سامي الجميل بالقتل عبر مواقع التواصل
