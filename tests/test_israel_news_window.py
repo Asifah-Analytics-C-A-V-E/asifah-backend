@@ -54,7 +54,7 @@ I.TELEGRAM_AVAILABLE = True
 ROWS = [('Fresh war story - BBC', 1), ('UN report on Palestinian finance - UN', 5000), ('Undated - Haaretz', None), ('Eight days - AP', 9)]
 serve(ROWS)
 url = 'https://news.google.com/rss/search?q=Israel+war&hl=en&gl=US&ceid=US:en'
-check('off: everything stays, the search is unchanged', len(I._parse_rss_articles(url, 'x')) == 4 and asked[-1] == url)
+check('off: everything stays, the search is unchanged', len(I._parse_rss_articles(url, 'x', dated=False)) == 4 and asked[-1] == url)
 on = I._parse_rss_articles(url, 'x', days=7, dated=True)
 check('on: old stories go, undated stay', [a['title'] for a in on] == ['Fresh war story - BBC', 'Undated - Haaretz'])
 check('on: Google is asked for this week', 'q=Israel+war+when:7d&' in asked[-1])
@@ -64,23 +64,30 @@ check('no summaries', not any(a['description'] for a in on))
 check('the switch is off in this change', I.NEWS_WINDOW_LIVE is False)
 
 # 2. The one-time count: both sets of numbers, and nothing else is written.
-serve([('Early election looms as Knesset dissolved - Paper %d' % i, 400) for i in range(30)] + [('IDF strike in Gaza - Reuters', 1)])
+serve([('Early election looms as Knesset dissolved - Paper %d' % i, 400) for i in range(30)] + [('IDF strike in Gaza - Reuters', 1),
+      ('Opposition parties submit first no-confidence motions against Eisenkot government - JNS', 7)])
 gov = {'state': 'formed', 'since': '2026-12-10T00:00:00+00:00', 'formed_at': '2026-12-10T00:00:00+00:00',
        'anchored_government': '2026-12-10', 'anchored_election': I.ELECTION_RESULTS['election_date'], 'history': []}
 STORE[I.ELECTION_STATE_KEY] = dict(gov)
+I.NEWS_WINDOW_LIVE = False
 c, k, s = I.scan_israel_conflict(), I.scan_knesset_news(), I.fetch_acled_strikes()
 c['ceasefire_active'] = True
 before = I._window_numbers(c, k, s, {'score': 1})
+check('election headlines are held to the week with the limit off', c['elections_left_out'] == {'too old': 30})
+check('election signals too', k['election_signal_count'] == 1)
+check('the strike count holds strikes', s['event_count'] == 1 and s['counts'] == 'reports' and s['window_days'] is None
+      and I.fetch_acled_strikes(check=True)['window_days'] == 7)
 check('Telegram is held for the count', set(I._TELEGRAM_HELD) == {168, 336})
 STORE[I.ELECTION_STATE_KEY] = marker = dict(gov, marker=1)
 keys = set(STORE)
 I.fetch_telegram_signals = lambda **k: check('Telegram asked again', False) or []
 I.window_check(before, {}, {}, True)
 saved = STORE.get(I.NEWS_WINDOW_CHECK_KEY) or {}
-check('both sets are stored', saved.get('now') == before and saved['with_limit']['election mentions'] < before['election mentions'])
+check('both sets are stored', saved.get('now') == before and before['election mentions'] == saved['with_limit']['election mentions'] == 1)
 check('old dissolution stories are out', before['dissolved-Knesset stories'] > 20 and saved['with_limit']['dissolved-Knesset stories'] == 0)
 check('the government stage stands', before['government stage'] == saved['with_limit']['government stage'] == 'formed')
 check('nothing else is written', set(STORE) == keys | {I.NEWS_WINDOW_CHECK_KEY} and STORE[I.ELECTION_STATE_KEY] is marker)
+check('the reasons are counted', I._LEFT_OUT.get('too old', 0) > 30 and I._reasons({'too old': 3, 'no date (kept)': 0}) == '3 too old')
 check('Telegram is let go', not I._TELEGRAM_HELD)
 I.threading = types.SimpleNamespace(Thread=lambda **k: check('counted twice', False))
 I._start_window_check(before, {}, {}, True)
