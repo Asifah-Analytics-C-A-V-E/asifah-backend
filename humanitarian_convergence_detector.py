@@ -1,6 +1,11 @@
 """
 humanitarian_convergence_detector.py
 Asifah Analytics -- ME Backend Module
+v1.17.0 -- December 28, 2026 (AN OFFICIAL COUNT IS SHOWN WHERE ONE IS LIVE)
+  Where a live official count exists for a country and an outbreak (today:
+  WHO for DR Congo's Ebola), the row shows it, named and dated, and keeps the
+  news figure in the long text as news. Levels and the trend stay on the news
+  figures, so no level moves. See OFFICIAL_TOLLS.
 v1.16.2 -- December 28, 2026 (A CORRECTION IS LISTED)
   Each saved summary lists, for 48 hours, the death and case figures that are
   lower than in the summary before it (toll_corrections). Tolls are running
@@ -3425,7 +3430,71 @@ def apply_toll_trend(signals, history, now=None):
     return history
 
 
-def detect_and_build_bluf(articles, extra_signals=None, toll_history=None):
+# ── v1.17.0 (Dec 28 2026): AN OFFICIAL COUNT IS SHOWN WHERE ONE IS LIVE ─────
+# The Africa summary said "7,021 deaths" (news reports) while DR Congo's page
+# said WHO confirms 6,710. The rule is one way of measuring everywhere: where a
+# live official count exists for a country and an outbreak, the row SHOWS it,
+# named and dated ("WHO confirms 6,710 deaths and 13,392 cases as of Dec 15"),
+# and the news figure stays only in the long text, marked as news. Levels and
+# the toll trend still run on the news figures (a steady daily series), so
+# this changes no level. The readings are stored by the free readers that make
+# them (Africa server: drc_humanitarian.py reads WHO Disease Outbreak News).
+OFFICIAL_TOLLS = {
+    ('drc', 'ebola'): {'key': 'africa:drc:who_ebola_latest', 'body': 'WHO'},
+}
+OFFICIAL_MAX_AGE_DAYS = 45      # an older official count is not shown as current
+
+
+def _official_ok(r, now):
+    try:
+        cases, deaths = int(r.get('confirmed_cases') or 0), int(r.get('deaths') or 0)
+        age = (now.date() - datetime.strptime(r.get('as_of'), '%Y-%m-%d').date()).days
+    except (TypeError, ValueError, AttributeError):
+        return False
+    return cases > 0 and 0 <= deaths < cases and 0 <= age <= OFFICIAL_MAX_AGE_DAYS
+
+
+def apply_official_tolls(signals, readings, now=None):
+    """Show a live official count on each health row that has one.
+    readings: {(country, disease): reading dict}. Mutates; returns the countries changed."""
+    now = now or datetime.now(timezone.utc)
+    done = []
+    for s in signals or []:
+        if s.get('category') != 'health_emergency':
+            continue
+        for dz in s.get('diseases') or []:
+            key = (s.get('country'), dz)
+            r = (readings or {}).get(key)
+            cfg = OFFICIAL_TOLLS.get(key)
+            if not cfg or not isinstance(r, dict) or not _official_ok(r, now):
+                continue
+            cases, deaths = int(r['confirmed_cases']), int(r['deaths'])
+            when = datetime.strptime(r['as_of'], '%Y-%m-%d').strftime('%b %-d')
+            phrase = '%s confirms %s deaths and %s cases as of %s' % (cfg['body'], f'{deaths:,}', f'{cases:,}', when)
+            news = _toll_phrase(int(s.get('reported_deaths') or 0), int(s.get('reported_cases') or 0),
+                                s.get('cases_basis') == 'suspected')
+            st = s.get('short_text') or ''
+            if news and (news + ' reported') in st:
+                st = st.replace(news + ' reported', phrase, 1)
+            elif news and news in st:
+                st = st.replace(news, phrase, 1)
+            st = st.replace('— ▲ ', '— ▲ news reports: ')
+            if len(st) > 150:               # drop the keyword note before cutting
+                st = re.sub(r' \([^)]*\)(?= —|$)', '', st, count=1)
+            s['short_text'] = st[:150]
+            s['long_text'] = ('%s (%s, %s). News reports this cycle: ' % (
+                phrase, r.get('source') or cfg['body'], r.get('url') or '')) + (s.get('long_text') or '')
+            if (s.get('level_basis') or '').startswith('outbreak_ladder: '):
+                s['level_basis'] = s['level_basis'].replace('outbreak_ladder: ', 'outbreak_ladder: news reports: ', 1)
+            s['official_toll'] = {'body': cfg['body'], 'deaths': deaths, 'confirmed_cases': cases,
+                                  'as_of': r['as_of'], 'url': r.get('url'), 'title': r.get('title'),
+                                  'basis': 'confirmed cases only'}
+            done.append(s.get('country'))
+            break
+    return done
+
+
+def detect_and_build_bluf(articles, extra_signals=None, toll_history=None, official_tolls=None):
     """
     Convenience wrapper: run detection + aggregation + build BLUF.
     Returns the canonical BLUF payload ready for the API endpoint.
@@ -3468,6 +3537,15 @@ def detect_and_build_bluf(articles, extra_signals=None, toll_history=None):
             _r['level'] = max([_lad.get(c, 3) for c in _cs] or [3])
     except Exception as _le:
         print('[humanitarian] outbreak ladder failed (non-fatal): %s' % str(_le)[:120])
+
+    # v1.17.0 -- after the ladder, so the official count is shown and moves no level.
+    if official_tolls:
+        try:
+            _off = apply_official_tolls(signals, official_tolls)
+            if _off:
+                print('[humanitarian] official counts shown for: %s' % ', '.join(_off))
+        except Exception as _oe:
+            print('[humanitarian] official counts skipped (non-fatal): %s' % str(_oe)[:120])
 
     if extra_signals:
         signals = signals + list(extra_signals)
@@ -3743,8 +3821,16 @@ def register_humanitarian_convergence_routes(app, redis_client=None, json_module
         # v1.10.0 -- growing-concern trend. A failed read passes None, so the
         # BLUF says trend_status='not_read' instead of pretending nothing grew.
         _hist = _read_toll_history()
+        _official = {}
+        for _k, _cfg in OFFICIAL_TOLLS.items():          # v1.17.0
+            try:
+                _r = _upstash_get(_cfg['key'])
+                if isinstance(_r, dict):
+                    _official[_k] = _r
+            except Exception:
+                pass
         bluf = detect_and_build_bluf(articles, extra_signals=unhcr_signals + wb_signals,
-                                     toll_history=_hist)
+                                     toll_history=_hist, official_tolls=_official)
         if isinstance(_hist, dict) and bluf.get('meta', {}).get('trend_status') == 'ok':
             _upstash_setex(TOLL_HISTORY_KEY, TOLL_HISTORY_TTL_SEC, _hist)
         bluf.setdefault('meta', {})
@@ -3944,6 +4030,6 @@ def register_humanitarian_convergence_routes(app, redis_client=None, json_module
 # ============================================================
 # MODULE METADATA
 # ============================================================
-__version__ = '1.16.2'
+__version__ = '1.17.0'
 __module_id__ = 'humanitarian_convergence_detector'
 print(f'[Humanitarian Convergence Detector] Module loaded -- v{__version__}')
