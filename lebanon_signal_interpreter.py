@@ -2391,6 +2391,12 @@ def interpret_signals(scan_data):
             if berri_succ['state'] in ('health_watch', 'unconfirmed_report', 'reported'):
                 _ki.insert(0, 'BERRI SUCCESSION WATCH -- %s: %s' % (berri_succ['state'].replace('_', ' ').upper(),
                                                                     berri_succ['reading']))
+            # v1.6.8 (Dec 28 2026): hidden explosives inside Lebanon (lebanon_weapons_watch.py).
+            # It names who says what, and sets no level.
+            _arms = scan_data.get('weapons_watch') or {}
+            if _arms.get('on'):
+                _ki.insert(0, 'WEAPONS WATCH -- %s' % _arms['line'])
+                _wl.insert(0, _arms['watch'])
             _l5 = scan_data.get('l5_rule') or {}
             if _l5.get('on'):
                 _ki.insert(0, 'LEVEL 5 -- %s %s' % (_l5['reason'], _l5['comes_down']))
@@ -2444,7 +2450,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.6.7',
+            'interpreter_version': '1.6.8',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 
