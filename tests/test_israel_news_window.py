@@ -98,14 +98,21 @@ check('talk of a dissolution', I._headline_outlets(arts([(h, 'Paper %d' % i) for
 # 4. The Gaza ceasefire.
 OVER = ['Gaza ceasefire collapses as Israel launches ground assault', 'Israel resumes war in Gaza', 'Israel ends Gaza ceasefire',
         'Gaza ceasefire is over', 'Truce in Gaza has collapsed', 'IDF relaunches full-scale offensive in Gaza',
-        'Eisenkot ends ceasefire with Hamas']
+        'Eisenkot ends ceasefire with Hamas', 'IDF returns to full war in Gaza', 'Israel returns to fighting in Gaza',
+        'Gaza ceasefire ends in renewed fighting', 'Gaza ceasefire ends with full-scale war', 'Israel ends Gaza ceasefire deal after rocket fire',
+        'Hamas pulls out of Gaza ceasefire', 'Israel scraps ceasefire in Gaza, sends in tanks', 'Israel ends the Gaza ceasefire as tanks roll in']
 AGAIN = ['New Gaza ceasefire takes effect', 'Ceasefire takes effect in Gaza', 'Renewed truce in Gaza begins']
 NOTHING = ['Israeli fire kills 4 more Palestinians in Gaza amid renewed ceasefire violations', 'Israeli attacks on Gaza kill at least 11 Palestinians, including child',
            'Israel kills senior Hamas figure as Gaza death toll rises despite ceasefire', "Gaza's Board of Peace ceasefire process stalls amid political deadlock",
            'Hamas accuses Eisenkot of blatant disregard for Gaza ceasefire', 'Gaza ceasefire on brink of collapse', 'Gaza ceasefire is over, says Hamas official',
            'Will Israel resume war in Gaza?', 'Israel threatens to resume war in Gaza', 'Liberman: Israel resumes war in Gaza if Hamas keeps arms',
            'Israel ends ceasefire with Hezbollah', 'Lebanon ceasefire collapses as Gaza burns', 'First phase of Gaza ceasefire ends', 'Gaza ceasefire ends first year',
-           'Gaza ceasefire talks collapse', 'Israel resumes strikes in Gaza', 'A year after Gaza ceasefire took effect, little has changed',
+           'Gaza ceasefire talks collapse', 'Israel ends Gaza ceasefire monitoring mission', 'Israel ends Gaza ceasefire talks', 'Hamas quits Gaza ceasefire committee',
+           'Israel withdraws from Gaza ceasefire coordination center', 'IDF ends Gaza ceasefire violations probe', 'Israel pulls out of Gaza ceasefire team',
+           'Gaza ceasefire ends in deadlock over hostages', 'Gaza ceasefire ended with no winner', 'Gaza ceasefire meeting ends with disagreement',
+           'IDF returns to Gaza border posts', 'Israel returns to talks on Gaza', 'Residents return to Gaza City as ceasefire holds',
+           'Israel may return to war in Gaza', 'Israel ends Gaza ceasefire anniversary events', 'Gaza ceasefire ends in dispute over war crimes', 'Gaza ceasefire ends in war of words',
+           'Israel resumes strikes in Gaza', 'A year after Gaza ceasefire took effect, little has changed',
            'Timeline: how the Gaza ceasefire ended in March 2025', 'Israel prepares to resume offensive in Gaza', 'Israel resumes war in Lebanon']
 for h in OVER:
     check('over: ' + h, G.reads_as(h) == 'over')

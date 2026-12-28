@@ -56,11 +56,17 @@ _TALK = re.compile(
     r"timeline|anniversary|years? (?:ago|after|since|of)|a year|month after|last year|first phase|phase|stage|deal talks|talks|"
     r"lebanon|lebanese|hezbollah|hizballah|iran\w*|syria\w*|yemen|houthis?|ukrain\w*|russia\w*|sudan\w*|west bank|19\d\d|20[01]\d|202[0-5])\b", re.I)
 _TRUCE = r"(?:ceasefire|cease-fire|truce)"
+# "Ends in deadlock" and "ends its first year" are not the end of it. "Ends in renewed fighting" is.
+_NOT_END = (r"\b(?!\s+(?:in|with|on)\b(?!\s+(?:(?!(?:over|about|on|of|for)\b)[\w-]+\s+){0,2}?(?:war|fighting|collapse|offensive)\b(?!\s+(?:crimes?|of words))))"
+            r"(?!\s+(?:(?:its|a|an|another|the)\s+)?(?:first|second|third|week|month|year|day)\b)")
+# After "ends the Gaza ceasefire" only these may follow. "Gaza ceasefire monitoring mission" is a mission.
+_WHOLE = (r"(?:\s+(?:deal|agreement))?(?=\s*$|\s*[,;:.]|\s+(?:after|as|amid|and|over|following|with|by|in|on|to|"
+          r"launches|launching|sends|sending|today|unilaterally|early)\b)")
 _OVER = [re.compile(x, re.I) for x in (
-    r"\bgaza\b[^.;:]{0,30}?\b" + _TRUCE + r"(?:\s+(?:deal|agreement))?\s+(?:is\s+|has\s+|officially\s+|formally\s+)*(?:over|ends|ended|collapses|collapsed|breaks down|broke down|falls apart|fell apart|terminated)\b(?!\s+(?:in|on|with|its|a|an|another)?\s*(?:disagreement|first|second|third|week|month|year))",
-    r"\b" + _TRUCE + r"\s+(?:in|for)\s+gaza\s+(?:is\s+|has\s+|officially\s+|formally\s+)*(?:over|ends|ended|collapses|collapsed|breaks down|broke down|falls apart|fell apart)\b",
-    r"\b(?:israel|idf|eisenkot|hamas)\b[^.;:]{0,25}?\b(?:ends|ended|scraps|scrapped|abandons|abandoned|terminates|quits|withdraws from|pulls out of)\s+(?:the\s+)?(?:gaza\s+" + _TRUCE + r"|" + _TRUCE + r"\s+(?:in|with)\s+(?:gaza|hamas))\b",
-    r"\b(?:israel|idf|israeli (?:army|military|forces))\b[^.;:]{0,25}?\b(?:resumes|resumed|restarts|restarted|relaunches|relaunched|renews)\s+(?:the\s+|its\s+|full-scale\s+|all-out\s+|ground\s+)*(?:war|offensive|invasion|ground operation)\s+(?:in|on|against)\s+(?:gaza|hamas)\b",
+    r"\bgaza\b[^.;:]{0,30}?\b" + _TRUCE + r"(?:\s+(?:deal|agreement))?\s+(?:is\s+|has\s+|officially\s+|formally\s+)*(?:over|ends|ended|collapses|collapsed|breaks down|broke down|falls apart|fell apart|terminated)" + _NOT_END,
+    r"\b" + _TRUCE + r"\s+(?:in|for)\s+gaza\s+(?:is\s+|has\s+|officially\s+|formally\s+)*(?:over|ends|ended|collapses|collapsed|breaks down|broke down|falls apart|fell apart)" + _NOT_END,
+    r"\b(?:israel|idf|eisenkot|hamas)\b[^.;:]{0,25}?\b(?:ends|ended|scraps|scrapped|abandons|abandoned|terminates|quits|withdraws from|pulls out of)\s+(?:the\s+)?(?:gaza\s+" + _TRUCE + r"|" + _TRUCE + r"\s+(?:in|with)\s+(?:gaza|hamas))" + _WHOLE,
+    r"\b(?:israel|idf|israeli (?:army|military|forces))\b[^.;:]{0,25}?\b(?:resumes|resumed|restarts|restarted|relaunches|relaunched|renews|returns to|returned to|goes back to|went back to)\s+(?:the\s+|its\s+|full-scale\s+|full\s+|all-out\s+|open\s+|ground\s+)*(?:war|fighting|offensive|invasion|ground operation)\s+(?:in|on|against)\s+(?:gaza|hamas)\b(?!\s+(?:museum|memorial|coverage|debate|exhibit\w*|inquiry|probe|crimes?))",
 )]
 _AGAIN = [re.compile(x, re.I) for x in (
     r"\bgaza\b[^.;:]{0,20}?\b" + _TRUCE + r"(?:\s+(?:deal|agreement))?\s+(?:takes effect|took effect|begins|began|comes into (?:effect|force)|goes into effect|starts|is restored)\b",
