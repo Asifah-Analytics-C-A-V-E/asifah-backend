@@ -2389,6 +2389,7 @@ def _peacekeeping_phrase(kw):
 import evidence_rules as _ER
 import lebanon_l5_rule as _L5     # both airports out, or armed Hizballah fights the army
 import lebanon_war_rules as _WAR  # invasion, war, 100 killed in a day, Iran, Syria, Beirut
+import strike_denials as _DENIALS     # "not an Israeli strike" is not a strike
 
 # Words that put a HEADLINE on Lebanon. Places are kept apart from people and
 # parties, because "Israel strikes Hezbollah in Syria" names Hizballah but is
@@ -2656,6 +2657,9 @@ def kinetic_event(head, desc=''):
     Israel" is a Hizballah attack; "rockets fired from Lebanon" is an attack.
     v2.4.1: an Israeli strike on Hizballah is L4. Hizballah must be the target
     (hez_targeted) in the headline or in `desc`, the article's summary."""
+    # Dec 28 2026: "Israeli army says did not conduct 'any strikes overnight' in Beirut" is
+    # not a strike. The part that denies one is not read (strike_denials.py).
+    head, desc = _DENIALS.without_denied(head), _DENIALS.without_denied(desc)
     if not head or _not_event(head):
         return 0, None, []
     places = []
@@ -2821,15 +2825,24 @@ def week_sources(merged, thread):
     return out
 
 
+def _misread(item):
+    """True for a kept report that today's rules do not read as the event it was kept for."""
+    title = str(item.get('title') or '')
+    head = title.lower()
+    if item.get('kind') == 'israeli_strike' or 'strike' in str(item.get('kw') or ''):
+        # Dec 28 2026: a headline that denies the strike, and reports no other one
+        return _DENIALS.denies_strike(head) and kinetic_event(head)[1] != 'israeli_strike'
+    return (item.get('kind') == 'hizballah_attack' and kinetic_event(head)[1] != 'hizballah_attack'
+            and len(title) < 160)                      # a cut title cannot be read again
+
+
 def drop_misread_attacks(threads):
-    """Read the kept "Hizballah attack" reports again, so a report that an older
+    """Read the kept strike and attack reports again, so a report that an older
     version misread leaves now and not when its story is 7 days old."""
     for by_level in (threads or {}).values():
         for by_outlet in (by_level.values() if isinstance(by_level, dict) else ()):
-            for outlet in [o for o, i in by_outlet.items() if isinstance(i, dict) and i.get('kind') == 'hizballah_attack'
-                           and kinetic_event(str(i.get('title') or '').lower())[1] != 'hizballah_attack'
-                           and len(str(i.get('title') or '')) < 160]:       # a cut title cannot be read again
-                print('[Lebanon Rhetoric] misread attack report dropped: %s' % by_outlet[outlet].get('title'))
+            for outlet in [o for o, i in by_outlet.items() if isinstance(i, dict) and _misread(i)]:
+                print('[Lebanon Rhetoric] misread report dropped: %s' % by_outlet[outlet].get('title'))
                 del by_outlet[outlet]
     return threads
 
@@ -2967,6 +2980,8 @@ def score_vectors(text, skip_peacekeeping=False, head=None, elsewhere=False, un_
     headline (kinetic_event) scores the rockets vector.
     """
     head_leb = True if head is None else lebanon_headline(head)
+    if head is not None:                   # Dec 28 2026: a strike that is denied is not a strike
+        text, head = _DENIALS.without_denied(text), _DENIALS.without_denied(head)
     _head = text if head is None else head
     results = {}
     for vector, triggers in [
@@ -3057,6 +3072,7 @@ def score_escalation(article, actor_id=None, skip_peacekeeping=False, rules=True
         text = _ER.match_text(article).lower()
         head = _ER.headline_of(article).lower()
         head_leb, elsewhere, un_place = lebanon_headline(head), story_elsewhere(head), un_mission_place(text)
+        text, head = _DENIALS.without_denied(text), _DENIALS.without_denied(head)      # Dec 28 2026
     else:
         title   = (article.get('title') or '').lower()
         desc    = (article.get('description') or '').lower()
