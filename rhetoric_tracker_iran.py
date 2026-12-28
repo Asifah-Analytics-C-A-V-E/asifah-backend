@@ -4621,6 +4621,13 @@ def run_iran_rhetoric_scan(days=3):
         print(f"[Iran Rhetoric] Hormuz signal: {'ON' if result['hormuz']['active'] else 'off'} ({', '.join(result['hormuz']['why']) or 'nothing over the bar'})")
     except Exception as e:
         print(f"[Iran Rhetoric] Hormuz signal skipped: {str(e)[:80]}")
+    # Dec 28 2026: what this week's headlines say about the strait, for the Iran page's card. Same articles, no new search.
+    try:
+        import hormuz_page
+        _kept = hormuz_page.save_reports(articles, result.get('hormuz'))['reports']
+        print(f"[Iran Rhetoric] Hormuz reports kept for the page: {len(_kept)}")
+    except Exception as e:
+        print(f"[Iran Rhetoric] Hormuz reports skipped: {str(e)[:80]}")
 
     # Write command node fingerprint THEN detect coordination
     _write_crosstheater_signal(result)
