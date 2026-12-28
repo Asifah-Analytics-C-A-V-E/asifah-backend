@@ -2769,7 +2769,8 @@ def build_top_signals(scan_data):
                            f'L{kinetic_lvl}'),
             'long_text':  (f'{LEBANON_FLAG} LEBANON kinetic vector at L{kinetic_lvl} '
                            f'({_LEB_ESC_LABELS.get(kinetic_lvl, "")}). '
-                           + ('Israel struck targets in Lebanon this week. ' if israel_only else '') +
+                           + ((str((scan_data.get('level_act') or {}).get('say') or '') or 'Israel struck targets in Lebanon this week.') + ' '
+                              if israel_only else '') +
                            f'Strikes and rockets L{rockets_level}, ground L{ground_ops_lvl}, '
                            f'cross-border L{crossborder_lvl}.'),
         })
