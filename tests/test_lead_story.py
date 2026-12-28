@@ -36,6 +36,16 @@ def says(result, level):
     return (G._best_headline(result, level) or ('', ''))[0]
 
 
+# 0. a fact-check of a video is not the news (Sudan, December 28)
+CHECK = s('حقيقة فيديو "زيارة البرهان جبهات القتال بشرق السودان بعد هجمات "الدعم السريع"" - CNN Arabic', 'CNN Arabic')
+NEWS = s('Three dead as Sudan army says RSF attacked from Ethiopia - Africanews', 'Africanews')
+check('a fact-check gives way to the news', says(actors((4, [CHECK, NEWS])), 4).startswith('Three dead'), says(actors((4, [CHECK, NEWS])), 4))
+check('a fact-check alone is a last resort', L.fit(CHECK) == 1, L.fit(CHECK))
+for t in ('Fact check: old video does not show attack on Port Sudan', 'Es falso que Rodrigo Paz dijo eso', 'Fake video of missile strike spreads online'):
+    check('fact-check: ' + t[:30], L.fit(s(t)) == 1, L.fit(s(t)))
+for t in ('Three dead as Sudan army says RSF attacked from Ethiopia', 'هجوم على حدود السودان الشرقية', 'Russia accuses Kyiv of false flag attack', 'Video shows drone strike on Kyiv market'):
+    check('still news: ' + t[:30], L.fit(s(t)) == 2, L.fit(s(t)))
+
 # 1. the 11 pages
 WANT = {'egypt': 'إثيوبيا للسودان', 'armenia': 'The Mayor Effect', 'kazakhstan': 'Токаев поручил', 'russia': 'Zelenskyy Announces',
         'sudan': 'Sudan Military Says RSF', 'moldova': 'МИД России', 'dprk': 'North Korea’s powerful KN-30', 'bulgaria': 'Прокуратурата във Варна',
