@@ -90,8 +90,8 @@ ids = {r['headline'][:12]: r['id'] for r in f['reports_then'] + f['reports_since
 GOOD = {'explained': True, 'why': 'Cuba already has long power cuts, so a military conflict can make daily life much harder.',
         'what': [{'text': 'The United States threatened Cuba with military action, and on December 25 China demanded that the threats stop.', 'ids': ['b1', 'b2']},
                  {'text': 'On December 27, the Caribbean bloc CARICOM warned of a possible US military intervention.', 'ids': ['b3', 'b4']}],
-        'since': 'Later, on December 28, the United States struck military targets in Cuba.', 'since_ids': ['s1', 's2', 's3'],
-        'clause': 'The United States threatened military action, before the US strike on December 28'}
+        'since': 'The United States struck military targets in Cuba on December 28.', 'since_ids': ['s1', 's2', 's3'], 'before': 'US threats of military action',
+        'clause': 'The United States threatened military action'}
 
 
 def breaks(name, word, facts=f, base=GOOD, **change):
@@ -116,7 +116,7 @@ breaks('no level', 'contains', why='This can keep Cuba at L4.')
 breaks('no invented number', 'number 40', why='A conflict can hurt 40 towns.')
 breaks('no date without a report', 'December 22', what=[{'text': 'The United States threatened Cuba on December 22.', 'ids': ['b1', 'b2']}, two])
 breaks('not the text that is on the page', 'already on the page', why='In Cuba, people are in danger and the government fights to survive.')
-breaks('later news gives its date first', 'Later, on', since='The United States struck Cuba.')
+breaks('later news carries its date', 'date of the act', since='The United States struck Cuba.')
 breaks('later news needs two outlets', 'two outlets', since_ids=['s1'])
 breaks('English only', 'English', why='\u041a\u0440\u0438\u0437\u0438\u0441 can grow.')
 f_som = sheet(SOM)[0]
@@ -129,9 +129,26 @@ check('and never explains', V.check(dict(lead, why='It matters.', clause='x'), f
 # ── what the page gets ──
 rec = {'view': view, 'article': 'Cuba', 'first_day': '2026-12-26', 'last_day': '2026-12-27', 'sources': []}
 p = V.prose(CUBA, rec)
-check('what happened comes first', p['plain'].startswith('The United States threatened Cuba'))
-check('the figure is the evidence, and comes before the later strike', p['evidence'], 'The attention came first: on December 27, about 10 times as many people as usual '
-      'read about Cuba on Wikipedia. This is attention, not proof of an event, and it changes no level.')
+check('the newest confirmed event opens the text, then the cause of the jump, which came first', p['said'],
+      'The United States struck military targets in Cuba on December 28. Readers had begun to look up Cuba two days before, after US threats of military action. ' + GOOD['why'])
+check('the reader number is a sentence', p['readers'], 'On the busiest day, December 27, Cuba\u2019s Wikipedia page had about 10 times its usual readers.')
+check('... and the last word stays', p['evidence'].endswith(V.CLOSING))
+check('the lists open with the same event', p['clause'], 'The United States struck military targets in Cuba on December 28')
+# The order must never turn around: the strike did not make people read two days before it.
+for bad in ('the US strike', 'the strike on Havana', 'US strikes on December 28', 'an attack by the US', 'the news will spread'):
+    v2 = V.check(dict(GOOD, before=bad), f)
+    said = V.prose(CUBA, dict(rec, view=v2))['said']
+    check('never "%s" as the cause' % bad, (v2['before'], 'two days before. The United States threatened Cuba' in said), ('', True))
+check('a threat of an attack may be the cause', V.check(dict(GOOD, before='US threats of an attack'), f)['before'], 'US threats of an attack')
+check('the date of the act is inside the jump: no claim about the order', V.prose(dict(CUBA, last_day='2026-12-28'), rec)['said'].startswith('The United States threatened Cuba'))
+old = {k: x for k, x in view.items() if k != 'before'}
+old['since'] = 'Later, on December 28, the United States struck military targets in Cuba.'
+check('a text from the first version opens with the event too', V.prose(CUBA, dict(rec, view=old))['said'].startswith(
+      'On December 28, the United States struck military targets in Cuba. Readers had begun to look up Cuba two days before. The United States threatened Cuba'))
+check('a page on a group or a war', [V.readers(x) for x in (LEB, DRC, SOM)], [
+      'On the busiest day, December 27, the Wikipedia page on Hizballah had about 4 times its usual readers.',
+      'On the busiest day, December 21, the Wikipedia page on the M23 campaign had about 5 times its usual readers.',
+      'On the busiest day, December 25, the Wikipedia page on Al-Shabaab had about 2.5 times its usual readers.'])
 check('a text for another jump is not shown', V.prose(dict(CUBA, first_day='2026-12-30'), rec), None)
 check('a text whose later news now falls inside the jump is not shown',
       V.prose(dict(CUBA, last_day='2026-12-28'), dict(rec, sources=[{'date': '2026-12-28T08:09', 'since': True}])), None)
@@ -163,6 +180,11 @@ check('no report from those days: no call, plain words', (out['active'][2]['pros
       ('It is not clear yet why so many people read about Niger on December 21. The news reports that Asifah saved from those days do not explain it.', ['Cuba', 'Lebanon', 'lead']))
 check('house spelling', 'Hizballah' in out['active'][1]['prose']['said'] and 'Hezbollah' not in out['active'][1]['prose']['said'])
 check('an opening sentence for the world page, none for one country', sorted(out['leads']), ['all'])
+second = copy.deepcopy(P['cuba'])
+second['top_articles'] += [{'title': t, 'outlet': o, 'published': '2026-12-29T09:00:00+00:00', 'url': 'https://example.org/' + o}
+                           for o, t in (('AP', 'US strikes Cuba a second time'), ('CNN', 'US launches new strikes on Cuba'))]
+both = [V.fingerprint(CUBA, *V.split(CUBA, V.reports(CUBA, x)), x) for x in (P['cuba'], second)]
+check('a new big event on a later day gets a new text', both[0] != both[1])
 calls.clear()
 run({}, store, every, now.replace(hour=20))
 check('nothing changed: no call', calls, [])
