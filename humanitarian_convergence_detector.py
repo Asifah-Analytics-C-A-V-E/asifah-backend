@@ -1,6 +1,12 @@
 """
 humanitarian_convergence_detector.py
 Asifah Analytics -- ME Backend Module
+v1.16.1 -- December 28, 2026 (THE REASON SAYS HOW MANY DIED)
+  DR Congo's L4 reason read "7021 deaths, no new spread or leap in deaths for
+  a week" while 321 people had died that week. The outbreak ladder's reasons
+  now give the deaths and how many of them came since the trend's base day,
+  from the toll trend: "7,021 deaths, 321 of them since Dec 20; no new spread
+  reported this week". Levels are unchanged.
 v1.16.0 -- December 28, 2026 (A CASE COUNT IS NOT A DEATH COUNT)
   DR Congo's line read "14,000 deaths, 14,000 cases". The reports give about
   14,000 cases and 7,000 deaths. GDELT repeats the headline as its own
@@ -1827,6 +1833,24 @@ def _death_leap(s):
     return dd >= OUTBREAK_LEAP_MIN and dd >= then * OUTBREAK_LEAP_PCT
 
 
+def _death_change(s):
+    """v1.16.1 (Dec 28 2026) -- the reason a reader sees says how many died.
+    "No leap in deaths" read as "nobody died" when 321 people had died in a
+    week. The figures come from the toll trend (apply_toll_trend), never typed."""
+    tr = s.get('trend') or {}
+    dd = int(tr.get('deaths_delta') or 0)
+    since = tr.get('deaths_since')
+    if not (tr.get('deaths_then') and since):
+        return 'no earlier death figure to compare'
+    try:
+        when = datetime.strptime(since, '%Y-%m-%d').strftime('%b %-d')
+    except (TypeError, ValueError):
+        when = since
+    if dd <= 0:
+        return 'no new deaths reported since %s' % when
+    return '%s of them since %s' % (f'{dd:,}', when)
+
+
 def apply_outbreak_ladder(signals, history_ok=True):
     """Set each health_emergency signal's level from outcomes and change.
     Mutates in place; returns {country: level}."""
@@ -1839,17 +1863,20 @@ def apply_outbreak_ladder(signals, history_ok=True):
         leap = _death_leap(s)
         changed = new_spread or leap or not history_ok
         if d >= OUTBREAK_L5_DEATHS:
-            lvl, why = (5, ('mass casualties (%d deaths) with change this week' % d) if history_ok
-                        else ('%d deaths; toll history unread -- held, not demoted' % d)) if changed \
-                else (4, '%d deaths, no new spread or leap in deaths for a week' % d)
+            spread = 'new spread this week' if new_spread else 'no new spread reported this week'
+            lvl, why = (5, ('mass casualties: %s deaths, %s; %s' % (f'{d:,}', _death_change(s), spread))
+                           if history_ok
+                        else ('%s deaths; toll history unread -- held, not demoted' % f'{d:,}')) if changed \
+                else (4, '%s deaths, %s; %s' % (f'{d:,}', _death_change(s), spread))
         elif new_spread:
             lvl, why = 4, 'new spread into this country within 7 days'
         elif d >= OUTBREAK_L4_DEATHS and (leap or not history_ok):
-            lvl, why = 4, '%d deaths and rising this week' % d
+            lvl, why = 4, '%s deaths, %s' % (f'{d:,}', _death_change(s))
         elif not history_ok and (s.get('spread_node') or d >= OUTBREAK_L4_DEATHS):
             lvl, why = 4, 'toll history unread -- held at L4, not demoted'
         else:
-            lvl, why = 3, ('confirmed, but no new spread and no leap in deaths for a week'
+            lvl, why = 3, (('confirmed; %s; no new spread reported this week'
+                            % (('%s deaths, %s' % (f'{d:,}', _death_change(s))) if d else 'no deaths reported'))
                            if (s.get('spread_node') or d or s.get('reported_cases'))
                            else 'outbreak reporting without confirmed toll')
         s['level'] = lvl
@@ -3904,6 +3931,6 @@ def register_humanitarian_convergence_routes(app, redis_client=None, json_module
 # ============================================================
 # MODULE METADATA
 # ============================================================
-__version__ = '1.16.0'
+__version__ = '1.16.1'
 __module_id__ = 'humanitarian_convergence_detector'
 print(f'[Humanitarian Convergence Detector] Module loaded -- v{__version__}')
