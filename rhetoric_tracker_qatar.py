@@ -1388,6 +1388,12 @@ def scan_qatar_rhetoric(force=False, days=7):
     print(f"[QAT Rhetoric] Articles after dedup: {len(all_articles)}")
     # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa and Asia).
     all_articles, _recency = _ER.fresh(all_articles, 'QAT Rhetoric', days)
+    # The strait's card on the Iran page reads these stories too (Dec 28 2026). It never moves a level.
+    try:
+        import hormuz_page
+        hormuz_page.add_reports(all_articles, 'qatar')
+    except Exception as _hp_err:
+        print(f"[Hormuz page] qatar skipped: {str(_hp_err)[:80]}")
     # US spoke (Dec 24 2026): reads the articles above, no fetch of its own.
     try:
         import us_spoke_countries
