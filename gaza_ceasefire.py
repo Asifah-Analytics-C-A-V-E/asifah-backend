@@ -9,12 +9,15 @@ the word "ceasefire" or "deal". A quiet week would have turned it into "Active w
 Now the page prints a record (RECORD), typed in from published reports with sources and a review
 date. News can change it, silence can't:
 
-  over       two different outlets report, in dated headlines of the last 7 days, that the Gaza
+  over       three different known outlets report, in dated headlines of the last 7 days, that the Gaza
              ceasefire ended, or that Israel started its war in Gaza again
-  in force   after 'over', two different outlets report that a new Gaza ceasefire took effect
+  in force   after 'over', three different known outlets report that a new Gaza ceasefire took effect
 
 A strike, a violation, a threat, a deadline, a call or one side's claim changes nothing, and
-neither does a ceasefire of another war. A change is stored until a person reviews the record.
+neither does a ceasefire of another war. Google News puts this week's date on some old stories, and
+"Israel resumes war in Gaza" was true in December 2023 and in March 2025. So one more outlet than
+usual is needed, all three must be on the list in central_bank_lines.KNOWN, and their reports must
+fall within three days. A real end is on every front page the same day. A change is stored until a person reviews the record.
 It moves no level.
 """
 
@@ -22,11 +25,13 @@ import re
 from datetime import date, datetime, timedelta, timezone
 
 import evidence_rules as _ER
+from central_bank_lines import known_outlet
 from recency_gate import parse_published
 
 __version__ = '1.0.0'
 
-OUTLETS_NEEDED = 2
+OUTLETS_NEEDED = 3
+WITHIN_DAYS = 3
 REVIEW_EVERY_DAYS = 14
 KEY = 'israel:gaza_ceasefire'
 SEARCH = 'https://news.google.com/rss/search?q=Gaza+ceasefire+when:7d&hl=en&gl=US&ceid=US:en'
@@ -109,9 +114,14 @@ def read(articles, prior=None, now=None):
             continue
         if re.match(r'https://(?:t\.me|bsky\.app|(?:www\.)?reddit\.com|x\.com)/', a['url']):
             continue
+        if ' - ' not in str(a.get('title')) or not known_outlet(str(a['title']).rsplit(' - ', 1)[1]):
+            continue
         said = reads_as(_ER.headline_of(a))
         if said and said != state:
-            found.setdefault(outlet, (when, a, said))
+            if outlet not in found or when > found[outlet][0]:
+                found[outlet] = (when, a, said)
+    newest = max((r[0] for r in found.values()), default=now)
+    found = {k: r for k, r in found.items() if newest - r[0] <= timedelta(days=WITHIN_DAYS)}
     if len(found) < OUTLETS_NEEDED:
         return prior
     when, a, said = min(found.values(), key=lambda r: r[0])

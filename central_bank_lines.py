@@ -2,6 +2,7 @@
 central_bank_lines.py -- Asifah Analytics, SHARED MODULE (the same file on the Middle East
 and Americas backends)
 v1.0.0 -- 28 December 2026
+v1.1.0 -- 28 December 2026 (old stories with a new date stay out)
 
 THE CENTRAL BANK LINE ON A GOVERNANCE CARD.
 Who runs the bank, what presses on that person now, why it matters at home, in the region
@@ -27,6 +28,13 @@ CHANGES
   a person reviews the text ('reviewed' moves past it). Talk of a change ("could", "calls
   for", "tries to", "denies") moves nothing.
 
+OLD STORIES WITH A NEW DATE
+  Google News puts this week's date on some stories that are years old. On the first live read,
+  "Libya central bank 'suspends all operations' after official abducted" (August 2024) and "Lebanon's
+  foreign reserves reach 'red line'" (August 2021) came back as news of December 2026. The date can't
+  show this. So a headline is shown, or counts for a change, only when it comes from an outlet in KNOWN
+  and names no past event of that bank ('past' in LINES). It is checked again when the page is built.
+
   GET /api/central-bank/<country>   answers at once from the saved copy. When the copy is older
   than REFRESH_SECONDS, one background read of Google News follows.
 """
@@ -42,7 +50,7 @@ from email.utils import parsedate_to_datetime
 
 import evidence_rules as _ER
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 OUTLETS_NEEDED = 2
 REVIEW_EVERY_DAYS = 14
@@ -128,6 +136,24 @@ _FED_BACK = [re.compile(x, re.I) for x in (
     r"\blibya\w*\b[^.;:]{0,60}?\b(?:regains|regained)" + _WORDS % (_STOP, 4) + r"(?:access|dealings?|transfers?|dollars?)\b(?!\s+(?:%s))" % _STOP,
 )]
 
+# Outlets that we know. Small sites and re-dated archives are where the old stories came from.
+KNOWN = re.compile(
+    r"(?:the\s+)?(?:reuters|ap|ap news|associated press|afp|france 24|bbc|bloomberg|bloomberg\w*|cnbc|cnn|abc news|cbs news|nbc news|npr|pbs|"
+    r"new york times|nyt|washington post|wall street journal|wsj|financial times|ft|economist|guardian|politico|axios|marketwatch|barron's|fortune|"
+    r"fox business|yahoo finance|usa today|time|semafor|dw|deutsche welle|euronews|le monde|al jazeera|aljazeera|al arabiya|al-monitor|national|arab news|"
+    r"asharq al-awsat|new arab|arab weekly|middle east eye|times of israel|jerusalem post|haaretz|l'orient today|l'orient-le jour|naharnet|nna|"
+    r"national news agency|lbci?|lbcgroup|mtv lebanon|an-nahar|annahar|al-modon|this is beirut|daily star|"
+    r"libya herald|libya observer|libya update|libya review|libyan express|al-?wasat|alwasat|libya al-ahrar|agenzia nova|nova\.news|"
+    r"imf|international monetary fund|world bank|federal reserve|federal reserve board|eurasia review|enterpriseam|timeslive|"
+    r"\u0631\u0648\u064a\u062a\u0631\u0632|\u0627\u0644\u062c\u0632\u064a\u0631\u0629|\u0627\u0644\u0639\u0631\u0628\u064a\u0629|\u0627\u0644\u0634\u0631\u0642 \u0627\u0644\u0623\u0648\u0633\u0637|\u0627\u0644\u0634\u0631\u0642|\u0627\u0644\u0645\u062f\u0646|\u0627\u0644\u0646\u0647\u0627\u0631|\u0627\u0644\u0639\u0631\u0628\u064a \u0627\u0644\u062c\u062f\u064a\u062f|\u0646\u062f\u0627\u0621 \u0627\u0644\u0648\u0637\u0646|\u0627\u0644\u0648\u0643\u0627\u0644\u0629 \u0627\u0644\u0648\u0637\u0646\u064a\u0629|\u0628\u0648\u0627\u0628\u0629 \u0627\u0644\u0648\u0633\u0637|\u0628\u064a \u0628\u064a \u0633\u064a|\u0633\u0643\u0627\u064a \u0646\u064a\u0648\u0632 \u0639\u0631\u0628\u064a\u0629|\u0644\u064a\u0628\u064a\u0627 \u0627\u0644\u0623\u062d\u0631\u0627\u0631)"
+    r"(?:\.(?:com|net|org|ly|gov|co\.uk))?(?:\s+(?:news|english|finance|singapore|uk|us|nigeria|\u0646\u062a|middle east|business|newshour|world service|online|newspaper))*\s*$", re.I)
+
+
+def known_outlet(name):
+    """This name is one of the outlets in KNOWN."""
+    return bool(KNOWN.match(' '.join(str(name or '').replace('\u2019', "'").split())))
+
+
 LINES = {
     'libya': {
         'bank': 'Central Bank of Libya', 'reviewed': '2026-12-28',
@@ -170,6 +196,8 @@ LINES = {
             ('Libya Herald, on the Tripoli vote', 'https://libyaherald.com/2026/12/hsc-announces-vote-of-confidence-in-cbl-governor-abu-khazam-validity-of-vote-questioned-by-some-members'),
             ('The Guardian Nigeria (2024 crisis)', 'https://guardian.ng/?p=2446027'),
         ],
+        # The 2023-2024 crisis: the abducted official, Governor al-Kabir and the oil shutdown.
+        'past': re.compile(r"abduct|kidnap|\bkabir\b|suspends all operations|resumes operations|shukri|reunif|\u0627\u0644\u0643\u0628\u064a\u0631|\u0627\u062e\u062a\u0637\u0627\u0641", re.I),
         'searches': [
             _GN_EN % '%22central+bank%22+Libya',
             _GN_AR % '%D9%85%D8%B5%D8%B1%D9%81+%D9%84%D9%8A%D8%A8%D9%8A%D8%A7+%D8%A7%D9%84%D9%85%D8%B1%D9%83%D8%B2%D9%8A',
@@ -225,6 +253,8 @@ LINES = {
             ('Asharq Al-Awsat, Oct 2025', 'https://english.aawsat.com/arab-world/5200529-hezbollah-slams-lebanons-justice-minister-central-bank-governor'),
             ('The National, March 2025', 'https://www.thenationalnews.com/news/mena/2025/03/27/karim-souaid-appointed-as-lebanons-central-bank-chief'),
         ],
+        # The governors before Souaid, and the subsidy crisis of 2020-2021.
+        'past': re.compile(r"salameh|salam\u00e9|mansouri|subsid|red line|\u0633\u0644\u0627\u0645\u0629|\u0645\u0646\u0635\u0648\u0631\u064a", re.I),
         'searches': [
             _GN_EN % 'Lebanon+%22central+bank%22+OR+Souaid',
             _GN_AR % '%D8%AD%D8%A7%D9%83%D9%85+%D9%85%D8%B5%D8%B1%D9%81+%D9%84%D8%A8%D9%86%D8%A7%D9%86',
@@ -280,6 +310,8 @@ LINES = {
             ('AP (PBS NewsHour), Dec 11', 'https://www.pbs.org/newshour/politics/federal-reserves-lisa-cook-says-white-house-hearing-is-an-ambush-that-she-wont-attend'),
             ('Bloomberg (Yahoo Finance), Dec 18', 'https://finance.yahoo.com/economy/policy/articles/trump-renews-wish-fire-fed-232507486.html'),
         ],
+        # Earlier chairs, and Warsh before May 2026.
+        'past': re.compile(r"yellen|bernanke|powell|nomin|confirm(?:s|ed|ation)|sworn|swears", re.I),
         'searches': [
             _GN_EN % 'Warsh+Fed+chair',
             _GN_EN % '%22Lisa+Cook%22+Fed',
@@ -330,6 +362,10 @@ def _fmt(d):
     return '%s %d, %d' % (d.strftime('%b'), d.day, d.year)
 
 
+def _may_show(country, headline, outlet):
+    return known_outlet(outlet) and not LINES[country]['past'].search(str(headline or ''))
+
+
 def _outlet_name(a):
     title = str(a.get('title') or '')
     return title.rsplit(' - ', 1)[1].strip() if ' - ' in title else ''
@@ -345,6 +381,8 @@ def read_news(country, articles, prior=None, now=None):
         if not when or when > now + timedelta(hours=14) or when < now - timedelta(days=NEWS_DAYS + 1):
             continue
         if not outlet or outlet == 'unknown' or outlet.startswith('google news') or not _outlet_name(a):
+            continue
+        if not _may_show(country, _ER.headline_of(a), _outlet_name(a)):
             continue
         if re.match(r'https://[^"\'<>\s]+$', str(a.get('url') or '')):
             dated.append((when, outlet, a))
@@ -368,7 +406,7 @@ def read_news(country, articles, prior=None, now=None):
     reviewed = date.fromisoformat(line['reviewed'])
     changes = {k: v for k, v in (prior.get('changes') or {}).items()
                if any(c['id'] == k for c in line['changes']) and date.fromisoformat(v['date']) > reviewed
-               and change_of(country, v.get('headline')) == k}
+               and change_of(country, v.get('headline')) == k and _may_show(country, v.get('headline'), v.get('outlet'))}
     found = {}
     for when, outlet, a in dated:
         cid = change_of(country, _ER.headline_of(a)) if when.date() > reviewed else None
@@ -416,7 +454,7 @@ def build(country, stored=None, now=None):
         'reported': line['reported'], 'watch': line['watch'],
         'sources': [{'name': n, 'url': u} for n, u in line['sources']],
         'changes': changes, 'older_text': 'The text below is from %s, before this report.' % _fmt(reviewed) if changes else '',
-        'news': [show(r) for r in stored.get('news') or [] if r['date'] >= oldest],
+        'news': [show(r) for r in stored.get('news') or [] if r['date'] >= oldest and _may_show(country, r.get('headline'), r.get('outlet'))],
         'news_read_at': stored.get('read_at'), 'reviewed': _fmt(reviewed),
         'review_due': bool(changes) or passed or (today - reviewed).days > REVIEW_EVERY_DAYS,
         'note': line['note'], 'version': __version__,

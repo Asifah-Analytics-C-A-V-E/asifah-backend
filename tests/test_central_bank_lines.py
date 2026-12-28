@@ -125,6 +125,29 @@ rows = L.read_news('lebanon', [
     story('Souaid speaks', 'Bad', 0, 'javascript:alert(1)')], None, NOW)['news']
 check('headlines shown', [r['outlet'] for r in rows] == ['Reuters', "L'Orient Today", 'Al-Modon'])
 
+# Old stories that Google News dated this week (the first live read, Dec 28 2026).
+OLD = [('libya', "Libya central bank 'suspends all operations' after official abducted", 'Manila Standard'),
+       ('libya', "Libya central bank 'suspends all operations' after official abducted", 'Reuters'),
+       ('lebanon', "Lebanon\u2019s foreign reserves reach \u2018red line\u2019: Central bank chief", 'Yeni Safak English'),
+       ('lebanon', "Lebanon's central bank governor Riad Salameh resigns", 'AP News'), ('united_states', 'Fed Chair Powell steps down', 'CNN'),
+       ('united_states', 'Forget Trumpflation! Fed Chair Kevin Warsh has a new worry', 'The Motley Fool')]
+for c, h, o in OLD:
+    check('old or unknown: %s (%s)' % (h, o), not L.read_news(c, [story(h, o)], None, NOW)['news'])
+    stored = {'news': [{'headline': h, 'outlet': o, 'url': 'https://x.y', 'date': '2026-12-28', 'language': 'English'}], 'changes': {}}
+    check('stored: %s (%s)' % (h, o), not L.build(c, stored, NOW)['news'])
+for c, h, o in [('libya', 'Libya burns through reserves as US Fed cuts off its central bank from two-thirds of them', 'EnterpriseAM'),
+                ('united_states', "Trump calls Federal Reserve the 'biggest' enemy of the US, ahead of China and Russia, as he demands rate cuts", 'Yahoo Finance Singapore'),
+                ('lebanon', '\u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646 \u064a\u062c\u0645\u062f \u0623\u0635\u0648\u0644', '\u0627\u0644\u0634\u0631\u0642 \u0627\u0644\u0623\u0648\u0633\u0637')]:
+    check('shown: %s' % h, len(L.read_news(c, [story(h, o)], None, NOW)['news']) == 1)
+for o in ('Reuters', 'reuters.com', 'BBC News', 'AP News', 'The Guardian', "L'Orient Today", 'L\u2019Orient Today', 'Bloomberg.com', 'The National', 'Libya Herald', 'PBS NewsHour', 'WSJ'):
+    check('known: ' + o, L.known_outlet(o))
+for o in ('Manila Standard', 'Yeni Safak English', 'ClashReport', 'The Motley Fool', 'The National Interest', 'Time Out Beirut', 'BBC Knowledge Hub Fake', ''):
+    check('unknown: ' + o, not L.known_outlet(o))
+two = L.read_news('libya', [story('Libyan central bank governor sacked by parliament', 'Paper A'), story("Libya's central bank governor Abu Khazam resigns", 'Paper B')], None, NOW)
+check('a change needs outlets that we know', not two['changes'])
+two = L.read_news('libya', [story('Libyan central bank governor sacked by parliament', 'Reuters'), story("Libya's central bank governor Abu Khazam resigns", 'AP News')], None, NOW)
+check('two known outlets make a change', 'head_left' in two['changes'])
+
 # Dates
 us = L.build('united_states', None, datetime(2026, 12, 28, tzinfo=timezone.utc))
 check('term and next decision', '1,240 days left' in us['facts'] and 'Jan 27, 2027' in us['facts'] and not us['review_due'])
