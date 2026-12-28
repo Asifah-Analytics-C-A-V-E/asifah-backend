@@ -44,6 +44,7 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
+import central_bank      # Dec 28 2026: the governor's early exit, and outlets' English names
 from market_day_change import previous_close as _previous_close   # one-day changes (Dec 24 2026)
 
 try:
@@ -915,6 +916,10 @@ SEVERITY_HIGH = [
     'ground operation', 'invasion', 'offensive', 'missile', 'ballistic'
 ]
 
+# The government, coalition, budget, defense, Eisenkot, "Bank of Israel", governor, Iran, Lebanon,
+# Gaza, Haredim. rhetoric_tracker_israel.py reads the same search.
+CALCALIST_SEARCH = ('https://news.google.com/rss/search?q=site:calcalist.co.il+%D7%9E%D7%9E%D7%A9%D7%9C%D7%94+OR+%D7%A7%D7%95%D7%90%D7%9C%D7%99%D7%A6%D7%99%D7%94+OR+%D7%AA%D7%A7%D7%A6%D7%99%D7%91+OR+%D7%91%D7%99%D7%98%D7%97%D7%95%D7%9F+OR+%D7%90%D7%99%D7%96%D7%A0%D7%A7%D7%95%D7%98+OR+%22%D7%91%D7%A0%D7%A7+%D7%99%D7%A9%D7%A8%D7%90%D7%9C%22+OR+%D7%A0%D7%92%D7%99%D7%93+OR+%D7%90%D7%99%D7%A8%D7%90%D7%9F+OR+%D7%9C%D7%91%D7%A0%D7%95%D7%9F+OR+%D7%A2%D7%96%D7%94+OR+%D7%97%D7%A8%D7%93%D7%99%D7%9D')
+
 RSS_SOURCES = [
     # Times of Israel
     ('https://news.google.com/rss/search?q=site:timesofisrael.com&hl=en&gl=US&ceid=US:en', 'Times of Israel'),
@@ -964,10 +969,15 @@ RSS_SOURCES = [
      'Google News AR - Gaza Reconstruction Finance'),
     ('https://news.google.com/rss/search?q=Palestinian%20Authority%20clearance%20revenue%20OR%20correspondent%20banking%20waiver%20OR%20PA%20salaries&hl=en&gl=US&ceid=US:en',
      'Google News - Palestinian Financial Access'),
+
+    # Dec 28 2026 -- Calcalist, Israel's Hebrew financial daily. Its own feeds have been
+    # dead since January 2026 (HTTP 404), so this is a free Google News search held to
+    # its site and to public affairs, which leaves out shopping, cars and company news.
+    (CALCALIST_SEARCH + '+when:7d&hl=iw&gl=IL&ceid=IL:iw', 'Calcalist'),
 ]
 
 
-def _parse_rss_articles(url, source_name, days=7):
+def _parse_rss_articles(url, source_name, days=7, dated=False):
     """Fetch and parse RSS feed, returning articles within date window.
 
     v1.5.2 (May 29 2026 — cascaded from us_stability.py):
@@ -1058,6 +1068,11 @@ def _parse_rss_articles(url, source_name, days=7):
                         item.find('{*}summary'))
             if title_el is None:
                 continue
+            if dated:
+                # An XML element with no children counts as False, so the "or" lines above
+                # find no date and no summary. Callers that need the date ask for it here.
+                pub_el = next((x for x in (item.find('{*}pubDate'), item.find('{*}published'),
+                                           item.find('{*}updated')) if x is not None), None)
             pub_str = pub_el.text if (pub_el is not None and pub_el.text) else ''
             # Date filter
             if pub_str:
@@ -1072,7 +1087,7 @@ def _parse_rss_articles(url, source_name, days=7):
             if link_el is not None:
                 link_text = (link_el.text or link_el.get('href') or '').strip()
             articles.append({
-                'title': (title_el.text or '').strip(),
+                'title': central_bank.english_outlet((title_el.text or '').strip()),
                 'url': link_text,
                 'published': pub_str,
                 'source': source_name,
@@ -3007,6 +3022,28 @@ def get_israel_trends(days=30):
 # API ENDPOINTS
 # ========================================
 
+CENTRAL_BANK_KEY = 'israel:central_bank:exit'
+
+
+def read_central_bank_exit():
+    """The central bank line for the governance card, or None. Information only."""
+    try:
+        prior = _redis_get(CENTRAL_BANK_KEY) if _redis_available() else None
+        stories = []
+        for url, name in central_bank.SEARCHES['israel']:
+            stories += _parse_rss_articles(url, name, days=7, dated=True)
+        card, stage = central_bank.build('israel', stories, prior)
+        # 'leaving' is where every record starts. It is not stored, so that one failed
+        # read of the store can't wipe out a successor that is already reported.
+        if _redis_available() and stage and stage != prior and stage['stage'] != 'leaving':
+            _redis_set(CENTRAL_BANK_KEY, stage, ex=400 * 24 * 3600)
+        print('[Israel] Central bank line: %s (%d stories read)' % ((stage or {}).get('stage'), len(stories)))
+        return card
+    except Exception as e:
+        print('[Israel] Central bank line skipped: %s' % str(e)[:120])
+        return None
+
+
 def scan_israel_stability():
     """Main Israel stability endpoint — runs all modules and returns full payload."""
     try:
@@ -3031,6 +3068,7 @@ def scan_israel_stability():
         knesset   = scan_knesset_news()
         strikes   = fetch_acled_strikes()
         leadership = build_leadership_status(conflict, knesset)
+        bank_exit = read_central_bank_exit()    # its stories stay out of every score
         stability = calculate_israel_stability(economic, tase, conflict, knesset, strikes)
 
         # Build canonical Financial Pulse Card payload (3 tiles + market_status)
@@ -3111,6 +3149,8 @@ def scan_israel_stability():
             'leadership_reviewed': POLITICAL_FIGURES_REVIEWED,
             # v2.5.0 -- the sitting government: seats, confidence vote, budget clock.
             'government': build_government_status(),
+            # Dec 28 2026 -- the central bank governor's early exit (central_bank.py).
+            'central_bank': bank_exit,
             'all_articles': conflict.get('all_articles', [])[:30],
             'last_updated': datetime.now(timezone.utc).isoformat(),
             'version': '2.5.0-israel',
