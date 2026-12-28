@@ -61,7 +61,7 @@ check('on: Google is asked for this week', 'q=Israel+war+when:7d&' in asked[-1])
 check('on: 14 days for politics', len(I._parse_rss_articles(url, 'x', days=14, dated=True)) == 3 and 'when:14d' in asked[-1])
 check('dates are shown', all(a['published'] for a in on if 'Undated' not in a['title']))
 check('no summaries', not any(a['description'] for a in on))
-check('the switch is off in this change', I.NEWS_WINDOW_LIVE is False)
+check('the switch is on', I.NEWS_WINDOW_LIVE is True)
 
 # 2. The one-time count: both sets of numbers, and nothing else is written.
 serve([('Early election looms as Knesset dissolved - Paper %d' % i, 400) for i in range(30)] + [('IDF strike in Gaza - Reuters', 1),

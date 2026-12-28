@@ -918,7 +918,7 @@ RSS_SOURCES = [
 #        recency_gate.filter_recent leaves out what is old.
 # Only dates are read. Summaries stay out, as before: Google's are HTML links, and short words
 # such as "war" would match inside the addresses.
-NEWS_WINDOW_LIVE = False
+NEWS_WINDOW_LIVE = True
 NEWS_WINDOW_CHECK_KEY = 'israel:news_window:check:v2'   # v2: counted again with israel_news_counts.py
 # How many stories the window left out of the scan that is running, and why.
 _LEFT_OUT = {}
