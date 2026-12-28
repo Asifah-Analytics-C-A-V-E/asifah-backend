@@ -1,5 +1,7 @@
 """
 shock_voice.py -- Asifah Analytics -- ME backend
+v1.2.1 -- 28 December 2026: "why it matters" explains the event of the first sentence, and code checks it. The
+                             short alert never pairs a headline with the reason of another event
 v1.2.0 -- 28 December 2026: the parts of a text go out one by one (happened, why, led_up), so that the world page
                              can be short and the country page long. The same saved text, no new call
 v1.1.4 -- 28 December 2026: the steps of one advance may stand in one sentence ("took Sange and moved toward
@@ -53,9 +55,9 @@ COST GUARDRAILS (the same as gpi_voice and country_voice)
   * A rewrite only when the facts change: the jump, the main reports of those
     days, or a new act since.
   * A page view never makes a call.
-  * Caps a day: 8 calls a country, 32 for all countries, 4 for the lead lines.
-    (With 4, a second version on the same day left no try for Cuba.)
-  * About 0.04 cent a call. The worst day (36 calls, all at the longest text)
+  * Caps a day: 8 calls a country and version, 35 for all countries, 4 for the lead lines.
+    (A new version may correct a text on the day when the old one used the 8.)
+  * About 0.04 cent a call. The worst day (39 calls, all at the longest text)
     is about 3 cents. The Console's cap stays the outer fence.
 
 IT CHANGES NO LEVEL, starts no scan and makes no news search.
@@ -71,12 +73,12 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.2.0'
+__version__ = '1.2.1'
 PROMPT_VERSION = 'shock-v4'          # part of the fingerprint: a new prompt rewrites once
 
 MODEL = os.environ.get('SHOCK_VOICE_MODEL', 'claude-haiku-5-5')
 COUNTRY_CAP = int(os.environ.get('SHOCK_VOICE_COUNTRY_CAP', '8'))
-TOTAL_CAP = int(os.environ.get('SHOCK_VOICE_TOTAL_CAP', '32'))
+TOTAL_CAP = int(os.environ.get('SHOCK_VOICE_TOTAL_CAP', '35'))
 LEAD_CAP = int(os.environ.get('SHOCK_VOICE_LEAD_CAP', '4'))
 MAX_TOKENS = 700
 DAYS_BEFORE = 2                      # people read on the day of an event, or soon after it
@@ -265,12 +267,14 @@ WHAT HAPPENED
 - When "explained" is false, never guess. If one report from those days tells an event that could be news far outside the country (an attack, a death, an arrest, a disaster, a vote), "what" holds one sentence that says so and names the outlet: "One outlet, Garowe Online, reported on December 25 that ...". A routine visit, a meeting or an agreement is no such event. Otherwise "what" is an empty list.
 
 DATES
-- "reports_since" came after the jump. They can never be part of "what". If two or more outlets tell a later act that changes the situation (a strike, a town that fell, a coup, a truce, many deaths), "since" gives the biggest one in one full sentence with its date: "Israel struck Beirut on December 28." The page opens with this sentence, so it names the actor, the act and the place. "since_ids" lists the reports. An accusation, a statement or a handover is no such act. Nor is an offensive, a siege or fighting that "reports_then" already tell: it was under way before, so put it in "what". Every report in "since_ids" tells the act itself and names its place. An act that another report denies ("the army said it conducted no strikes") is no such act either, and "since" never tells of a dispute. Without such an act, or when "explained" is false, "since", "since_ids" and "before" are empty.
+- "reports_since" came after the jump. They can never be part of "what". If two or more outlets tell a later act that changes the situation (a strike, a town that fell, a coup, a truce, many deaths), "since" gives the biggest one in one full sentence with its date: "Israel struck Beirut on December 28." The page opens with this sentence, so it names the actor, the act and the place. "since_ids" lists the reports. An accusation, a statement or a handover is no such act. Nor is an offensive, a siege or fighting that "reports_then" already tell: it was under way before, so put it in "what". Every report in "since_ids" tells the act itself and names its place. An act that another report denies ("the army said it conducted no strikes") is no such act either, and "since" never tells of a dispute. When the parties say that explosions were no attack, never tie them to an earlier strike. Without such an act, or when "explained" is false, "since", "since_ids" and "before" are empty.
 - "before" is needed only with "since". It is a phrase of two to eight words that names what "what" tells, and it ends the sentence "Readers had begun to look up Cuba two days before, after ...": "US threats of military action". It never names the later act, and it has no date.
 - Use a date only when a report carries it.
 
 WHY IT MATTERS
-- "why" is one sentence of 24 words at most, with one idea. Do not add a second idea after a comma or after "so" ("..., disrupting ..."). Its subject is the event itself ("Fighting near Uvira can ..."), not a product or a market. It says what the event in "what" can change for the people there, the neighbours or the world. Use "context" and "ripples". State a risk as a risk ("can", "raises the risk that"), never as a forecast. Do not mention the later act of "since" here.
+- "why" is one sentence of 24 words at most, with one idea. Do not add a second idea after a comma or after "so" ("..., disrupting ..."). It says what the event of the first sentence can change for the people there, the neighbours or the world. The first sentence is "since" when there is one, and otherwise the first sentence of "what". A world page prints only that sentence and "why", so the two have to fit together without the rest.
+- Begin "why" with that event: "The strike can ...", "The killing of the commander can ...", "The advance on Uvira can ...", "The threat of war can ...". Never give the reason of a second event: after a strike, do not explain a road blockade. The subject is never a product or a market.
+- Use "context" and "ripples". State a risk as a risk ("can", "raises the risk that"), never as a forecast.
 - "already_on_this_page" is text that the reader sees on the same page. Agree with it, and do not repeat its sentences or its point. Give another reason.
 - When "explained" is false, "why" is empty.
 
@@ -562,6 +566,9 @@ def _check_since(v, later, facts):
     sure = [r for r in later if not _DENIED.search(_fold(r['headline']))]
     if len(_outlets(sure)) < 2:
         raise Broken('a report in "since_ids" denies the act in "since", and only one outlet tells it. Leave "since" empty')
+    day = '%s %s' % _DATES.search(v['since']).groups()
+    if _FAMILY['strike'].search(_fold(v['since'])) and len(_outlets(sure)) <= 2 * len(_denied('strike', {day}, facts)):
+        raise Broken('other reports of that day deny the strike in "since". Leave "since" empty')
     _check_dates(v['since'], later, 'since')
     _check_numbers(v['since'], ' '.join(r['headline'] for r in later), 'since')
     names = lambda place, rows: [r for r in rows if place in _fold(r['headline']).split()]
@@ -577,6 +584,46 @@ def _check_since(v, later, facts):
                 raise Broken('only one outlet names %s, but two or more tell the act in "since". Keep "since" and its date. Write "%s" as the place, '
                              'or a place that two outlets name' % (place.title(), facts['country']))
             raise Broken('"since" names %s, but only one outlet in "since_ids" does. Use an act that two outlets tell, or leave "since" empty' % place.title())
+
+
+# What kind of event a sentence tells. The reason has to begin with the same kind.
+_KINDS = {
+    'strike': r"str(?:ikes?|uck|iking)|air ?strikes?|hit|bomb\w*|raids?|attack\w*|missiles?|drones?|shell\w*|kill\w*|deaths?|died|dead|assassinat\w*|loss",
+    'combat': r"fight\w*|clash\w*|battles?|offensives?|advanc\w+|push\w*|captur\w+|seiz\w+|took|fall|fell|moved|front|rebels?|siege",
+    'protest': r"protest\w*|block\w*|demonstrat\w*|riot\w*|unrest|supporters|strikers",
+    'threat': r"threat\w*|warn\w*|pressure|warships?|ultimatum|build-?up|deploy\w*|standoff",
+    'power': r"coup|junta|resign\w*|oust\w*|arrest\w*|election\w*|vote\w*|takeover",
+    'disaster': r"quakes?|earthquakes?|floods?|flooding|hurricanes?|cyclones?|storms?|explosions?|blasts?|fires?|outbreak\w*|epidemic|ebola|cholera|crash\w*|collapse\w*|blackouts?|outages?",
+    'deal': r"truce|ceasefire|deal|agreement|accord|treaty|talks"}
+_KINDS = {k: re.compile(r'(?i)\b(?:%s)\b' % v) for k, v in _KINDS.items()}
+_ANY_CRISIS = re.compile(r"(?i)\b(?:crisis|conflict|war|escalation|confrontation|violence|this event|it)\b")
+_COMMON = set('state states country people their there with from that this into after before over near around between region world other these those could would military armed'.split())
+
+
+def _kinds(t):
+    return {k for k, rx in _KINDS.items() if rx.search(t)}
+
+
+def _stems(t):
+    return {w[:5] for w in _fold(t).split() if len(w) > 3 and w not in _COMMON and w not in _NO_NAME}
+
+
+def _why_fits(why, first, others=()):
+    """True when "why" is about the event of the first sentence: 'Clashes between supporters and the state can ...' is
+    not the reason of 'Israel struck south of Beirut'. Its subject, the words before 'can', tells the same kind of event,
+    or only says 'the crisis' and takes no word from another sentence."""
+    head = re.split(r"(?i)\b(?:can|could|may|might|raises?|risks?|puts?|makes?|threatens?|adds?|pulls?|gives?|leaves?|opens?|tests?)\b", why, maxsplit=1)[0]
+    if len(head.split()) < 2:
+        head = ' '.join(why.split()[:8])
+    if _kinds(head) & _kinds(first):
+        return True
+    alien = _stems(head) & set().union(*[_stems(o) for o in others]) - _stems(first) if others else set()
+    return bool(_ANY_CRISIS.search(head)) and not alien and not _kinds(head)
+
+
+def _first_and_rest(what, since):
+    said = _sentences(what)
+    return (since, said) if since else ((said or [''])[0], said[1:])
 
 
 def check(obj, facts, last=False):
@@ -659,6 +706,9 @@ def check(obj, facts, last=False):
             v['clause'] = v['since'].rstrip('.')              # the lists open with the same event
     else:
         later = []
+    if v['explained'] and not last and not _why_fits(v['why'], *_first_and_rest(v['what'], v['since'])):
+        raise Broken('"why" does not explain the event of the first sentence, "%s". Begin "why" with that event, and say what it can change'
+                     % _first_and_rest(v['what'], v['since'])[0][:90])
     v['before'] = _before(fix_terms({'t': _clean(obj.get('before'))})['t'], v['what'], v['since']) if v['since'] else ''
     jump = [{'day': facts['jump'][k]} for k in ('first_day', 'last_day')]
     _check_dates(v['what'], then + jump, 'what')
@@ -808,6 +858,15 @@ def _fits(rec, item):
     return rec.get('last_day') == item['last_day'] or not late or min(late) > item['last_day']
 
 
+def _why_for(why, event, rest):
+    """The reason that may stand next to this event on a page that shows no more. The reason of another event brings its own
+    sentence with it. When no sentence is its own, a space: the page then shows the event and the link."""
+    if _why_fits(why, event, rest):
+        return why
+    own = max(rest, key=lambda s: (len(_kinds(s) & _kinds(why)), len(_stems(s) & _stems(why))), default='')
+    return '%s %s' % (own, why) if own and _why_fits(why, own) else ' '
+
+
 def prose(item, rec):
     """The finished text in parts, or None when no valid text is saved."""
     if not _fits(rec, item):
@@ -822,7 +881,8 @@ def prose(item, rec):
         else:
             said = [v['what'], v['why'], since]
         # The world page shows the first two. The country page also shows what led up to it, when the text above leaves it out.
-        parts = {'happened': since or (_sentences(v['what']) or [''])[0], 'why': v['why'], 'led_up': v['what'] if first and v.get('before') else ''}
+        event, rest = _first_and_rest(v['what'], since)
+        parts = {'happened': event, 'why': _why_for(v['why'], event, rest), 'led_up': v['what'] if first and v.get('before') else ''}
     else:
         said = [NOT_CLEAR % (_subject_words(item), day_words(item['peak_day'])), v['what'] or NO_REPORT]
     said = ' '.join(x for x in said if x)
@@ -860,7 +920,9 @@ def _refresh_country(item, rget, rset, now, ask, records, log):
     fp = fingerprint(item, then, since, payload)
     if _against_rules(rec.get('view')):
         rec.pop('view')                      # a saved text that a newer rule bars: write it again, and do not show it until then
-    if rec.get('fingerprint') == fp and _fits(rec, item):
+    old = rec.get('view') or {}
+    wrong = bool(old.get('explained') and not rec.get('why_seen') and not _why_fits(old['why'], *_first_and_rest(old['what'], old['since'])))
+    if rec.get('fingerprint') == fp and _fits(rec, item) and not wrong:
         if rec.get('newer') != _newer(since):                     # the text stays, the newer report below it follows the news
             rset(VOICE_KEY % c, dict(rec, newer=_newer(since)), KEEP)
         return 'reused'
@@ -870,9 +932,9 @@ def _refresh_country(item, rget, rset, now, ask, records, log):
         rset(VOICE_KEY % c, dict(base, view={'explained': False, 'what': '', 'why': '', 'since': '', 'clause': ''}, sources=[]), KEEP)
         return 'no report from those days'
     facts = pack(item, payload, then, since, page=(rget('country_voice:%s:latest' % slug) or {}).get('view'))
-    view, info = _write(SYSTEM, facts, SCHEMA, lambda o, last: check(o, facts, last), lambda: _room(rget, rset, c, COUNTRY_CAP, day), ask)
+    view, info = _write(SYSTEM, facts, SCHEMA, lambda o, last: check(o, facts, last), lambda: _room(rget, rset, '%s:%s' % (c, __version__), COUNTRY_CAP, day), ask)
     if view is None:
-        rec = dict(rec, last_error=info, last_error_at=base['generated_at'])
+        rec = dict(rec, last_error=info, last_error_at=base['generated_at'], **({'why_seen': True} if wrong and 'cap' not in info else {}))
         if not (rec.get('view') or {}).get('explained') and len(_heard(then)) >= 3:
             rec.pop('view', None)            # an old "not clear" is wrong when the reports do tell something: the plain sentence is right
         rset(VOICE_KEY % c, rec, KEEP)
@@ -886,7 +948,7 @@ def _refresh_country(item, rget, rset, now, ask, records, log):
             src.append(by_id[i])
     src = [s for s in src if not s.get('since')][:3] + [s for s in src if s.get('since')][:2]
     src.sort(key=lambda s: s['date'])
-    rset(VOICE_KEY % c, dict(base, view=view, sources=src, newer=_newer(since), model=MODEL, usage=info), KEEP)
+    rset(VOICE_KEY % c, dict(base, view=view, sources=src, newer=_newer(since), why_seen=True, model=MODEL, usage=info), KEEP)
     log.append(info['usd'])
     return 'written, $%.5f' % info['usd']
 
