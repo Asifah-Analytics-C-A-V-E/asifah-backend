@@ -17,11 +17,14 @@ WHO COUNTS, by title and not only by name
     and it leaves during 2027. No date is needed here: when the post is gone, no news names it.
   - Hizballah's members of parliament count like all the others, whoever attacks them.
 
-AND BY NAME (v1.1.0). The list is LEADERS below: change it when a post changes hands.
+AND BY NAME (v1.2.0). The list is LEADERS below: change it when a post changes hands.
+  - The former presidents who are alive. On Dec 28 2026: Amine Gemayel, Emile Lahoud, Michel Sleiman, Michel Aoun.
   - The former prime ministers who are alive. On Dec 28 2026: Najib Mikati, Fouad Siniora, Tammam
     Salam, Saad Hariri, Hassan Diab.
   - Party leaders: Samir Geagea (Lebanese Forces), Samy Gemayel (Kataeb), Taymour Joumblatt
-    (Progressive Socialist Party, since May 25 2023) and his father Walid Joumblatt, who led it before.
+    (Progressive Socialist Party, since May 25 2023) and his father Walid Joumblatt, who led it before,
+    and Sleiman Frangieh (Marada). Not his son Tony, who counts as a member of parliament, and not his
+    grandfather of the same name, the president who died in 1992.
   - The head of Hizballah: Naim Qassem, or whoever is its secretary-general. His death would set off
     other events, so the page says what to watch, and Lebanon's lines to Israel and Iran light up.
     No level in those countries changes because of it.
@@ -66,7 +69,7 @@ from datetime import datetime, timezone
 import lebanon_l5_rule as _L5
 import lebanon_weapons_watch as _ARMS
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 KILLED, ATTEMPT, PLOT = 'official:killed', 'official:attempt', 'official:plot'
 PLOT_CLAIM = 'official:plot_claim'
 LEVELS = {KILLED: 5, ATTEMPT: 4, PLOT: 4, PLOT_CLAIM: 3}
@@ -82,6 +85,11 @@ def _rx(*p):
 # front of the name. So "former" in "former prime minister Mikati" is not read as "a former official".
 _HEZ = r"(?:hez?boll?ah|hiz?ball?ah|hizbull?ah|hezball?ah|hizboll?ah)"
 LEADERS = {     # key: (first names, family name, the family name alone is enough, Arabic, how the page names the person)
+    'agemayel': (r"amine?", r"(?:al-|el-)?(?:g[ae]mayel|jumayyil)", False, r"أمين الجميّ?ل", 'Former president Amine Gemayel'),
+    'lahoud': (r"[eé]mile?", r"lah+oud", False, r"(?:الرئيس|الجمهورية)\s+(?:(?:السابق|الأسبق|العماد|للجمهورية|اللبناني)\s+)*[إا]ميل لحود", 'Former president Emile Lahoud'),
+    'sleiman': (r"michel", r"s(?:[ou]|ou)?l[ea]i?man", False, r"ميشال سليمان", 'Former president Michel Sleiman'),
+    'maoun': (r"michel", r"aoun", False, r"ميشال عون", 'Former president Michel Aoun'),
+    'frangieh': (r"s(?:[ou]|ou)?l[ea]i?man", r"fran[gj]i(?:y?eh?|[eé])", True, r"(?:سليمان )?فرنجي[ةه]", 'Sleiman Frangieh, the leader of the Marada Movement'),
     'mikati': (r"na[jg]ib", r"mi[kq]ati", True, r"(?:نجيب )?ميقاتي", 'Former prime minister Najib Mikati'),
     'siniora': (r"fou?ad|fuad", r"(?:al-|el-)?s[aei]nior[ae]", True, r"(?:فؤاد )?السنيورة", 'Former prime minister Fouad Siniora'),
     'tsalam': (r"tam+am", r"salam", False, r"تمام سلام", 'Former prime minister Tammam Salam'),
@@ -94,21 +102,27 @@ LEADERS = {     # key: (first names, family name, the family name alone is enoug
     'joumblatt': (r"(?!)", r"j[ou]+[mn]bl+at+", True, r"جنبلاط", 'Walid or Taymour Joumblatt'),
     'qassem': (r"na[iy]e?m|sheikh|sheikh na[iy]e?m", r"[qk]as+[ei]m", False, r"(?:الشيخ )?نعيم قاسم|الشيخ قاسم", 'Hizballah\u2019s leader, Naim Qassem'),
 }
-_TITLE = (r"(?:(?:the|lebanon(?:['’]s)?|lebanese|former|ex|ex-lebanese|one-time|veteran|druze|christian|sunni|maronite|opposition|psp|progressive|socialist|party|forces|lf|kataeb(?:['’]s)?|phalang\w+|future|movement|" + _HEZ +
+_TITLE = (r"(?:(?:the|lebanon(?:['’]s)?|lebanese|former|ex|ex-lebanese|one-time|veteran|druze|christian|sunni|maronite|opposition|psp|progressive|socialist|party|forces|lf|kataeb(?:['’]s)?|phalang\w+|marada(?:['’]s)?|fpm|founder|president|general|gen\.?|army|commander|presidential|candidate|hopeful|future|movement|" + _HEZ +
           r"(?:['’]s)?|leader|chief|head|boss|politician|figure|mp|secretary[- ]general|prime|minister|premier|pm|dr\.?|sheikh)[\s-]+)*")
-_APART = r"(?:,\s*(?:the\s+)?(?:lebanon['’]s\s+|lebanese\s+)?(?:former|ex)[- ](?:lebanese\s+)?(?:prime minister|premier|pm|(?:[\w-]+\s+){0,3}leader),|,\s*who\s[^,;:]{3,60},)?"
+_APART = r"(?:,\s*(?:the\s+)?(?:lebanon['’]s\s+|lebanese\s+)?(?:former|ex)[- ](?:lebanese\s+)?(?:prime minister|premier|pm|(?:[\w-]+\s+){0,3}leader),|,\s*(?:the\s+)?(?:lebanon['’]s\s+|lebanese\s+)?(?:former|ex)[- ](?:lebanese\s+)?president,|,\s*(?:the\s+)?(?:leader|head|chief|founder|president)\s+of\s[^,;:]{3,50},|,\s*who\s[^,;:]{3,60},)?"
+# "Michel Sleiman Khoury" is somebody else. "Michel Sleiman Killed in Blast" is a headline in capitals.
+_NOT_MORE = (r"(?!\s+(?-i:(?!(?:Kill|Dead|Dies|Died|Assassin|Murder|Slain|Shot|Surviv|Escap|Wound|Injur|Unhurt|Unharmed|Safe|Target|Attack|Gunned|Narrowly|Reported|Among|After|And|As|Is|Was|Has|In|By|Convoy|Motorcade|Car|Hurt|Hit|Ambush|Blown|Stabbed|Eliminat|Says|To|From|At|On|With|Of|For)[a-z]*\b)[A-Z][a-z]+\b))")
 _LEAD = r"(?:leader|chief|head|president)"
 _POSTS = (      # the post without the name. "Lebanese Forces leader in Jbeil" is a local one.
     ('geagea', r"(?:lebanese forces(?: party)?|lf)\s+" + _LEAD + r"(?!\s+(?:in|of|for)\b)|" + _LEAD + r" of (?:the )?lebanese forces\b(?! (?:in|for)\b)|رئيس (?:حزب )?القوات اللبنانية"),
     ('gemayel', r"(?:kataeb|phalange)(?: party)?\s+" + _LEAD + r"(?!\s+(?:in|of|for)\b)|" + _LEAD + r" of (?:the )?(?:kataeb|phalange)(?: party)?\b|رئيس حزب الكتائب(?: اللبنانية)?"),
     ('tjoumblatt', r"(?:psp|progressive socialist party)\s+" + _LEAD + r"(?!\s+(?:in|of|for)\b)|" + _LEAD + r" of (?:the )?(?:psp|progressive socialist party)\b|رئيس الحزب التقدمي الاشتراكي"),
+    ('frangieh', r"marada(?: movement| party)?\s+" + _LEAD + r"(?!\s+(?:in|of|for)\b)|" + _LEAD + r" of (?:the )?marada(?: movement| party)?\b|رئيس تيار المردة"),
     ('hezsg', _HEZ + r"(?:['’]s)?\s+secretary[- ]general|secretary[- ]general of " + _HEZ + r"|(?:ال)?[أا]مين (?:ال)?عام (?:ل|لل)?حزب الله"),
     ('hezchief', _HEZ + r"(?:['’]s)?\s+(?:top\s+|overall\s+)?(?:leader|chief|head|boss)\b(?!\s+(?:in(?!\s+(?:an?\s+)?(?:beirut|israeli|air|deadly|overnight))|of|for|on)\b)|(?:leader|head) of " + _HEZ + r"\b|زعيم حزب الله"),
 )
 # In front of a family name that stands alone: any other capital word is somebody else's first name ("Azmi Mikati").
 _BEFORE_OK = re.compile(r"(?:^|[^\w'’.-])(?:(?-i:[a-z])[\w'’-]*|on|of|to|by|for|with|against|after|as|and|in|at|kills?|killed|kill|assassinates?|assassinated|assassinate|murders?|targets?|targeted|targeting|hits?|strikes?|shoots?|guns?|attack|"
                         r"attempt|attacks?|ambush|blast|bomb|down|foils?|plot|survives?|say|says|lebanon['’]s|lebanese|beirut|breaking|gunmen|eliminates?)\s+$", re.I)
-_KNOWN = re.compile(r"\bldr(mikati|siniora|tsalam|shariri|diab|geagea|gemayel|[tw]?joumblatt|qassem|hezsg|hezchief)\b")
+_KNOWN = re.compile(r"\bldr(agemayel|lahoud|sleiman|maoun|frangieh|mikati|siniora|tsalam|shariri|diab|geagea|gemayel|[tw]?joumblatt|qassem|hezsg|hezchief)\b")
+# The president of the same name died in 1992, and an MP Frangieh is the son, Tony. They are not the leader of Marada.
+_OTHER_FRANGIEH = (re.compile(r"\b((?:(?:mps?|lawmaker|(?<!marada )(?<!movement )(?<!party )president|tony|samir|hamid|antoine|bassel|vera)\s+)+)(?:s(?:[ou]|ou)?l[ea]i?man\s+)?fran[gj]i(?:y?eh?|[eé])\b", re.I),
+                   re.compile(r"(?<!\w)([ولب]?(?:(?:(?:ال)?نائب|الرئيس|رئيس الجمهورية|طوني|سمير|حميد|أنطوان|باسل)\s+(?:(?:السابق|الراحل|الأسبق)\s+)?)+)(?:سليمان\s+)?فرنجي[ةه](?!\w)"))
 _AR_CLITIC = r"(?<!\w)(?P<pre>[ولب]?)"
 
 
@@ -119,21 +133,29 @@ def _tag(head):
         word = re.search(r"([\w'’.-]+)\s+$", before)
         same = not word or not word.group(1)[:1].isupper() or _BEFORE_OK.search(before)
         return 'ldr' + key if same else m.group(0)
+    for rx in _OTHER_FRANGIEH:
+        head = rx.sub(lambda m: m.group(1) + 'Frnjh', head)
     for key, (first, family, bare, arabic, _) in LEADERS.items():
-        full = r"(?<![\w'’])" + _TITLE + r"(?:" + first + r")\s+" + family + r"\b" + _APART
+        full = r"(?<![\w'’])" + _TITLE + r"(?:" + first + r")\s+" + family + r"\b" + (_NOT_MORE if key in ('agemayel', 'sleiman', 'maoun', 'frangieh') else '') + _APART
         if key == 'diab':        # a professor in Canada has the same name
             full = r"(?<![\w'’])" + _TITLE + r"(?:prime minister|premier|pm)\s+(?:has+an\s+)?diab\b|(?<![\w'’])has+an diab\b(?=.*\b(?:prime minister|premier|pm)\b)" + _APART
         elif key == 'tsalam':    # the prime minister today is a Salam too
             full += r"|(?<![\w'’])" + _TITLE + r"(?:former|ex)[- ](?:lebanese )?(?:prime minister|premier|pm) salam\b"
         elif key == 'qassem':
             full += r"|(?<![\w'’])" + _TITLE + _HEZ + r"(?:['’]s)?\s+(?:leader|chief|head|boss|secretary[- ]general)\s+(?:sheikh\s+)?" + family + r"\b(?!\s+[A-Z][a-z]+(?<!Killed)(?<!Dead))"
+        elif key == 'lahoud':    # his son, a former member of parliament, has the same name
+            full = r"(?<![\w'’])" + _TITLE + r"president\s+(?:[eé]mile?\s+)?lah+oud\b(?!\s+jr)" + _APART + r"|(?<![\w'’])[eé]mile? lah+oud,\s*(?:the\s+)?(?:lebanon['’]s\s+|lebanese\s+)?(?:former|ex)[- ](?:lebanese\s+)?president\b,?"
+        elif key in ('agemayel', 'sleiman', 'maoun'):     # "President Aoun" alone is the president today
+            full += r"|(?<![\w'’])" + _TITLE + r"(?:former|ex)[- ](?:lebanese )?president\s+(?:general\s+)?" + family + r"\b" + _NOT_MORE
         elif key == 'gemayel':
             full += r"|(?<![\w'’])" + _TITLE + r"(?:kataeb|phalange)(?: party)?\s+" + _LEAD + r"\s+" + family + r"\b"
+        if key in ('lahoud', 'sleiman', 'maoun'):         # all three led the army before
+            head = re.sub(r"\b(?:former|ex)[- ](?:lebanese )?(?:army (?:chief|commander)|general) and (?=(?:former )?president (?:[eé]mile?|michel)\b)", '', head, flags=re.I)
         head = re.sub(full, 'ldr' + key, head, flags=re.I)
         if bare:
             head = re.sub(r"(?<![\w'’-])(?:" + _TITLE[:-1] + r"+)" + family + r"\b" + _APART, 'ldr' + key, head, flags=re.I)
             head = re.sub(r"(?<![\w'’-])" + family + r"\b" + _APART, alone, head, flags=re.I)
-        ar = r"(?:(?:الرئيس|الزعيم|الدكتور|الشيخ|النائب|رئيس|الحكومة|الوزراء|السابق|الأسبق|حزب|الحزب|القوات|اللبنانية|اللبناني|الكتائب|التقدمي|الاشتراكي|الدرزي|[أا]مين عام|ال[أا]مين العام (?:ل|لل)?حزب الله|زعيم حزب الله|السيد)\s+)*"
+        ar = r"(?:(?:الرئيس|الزعيم|الدكتور|الشيخ|النائب|رئيس|الحكومة|الوزراء|السابق|الأسبق|الجمهورية|للجمهورية|الجنرال|العماد|الوزير|تيار|المردة|زعيم|حزب|الحزب|القوات|اللبنانية|اللبناني|الكتائب|التقدمي|الاشتراكي|الدرزي|[أا]مين عام|ال[أا]مين العام (?:ل|لل)?حزب الله|زعيم حزب الله|السيد)\s+)*"
         not_kin = r"(?<!ستريدا )(?<!كمال )(?<!نورا )(?<!داليا )(?<!أصلان )(?<!عزمي )(?<!طه )(?<!ماهر )" if bare else ''
         head = re.sub(_AR_CLITIC + ar + not_kin + r"(?:" + arabic + r")(?!\w)", lambda m: (m.group('pre') or '') + 'ldr' + key, head)
     if re.search(_HEZ + r"|\bnasrallah\b|\bdahi\w+", head, re.I):     # "Hezbollah's Qassem", "Qassem ... joins Nasrallah"
@@ -172,7 +194,7 @@ _GAP = (r"(?:,?\s+(?!(?:and|or|as|after|amid|over|on|at|with|who|that|whose|says
         r"bodyguards?|guards?|aides?|advis\w+|driver|sons?|daughter|brothers?|wife|cousin|nephew|relatives?|family|office|home|house|residence|supporters?|staff|bill|party|bloc|deputy|\w+ing|\w+(?<!\bs)es|killed|assassinated|survive\w*|escape\w*|unhurt|soldiers?|people|civilians?|hezbollah|israel\w*)\b)"
         r"[\w'’.-]+){0,4}?")
 _POSS = r"(?!(?:'s|’s))"
-_KILL = r"(?:assassinated|killed|shot dead|gunned down|murdered|slain|shot and killed|fatally shot|blown up|stabbed to death|dies? (?:in|after) (?:an? )?(?:\w+ )?(?:attack|bombing|blast|explosion|shooting|ambush|assassination|strike|airstrike)|dead (?:in|after) (?:an? )?(?:\w+ )?(?:attack|bombing|blast|explosion|shooting|ambush|strike)|dead after (?:gunmen|gunfire|shots|a? ?bomb|attackers)|dies? (?:of|from) (?:gunshot |his |her |bullet )?wounds|died (?:of|from) (?:gunshot |his |her |bullet )?wounds)"
+_KILL = r"(?:assassinated|killed(?!\s+(?:the|any|all|off|his|her|its|hopes?|talks)\b)|shot dead|gunned down|murdered|slain|shot and killed|fatally shot|blown up|stabbed to death|dies? (?:in|after) (?:an? )?(?:\w+ )?(?:attack|bombing|blast|explosion|shooting|ambush|assassination|strike|airstrike)|dead (?:in|after) (?:an? )?(?:\w+ )?(?:attack|bombing|blast|explosion|shooting|ambush|strike)|dead after (?:gunmen|gunfire|shots|a? ?bomb|attackers)|dies? (?:of|from) (?:gunshot |his |her |bullet )?wounds|died (?:of|from) (?:gunshot |his |her |bullet )?wounds)"
 _KILLED_EN = _rx(
     r"(?<![\w'’])" + _WHO_EN + _POSS + _GAP + r",?\s+(?:(?:is|was|has been|been|reportedly|among(?: those)?|and \w+ others?|and (?:two|three|four|five|several) \w+)\s+){0,3}" + _KILL + r"\b",
     r"\b(?:kills?|assassinates?|claims? (?:the )?life of|claimed (?:the )?life of|fells?|killed|assassinated|murders|shoots? dead|guns? down)\s+(?:a\s+|an\s+|the\s+)?" + _WHO_EN.replace('?P<who>', '?P<who2>') + _POSS + r"(?!\s+(?:bill|vote|deal|proposal|aide|guard|bodyguard|driver|son|brother|adviser|relative|supporter|staff|and wound))")
@@ -251,7 +273,7 @@ _TITLES = _rx(r"\binvestigat\w+ (?:judge|magistrate)\b|\b(?:military|supreme|cas
 _WOUNDS = _rx(r"\bwounds\b|\bshot\b|\bshooting\b|\bbomb\w*|\bassassinat\w*", r"بجروح|إطلاق (?:ال)?(?:نار|رصاص)|مقتول|اغتيال|تفجير")
 _FORMER = _rx(r"\b(?:former|ex|late|retired|one-time|then)[- ]*$")
 _NOT_LEB_AMB = _rx(r"\b(?:lebanon(?:'s|’s)|lebanese)\s+(?:\w+\s+)?ambassador\b|\bambassador to (?!lebanon|beirut)\w+", r"سفير(?:ة)? لبنان|(?:ال)?سفير(?:ة)? (?:ال)?لبناني")
-_LEB = _rx(r"\b(?:leban(?:on|ese)|beirut|sidon|tyre|tripoli|bekaa|beqaa|baalbek|dahiyeh|jounieh|awkar|baabda|naqoura|unifil|unscol|hazmieh|yarz[eé]h?|zahle|dbaye[h]?|harissa|akkar|marjayoun|nabatieh|chouf|aley|metn|keserwan|achrafieh|hamra|jbeil|batroun|hermel|bint jbeil|saida|jal el[ -]dib|sin el[ -]fil|antelias|verdun|ain el[ -]tineh|bkerke|internal security forces|isf|general security)\b|" + _NAMES + r"|\bmichel issa\b|\bhennis", r"لبنان|اللبناني|بيروت|صيدا|طرابلس|البقاع|بعلبك|الضاحية|عوكر|بعبدا|عين التينة|السراي|الحازمية|اليرزة|زحلة|ضبية|حريصا|عكار|مرجعيون|النبطية|الشوف|عاليه|المتن|كسروان|الأشرفية|الحمرا|جونية|جبيل|البترون|الهرمل|بنت جبيل|صور(?!\w)|أمن الدولة|قوى الأمن الداخلي|الوكالة الوطنية|الناقورة|يونيفيل|نواف سلام|جوزيف عون|جوزاف عون|نبيه بري|ميشال عيسى|بلاسخارت")
+_LEB = _rx(r"\b(?:leban(?:on|ese)|beirut|sidon|tyre|tripoli|bekaa|beqaa|baalbek|dahiyeh|jounieh|awkar|baabda|naqoura|unifil|unscol|hazmieh|yarz[eé]h?|zahle|dbaye[h]?|harissa|akkar|marjayoun|nabatieh|chouf|aley|metn|keserwan|achrafieh|hamra|jbeil|batroun|hermel|bint jbeil|saida|jal el[ -]dib|sin el[ -]fil|antelias|verdun|ain el[ -]tineh|bkerke|zgh?arta|ehden|bikfaya|rabieh|maarab|amchit|internal security forces|isf|general security)\b|" + _NAMES + r"|\bmichel issa\b|\bhennis", r"لبنان|اللبناني|بيروت|صيدا|طرابلس|البقاع|بعلبك|الضاحية|عوكر|بعبدا|عين التينة|السراي|الحازمية|اليرزة|زحلة|ضبية|حريصا|عكار|مرجعيون|النبطية|الشوف|عاليه|المتن|كسروان|الأشرفية|الحمرا|جونية|جبيل|البترون|الهرمل|بنت جبيل|زغرتا|إهدن|بكفيا|الرابية|معراب|عمشيت|صور(?!\w)|أمن الدولة|قوى الأمن الداخلي|الوكالة الوطنية|الناقورة|يونيفيل|نواف سلام|جوزيف عون|جوزاف عون|نبيه بري|ميشال عيسى|بلاسخارت")
 _ELSEWHERE = _rx(r"\b(?:in|near|at|outside)\s+(?:the\s+)?(?:\w+\s+)?" + _ABROAD + r"\b", r"(?:في|قرب)\s+(?:سوريا|دمشق|العراق|بغداد|تونس|ليبيا|تركيا|أنقرة|مصر|القاهرة|الأردن|عمان|إيران|طهران|فرنسا|باريس|اليمن|صنعاء|السودان|الخرطوم|باكستان|قبرص|موسكو|لندن|واشنطن)(?!\w)")
 _CLAUSE = re.compile(r"\s*(?:[;|؛]|\s[-–—]\s|\.\s|(?<=\w):\s)\s*")
 _ISRAELI_UNIT = _rx(r"\b(?:israel\w*|idf)(?:'s|’s)?\s+(?:(?:army|military|defen[cs]e|foreign|senior|top|prime|air force|navy)\s+){0,2}$")

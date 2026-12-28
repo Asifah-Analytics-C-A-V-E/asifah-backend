@@ -114,6 +114,16 @@ check("Israel's threats against him: this rule does nothing", level(r) <= 3 and 
 r = scan(QUIET + [art('Hezbollah MP Ali Ammar killed in Beirut car bombing', 'Reuters', 1), art('اغتيال النائب علي عمار في بيروت', 'LBCI', 1)])
 check('a Hizballah member of parliament counts by title, like the others', level(r) == 5 and 'A member of the Lebanese parliament was killed' in r['l5_rule']['reason'], (level(r), r['l5_rule']))
 
+# v1.2.0: former presidents, and the leader of Marada
+r = scan(QUIET + [art('Former Lebanese president Michel Aoun killed in Rabieh car bombing', 'Reuters', 1), art('اغتيال الرئيس السابق ميشال عون في الرابية', 'LBCI', 1)])
+check('a former president is killed: L5, by name, and not as the president of today', level(r) == 5 and 'Former president Michel Aoun was killed.' in r['l5_rule']['reason'] and "Lebanon's president" not in r['l5_rule']['reason'], r['l5_rule'])
+r = scan(QUIET + [art("Gunmen open fire on Sleiman Frangieh's convoy in north Lebanon", 'Naharnet', 1), art('نجاة سليمان فرنجية من محاولة اغتيال في زغرتا', 'LBCI', 1)])
+check('the leader of Marada survives: L4, by name', level(r) == 4 and 'Sleiman Frangieh, the leader of the Marada Movement, survived an attack.' in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
+r = scan(QUIET + [art('MP Tony Frangieh killed in Zgharta shooting', 'Naharnet', 1), art('اغتيال النائب طوني فرنجية في زغرتا', 'LBCI', 1)])
+check('his son counts as a member of parliament, not as him', level(r) == 5 and 'A member of the Lebanese parliament was killed' in r['l5_rule']['reason'], r['l5_rule']['reason'])
+r = scan(QUIET + [art('Former president Michel Aoun to face trial over Beirut port blast', 'Reuters', 1), art('Port blast judge charges Michel Aoun over explosion that killed 220', 'AP', 1)])
+check('the port blast case against Michel Aoun: this rule does nothing', level(r) == 3 and not r['l5_rule']['official_note'], (level(r), r['l5_rule']))
+
 # How it steps down
 scan(QUIET + KILLED)
 later = [art("Thousands attend funeral of Lebanon's prime minister killed in Beirut", 'Reuters', 0), art("Lebanon's prime minister killed: judge opens inquiry", 'AP', 0)]
