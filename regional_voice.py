@@ -667,10 +667,10 @@ _KNOWN_RX = re.compile(r"\b(?:reuters|associated press|ap news|afp|bbc|cnn|nbc|c
                        r"|africanews|punch|hiiraan online|garowe online|sudan tribune|radio dabanga|upi|the national)\b|^ap$", re.I)
 
 
-_DEAD_RX = re.compile(r"\b(?:kill(?:s|ed|ing)?|dead|deaths?|die[sd]?|behead\w*|massacre\w*|slain)\b", re.I)
+_DEAD_RX = re.compile(r"\b(?:toll (?:rises|climbs|reaches|hits|passes|tops|jumps|grows)|kill(?:s|ed|ing)?|dead|deaths?|die[sd]?|behead\w*|massacre\w*|slain)\b", re.I)
 _ACT_RX = re.compile(r"\b(?:struck|strikes?|hit(?:s|ting)?|attack(?:s|ed|ing)?|bomb(?:s|ed)?|shell(?:s|ed)?|fire[sd]|shot|crash(?:es|ed)?|seiz(?:e|es|ed)|captur(?:e|es|ed)|target(?:s|ed)|intercept(?:s|ed)?|abduct(?:s|ed)?)\b", re.I)
 _DENY_RX = re.compile(r"\b(?:den(?:y|ies|ied)|(?:did not|didn['\u2019]t)(?: [\w'\u2019-]+){0,2}? (?:strike|carry out|conduct|attack|hit|target|bomb|launch|shell)|not an?\b|not [A-Z]\w+ (?:strike|attack)|claims?(?! (?:responsibility|credit|attack|strike|drone)))\b", re.I)
-_TOTAL_RX = re.compile(r"\b(?:this year|last year|so far|in total|total of|death toll|a year|in (?:19|20)\d\d|since (?:the|january|february|march|april|may|june|july|august|september|october|november|december|(?:19|20)\d\d)|(?:killed|dead|deaths) in (?:the (?:past|last) )?[\w-]+ (?:months|years))\b", re.I)
+_TOTAL_RX = re.compile(r"\b(?:this year|last year|so far|in total|total of|a year|(?:war|conflict|genocide)(?:['\u2019]s)? (?:death )?toll|toll\b[^,;]*\b(?:war|conflict|genocide|since)|in (?:19|20)\d\d|since (?:the|january|february|march|april|may|june|july|august|september|october|november|december|(?:19|20)\d\d)|(?:killed|dead|deaths) in (?:the (?:past|last) )?[\w-]+ (?:months|years))\b", re.I)
 _PLACES = {'lebanon': re.compile(r"\b(?:beirut|bekaa|beqaa|baalbek|tyre|sidon|nabatieh|dahiyeh|dahieh|tripoli port|south lebanon|southern lebanon)\b", re.I)}
 _THERE_RX = re.compile(r"\b(?:in|on|near|inside|outside|across|over|into|hits?|strikes?|struck|bombs?|bombed|shells?|shelled|attacks?|attacked)\s+((?:[\w'\u2019-]+\s*){1,4})", re.I)
 
@@ -688,6 +688,10 @@ _DIE = r"(?:kill(?:s|ed|ing)?|dead|die[sd]?|behead(?:s|ed)?|massacred?|slain)"
 _TOLL_RX = re.compile(r"\b%s\b(?: (?!and |or |but |abduct|kidnap|injur|wound|hours?\b|days?\b|weeks?\b|months?\b|years?\b|attacks?\b|strikes?\b)[\w'\u2019-]+){0,4}? %s\b|\b%s(?: (?:at least|more than|over|about|around|some|up to|nearly))? %s\b" % (_N, _DIE, _DIE, _N), re.I)
 
 
+# "Death toll from Niassa attack rises to 34": the newest count of one event. The toll of a war or "since ..." is a total (_TOTAL_RX).
+_RISES_RX = re.compile(r"\btoll\b[^,;]*?\b(?:to|of|at|is|now|reaches|reached|hits|passes|passed|tops|nears|exceeds|above|over)(?: (?:at least|more than|over|about|around|nearly|almost))? %s\b(?![ -](?:hours?|days?|weeks?|months?|years?)\b)" % _N, re.I)
+
+
 def _count_of(x):
     x = x.lower().replace(',', '')
     return int(x) if x.isdigit() else _TENS.get(x) or _NUMBERS.index(x) + 1
@@ -701,7 +705,7 @@ def _tells(t):
         return 3, 0
     now = [x for x in re.split(r'[,;:.](?=\s)|\s[\u2013\u2014-]\s', t) if not _TOTAL_RX.search(x)]
     if any(_DEAD_RX.search(x) for x in now):
-        return 0, -max([0] + [_count_of(x) for one in now for m in _TOLL_RX.finditer(one) for x in m.groups() if x])
+        return 0, -max([0] + [_count_of(x) for one in now for rx in (_TOLL_RX, _RISES_RX) for m in rx.finditer(one) for x in m.groups() if x])
     return (1 if any(_ACT_RX.search(x) for x in now) else 2), 0
 
 
