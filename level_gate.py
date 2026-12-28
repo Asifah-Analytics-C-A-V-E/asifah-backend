@@ -11,6 +11,8 @@ v1.4.0 -- 27 December 2026 (a leader's exit that two outlets report sets the
           country's own level for it: leader_exit.py)
 v1.4.1 -- 27 December 2026 (a level does not fall on a scan that lost a news search:
           scan_health.py v1.4.0)
+v1.4.2 -- 27 December 2026 (the level line quotes a headline that explains the level:
+          lead_story.py. No level changes)
 
 ONE LEVEL RULE FOR EVERY RHETORIC TRACKER.
 
@@ -96,7 +98,7 @@ import os
 import sys
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.4.1'
+__version__ = '1.4.2'
 
 LEVEL_KEYS = ('theatre_level', 'theatre_escalation_level', 'overall_level',
               'escalation_level', 'theater_level')
@@ -439,7 +441,7 @@ def _headline_of(item):
         head, tail = title.rsplit(' - ', 1)
         if head and 0 < len(tail) <= 60 and len(tail.split()) <= 6:
             title, suffix = head, tail
-    if (not outlet or outlet.lower() in _GENERIC_OUTLETS
+    if (not outlet or outlet.lower() in _GENERIC_OUTLETS or outlet.lower().startswith(('google news', 'googlenews', 'gdelt'))
             or any(c in outlet for c in ('+', ':', '%', '='))):
         outlet = suffix or _outlet_from_url(item.get('url') or item.get('link'))
     if len(title) > 140:
@@ -447,9 +449,14 @@ def _headline_of(item):
     return title, outlet
 
 
-def _best_headline(result):
-    """The strongest headline the result carries: its top signals first, then
-    the hottest thread's own articles."""
+def _best_headline(result, level=None):
+    """The strongest headline the result carries (lead_story.py): its top signals first, then
+    the hottest thread's own articles, and never a social post, a date or a ceremony."""
+    try:
+        import lead_story
+        return _headline_of(lead_story.pick(result, level))
+    except Exception as e:
+        print('[Level Gate] lead story skipped (%s)' % str(e)[:80])
     for key in ('top_signals', 'top_headlines', 'evidence'):
         for item in (result.get(key) or [])[:5] if isinstance(result.get(key), list) else []:
             h = _headline_of(item)
@@ -487,7 +494,7 @@ def explain(tracker, level, basis='', headline=None, name=None, held_from=None, 
     first = '%s is at L%d, which means %s %s posture: %s.' % (who, lv, article, label.lower(), gloss)
     if floor_note:
         why = None
-    elif headline:
+    elif headline and lv > 0:
         title, outlet = headline
         why = 'the strongest reporting is "%s"%s' % (title, (' (%s)' % outlet) if outlet else '')
     elif lv == 0:
@@ -607,7 +614,7 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
             'checked_at': now.isoformat(),
         }
         result['level_explainer'] = dict(
-            explain(tracker, level, basis, (by_act and _headline_of(act)) or _best_headline(result), name=name,
+            explain(tracker, level, basis, (by_act and _headline_of(act)) or _best_headline(result, level), name=name,
                     held_from=raw if level < raw else None, floor_note=floor_note, leader=leader),
             tracker=str(tracker))
         if leader:
