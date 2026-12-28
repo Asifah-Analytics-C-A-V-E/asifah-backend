@@ -752,7 +752,7 @@ def start_watch():
 
 
 def refresh_from_stored(region):
-    """Rachel's manual button: rewrite one region from its last stored facts
+    """The manual button: rewrite one region from its last stored facts
     (no GPI rebuild, no regional fetch). Daily caps still apply."""
     kept = _gv._rget(FACTS_KEY % region)
     if not isinstance(kept, dict) or not kept.get('meta'):
