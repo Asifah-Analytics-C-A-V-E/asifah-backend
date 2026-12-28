@@ -2715,6 +2715,9 @@ def _level_reasons(trackers):
             if not top or r.get('basis') == 'scan_health' or held.get('floor') != entries[t][1]:
                 continue
             say, item = str(top.get('say') or ''), top.get('item') or {}
+            if t == 'iraq':                      # Dec 28 2026: "a foreign strike" hid who struck
+                import iraq_hold
+                say = iraq_hold.with_striker(say, item.get('title'))
             r['reason'] = '%s, and %s. %s' % (say[:1].upper() + say[1:], top.get('reported') or '%d outlets report it' % (top.get('outlets') or 2), held.get('line') or '')
             r.update(headline=item.get('title', ''), outlet=item.get('outlet', ''), basis='event',
                      source='Source: \u201c%s\u201d (%s).' % (str(item.get('title') or '').rstrip('.'), item.get('outlet', '')),
