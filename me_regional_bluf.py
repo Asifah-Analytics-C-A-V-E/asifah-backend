@@ -2764,6 +2764,8 @@ def _level_reasons(trackers):
         try:
             import war_floor
             out = {t: war_floor.on_reason(r, entries[t][0], entries[t][1]) for t, r in out.items()}
+            import act_watch                    # an act that sets the level is the reason (act_watch.py)
+            out = {t: act_watch.on_reason(r, entries[t][0], entries[t][1]) for t, r in out.items()}
         except Exception as _wf_err:
             print(f"[ME BLUF] war line skipped: {str(_wf_err)[:80]}")
         return out

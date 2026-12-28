@@ -2137,67 +2137,18 @@ def _write_saudi_fingerprints(actor_levels, vector_scores, tripwires_global, mec
     print(f"[KSA Rhetoric] Crosstheater slice written -- slices_active={slices_active}, "
           f"detente_intact={slice_payload['detente_intact']}")
 
-def _compute_saudi_l5_gate(tripwires_global, actor_summaries, vector_scores):
-    """
-    Per platform L5 Reservation Contract: Saudi Arabia L5 "Active Crisis" requires
-    an explicit kinetic / humanitarian / economic / diplomatic L5 trigger.
-
-    Saudi Arabia is a contested-node tracker. L5 'Active Crisis' is reserved for
-    crisis-class events: Abqaiq-class infrastructure destruction with sustained
-    output loss, direct Iran-Saudi state-on-state war, royal-succession crisis
-    with kinetic contest, or Hajj mass-casualty catastrophe. Scaffold today -- the
-    weekend audit adds severity-5 tripwires per axis; until then the gate
-    correctly returns any=False.
-
-    Returns dict with axis flags + reason string.
-    """
-    gate = {
-        'kinetic':      False,
-        'humanitarian': False,
-        'economic':     False,
-        'diplomatic':   False,
-        'reason':       '',
-        'any':          False,
-    }
-
-    # Convert tripwires_global to a flat set for lookup by (actor_id, tw_id)
-    fired_tws = set()
-    for entry in tripwires_global or []:
-        if isinstance(entry, (list, tuple)) and len(entry) >= 2:
-            fired_tws.add(f"{entry[0]}:{entry[1]}")
-        elif isinstance(entry, dict):
-            actor = entry.get('actor_id', '')
-            twid  = entry.get('tw_id', '')
-            if actor and twid:
-                fired_tws.add(f"{actor}:{twid}")
-
-    reasons = []
-
-    # ── KINETIC L5 (scaffold — refine in weekend audit) ──
-    # Would fire on: direct Iran-Saudi state war, sustained missile campaign
-    # on population centers, succession crisis with kinetic contest. No severity-5 tripwires
-    # currently defined in Saudi Arabia's ACTORS dict. Awaits weekend audit.
-    # Today: never fires.
-
-    # ── HUMANITARIAN L5 (scaffold — refine in weekend audit) ──
-    # Would fire on: famine-scale rupture, catastrophic quake displacement,
-    # deportation-wave humanitarian collapse. No severity-5 tripwires currently defined.
-    # Today: never fires.
-
-    # ── ECONOMIC L5 (scaffold — refine in weekend audit) ──
-    # Would fire on: riyal peg collapse, Aramco output halved beyond 30 days,
-    # sovereign-wealth crisis. No severity-5 tripwires currently defined.
-    # Today: never fires.
-
-    # ── DIPLOMATIC L5 (scaffold — refine in weekend audit) ──
-    # Would fire on: recognition-cascade rupture, wheel-power embassy
-    # closures, UN-mandate collapse. No severity-5 tripwires currently defined.
-    # Today: never fires.
-
-    gate['any']    = any(gate[k] for k in ('kinetic', 'humanitarian', 'economic', 'diplomatic'))
-    gate['reason'] = '; '.join(reasons) if reasons else 'No L5 axis trigger fired (L5 reserved for crisis-class events: sustained infrastructure destruction, Iran-Saudi state war, succession crisis)'
-
-    return gate
+def _compute_saudi_l5_gate(event):
+    """L5 needs one of the events in saudi_l5.py, told as done by two or more outlets (the site owner's
+    rule, Dec 28 2026). event is what saudi_l5.read() found, or None."""
+    rule, said = '', ''
+    try:
+        import saudi_l5
+        rule = saudi_l5.RULE
+        said = '%s %s' % (saudi_l5.SAYS[event['id']], saudi_l5.WHY[event['id']]) if event else ''
+    except Exception:
+        event = None
+    return {'kinetic': bool(event) and event['id'] != 'exports', 'humanitarian': bool(event) and event['id'] == 'water', 'economic': bool(event) and event['id'] == 'exports', 'diplomatic': False,
+            'any': bool(event), 'reason': said or ('No L5 event. ' + rule).strip(), 'event': event}
 
 
 def _build_saudi_signal_text(theatre_level, theatre_score, vector_levels, actor_summaries, l5_capped=False):
@@ -2225,7 +2176,7 @@ def _build_saudi_signal_text(theatre_level, theatre_score, vector_levels, actor_
     actors_brief = ', '.join(actors_active[:3]) if actors_active else ''
 
     label_map = {0: 'Monitoring', 1: 'Rhetoric', 2: 'Warning',
-                 3: 'Direct Threat', 4: 'Coercion', 5: 'Active Crisis'}
+                 3: 'Direct Threat', 4: 'Coercion', 5: 'Active Conflict'}
     label = label_map.get(theatre_level, 'Monitoring')
 
     short = f"🇸🇦 SAUDI ARABIA L{theatre_level} {label} — {vectors_brief}"
@@ -2486,12 +2437,20 @@ def scan_saudi_rhetoric(force=False, days=7):
     if held_level != raw_theatre_level:
         print(f"[KSA Rhetoric] evidence hold: L{raw_theatre_level} -> L{held_level} ({evidence_note[:90]})")
 
-    # ── L5 RESERVATION CONTRACT (v1.0.0 May 21 2026) ──
-    # Compute L5 gate; cap theatre_level at L4 if raw is L5 but gate didn't fire.
-    # Saudi Arabia scaffolds today — no severity-5 tripwires yet. Gate is silent until
-    # weekend audit adds real L5-class triggers per axis.
-    l5_gate = _compute_saudi_l5_gate([tw for tw in tripwires_global if tw.get('corroborated')],
-                                     actor_summaries, vector_scores)   # Dec 24 2026: two outlets
+    # ── L5 RESERVATION CONTRACT ──
+    # Dec 28 2026: the words above ('low' to 'surge') stop at L4. L5 is one more step, and it comes only
+    # from an event in saudi_l5.py that two or more outlets report as done. level_gate.py below then asks
+    # for a second sign.
+    try:
+        import saudi_l5
+        _l5_event = saudi_l5.read(all_articles, _redis_get, lambda k, v, ttl: _redis_set(k, v, ttl_hours=ttl / 3600.0))
+    except Exception as _l5_err:
+        print(f"[KSA Rhetoric] L5 rule skipped: {str(_l5_err)[:80]}")
+        _l5_event = None
+    l5_gate = _compute_saudi_l5_gate(_l5_event)
+    if _l5_event:
+        raw_theatre_level = held_level = 5
+        evidence_note = 'L5: ' + l5_gate['reason']
     if held_level >= 5 and not l5_gate['any']:
         theatre_level = 4
         l5_capped = True
@@ -2503,7 +2462,7 @@ def scan_saudi_rhetoric(force=False, days=7):
 
     # ── Build label + signal text for BLUF consumption ──
     label_map_saudi_arabia = {0: 'Monitoring', 1: 'Rhetoric', 2: 'Warning',
-                      3: 'Direct Threat', 4: 'Coercion', 5: 'Active Crisis'}
+                      3: 'Direct Threat', 4: 'Coercion', 5: 'Active Conflict'}
     theatre_label = label_map_saudi_arabia.get(theatre_level, 'Monitoring')
 
     signal_text = _build_saudi_signal_text(
@@ -2526,6 +2485,7 @@ def scan_saudi_rhetoric(force=False, days=7):
         'signal_text_short':     signal_text['short'],
         'signal_text_long':      signal_text['long'],
         'l5_gate':               l5_gate,
+        'l5_event':              dict(_l5_event, evidence='corroborated') if _l5_event else None,   # two outlets: one of the two signs that L5 needs
         'raw_theatre_level':     raw_theatre_level,
         # Dec 24 2026: the evidence hold (volume tops out at L2).
         'evidence_hold':         {'raw': raw_theatre_level, 'held': held_level, 'note': evidence_note},
@@ -2571,11 +2531,18 @@ def scan_saudi_rhetoric(force=False, days=7):
     # result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'saudi_arabia', ladder=None, articles=all_articles,
-                                  act=_VH.confirmed_act(tw_map, confirmed_tripwires, SAUDI_ACT_TRIPWIRES))
+        _act = _VH.confirmed_act(tw_map, confirmed_tripwires, SAUDI_ACT_TRIPWIRES)
+        if _l5_event:
+            import act_watch
+            _act = act_watch.as_act(_l5_event, 4)
+        result = level_gate.apply(result, 'saudi_arabia', ladder=None, articles=all_articles, act=_act)
         # Dec 24 2026: when an act holds the level, the reason cites the act.
-        result = _VH.explain_act(result, 'saudi_arabia', tw_map, confirmed_tripwires,
-                                 SAUDI_ACT_TRIPWIRES)
+        if _l5_event and result.get('theatre_level') in (4, 5) and not result.get('level_act'):
+            result = act_watch.explain(result, 'Saudi Arabia', _l5_event, saudi_l5.SAYS, saudi_l5.WHY, result['theatre_level'])
+            result['top_signals'] = [act_watch.signal('saudi_arabia', 'Saudi Arabia', '\U0001f1f8\U0001f1e6', _l5_event, saudi_l5.SAYS, saudi_l5.WHY, result['theatre_level'])] + list(result.get('top_signals') or [])
+        else:
+            result = _VH.explain_act(result, 'saudi_arabia', tw_map, confirmed_tripwires,
+                                     SAUDI_ACT_TRIPWIRES)
         if result.get('theatre_level', theatre_level) != theatre_level:
             theatre_level = result['theatre_level']
             result['theatre_label'] = label_map_saudi_arabia.get(theatre_level, 'Monitoring')
