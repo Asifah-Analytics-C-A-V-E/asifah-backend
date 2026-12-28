@@ -4551,6 +4551,14 @@ def run_iran_rhetoric_scan(days=3):
         max_level = result.get('theatre_escalation_level', max_level)
     except Exception as _lg_err:
         print(f"[Iran Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+    # Dec 28 2026, the site owner's rule: a country at war rests at L3. L4 and L5 keep their own
+    # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
+    try:
+        import war_floor
+        result = war_floor.hold(result, 'iran', articles, _redis_get, _redis_set, ladder=ESCALATION_LEVELS)
+        max_level = result.get('theatre_escalation_level', max_level)
+    except Exception as _wf_err:
+        print(f"[War Floor] iran skipped: {str(_wf_err)[:80]}")
 
     # Save initial cache
     _redis_set(RHETORIC_CACHE_KEY, result)

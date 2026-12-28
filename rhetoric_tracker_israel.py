@@ -4941,6 +4941,18 @@ def run_israel_rhetoric_scan(days=3):
                 scores['inbound_max_level'] = result.get('inbound_max_level', scores['inbound_max_level'])
         except Exception as _rp_err:
             print(f"[Israel Rhetoric] rhetoric pattern skipped: {str(_rp_err)[:80]}")
+    # Dec 28 2026, the site owner's rule: a country at war rests at L3. L4 and L5 keep their own
+    # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
+    try:
+        import war_floor
+        result = war_floor.hold(result, 'israel', articles, _redis_get, _redis_set, ladder=ESCALATION_LEVELS,
+                                level_keys=('theatre_level', 'theatre_escalation_level', 'inbound_max_level'))
+        overall_max = result.get('theatre_escalation_level', overall_max)
+        result['theatre_escalation_description'] = ESCALATION_LEVELS.get(overall_max, {}).get('description', '')
+        scores['overall_max'] = overall_max
+        scores['inbound_max_level'] = result.get('inbound_max_level', scores['inbound_max_level'])
+    except Exception as _wf_err:
+        print(f"[War Floor] israel skipped: {str(_wf_err)[:80]}")
 
     # Cache
     _redis_set(RHETORIC_CACHE_KEY, result)

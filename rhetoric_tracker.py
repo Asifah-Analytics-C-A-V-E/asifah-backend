@@ -3276,6 +3276,17 @@ def _build_alerts(actor_results, coordination_alerts):
     return alerts
 
 
+def _empty_at_rest():
+    """A scan with no articles. Lebanon still rests at L3 while its war goes on (war_floor.py)."""
+    result = _build_empty_result()
+    try:
+        import war_floor
+        result = war_floor.hold(result, 'lebanon', [], _redis_get, _redis_set, ladder=ESCALATION_LEVELS)
+    except Exception as _wf_err:
+        print(f"[War Floor] lebanon skipped: {str(_wf_err)[:80]}")
+    return result
+
+
 def _build_empty_result():
     return {
         'success': True,
@@ -3786,7 +3797,7 @@ def run_rhetoric_scan(days=3):
 
     if not articles:
         print("[Rhetoric Scan] No articles fetched, returning empty result")
-        return _build_empty_result()
+        return _empty_at_rest()
 
     # v2.1.0 (Dec 5 2026): DROP articles past the recency horizon before they are
     # counted. They already scored zero, but they still filled actor statement
@@ -4355,6 +4366,18 @@ def run_rhetoric_scan(days=3):
                                          written='lebanon_reason v2.4.0')
     except Exception as _le_err:
         print(f"[Lebanon Rhetoric] level line kept from level_gate: {str(_le_err)[:80]}")
+    # Dec 28 2026, the site owner's rule: a country at war rests at L3. L4 and L5 keep their own
+    # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
+    # Israel's troops in the south keep Lebanon at L3 on their own, so L2 also needs them to leave.
+    try:
+        import war_floor
+        result = war_floor.hold(result, 'lebanon', _fresh_list, _redis_get, _redis_set, ladder=ESCALATION_LEVELS)
+        theatre_level = result.get('theatre_escalation_level', theatre_level)
+        theatre_info = ESCALATION_LEVELS.get(theatre_level, theatre_info)
+        if l5_rule['other_cause'] and l5_rule['other_cause'] not in result['level_explainer']['sentence']:
+            result['level_explainer']['sentence'] += ' ' + l5_rule['other_cause']      # an airport closed by a storm stays named
+    except Exception as _wf_err:
+        print(f"[War Floor] lebanon skipped: {str(_wf_err)[:80]}")
 
     # ── Save to Redis cache ──
     _redis_set(RHETORIC_CACHE_KEY, result, ttl=24 * 3600)
@@ -4664,14 +4687,14 @@ def register_rhetoric_endpoints(app):
                 except Exception as e:
                     print(f"[Rhetoric] Cold start scan failed: {e}")
                     _trigger_rhetoric_scan()
-                    return _cors_response(_build_empty_result())
+                    return _cors_response(_empty_at_rest())
 
             _trigger_rhetoric_scan()
             cached = _redis_get(RHETORIC_CACHE_KEY)
             if cached:
                 cached['refresh_triggered'] = True
                 return _cors_response(cached)
-            return _cors_response(_build_empty_result())
+            return _cors_response(_empty_at_rest())
 
         except Exception as e:
             print(f"[Rhetoric API] Error: {e}")

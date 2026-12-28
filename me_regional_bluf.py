@@ -994,6 +994,31 @@ def _legacy_get_theatre_score(data, theatre):
 # SYNTHESIS ENGINE
 # ============================================================
 
+def _wars_at_rest(trackers):
+    """The countries at war that this week's news does not hold at their level (war_floor.py).
+    They are at L3 because the war goes on, so they are no sign that something new happened."""
+    try:
+        import war_floor
+        return [t for t, d in (trackers or {}).items()
+                if war_floor.at_rest(d.get('raw') or {}, (d.get('levels') or {}).get('threat', 0))]
+    except Exception as e:
+        print(f"[ME BLUF] wars at rest skipped: {str(e)[:80]}")
+        return []
+
+
+def _and(names):
+    return ' and '.join(x for x in (', '.join(names[:-1]), names[-1]) if x) if names else ''
+
+
+def _wars_line(theatres):
+    """One sentence for the countries at war with no new major act this week."""
+    if not theatres:
+        return ''
+    names = [THEATRE_DISPLAY_NAMES.get(t, t.replace('_', ' ').title()) for t in theatres]
+    return 'No new major act is in this week\u2019s news from %s, but %s at war.' % (
+        _and(names), 'the country is still' if len(names) == 1 else 'these countries are still')
+
+
 def _build_posture_label(max_level, theatres_at_l3plus):
     """Derive regional posture label from signal state."""
     if max_level == 5:
@@ -2059,6 +2084,8 @@ def _build_bluf_prose_v2(posture, trackers, reasons=None):
     posture_label = posture.get('label', 'BASELINE')
     peak_level = posture.get('peak_level', 0)
     theatres_at_l3plus = posture.get('theatres_at_l3plus', 0)
+    resting = _wars_at_rest(trackers)
+    active_l3plus = max(0, theatres_at_l3plus - len(resting))       # raised by this week's news
     breached = posture.get('breached_count', 0)
 
     # Sort trackers by threat level descending (most-volatile first)
@@ -2109,7 +2136,7 @@ def _build_bluf_prose_v2(posture, trackers, reasons=None):
         # v2.x -- state phrase leads, level rides along inside _ts_level().
         # Direction is appended only when there IS one, so we never emit a
         # dangling "( )" the way a naive always-open-paren would.
-        dive = (f"The most volatile theater is **{top_name}** -- "
+        dive = (("The highest level is in" if top_theatre in resting else "The most volatile theater is") + f" **{top_name}** -- "
                 f"{_ts_level(top_level)}")
         if top_direction.get('phrase'):
             dive += f", {top_direction['phrase']}"
@@ -2208,15 +2235,20 @@ def _build_bluf_prose_v2(posture, trackers, reasons=None):
         border_story = ''
 
     para3_parts = []
-    if theatres_at_l3plus >= 3:
+    if resting and not active_l3plus:
         para3_parts.append(
-            f"**Why this matters:** {theatres_at_l3plus} theaters simultaneously at "
+            "**Why this matters:** The wars in this region go on through a quiet week. "
+            "A new attack can raise a level again within a day."
+        )
+    elif active_l3plus >= 3:
+        para3_parts.append(
+            f"**Why this matters:** {active_l3plus} theaters simultaneously at "
             f"standoff hardening or above in the "
             "Middle East is a structurally rare convergence. Concrete cascade risks "
             "across migration corridors, sanctions-evasion routes (oil/gold/wheat), and "
             "adversary-access vectors (Russia/China/Iran) are now active simultaneously."
         )
-    elif theatres_at_l3plus == 2:
+    elif active_l3plus == 2:
         para3_parts.append(
             "**Why this matters:** Two theaters simultaneously at standoff hardening "
             "or above create real migration and "
@@ -2262,7 +2294,8 @@ def _write_bluf_prose(trackers, levels, scores, max_level,
     # v2.0: levels = {theatre: int} of THREAT level (not influence)
     l5_theatres  = [t for t, l in levels.items() if l >= 5]
     l4_theatres  = [t for t, l in levels.items() if l == 4]
-    l3_theatres  = [t for t, l in levels.items() if l == 3]
+    resting      = _wars_at_rest(trackers)
+    l3_theatres  = [t for t, l in levels.items() if l == 3 and t not in resting]
     low_theatres = [t for t, l in levels.items() if l <= 1]
 
     parts = []
@@ -2294,11 +2327,15 @@ def _write_bluf_prose(trackers, levels, scores, max_level,
             f'{", ".join(t.upper() for t in l3_theatres)}. '
             f'Regional posture at WARNING level.'
         )
+    elif resting:
+        parts.append(f'ME BLUF ({now_str}): The highest level in the Middle East is L{max_level}.')
     else:
         parts.append(
             f'ME BLUF ({now_str}): All ME theatres below direct threat threshold. '
             f'Regional posture MONITORING.'
         )
+    if resting:
+        parts.append(_wars_line(resting))
 
     # Cross-theater coordination sentence (v2.0: from normalized data)
     coordination_theatres = []
@@ -2440,7 +2477,7 @@ def _write_bluf_prose(trackers, levels, scores, max_level,
             'Primary risk: ceasefire collapse triggering simultaneous multi-axis activation '
             'across Lebanon, Iraq, and Yemen vectors.'
         )
-    elif max_level >= 3:
+    elif l3_theatres:
         parts.append(
             'Primary risk: proxy escalation without direct state direction '
             'expanding conflict footprint.'
@@ -2723,6 +2760,12 @@ def _level_reasons(trackers):
                      source='Source: \u201c%s\u201d (%s).' % (str(item.get('title') or '').rstrip('.'), item.get('outlet', '')),
                      url=item['url'] if str(item.get('url', '')).startswith('https://') and 'news.google.com' not in item['url'] else '')
             r['text'] = ' '.join(x for x in (r.get('lead'), r['reason'], r['source']) if x)
+        # Dec 28 2026: a country at war rests at L3 (war_floor.py). Then the war is the reason, not the week's top story.
+        try:
+            import war_floor
+            out = {t: war_floor.on_reason(r, entries[t][0], entries[t][1]) for t, r in out.items()}
+        except Exception as _wf_err:
+            print(f"[ME BLUF] war line skipped: {str(_wf_err)[:80]}")
         return out
     except Exception as e:
         print(f"[ME BLUF] level reasons unavailable: {str(e)[:160]}")
@@ -2768,7 +2811,10 @@ def _build_fresh_impl(force=False):
     theatres_at_l3plus = sum(1 for l in levels.values() if l >= 3)
     theatres_live      = len(trackers)
 
-    posture_label, posture_color = _build_posture_label(max_level, theatres_at_l3plus)
+    _resting = _wars_at_rest(trackers)
+    posture_label, posture_color = _build_posture_label(max_level, theatres_at_l3plus - len(_resting))
+    if max_level == 3 and theatres_at_l3plus == len(_resting):
+        posture_label = 'ELEVATED -- WARS GO ON, NO NEW MAJOR ACT'
 
     # Extract top 5 signals (was 3)
     top_signals = _extract_key_signals(trackers)

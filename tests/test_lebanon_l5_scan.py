@@ -84,7 +84,9 @@ if __name__ == '__main__':
     r = scan(STRIKES + QLAYAAT)
     check('Qlayaat out, Beirut works: L4 from the strikes alone, and the page names it',
           r['theatre_level'] == 4 and not r['l5_rule']['level'] and r['interpretation']['so_what']['key_indicators'][0].startswith('QLAYAAT AIRPORT -- '), r['l5_rule'])
-    check('... and with nothing else going on it raises nothing', scan(QLAYAAT)['theatre_level'] < 3)
+    r = scan(QLAYAAT)       # Dec 28 2026: Lebanon rests at L3 while the war goes on (war_floor.py)
+    check('... and with nothing else going on it raises nothing: Lebanon stays at the L3 where it rests',
+          r['theatre_level'] == 3 and r['war_floor']['news_level'] < 3 and r['level_gate']['floor_applied'], (r['theatre_level'], r['war_floor']))
     r = scan(STRIKES + CLOSED + QLAYAAT[:1])
     check('Beirut stopped, one outlet says that Qlayaat is out: L4, waits for a second',
           r['theatre_level'] == 4 and 'second outlet is needed' in r['interpretation']['so_what']['key_indicators'][0], r['l5_rule'])
