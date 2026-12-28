@@ -56,7 +56,7 @@ SAMPLES = {
     'wha': {'headline': 'The US strikes Cuba, two or more outlets report',
             'so_what': 'Fuel and electricity were already short in Cuba, so damage is hard to repair. People who leave the island by sea usually reach Florida, Mexico or the Caribbean islands first. Cuba’s main partners are Russia and China, and each can choose between protest, aid and force.',
             'read': 'Cuba rose from L3 to L4, a coercion posture. In Haiti, gangs killed three soldiers, and violence drove thousands of people from their homes. Haiti is also at L4. In Colombia, more than one outlet reports a drone attack on the president. Colombia is at L3, a confrontation posture. Honduras rose from L2 to L3 after more than one outlet reported a mass killing. In Brazil, police stopped an armed plot against the federal government. Ten countries are at L2 or lower.',
-            'watch': ['Whether more outlets report deaths or damage in Cuba', 'Whether Russia or China answers the strike with an act', 'Whether Haiti holds its vote']},
+            'watch': ['Whether more outlets report deaths or damage from the strike on Cuba', 'Whether Russia or China answers the strike with an act', 'Whether Haiti holds its vote']},
     'africa': {'headline': 'Armed men kill at least 30 civilians in Burkina Faso, and attackers kill 34 in Mozambique',
                'so_what': 'In Burkina Faso, attackers also abducted people in Ouagadougou, the capital, so the danger is not only in the east. In Mozambique, armed militants attacked two northern areas in one week. Farther away, fighting in eastern DR Congo puts at risk a US-brokered deal over cobalt and copper.',
                'read': 'The war between the army of Sudan and the RSF militia goes on. The RSF pushed toward Blue Nile state this week, and Sudan is at L4, a coercion posture. In Mali, the army struck militant bases in the Ségou region, and fighting broke out in Bamako. Mali is also at L4. In Nigeria, armed men killed 24 to 25 people in Zamfara State. Nigeria is at L3, a confrontation posture. Somalia fell from L4 to L3. Six countries are at L2 or lower.',
@@ -127,6 +127,67 @@ ok('Western Hemisphere: "%s"' % V.current_region('wha', dict(rec, levels_at_writ
 same = dict(rec, needs_short_read=False, levels_at_write={k: x['level'] for k, x in F.THEATRES['wha'].items()}, view={'headline': 'Old story in Cuba', 'so_what': 'x', 'read': 'y'})
 ok('no level moved: the stored text stays', V.current_region('wha', dict(same))['view']['headline'] == 'Old story in Cuba')
 ok('... unless its rewrite had to wait: then the short read shows', 'US strike' in V.current_region('wha', dict(same, needs_short_read=True))['view']['headline'])
+
+# ── 3b. every sentence is clear, and none reads like a form ─────────────────────────────────────
+# The short read of Dec 28, 9:08 AM. Nobody could tell what the deaths came from, or what "answered" meant.
+BAD = ('Cuba is at L4, a coercion posture, up from L3. In Cuba: This scan found no report of deaths on two outlets. In the region: Mexico and Brazil oppose the strike. '
+       'In the world: Russia, China and Iran answered. The United States is now at L3 (confrontation), up from L1. Two or more outlets report a US strike on Cuba. '
+       'Honduras is now at L3 (confrontation), up from L2. More than one outlet reports a mass killing.')
+got = broken({'so_what': BAD})
+ok('the AI writer may not write that text', all(x in got for x in ('puts a label', 'uses "scan"', 'not what the reaction is')), got)
+got = R.check(dict(SAMPLES['wha'], so_what=BAD.split('up from L1. ')[1]), packed('wha')[0])[2]
+ok('... nor tell the strike twice', any('again' in x for x in got), got)
+for words in ('No deaths are confirmed.', 'Officials give no death toll.'):
+    ok('refused: "%s"' % words, 'without the event' in broken({'so_what': SAMPLES['wha']['so_what'] + ' ' + words}))
+for words in ('No two outlets have reported deaths from the US strike on Cuba so far.', 'An Ebola outbreak causes deaths in Cuba.'):
+    ok('allowed: "%s"' % words, 'without the event' not in broken({'so_what': SAMPLES['wha']['so_what'] + ' ' + words}))
+
+STRIKE = 'Two or more outlets report a US strike on Cuba.'
+OLD_CUBA = (STRIKE + ' In Cuba: This scan found no report of deaths on two outlets. The strike adds danger to a crisis of power cuts and shortages. In the region: Mexico and Brazil oppose '
+            'the strike. In the world: Russia, China and Iran answered. These are words: no military move by Russia, China or Iran is confirmed.')
+EFFECTS = ['No two outlets have reported deaths from the US strike so far, but two or more report injured people.',
+           'Brazil, Russia, China and Iran condemn the strike, and Mexico opposes it. ']
+
+
+def short(cuba, region='wha', moved=(), **them):
+    b = F.bluf(region)
+    ts = b['theatre_summary']
+    if cuba:
+        ts['cuba'] = dict(ts['cuba'], level_reason=cuba)
+        ts['us'] = {'level': 3, 'level_reason': {'reason': STRIKE + ' A second strike, or US troops on land in Cuba, would make it L4.'}}
+        ts['argentina'] = {'level': 2, 'level_reason': {'reason': ''}}
+    V._rget = lambda k: b if k.endswith('regional_bluf') else None
+    then = dict(F.levels_then(region), **dict(moved))
+    return V.current_region(region, {'generated_at': '2026-12-28T08:00:00+00:00', 'needs_short_read': True, 'levels_at_write': then,
+                                     'view': {'headline': 'x', 'so_what': 'x', 'read': 'y', 'watch': []}})['view']
+
+
+new = short({'reason': STRIKE + ' ' + ' '.join(EFFECTS), 'effects': [x.strip() for x in EFFECTS]}, moved=[('us', 1), ('cuba', 3), ('honduras', 2), ('argentina', 2)])
+ok('the short read: what followed the strike, both levels in one sentence, the reason beside the move', new['so_what'] ==
+   'No two outlets have reported deaths from the US strike so far, but two or more report injured people. Brazil, Russia, China and Iran condemn the strike, and Mexico opposes it. '
+   'Cuba rose from L3 to L4, a coercion posture, and the United States rose from L1 to L3. '
+   'Honduras rose from L2 to L3 (confrontation) after more than one outlet reported a mass killing.', new['so_what'])
+ok('the event stands before the level', new['read'].startswith('Gangs killed three soldiers in Haiti this week. Haiti is at L4, a coercion posture.'), new['read'])
+ok('two countries at one level share the sentence', 'Brazil and Colombia are at L3, a confrontation posture.' in new['read'], new['read'])
+FORM = ('In Cuba, no two outlets have reported deaths from the US strike on Cuba. Mexico opposes the US strike on Cuba. Russia condemns the US strike on Cuba.')
+ok('a phrase that stands three times is found', V.repeated(FORM) == 'the us strike on cuba' and not V.repeated(new['so_what']), V.repeated(FORM))
+got = R.check(dict(SAMPLES['wha'], so_what=FORM), packed('wha')[0])
+ok('... and the AI writer hears it once, as a small fault', any('more than twice' in x for x in got[2]) and not any('more than twice' in x for x in got[1]), got)
+ok('countries with a subject only: the news first, one sentence for the level', 'In Lebanon, the news is about rocket fire and air strikes. In Qatar, it is about its gas fields and gas exports.'
+   in short(None, 'me')['read'] and 'Kuwait, Lebanon, Qatar and Saudi Arabia are at L4, a coercion posture.' in short(None, 'me')['read'], short(None, 'me')['read'])
+old = short({'reason': OLD_CUBA}, moved=[('us', 1), ('cuba', 3), ('honduras', 2), ('argentina', 2)])
+ok('until the Americas server has the new sentences, the unclear ones are left out', 'scan' not in str(old) and 'answered' not in str(old) and 'the region, Mexico and Brazil oppose the strike' in old['so_what'], old)
+for region in F.THEATRES:
+    v = short(None, region)
+    text = v['headline'] + '. ' + v['so_what'] + ' ' + v['read']
+    bad = [x for x in V.sentences(text) if V.OWN_WORDS_RX.search(x) or V.NO_CONTENT_RX.search(x) or V.LABEL_RX.match(x) or V._POINTS_BACK.match(x)]
+    acts = [V.happened(t, x['level_reason'])['acts'][:1] for t, x in F.THEATRES[region].items() if x['level'] >= 3]
+    twice = [a[0] for a in acts if a and text.lower().count(a[0].lower().rstrip('.')) > 1]
+    ok('%s: no own words, no labels, no event and no phrase told over and over, and text under the headline' % region, not bad and not twice and v['so_what'] and not V.repeated(v['so_what']) and not V.repeated(v['read']), (bad, twice, text))
+bl = F.bluf('wha')
+bl['theatre_summary']['cuba'] = dict(bl['theatre_summary']['cuba'], level_reason={'reason': STRIKE + ' ' + ' '.join(EFFECTS), 'effects': EFFECTS})
+row = R.pack('wha', bl, {}, memory('wha'), NOW)[0]['countries'][0]
+ok('the AI writer gets the news after the strike as news, not as standing facts', len(row['since_then']) == 2 and row['what_happened'] == [STRIKE] and 'condemn' not in str(row.get('why_it_matters')), row)
 
 # ── 4. when a new text is written ───────────────────────────────────────
 t0 = 1_800_000_000
