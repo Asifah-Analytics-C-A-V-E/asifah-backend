@@ -1,5 +1,8 @@
 """
 regional_voice.py -- Asifah Analytics -- ME backend
+v2.5.0 -- 28 December 2026: after the second check of the live texts. Every country at L3 or higher has its level, the
+                             first country at a level is never "also" at it, "so_what" tells of the first event only, and
+                             a country with a subject only gets the act that its own tracker saved ("Israel struck ...")
 v2.4.0 -- 28 December 2026: after five live texts were checked against their reports. No country at L4 or L5 is left
                              out (code adds it), "quiet" is only for L1 or lower, a fall gets no invented cause, "so_what"
                              stays with the event of the headline, and nothing says how many countries Asifah read
@@ -75,8 +78,8 @@ import requests
 import gpi_voice as _gv
 import voice_levels as _vl
 
-__version__ = '2.4.0'
-PROMPT_VERSION = 'regional-v8'   # a prompt upgrade rewrites each region once
+__version__ = '2.5.0'
+PROMPT_VERSION = 'regional-v9'   # a prompt upgrade rewrites each region once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 REGION_NAMES = {
@@ -104,7 +107,7 @@ STORY_AGE_SEC    = 4 * 3600
 OLDEST_SEC       = 26 * 3600                                                 # past this the page shows the short read, not the stored text
 PAGE_AGE_SEC     = 20 * 3600                                                 # other changes: about once a day
 PAGE_TOTAL_CAP   = 7                                                         # five regions and two spare
-UPGRADE_CAP      = 10                                                        # new writing rules: each region once, for two changes of the rules a day
+UPGRADE_CAP      = 8                                                        # for each set of writing rules: every region once, and three spare
 MIN_GAP_SEC      = 900
 WATCH_SEC        = 30 * 60
 REGION_MAX_TOKENS = 1200
@@ -128,8 +131,8 @@ _running = {'busy': False}
 SYSTEM_PROMPT = """You write the top text of a regional page of Asifah Analytics, an open-source geopolitical monitor. Your reader is a general reader who has not followed the region. After ten seconds, this reader must know what happened, where, and why it matters. Use only the fact sheet.
 
 THE ORDER (MINTO): the answer first, then the support.
-- "headline": what happened, and where. One sentence, 16 words at most. Name the actor, the act and the place. Tell the event of the first country in "countries". You may add the event of the second one. Use the place that "what_happened" gives. A closer place, a number or a name that only one report gives does not belong here. Do not give a level, a count of countries, or a word such as "pressure" or "tension" in place of the event.
-- "so_what": why the event in the headline matters. Two or three sentences, 60 words at most. Every sentence is about that event and what it can change. Start with the people there, then the neighbours, then the world: people who leave, ships, oil, gas, allies, a deal at risk. Say how one leads to the other ("Kuwait sends all of its oil through the strait, so ..."). If "since_then" is there, tell that news first. Then use "why_it_matters" and "background". Stop at the last step that the facts support. News of another country belongs in "read". Leave out a fact that changes nothing. Do not repeat the headline.
+- "headline": what happened, and where. One sentence, 16 words at most. Name the actor, the act and the place. Tell the event of the first country in "countries". You may add the event of the second one, but only if it is as big as the first. Tell an act (a drone hit a town), not the words about it (a vow, a warning), when a report tells the act. Use the place that "what_happened" gives. A closer place, a number or a name that only one report gives does not belong here. Do not give a level, a count of countries, or a word such as "pressure" or "tension" in place of the event.
+- "so_what": why the event in the headline matters. Two or three sentences, 60 words at most. Every sentence is about that first event and what it can change. Say nothing about levels here. Start with the people there, then the neighbours, then the world: people who leave, ships, oil, gas, allies, a deal at risk. Say how one leads to the other ("Kuwait sends all of its oil through the strait, so ..."). If "since_then" is there, tell that news first. Then use "why_it_matters" and "background". Stop at the last step that the facts support. News of another country belongs in "read". Leave out a fact that changes nothing. Do not repeat the headline.
 - "read": the next two to four developments, the most important first. 70 to 130 words. For each: what happened, then the country's level in this form: "Haiti is at L4, a coercion posture." The next country at that level is only "also at L4". If "level_change" is there, give the event and the move in one sentence: "Honduras rose from L2 to L3 after more than one outlet reported a mass killing." Give a level in at most four sentences: join the countries that share a level. Name every country at L4 or L5, with its event. For a country at L5, say who attacks whom, not "the conflict continues". Name the countries at L3 too, in one sentence if there is no room. Group countries that share one event. You may end with the countries in "quiet". A country at L2 has a warning, so it is not quiet. When a level fell, give the move alone: the fact sheet does not say why it fell.
 - "watch": two or three items, 18 words at most each. Each starts with "Whether" and names the place and the event that would change the picture. If you give a level, name its country: never "it".
 
@@ -138,6 +141,9 @@ FACTS
 - "topic" means that the tracker found news on a subject, but saved no single act. Then use a headline in "reports" that tells an act, and name its outlet: "CNN reports that a Houthi missile killed two women in Riyadh". If no headline tells an act, say what the news is about.
 - If the name of an outlet is a web address ("news.az"), write "one news site reports".
 - Give a person the title that the report gives: a president is not a candidate. Say whose soldiers died.
+- "without Baghdad's approval" is a finding. It is not "Baghdad says that it did not approve". A government says only what a report quotes.
+- If no report says who did it, do not put the name of an armed group beside it.
+- A level rises after an event, not "after one news site reported" it.
 - A headline that does not fit the topic or the country is noise. Leave it out.
 - What a government or an armed group says is a claim. Name who says it.
 - A level is not an event, and a high level is not news. Something is new only if "new" is true or "level_change" is there. Say that a long war goes on, briefly.
@@ -199,7 +205,7 @@ _BANNED_RX = re.compile(
     r"\bsignals?\b(?! (?:to|that)\b)|\bvectors?\b|\btheat(?:re|er)s?\b|\btripwires?\b|\bconvergence\b|\bred lines?\b|\bspokes?\b|\bwheels?\b"
     r"|\btrackers?\b|fact[- ]sheet|\bcomposite\b|\binbound pressure\b|standoff hardening|pressure[- ]building|armed incident|war footing"
     r"|\brhetorical signalling\b|\bunprecedented\b|\bscores?\b|\bcurrent levels\b|\bwe (?:assess|read|see|would|judge)\b|\bAsifah (?:assesses|reads|sees)\b"
-    r"|\bscan(?:s|ned|ners?)?\b|\bunread\b|\bthis cycle\b"
+    r"|\bchecklists?\b|\bscan(?:s|ned|ners?)?\b|\bunread\b|\bthis cycle\b"
     r"|\bhigh[- ]pressure\b|\bpressure (?:front|level)s?\b", re.I)
 _MARKS_RX = re.compile(r";|\u2014| \u2013 | -- | - |\?")
 _FORECAST_RX = re.compile(r"\b(?:will|won.t|is going to|are going to|is set to|are set to|is likely to|are likely to|could spread|inevitabl\w+)\b", re.I)
@@ -371,9 +377,14 @@ def check(obj, facts):
                 soft.append('"%s" says that a conflict goes on. Say who attacks whom: "%s"' % (f, one[:90]))
             if len(rows) > 1 and _SITE_RX.search(one):      # a country page links its reports, a regional text does not
                 soft.append('"%s" names an outlet by a web address (%s). Write "one news site reports"' % (f, _SITE_RX.search(one).group(0)))
+            if f == 'so_what' and len(rows) > 1 and re.search(r"(?:['\u2019]s|\bits|\bthe) level (?:rose|fell|is|was|stays|went)\b", one):
+                hard.append('"so_what" speaks of a level. Say what the event can change: "%s"' % one[:90])
+            if re.search(r'\bL\d\b.{0,30}\bafter (?:one|a) (?:news site|outlet|website) report', one):
+                soft.append('"%s" says that a level rose after a report. It rose after the event: "%s"' % (f, one[:90]))
             if f == 'so_what' and rows and not _THE_EVENT_RX.search(one) and not _vl._POINTS_BACK.match(one):
                 about = [c for c in _named_in(one, rows) if c['level'] >= 3]
-                if about and not any(c['id'] in {x['id'] for x in [rows[0]] + _named_in(v['headline'], rows)} for c in about):
+                first = _named_in(v['headline'].split(', and ')[0], rows) or rows[:1]
+                if about and not any(c['id'] in {x['id'] for x in first} for c in about):
                     soft.append('"so_what" leaves the event of the headline: "%s". Put it in "read"' % one[:90])
             levels = [int(x) for x in _LEVEL_RX.findall(one)]
             if levels:
@@ -381,7 +392,7 @@ def check(obj, facts):
                 right = {x for c in named for x in (c['level'], c.get('was')) if x is not None}
                 if named and not set(levels) <= right:
                     hard.append('"%s" gives a wrong level: "%s"' % (f, one[:90]))
-                if len(named) > 3 or len(levels) > 2:
+                if len(named) > 3 or len(_LEVEL_RX.findall(_MOVE_RX.sub('', one))) > 2:
                     hard.append('"%s" lists countries by level. Say what happened in them' % f)
             if f in ('so_what', 'read') and _same_event(one, v['headline']):
                 soft.append('"%s" tells the event of the headline again: "%s"' % (f, one[:90]))
@@ -413,23 +424,43 @@ def _left_out(v, rows, least):
     return [c for c in rows if c['level'] >= least and c not in _named_in(text, rows)]
 
 
+def _not_also(v):
+    """The first country at a level is not "also" at it: a sentence before it was taken out."""
+    parts, seen = _vl.sentences(v['read']), set()
+    for i, one in enumerate(parts):
+        for lv in _LEVEL_RX.findall(_MOVE_RX.sub('', one)):
+            if lv not in seen:
+                seen.add(lv)
+                if re.search(r'\bL%s\b.*\balso at L%s\b' % (lv, lv), one):
+                    continue                     # "Taiwan rose to L4, and China is also at L4"
+                word = _vl._label(int(lv))
+                parts[i] = re.sub(r'\balso at L%s\b(?!, an? )' % lv, 'at L%s, %s %s posture' % (lv, 'an' if word[:1] in 'aeiou' else 'a', word), parts[i], count=1)
+    return dict(v, read=' '.join(parts))
+
+
 def complete(v, facts):
     """Code adds the countries that the writer left out, in the trackers' own words: at L4 or L5 with what happened
     there, at L3 in one sentence. A reader must not think that nothing happens in a country because the text is short."""
+    v = _not_also(v)
     rows, add = _rows(facts), []
     out = _left_out(v, rows, 3)
-    for lv in sorted({c['level'] for c in out}, reverse=True):
-        ids = [c for c in out if c['level'] == lv]
-        for c in ids if lv >= 4 else []:
+    given = [x for x in _vl.sentences(v['read'] + ' ' + v['so_what']) if _LEVEL_RX.search(x)]
+    bare = [c for c in rows if c['level'] >= 3 and c not in out and not any('L%d' % c['level'] in x and _named_in(x, [c]) for x in given)]      # named, with no level
+    for lv in sorted({c['level'] for c in out + bare}, reverse=True):
+        ids = [c for c in rows if c['level'] == lv and c in out + bare]
+        for c in [c for c in ids if c in out] if lv >= 4 else []:
             act = (c.get('what_happened') or [''])[0]
             if act:
                 add.append(_vl.placed(c['id'], act))
             elif c.get('topic'):
                 add.append('In %s, the news is about %s.' % (c['country'], _vl._about(c['id'], c['topic'])))
-        if re.search(r'\bL%d, an? ' % lv, v['read']):
-            add.append('%s %s also at L%d.' % (_vl._cap(_vl._join([c['country'] for c in ids])), 'is' if len(ids) == 1 and ids[0]['id'] != 'baltics' else 'are', lv))
-        else:
-            add.append(_vl._posture([c['id'] for c in ids], lv) + '.')
+        known = bool(re.search(r'\bL%d\b' % lv, _MOVE_RX.sub('', v['read'])))
+        for k in range(0, len(ids), 3):          # three countries in a sentence is the most
+            some = ids[k:k + 3]
+            if known or k:
+                add.append('%s %s also at L%d.' % (_vl._cap(_vl._join([c['country'] for c in some])), 'is' if len(some) == 1 and some[0]['id'] != 'baltics' else 'are', lv))
+            else:
+                add.append(_vl._posture([c['id'] for c in some], lv) + '.')
     said = [x for x in _vl.sentences(' '.join([v['headline'] + '.', v['so_what'], v['read']])) if _EVENT_RX.search(_NO_NEWS_RX.sub('', x))]
     for c in rows:                               # an L5 with its level and no event tells a reader nothing
         if c['level'] >= 5 and c not in out and c.get('topic') and not any(_named_in(x, [c]) for x in said):
@@ -603,6 +634,17 @@ def _reports(th, why, own):
     return sorted(out, key=lambda r: not _KNOWN_RX.search(r['outlet']))[:4]
 
 
+def _saved_act(th, own):
+    """'Israel struck targets in Lebanon this week.' When the level comes from a subject and not from one act, the
+    country's strongest signal often holds the act in a sentence of its own."""
+    for s in own[:3]:
+        for one in _vl.sentences(_txt(s.get('long_text'))):
+            if one.endswith('this week.') and 5 <= len(one.split()) <= 24 and _vl._named(th, one) and not _BANNED_RX.search(one) and not re.search(r'\bL\d\b|[:;()]|--', one) \
+                    and re.search(r'\b(?:struck|hit|killed|attacked|fired|shot|seized|launched|bombed|entered|crossed|shelled)\b', one):
+                return one
+    return ''
+
+
 def _background(bluf, th, most=3):
     """Standing facts on this country from the hub wheels: what it hosts, sells or depends on."""
     cp = bluf.get('convergence_panel') or {}
@@ -614,7 +656,7 @@ def _background(bluf, th, most=3):
     out = []
     for x in notes:
         for one in _vl.sentences(_txt(x['relationship_note']))[:2]:
-            if one not in out and 6 <= len(one.split()) <= 34 and not re.search(r'\bL\d\b|;|\u2026|spoke|\bwheel', one) \
+            if one not in out and 6 <= len(one.split()) <= 34 and not re.search(r'\bL\d\b|;|\u2026|spoke|\bwheel|checklist', one) \
                     and not _vl.ORDERS_RX.search(one):
                 out.append(one)
     return out[:most]
@@ -653,6 +695,8 @@ def pack(region, bluf, events=None, levels=None, now=None):
                 row['since_then'] = h['effects'][:4]
         elif why[th].get('lifted_by'):
             row['what_happened'] = [_vl.event_line(th, lv[th], why[th])]
+        elif _saved_act(th, own):
+            row['what_happened'] = [_saved_act(th, own)]
         if h['topic']:
             row['topic'] = h['topic']
         if th in was:
@@ -663,7 +707,7 @@ def pack(region, bluf, events=None, levels=None, now=None):
         row['new'] = bool(th in was or (ev and not ev.get('floor') and _hours(ev, now) <= NEW_HOURS))
         if len(rows) < 7:
             row['reports'] = _reports(th, why[th], own)
-            matters = (h['why'] + [x for x in _vl.matters(bluf, th, 3) if x not in h['why']])[:3]
+            matters = (h['why'] + [x for x in _vl.matters(bluf, th, 3) if x not in h['why']])[:5 if not rows else 3]
             if matters:
                 row['why_it_matters'] = matters
             standing = _background(bluf, th) if len(rows) < 5 else []
@@ -784,7 +828,7 @@ def _caps(kind, region, rise=False):
     if kind == 'page':
         return [('page', PAGE_TOTAL_CAP)]
     if kind == 'upgrade':
-        return [('upgrade', UPGRADE_CAP)]
+        return [('upgrade:%s' % PROMPT_VERSION, UPGRADE_CAP)]
     out = [('%s:event' % region, EVENT_REGION_CAP - (not rise)), ('event', EVENT_TOTAL_CAP - (0 if rise else 2))]
     return out + ([('%s:story' % region, STORY_CAP)] if kind == 'story' else [])
 
