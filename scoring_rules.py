@@ -1,6 +1,6 @@
 """
 scoring_rules.py -- Asifah Analytics -- the dated list of scoring-rule changes
-v1.3.0 -- 26 December 2026  |  ME backend (read by gpi_countries, gpi_delta)
+v1.4.0 -- 28 December 2026  |  ME backend (read by gpi_countries, gpi_delta)
 
 WHY THIS EXISTS
 When a scoring rule changes, levels move without anything happening in the
@@ -28,7 +28,7 @@ and one plain sentence. Never edit or remove an old line.
 
 from datetime import datetime, timezone
 
-__version__ = '1.3.0'
+__version__ = '1.4.0'
 
 RULES = [
     {'id': '2026-12-17a', 'at': '2026-12-17T14:54:00+00:00', 'scope': ['world'], 'countries': None,
@@ -599,6 +599,36 @@ _SEEN_LIVE = {
     ('2026-12-27T16:58:00+00:00', '2026-12-28T06:00:00+00:00'): '2026-12-27zc',
     # A confirmed attack holds the level: the Africa backend restarted at 21:53 UTC, Mali read L4 at 21:59 UTC.
     ('2026-12-26T21:52:00+00:00', '2026-12-26T22:10:00+00:00'): '2026-12-26zc',
+    # Read on Dec 28 from the deploy logs and the scan logs. Each window runs from the restart to the first scan after it.
+    # Qatar and Saudi Arabia: restart 19:23 UTC, first scans 19:32 and 19:37 UTC.
+    ('2026-12-26T19:23:00+00:00', '2026-12-26T19:45:00+00:00'): '2026-12-26z1',
+    # Moldova: the Europe backend restarted at 19:26 UTC, first scan 20:02 UTC.
+    ('2026-12-26T19:25:00+00:00', '2026-12-26T20:05:00+00:00'): '2026-12-26z2',
+    # Haiti and El Salvador: the Americas backend restarted at 20:44 UTC, first scans 20:54 and 20:55 UTC.
+    ('2026-12-26T20:43:00+00:00', '2026-12-26T21:00:00+00:00'): '2026-12-26zh',
+    # Syria: three changes, live at 21:01, 21:25 and 21:54 UTC, first scans 21:12, 21:45 and 22:07 UTC.
+    ('2026-12-26T20:59:00+00:00', '2026-12-26T21:15:00+00:00'): '2026-12-26z4',
+    ('2026-12-26T21:24:00+00:00', '2026-12-26T21:50:00+00:00'): '2026-12-26z5',
+    ('2026-12-26T21:53:00+00:00', '2026-12-26T22:10:00+00:00'): '2026-12-26z6',
+    # Brazil: the Americas backend restarted at 21:12 UTC, and again with fixes at 21:21 UTC, scan 21:36 UTC.
+    ('2026-12-26T21:11:00+00:00', '2026-12-26T21:40:00+00:00'): '2026-12-26zb',
+    # The silent armed-group lines: the Middle East and Asia backends restarted between 20:51 and 20:53 UTC.
+    ('2026-12-26T20:50:00+00:00', '2026-12-26T21:15:00+00:00'): '2026-12-26z3',
+    # Colombia's military card feeds a score that is read twice a day. Live at 21:49 UTC.
+    ('2026-12-26T21:48:00+00:00', '2026-12-27T06:00:00+00:00'): '2026-12-26zm',
+    # Nigeria's L2 and L5: the Africa backend restarted at 16:03 UTC, first scan 16:14 UTC.
+    ('2026-12-27T16:02:00+00:00', '2026-12-27T16:20:00+00:00'): '2026-12-27na',
+    # South Africa's ripple rule: the Africa backend restarted at 17:27 UTC, first scan 17:40 UTC.
+    ('2026-12-27T17:26:00+00:00', '2026-12-27T17:45:00+00:00'): '2026-12-27zd',
+    # Iraq: live at 18:27 UTC, corrected at 19:26 UTC, scan 19:43 UTC.
+    ('2026-12-27T18:26:00+00:00', '2026-12-27T19:45:00+00:00'): '2026-12-27ia 2026-12-27ib 2026-12-27ic 2026-12-27id',
+    # Kuwait: live at 18:34 UTC, corrected at 19:26 UTC. Its level is in the record saved at 19:38 UTC.
+    ('2026-12-27T18:33:00+00:00', '2026-12-27T19:45:00+00:00'): '2026-12-27ka 2026-12-27kb',
+    # Its military card feeds a score that is read twice a day.
+    ('2026-12-27T18:33:00+00:00', '2026-12-28T06:00:00+00:00'): '2026-12-27kc',
+    # A leader's exit: the five backends restarted between 18:29 and 18:30 UTC. The lines above say 04:00 UTC on Dec 28.
+    # With that time, a rise on Dec 28 in 16 countries, Russia, China and Iran among them, could not count as news.
+    ('2026-12-27T18:28:00+00:00', '2026-12-27T19:10:00+00:00'): '2026-12-27le 2026-12-27lf 2026-12-27lg 2026-12-27lh',
 }
 for (_start, _end), _ids in _SEEN_LIVE.items():
     for _rule in RULES:
