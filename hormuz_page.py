@@ -316,7 +316,9 @@ def add_reports(articles, who='', now=None, get=None, put=None):
         now = now or datetime.now(timezone.utc)
         new, hits = read_reports(articles, now), _hs.attacks(articles, now)
         if not new and not hits:
-            print('[Hormuz page] %s: no report about the strait in this scan' % (who or 'scan'))
+            named = [x for x in articles or [] if isinstance(x, dict) and re.search(r'hormuz', str(x.get('title') or ''), re.I)]
+            week = [x for x in named if (_lv.when(x) or now - timedelta(days=99)) >= now - timedelta(days=DAYS)]
+            print('[Hormuz page] %s: no report about the strait. %d headline(s) name it, %d from this week' % (who or 'scan', len(named), len(week)))
             return 0
         rec = (get or _get)(REPORTS_KEY) or {}
         old = rec.get('reports') or []
