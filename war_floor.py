@@ -320,8 +320,15 @@ _PEACE = (r"(?:peace (?:agreement|deal|treaty|accord|pact)s?|cease-?fires?|truce
           r"end (?:of|to) (?:the )?(?:war|hostilities)|fin (?:de la guerre|des hostilit[ée]s))")
 _MADE = (r"(?:sign(?:s|ed|ing)?|agree[sd]?|reach(?:es|ed)?|seal(?:s|ed)?|conclude[sd]?|strikes?|struck|takes? effect|took effect|c[ao]mes? into force|enters? into force|begins?|began|"
          r"declare[sd]?|announce[sd]?|signent?|sign[ée]e?s?|concluent|conclut|conclue?s?|s'accordent|entre(?:nt)? en vigueur|entr[ée]e? en vigueur|scell[ée]\w*|scellent|annonce(?:nt)?)")
+_WAR_ENDS = re.compile(r"\bwar\b(?! (?:powers|cabinet|crimes?|games?|rooms?|films?|movies?|memorial|museum|drills?)\b)(?:(?!peace|cease|truce|talk|deal|paix|cessez|tr[êe]ve|school|season).){0,50}\b(?:is over(?! (?:for|in)\b)|ends|ended|has ended)\b|\bguerre\b(?:(?!peace|cease|truce|talk|deal|paix|cessez|tr[êe]ve|school|season).){0,50}\b(?:est finie|est termin[ée]e|prend fin|a pris fin)\b", re.I)
+# "Trump says the Iran war is over", "Netanyahu: the war in Gaza has ended", "the war ends when he decides":
+# one person's words or a condition, not a peace.
+_ONE_VOICE = re.compile(
+    r"\b(?:says?|said|claims?|claimed|tells?|told|insists?|insisted|declares?|declared|announces?|announced|believes?|thinks?|vows?|vowed|promises?|promised|asserts?|boasts?|calls?|considers?|"
+    r"according|per|when|once|until|unless|whether|how|why|as soon as|only|not|never|dit|affirme|assure|d[ée]clare|annonce|selon|quand|lorsque|si|pas)\b|"
+    r":|\s[-\u2013\u2014]\s|[\"\u201c\u201d\u00ab\u00bb]|(?:^|\s)'", re.I)
 _PEACE_MADE = re.compile(r"\b" + _MADE + r"\b.{0,60}\b" + _PEACE + r"\b|\b" + _PEACE + r"\b.{0,80}\b" + _MADE + r"(?!\w)|"
-                         r"\bwar\b.{0,20}\b(?:is over|ends|ended|has ended)\b|\bguerre\b.{0,20}\b(?:est finie|est termin[ée]e|prend fin|a pris fin)\b", re.I)
+                         r"\bwar\b(?! (?:powers|cabinet|crimes?|games?|rooms?|films?|movies?|memorial|museum|drills?)\b)(?:(?!peace|cease|truce|talk|deal|paix|cessez|tr[êe]ve|school|season).){0,50}\b(?:is over(?! (?:for|in)\b)|ends|ended|has ended)\b|\bguerre\b(?:(?!peace|cease|truce|talk|deal|paix|cessez|tr[êe]ve|school|season).){0,50}\b(?:est finie|est termin[ée]e|prend fin|a pris fin)\b", re.I)
 _NOT_PEACE = re.compile(
     r"\?|\bcould\b|\bmay\b|\bmight\b|\bwould\b|\bwill\b|\bif\b|\bpropos\w*|\btalks?\b|\bnegotiat\w*|\bn[ée]goci\w*|\bpourparlers\b|\bcalls? (?:for|on)\b|\bappel\w*|\burg\w+|\bplan\w*|\bhop\w+|\bready to\b|\bpr[êe]te?s? [àa]\b|"
     r"\bpourrai\w*|\bveut\b|\bveulent\b|\bwants?\b|\bseeks?\b|\breject\w*|\brejett\w*|\brefus\w*|\bden(?:y|ies|ied)\b|\bd[ée]ment\w*|\brumou?r\w*|\bfake\b|\bclos(?:e|er) to\b|\bnear(?:s|ing)?\b|\bpossible\b|"
@@ -342,6 +349,9 @@ def _day(d):
 _CLAUSE = re.compile(r"\s*(?:[;:|]|,?\s\b(?:as|while|amid|after|despite|following|although|though|but|when|before|until|since|pendant que|alors que|tandis que|"
                      r"apr[eè]s|malgr[eé]|avant|mais)\b)\s*", re.I)
 _CUT = re.compile(r"\b(?:on|over|in|into|to|for|near|at|under|about|sur|dans|pour|au|en|[àa])\b.*$", re.I)
+# "Rebels of Chad" and "Chad's rebels" are another country's rebels.
+_LANDS = (r"chad|tchad|(?:south )?sudan|soudan(?: du sud)?|nigeria|mali|niger|burkina(?: faso)?|benin|b[ée]nin|togo|ghana|libya|libye|algeria|alg[ée]rie|cameroon|cameroun|"
+          r"central african republic|centrafrique|rwanda|burundi|uganda|ouganda|ethiopia|kenya|somalia|yemen|mozambique|tanzania|angola|mauritania|senegal|syria|iraq|colombia|ivory coast|c[ôo]te d'ivoire")
 _BOTH = re.compile(r"\bwarring (?:sides|parties|factions)\b|\bboth sides\b|\brival (?:sides|governments)\b|\bparties en conflit\b", re.I)
 _ALONE = re.compile(r"^(?:declare|announce|annonce)", re.I)
 _RX = {}
@@ -360,6 +370,9 @@ def _clean(war, t):
     if war.get('here'):
         h, foe = '(?:%s)' % war['here'], '(?:%s)' % war['pairs'][0][2]
         t = re.sub(r"(?i)^\W*%s\s*[:|]\s*" % h, ' ', t)
+        away = lambda m: m.group(0) if re.fullmatch(h, m.group('land'), re.I) else ' '
+        t = re.sub(r"(?i)(?:%s)\s+(?:of|from|in|du|de|au|en)\s+(?P<land>%s)\b" % (foe, _LANDS), away, t)
+        t = re.sub(r"(?i)\b(?P<land>%s)(?:'s|ian|ean|n)?\s+(?:%s)" % (_LANDS, foe), away, t)
         t = re.sub(r"(?i)\b(?:in|au|en|across|inside)\s+(?:(?:the|north\w*|south\w*|east\w*|west\w*|central|du|nord|sud|est|centre)\s+)*%s" % h, ' ', t)
         t = re.sub(r"(?i)%s(?:'s)?\s+(?=(?:tuareg\s+)?%s)" % (h, foe), ' ', t)
         t = re.sub(r"(?i)%s\s+(?=%s\b)" % (h, r"(?:tuareg|jihad\w*|islamist\w*|rebels?|armed groups?|militants?|separatists?|insurgents?)"), ' ', t)
@@ -417,10 +430,12 @@ def _pairs_made(tracker, title):
     war, t = RESTS[tracker], _flat(title)
     if war.get('here') and not _rx(war['here']).search(t):
         return []
+    if _ONE_VOICE.search(re.sub(r"(?i)^\W*(?:%s)\s*[:|]\s*" % war['here'], ' ', t) if war.get('here') else t):
+        t = _WAR_ENDS.sub(' ', t)
     if not _PEACE_MADE.search(t) or _NOT_PEACE.search(t):
         return []
     t = _clean(war, t)
-    ends = re.search(r"\bwar\b.{0,20}\b(?:is over|ends|ended|has ended)\b|\bguerre\b.{0,20}\b(?:est finie|est termin[ée]e|prend fin|a pris fin)\b", t, re.I)
+    ends = _WAR_ENDS.search(t)
     clauses = [c for c in _CLAUSE.split(t) if c and c.strip()]
     return [p[0] for p in war['pairs'] if any(_made_by_both(war, p, c) for c in clauses) or (ends and _names_both(war, p, t))]
 
