@@ -153,7 +153,7 @@ check('on the last try the weak later event is left out, not the text', (v2['sin
 def act(country, since, *heads, then=None):
     """(the text of the first try or its reason, the later act on the last try, was an act left out)"""
     g = dict(f_uv, country=country, reports_since=[row('s%d' % (i + 1), 'December 28', o, h) for i, (o, h) in enumerate(heads)])
-    o = dict(UV, since=since, since_ids=[r['id'] for r in g['reports_since']])
+    o = dict(UV, since=since, since_ids=[r['id'] for r in g['reports_since']], why='The crisis can push more families over the border.')
     try:
         first = V.check(o, g)['since']
     except V.Broken as e:
@@ -195,6 +195,33 @@ check('it goes with the text, and the purple alert waits', (out['prose']['newer'
 out = V.attach({'active': [out]}, lambda k: dict(rec, view=dict(rec['view'], dropped=False)))['active'][0]
 check('the alert comes back with the next good text', out['alert_until'], '2026-12-30T00:00:00+00:00')
 
+# ── the reason belongs to the event of the first sentence ──
+LEB1 = "Israel struck south of Beirut on December 26, and Israel says it killed Hizballah's chief of staff."
+LEB2 = 'Hizballah supporters blockaded roads to Beirut airport, and flights were suspended.'
+STATE = 'Clashes between Hizballah supporters and the state can paralyse government and disrupt travel through Beirut, affecting civilians and neighbours.'
+CUB1, CUB2 = 'The United States struck Cuba on December 28.', ['Russia, China and Iran back Cuba as US warships appear off its coast and US threats of military action grow.',
+                                                              'China demands the US stop military threats against Cuba, and Brazil warns of a humanitarian tragedy if force is used.']
+UV1 = 'The FRN rebels took Sange in South Kivu and moved toward the city of Uvira.'
+for want, why, first, rest in [
+        (False, STATE, LEB1, [LEB2]), (False, 'The road blockades raise the risk of a clash between Hizballah and the state.', LEB1, [LEB2]),
+        (True, 'Israeli strikes on Hizballah figures can pull Lebanon further into open conflict.', LEB1, [LEB2]),
+        (True, "The killing of Hizballah's top commander can bring a wider war with Israel.", LEB1, [LEB2]),
+        (True, 'A crisis over Cuba can change migration routes and military posture across the Florida Straits and the Caribbean.', CUB1, CUB2),
+        (True, 'A military confrontation can end the chance to restart the stalled talks between Washington and Havana.', CUB1, CUB2),
+        (False, 'The support of Russia and China can harden the government in Havana.', CUB1, CUB2),
+        (True, 'Fighting near Uvira and Sange can displace families and disrupt food and health services in the east.', UV1, []),
+        (False, 'Cobalt from this region feeds battery supply chains, so any quota or price change there can reach car plants.', UV1, []),
+        (False, 'Ebola cases in the war zone can spread to the neighbours.', UV1, [])]:
+    check('the reason %s: %s' % ('fits' if want else 'is of another event', why[:60]), V._why_fits(why, first, rest), want)
+breaks('Cuba: a reason of the reaction goes back', 'does not explain the event', f, GOOD, why='The support of Russia and China can harden the government in Havana.')
+check('the short alert never pairs a headline with the reason of another event', V._why_for(STATE, LEB1, [LEB2]), LEB2 + ' ' + STATE)
+check('and shows the headline alone when no sentence is its own', V._why_for('Cobalt from this region can cost more.', LEB1, [LEB2]).strip(), '')
+check('a reason that fits stays as it is', V._why_for('The strike can start a wider war.', LEB1, [LEB2]), 'The strike can start a wider war.')
+EXPL = [('Naharnet', 'Israeli army denies strikes after explosions near Beirut'), ('AFP', 'Hezbollah denies Israeli attack after blasts in Beirut'), ('Reuters', 'Israeli strikes reported in Beirut'),
+        ('AP', 'Israel strikes Beirut, residents say')]
+got = act('Lebanon', 'Israel struck Beirut on December 28.', *EXPL)
+check('explosions that the parties call no attack are no strike', (got[0][:25], got[1:3]), ('other reports of that day', ('', False)))
+
 # ── the third live texts, December 28 ──
 DEN = [('Hindustan Times', "Fresh Israeli strikes reported in Beirut day after Hezbollah commander's killing"), ('Naharnet', "Israeli army says did not conduct 'any strikes overnight' in Beirut")]
 got = act('Lebanon', 'Israel struck Beirut on December 28.', *DEN)
@@ -216,6 +243,7 @@ check('a saved text that a new rule bars is written again, a good one is not', [
     ('The United States struck Cuba on December 28.', 'China demanded an end to the threats.'))], [True, True, False])
 steps = dict(UV, since='', since_ids=[], before='', what=[{'text': 'The FRN rebels took Sange in South Kivu and moved toward the city of Uvira.', 'ids': ['b1', 'b2']}])
 check('two steps of one advance are one event', V.check(steps, f_uv)['explained'])
+breaks('DR Congo: a reason about cobalt goes back', 'does not explain the event', f_uv, steps, why='Cobalt from this region feeds battery supply chains, and prices can rise.')
 beirut = [{'title': 'Fresh Israeli strikes reported in Beirut', 'outlet': 'Hindustan Times', 'link': '', 'date': '2026-12-28T00:04:18+00:00'},
           {'title': "Israeli army says did not conduct 'any strikes overnight' in Beirut", 'outlet': 'Naharnet', 'link': '', 'date': '2026-12-28T01:09:00+00:00'}]
 check('a denied report is no newer report', (V._newer(beirut), (V._newer(beirut[:1]) or {}).get('outlet')), (None, 'Hindustan Times'))
@@ -278,7 +306,7 @@ def run(answers, store, items, when=now):
 
 
 LEBANON = {'explained': True, 'what': [{'text': "Israel killed Hezbollah's chief of staff in a strike south of Beirut on December 26.", 'ids': ['b3', 'b4']}],
-           'why': 'The road blockades raise the risk of a clash between Hezbollah and the state.', 'since': '', 'since_ids': [],
+           'why': 'The strike raises the risk of a new war between Israel and Hezbollah.', 'since': '', 'since_ids': [],
            'clause': "Israel killed Hezbollah's chief of staff in a strike south of Beirut"}
 store = {'rhetoric:%s:latest' % c: P[c] for c in P}
 every = [CUBA, LEB, NIGER]
@@ -295,6 +323,18 @@ check('a new big event on a later day gets a new text', both[0] != both[1])
 calls.clear()
 run({}, store, every, now.replace(hour=20))
 check('nothing changed: no call', calls, [])
+kept = copy.deepcopy(store)
+kept[V.VOICE_KEY % 'cuba']['view']['why'] = 'The support of Russia and China can harden the government in Havana.'
+kept[V.VOICE_KEY % 'cuba'].pop('why_seen')
+wrong = copy.deepcopy(kept)
+run({'Cuba': GOOD}, kept, [CUBA])
+check('a saved text with the reason of another event is written once more', (len(calls), kept[V.VOICE_KEY % 'cuba']['view']['why'] == GOOD['why']), (1, True))
+calls.clear()
+out = run({'Cuba': dict(GOOD, why='The threats drove the surge in readers.')}, wrong, [CUBA])
+check('when that fails, the old text stays, and it is not asked for again', (len(calls), 'prose' in out['active'][0]), (2, True))
+run({'Cuba': GOOD}, wrong, [CUBA])
+check('(no third call)', len(calls), 2)
+calls.clear()
 kept = copy.deepcopy(store)
 kept[V.VOICE_KEY % 'cuba']['newer'] = {'title': 'an older line'}
 run({}, kept, [CUBA])
