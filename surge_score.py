@@ -120,17 +120,17 @@ _PROTEST = re.compile(r"(?i)\b(?:protest(?:s|ers|as|os|ations?)?|demonstrat\w+|m
 _BIG_CROWD = re.compile(r"(?i)\b(?:thousands|hundreds of thousands|millions?|mass|massive|nationwide|anti-government|violent|turn(?:s|ed)? (?:violent|deadly)|deadly|kill\w*|dead|clash\w*|storm(?:s|ed)?|curfew|"
                         r"state of emergency|erupt\w*|paraly[sz]\w*|arrested|hurt|injured|miles|masiv\w+|milliers|massives?|milhares)\b")
 _UNSURE = re.compile(r"(?i)\b(?:fears?|risks? of|plot(?:s|ted)?|alleged|rumou?rs?|could|would|might|may|if|why|how|what|unless|den(?:y|ies|ied)|did not|not conduct|foil\w*|thwart\w*|averted|anniversary|"
-                     r"years? (?:ago|after|since|on)|calls? (?:for|on)|urges?|demands?|threat\w*|warn\w*|vows?|plans? to|to avoid|must|history|film|review|opinion|blogs?|trial|sentenc\w+|jailed|court|recall\w*|"
+                     r"years? (?:ago|after|since|on)|calls? (?:for|on)|urges?|demands?|threat\w*|warn\w*|vows?|plans? to|to avoid|must|illegitimate|allegations?|history|film|review|opinion|blogs?|trial|sentenc\w+|jailed|court|recall\w*|"
                      r"drills?|exercises?|former|ex-|opposition|candidate|match|cup|league|shares?|stocks?|market cap)\b")
-_REACTION = re.compile(r"(?i)\b(?:condemn\w*|denounc\w*|deplor\w*|assails?|slams?|rebuk\w*|mourn\w*|funerals?|offers? condolences|condolences|reacts?|claims? (?:responsibility|attacks?|drone|\w+day)|commends?|tras el ataque|"
+_REACTION = re.compile(r"(?i)\b(?:condemn\w*|denounc\w*|deplor\w*|assails?|slams?|rebuk\w*|mourn\w*|celebrat\w*|cheers?|stocks|oil prices|aplaud\w*|respald\w*|funerals?|offers? condolences|condolences|reacts?|claims? (?:responsibility|attacks?|drone|\w+day)|commends?|tras el ataque|"
                        r"reserves? right|sharp rebuke|condena\w*|repudia\w*|condamn\w*|dénonc\w*|lament\w*|what we know|latest news|need to know|this month|says? it did|convinc\w+)\b|تدين|يدين|تخاطب|شكوى")
 # Attacks that confirmed_act.is_act does not know, because it looks for the attack that holds a level: a strike that names only
 # its target ("Israel strikes south of Beirut", "U.S. strikes Havana"), and the same in Spanish, Portuguese and French.
 _MAYBE = re.compile(r"(?i)\b(?:could|would|might|may|if|unless|fears?|risks?|riesgo|risque|possible|posible|possível|eventual|potential|scenarios?|rumou?rs?|rumores|threat\w*|amenaz\w*|ameaç\w*|menac\w*|"
                     r"warn\w*|advert\w*|plans? to|consider\w*|weigh\w*|prepar\w*|foil\w*|thwart\w*|averted|stop|halt|end|against a|den(?:y|ies|ied)|niega\w*|did not|not conduct\w*|no strikes?|not israeli|accus\w*|acus\w*|"
-                    r"evit\w*|rechaz\w*|reject\w*|calls? (?:for|on)|urges?|vows?|likely|years? (?:ago|after|on)|anniversary|this month|new round of retaliatory)\b")
+                    r"evit\w*|descart\w*|rechaz\w*|reject\w*|calls? (?:for|on)|urges?|vows?|likely|years? (?:ago|after|on)|anniversary|this month|new round of retaliatory)\b")
 _DENIED = re.compile(r"(?i)\b(?:den(?:y|ies|ied)|did not|not conduct\w*|no strikes?|not israeli|accus\w*|acus\w*)\b")
-_HIT_ABROAD = r"\b(?:ataques?|ataca(?:n|ron|ram|m)?|atac[oó]u?|bombarde\w+|bombarda\w*|frappe\w*|attaque\w*)\b.{0,60}?(?<!\w)(?:a|al|contra|en|em|no|na|sur|à|au|contre)\s+(?:l[ae]s?\s+)?(?:%s)(?!\w)"
+_HIT_ABROAD = r"\b(?:ataques?|ataca(?:n|ron|ram|m)?|atac[oó]u?|bombarde\w+|bombarda\w*|frappe\w*|attaque\w*)\b[^;:]{0,60}?(?<!\w)(?:a|al|contra|en|em|no|na|sur|à|au|contre)\s+(?:l[ae]s?\s+)?(?:%s)(?!\w)"
 _HIT_GROUP = re.compile(r"(?i)\b(?:struck|strikes?|air ?strikes?|kill(?:s|ed)|bombs|bombed)\b.{0,40}?(?<!\w)(?:hezbollah|hizballah|hamas|isis|islamic state|houthis?|al-?shabaab|al-?qaeda|taliban|militants?|rebels?|commanders?)(?!\w)")
 # Two headlines on one day that name the same attacker tell of one attack, also in two languages.
 _ATTACKER = {'us': r"(?-i:US|EUA|EE\.? ?UU\.?|EEUU)|u\.s\.|united states|american|estados unidos|estadounidens\w+|états-unis|américain\w*", 'israel': r"israel\w*|idf|israël\w*", 'russia': r"russia\w*|rusia|russie|russes?",
