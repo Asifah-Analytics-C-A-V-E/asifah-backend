@@ -1,5 +1,7 @@
 """
 shock_voice.py -- Asifah Analytics -- ME backend
+v1.1.0 -- 28 December 2026: the newest confirmed event opens the text, also when it came after the jump.
+                             The cause of the jump is second, and code writes that it came first
 v1.0.0 -- 28 December 2026
 ================================================================================
 WHAT HAPPENED, WHEN THE WORLD SUDDENLY LOOKS AT A COUNTRY
@@ -17,9 +19,11 @@ WHERE THE WORDS COME FROM
 
 THE RULES, CHECKED BY CODE AFTER EVERY WRITE-UP
   1. DATES. Only reports from the jump or the two days before it can say what
-     happened. Later news goes in its own sentence, with its date, and says
-     that it came after. (Cuba: the jumps were on December 26 and 27. The US
-     strike was on December 28, so it did not cause them.)
+     have caused it. (Cuba: the jumps were on December 26 and 27. The US strike
+     was on December 28, so it did not cause them.) But a bigger event after the
+     jump is what a reader needs first. So it opens the text, with its date, and
+     the next sentence, written by code, says that the readers came before it:
+     "Readers had begun to look up Cuba two days before, after US threats."
   2. TWO OUTLETS. The writer names the reports behind EACH sentence. Two
      separate outlets carry it, or the sentence names its one outlet. State
      media and social posts are not counted.
@@ -51,8 +55,8 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.0.0'
-PROMPT_VERSION = 'shock-v1'          # part of the fingerprint: a new prompt rewrites once
+__version__ = '1.1.0'
+PROMPT_VERSION = 'shock-v2'          # part of the fingerprint: a new prompt rewrites once
 
 MODEL = os.environ.get('SHOCK_VOICE_MODEL', 'claude-haiku-5-5')
 COUNTRY_CAP = int(os.environ.get('SHOCK_VOICE_COUNTRY_CAP', '3'))
@@ -211,10 +215,14 @@ def pack(item, payload, then, since, page=None):
 
 def fingerprint(item, then, since, payload):
     top = sorted(then, key=lambda r: (_weight(r), r['date']), reverse=True)[:4]
-    acts = [r for r in since if _weight(r) == 2]
+    days = {}
+    for r in since:
+        if _weight(r) == 2:
+            days.setdefault(r['date'][:10], set()).add(outlet_key(r['outlet']))
+    act_day = max([d for d, outlets in days.items() if len(outlets) >= 2] or [''])      # a new big event rewrites the text
     act = (payload or {}).get('level_act') or {}
     core = [PROMPT_VERSION, item['article'], item['first_day'], item['last_day'], item['peak_day'],
-            sorted(_fold(r['title'])[:60] for r in top), len({outlet_key(r['outlet']) for r in acts}) >= 2,
+            sorted(_fold(r['title'])[:60] for r in top), act_day,
             act.get('at'), (act.get('item') or {}).get('trigger_phrase')]
     return hashlib.sha256(json.dumps(core, ensure_ascii=False, default=str).encode()).hexdigest()[:16]
 
@@ -239,7 +247,8 @@ WHAT HAPPENED
 - When "explained" is false, never guess. If one report from those days tells an event that could be news far outside the country (an attack, a death, an arrest, a disaster, a vote), "what" holds one sentence that says so and names the outlet: "One outlet, Garowe Online, reported on December 25 that ...". A routine visit, a meeting or an agreement is no such event. Otherwise "what" is an empty list.
 
 DATES
-- "reports_since" came after the jump. They can never be part of "what". If two or more outlets tell a later act that changes the situation (a strike, a town that fell, a coup, a truce, many deaths), "since" gives it in one sentence that starts with "Later, on" and its date: "Later, on December 28, Israel struck Beirut." "since_ids" lists the reports. An accusation, a statement or a handover is no such act. Without such an act, or when "explained" is false, "since" and "since_ids" are empty.
+- "reports_since" came after the jump. They can never be part of "what". If two or more outlets tell a later act that changes the situation (a strike, a town that fell, a coup, a truce, many deaths), "since" gives the biggest one in one full sentence with its date: "Israel struck Beirut on December 28." The page opens with this sentence, so it names the actor, the act and the place. "since_ids" lists the reports. An accusation, a statement or a handover is no such act. Without such an act, or when "explained" is false, "since", "since_ids" and "before" are empty.
+- "before" is needed only with "since". It is a phrase of two to eight words that names what "what" tells, and it ends the sentence "Readers had begun to look up Cuba two days before, after ...": "US threats of military action". It never names the later act, and it has no date.
 - Use a date only when a report carries it.
 
 WHY IT MATTERS
@@ -253,15 +262,16 @@ NEVER
 - What a government or an armed group says is a claim: name who says it.
 
 THE SHORT CLAUSE
-- "clause" goes after the country's name and a colon on a world page: "Lebanon: Israel killed a Hizballah commander near Beirut". 16 words at most, no full stop. It tells the main act or threat. If a major act came later, end with it: "..., before the US strike on December 28". When "explained" is false, "clause" is empty.
+- "clause" goes after the country's name and a colon on a world page: "Lebanon: Israel killed a Hizballah commander near Beirut". 16 words at most, no full stop. It tells the main act or threat. If "since" is there, it tells that act, with its date. When "explained" is false, "clause" is empty.
 
 """ + STYLE + """
 
-OUTPUT: only the JSON object with the keys explained, what, why, since, since_ids, clause."""
+OUTPUT: only the JSON object with the keys explained, what, why, since, since_ids, before, clause."""
 
 SCHEMA = {'type': 'object', 'additionalProperties': False,
-          'required': ['explained', 'what', 'why', 'since', 'since_ids', 'clause'],
-          'properties': {'explained': {'type': 'boolean'}, 'why': {'type': 'string'}, 'since': {'type': 'string'}, 'clause': {'type': 'string'},
+          'required': ['explained', 'what', 'why', 'since', 'since_ids', 'before', 'clause'],
+          'properties': {'explained': {'type': 'boolean'}, 'why': {'type': 'string'}, 'since': {'type': 'string'}, 'before': {'type': 'string'},
+                         'clause': {'type': 'string'},
                          'what': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['text', 'ids'],
                                                              'properties': {'text': {'type': 'string'}, 'ids': {'type': 'array', 'items': {'type': 'string'}}}}},
                          'since_ids': {'type': 'array', 'items': {'type': 'string'}}}}
@@ -288,6 +298,22 @@ _FORECAST = re.compile(r"(?i)\b(?:will|is going to|are going to|is set to|inevit
 _ID = re.compile(r"\b[bs]\d{1,2}\b")
 _NONLATIN = re.compile(r'[\u0370-\u1fff\u2e80-\ud7af\uf900-\ufaff]')
 _WORD_NUMBERS = {'one': '1', 'two': '2', 'three': '3', 'four': '4', 'five': '5', 'six': '6', 'seven': '7', 'eight': '8', 'nine': '9', 'ten': '10'}
+
+
+# Words for an act. "Readers looked up Cuba two days before, after the US strike" would turn the order around.
+_ACT = re.compile(r"(?i)\b(?:str(?:ikes?|uck|iking)|air ?strikes?|attack\w*|bomb\w*|raids?|invasion|landing|kill\w*|deaths?|coup|fall|capture|truce|ceasefire)\b")
+_ONLY_WORDS = re.compile(r"(?i)\b(?:threat\w*|warn\w*|fears?|talk|plans?)\b")
+
+
+def _before(text, what, since):
+    """The cause of the jump as a short phrase, or '' when it is not safe to print. Then the page shows "what"."""
+    t = _clean(text).rstrip('.')
+    t = re.sub(r'(?i)^after\s+', '', t)
+    if not 1 < len(t.split()) <= 10 or _DATES.search(t) or _FORECAST.search(t) or _BANNED.search(t) or _NONLATIN.search(t) or _CAUSED.search(t) or '.' in t.replace('U.S.', 'US'):
+        return ''
+    if _ACT.search(t) and not _ONLY_WORDS.search(t) and not all(w.lower()[:5] in what.lower() for w in _ACT.findall(t)):
+        return ''
+    return '' if re.search(r'\d', t) and not set(re.findall(r'\d+', t)) <= set(re.findall(r'\d+', what)) else t
 
 
 class Broken(ValueError):
@@ -357,6 +383,7 @@ def check(obj, facts):
     v['what'] = fix_terms({'t': ' '.join(_clean(x['text']) for x in said)})['t']
     v['clause'] = v['clause'][:1].upper() + v['clause'][1:].rstrip('.')
     v['explained'] = obj.get('explained') is True
+    v['since'] = re.sub(r'^Later, (\w)', lambda m: m.group(1).upper(), v['since'])
     known = {r['id']: r for r in facts['reports_then']}
     parts = [(_clean(x['text']), _cited(x.get('ids'), known, '"what"')) for x in said]
     then = list({r['id']: r for _, rows in parts for r in rows}.values())
@@ -402,13 +429,16 @@ def check(obj, facts):
             raise Broken('"since" needs "since_ids"')
         if len(_outlets(later)) < 2:
             raise Broken('"since" needs reports from two outlets')
-        if not re.match(r'Later, on (?:%s) \d' % '|'.join(_MONTHS), v['since']):
-            raise Broken('"since" must start with "Later, on" and the date')
+        if not _DATES.search(v['since']) or len(_sentences(v['since'])) > 1:
+            raise Broken('"since" must be one sentence with the date of the act')
         if len(v['since'].split()) > 28:
             raise Broken('"since" is too long')
         _check_dates(v['since'], later, 'since')
+        if len(v['since'].split()) <= 19:
+            v['clause'] = v['since'].rstrip('.')              # the lists open with the same event
     else:
         later = []
+    v['before'] = _before(fix_terms({'t': _clean(obj.get('before'))})['t'], v['what'], v['since']) if v['since'] else ''
     jump = [{'day': facts['jump'][k]} for k in ('first_day', 'last_day')]
     _check_dates(v['what'], then + jump, 'what')
     _check_dates(v['clause'], then + later + jump, 'clause')
@@ -519,13 +549,34 @@ def _subject_words(item):
     return item['name'] if item['article'] == item['name'] else fix_terms({'t': a})['t']
 
 
-def evidence(item, later=False, named=False):
+def readers(item, named=False):
+    """'On the busiest day, December 27, Cuba's Wikipedia page had about 10 times its usual readers.'"""
     r = item['ratio']
-    times = '%d' % round(r) if r >= 9.95 else ('%.1f' % r).rstrip('0').rstrip('.')
+    times = '%d' % round(r) if r >= 3 else ('%.1f' % r).rstrip('0').rstrip('.')
     if named:                       # the sentence before it has named the day and the subject
-        return 'That day, about %s times as many people as usual read about it on Wikipedia.' % times
-    return '%sn %s, about %s times as many people as usual read about %s on Wikipedia.' % (
-        'The attention came first: o' if later else 'O', day_words(item['peak_day']), times, _subject_words(item))
+        return 'That day, this Wikipedia page had about %s times its usual readers.' % times
+    who = _subject_words(item)
+    page = "%s\u2019s Wikipedia page" % who if who == item['name'] and who[-1:] != 's' else 'the Wikipedia page on %s' % who
+    return 'On the busiest day, %s, %s had about %s times its usual readers.' % (day_words(item['peak_day']), page, times)
+
+
+_COUNT = ('', 'the day', 'two days', 'three days', 'four days', 'five days', 'six days', 'seven days', 'eight days', 'nine days', 'ten days')
+
+
+def _came_first(item, v):
+    """'Readers had begun to look up Cuba two days before, after US threats of military action.' Or '' when the
+    later event did not come after every day of the jump: then the order is not certain."""
+    m = _DATES.search(v['since'])
+    if not m:
+        return ''
+    first, last = _day(item['first_day']), _day(item['last_day'])
+    when = datetime.strptime('%s %s %d' % (m.group(1), m.group(2), last.year), '%B %d %Y').replace(tzinfo=timezone.utc)
+    if when < last - timedelta(days=180):
+        when = when.replace(year=last.year + 1)
+    gap = (when - first).days
+    if when <= last or not 1 <= gap < len(_COUNT):
+        return ''
+    return 'Readers had begun to look up %s %s before%s.' % (_subject_words(item), _COUNT[gap], ', after ' + v['before'] if v.get('before') else '')
 
 
 def _fits(rec, item):
@@ -542,12 +593,18 @@ def prose(item, rec):
         return None
     v = rec['view']
     if v['explained']:
-        said = [v['what'], v['why'], v['since']]
+        since = re.sub(r'^Later, (\w)', lambda m: m.group(1).upper(), v['since'])
+        first = _came_first(item, v) if since else ''
+        if first:                   # the newest event opens the text; the cause of the jump is second
+            said = [since, first, '' if v.get('before') else v['what'], v['why']]
+        else:
+            said = [v['what'], v['why'], since]
     else:
         said = [NOT_CLEAR % (_subject_words(item), day_words(item['peak_day'])), v['what'] or NO_REPORT]
     said = ' '.join(x for x in said if x)
-    proof = '%s %s' % (evidence(item, bool(v['since']), not v['explained'] and not v['what']), CLOSING)
-    return {'explained': v['explained'], 'said': said, 'evidence': proof, 'plain': '%s %s' % (said, proof),
+    count = readers(item, not v['explained'] and not v['what'])
+    proof = '%s %s' % (count, CLOSING)
+    return {'explained': v['explained'], 'said': said, 'readers': count, 'evidence': proof, 'plain': '%s %s' % (said, proof),
             'clause': v['clause'] or 'The cause is not clear yet', 'sources': (rec.get('sources') or [])[:5],
             'written_at': rec.get('generated_at'), 'by_ai': bool(rec.get('model'))}
 
