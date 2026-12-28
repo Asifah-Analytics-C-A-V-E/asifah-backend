@@ -163,24 +163,17 @@ def look(state, build, rget=None, rset=None, mget=_mget, rebuild_region=None, no
 
 def start(build, rebuild_region):
     """The loop. build(regions) builds the world index and lets the writers write."""
-    try:
-        from instance_lock import my_turn
-    except ImportError:
-        my_turn = lambda job: True
+    state, last = {}, ['']
+
+    def once():
+        did = look(state, build, rebuild_region=rebuild_region)
+        if did != last[0]:
+            print('[Level jump] %s' % did)
+        last[0] = did
 
     def loop():
-        state, last = {}, ''
-        time.sleep(LOOK_SEC)
-        while True:
-            try:
-                if my_turn('gpi_level_jump'):
-                    did = look(state, build, rebuild_region=rebuild_region)
-                    if did != last:
-                        print('[Level jump] %s' % did)
-                    last = did
-            except Exception as e:
-                print('[Level jump] look skipped (non-fatal): %s: %s' % (type(e).__name__, str(e)[:120]))
-            time.sleep(LOOK_SEC)
+        import loop_due                          # a restart does not start the wait again
+        loop_due.run('gpi_level_jump', once, LOOK_SEC, LOOK_SEC)
     threading.Thread(target=loop, daemon=True, name='gpi-level-jump').start()
 
 

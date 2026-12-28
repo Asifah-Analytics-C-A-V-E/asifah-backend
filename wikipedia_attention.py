@@ -375,18 +375,9 @@ def latest():
 
 
 def _loop():
-    try:
-        from instance_lock import my_turn as _my_turn
-    except ImportError:
-        _my_turn = lambda job: True
-    time.sleep(120)
-    while True:
-        try:
-            if _my_turn('wiki_attention'):
-                scan()
-        except Exception as e:
-            print('[WikiAttention] scan error: %s' % str(e)[:120])
-        time.sleep(REFRESH_HOURS * 3600)
+    """Every read also feeds the Shock Watch texts (shock_voice.py). Two minutes after a restart, as before."""
+    import loop_due
+    loop_due.run('wiki_attention', scan, REFRESH_HOURS * 3600, 120, floor=120)
 
 
 _started = {'v': False}
