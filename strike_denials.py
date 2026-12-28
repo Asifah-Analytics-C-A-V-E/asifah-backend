@@ -1,6 +1,6 @@
 """
 strike_denials.py -- a headline that says "this was NOT a strike" does not report a strike.
-v1.0.0 (Dec 28 2026)
+v1.1.0 (Dec 28 2026)
 
 On Dec 28 2026 blasts shook Beirut's southern suburbs. Israel, Hizballah and the first
 army statement did not call them a strike. The Lebanon tracker read these headlines as
@@ -14,11 +14,13 @@ so "Israel denies strike on Beirut, hits south Lebanon" still reports the strike
 
 Only the strike itself can be denied here. "The strike did not kill him", "did not warn
 before the strike", "rules out a halt to strikes" and "not only strikes" deny something
-else, and they stay. English, Arabic, Hebrew and French. No network.
+else, and they stay. "Does not rule out a strike" and "neither confirms nor denies a strike"
+are never denials. The first is a threat: a strike that is only possible is not read as one,
+and a real strike in the same headline still counts. English, Arabic, Hebrew and French. No network.
 """
 import re
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 _STRIKE = r"(?:air ?|drone )?(?:strikes?|raids?|bombings?|bombardments?|attacks?)|airstrikes?|air-strikes?"
 _WORDS = r"(?:[\w'’\"“”‘-]+\s+)"
@@ -68,10 +70,27 @@ _FACT_FIRST = re.compile(r"\b(?:strikes?|airstrikes?|raids?|struck|bombed|killed
 _BY_VERB = re.compile(r"(?:did|has|had|have|does|do)\s*(?:not|n['’]?t)", re.I)
 
 
+# "Not rule out" is the opposite of a denial.
+_NO = r"(?:\bnot|n['’]t|\bcannot|\bnever|\bnor|\bneither|\bwithout|\b(?:refus|declin)\w+ to)"
+_OPEN = re.compile(_NO + r"\s+(?:\w+\s+)?(?:rul(?:e|es|ed|ing) out|exclud(?:e|ed|ing))\s+(?:[\w'’-]+\s+){0,5}?(?:" + _STRIKE + r")\b"
+                   r"|(?<!\S)(?:لا|لم|لن)\s+(?:ي|ت|ن)ستبعد\s+(?:\S+\s+){0,3}?" + _AR_STRIKE + r"\S*|לא\s+(?:שולל\S*|פוסל\S*)\s+(?:\S+\s+){0,3}?\S*תקיפ\S*", re.I)
+_NOT_DENYING = re.compile(_NO + r"\s+(?:\w+\s+)?(?:rul\w+ out|exclud\w+|dismiss\w*|refut\w+|den(?:y|ies|ied|ying))\b|(?<!\S)(?:لا|لم|لن|ولا|ولم)\s+(?:ي|ت|ن)(?:ستبعد|نفي|نف)(?!\w)|לא\s+(?:מכחיש|הכחיש|שולל|פוסל)", re.I)
+_REAL = re.compile(r"\b(?:" + _STRIKE + r"|struck|hits?|kill(?:s|ed|ing)?|dead|wound(?:s|ed)|bomb(?:s|ed))\b"
+                   r"|غارة|غارات|قصف|قتيل|قتلى|شهيد|شهداء|תקיפ|הרוג", re.I)
+
+
+def _only_possible(text):
+    """Without "won't rule out a strike". Where the headline also reports a real one, all of it stays."""
+    rest = _OPEN.sub(' ', text)
+    return text if rest == text or _REAL.search(rest) else rest
+
+
 def _keep(part):
     """One statement without its denial. The words before it stay, because they can name who
     acts in the next statement: "Israel denies strike on Beirut, hits south Lebanon"."""
     m = _DENIED.search(part)
+    if m and _NOT_DENYING.search(part) and _NOT_DENYING.search(part).start() <= m.start() + 4:
+        return part
     if not m or (_BY_VERB.search(m.group(0)) and _FACT_FIRST.search(part[:m.start()])):
         return part
     return part[:m.start()] + ' '
@@ -79,7 +98,7 @@ def _keep(part):
 
 def without_denied(text):
     """`text` without the statements that deny a strike."""
-    text = text or ''
+    text = _only_possible(text or '')
     if not _DENIED.search(text):
         return text
     out, at = [], 0

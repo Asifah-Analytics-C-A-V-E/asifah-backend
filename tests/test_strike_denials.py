@@ -49,6 +49,19 @@ No truce as Israeli strikes hit south Lebanon
 غارات إسرائيلية على جنوب لبنان ليست الأولى هذا الأسبوع
 צה"ל תקף בביירות, לא דווח על נפגעים""".splitlines()
 
+# Not a denial. A strike that is only possible is no report of a strike.
+POSSIBLE = """\
+Netanyahu won't rule out strike on Beirut
+Israel does not rule out strikes on Beirut
+Israeli army refuses to rule out new strikes on Hezbollah in Lebanon
+Israel not ruling out strike on Beirut suburb
+إسرائيل لا تستبعد غارات على بيروت""".splitlines()
+STRIKES += """\
+Israel does not rule out strikes on Beirut after raid kills two
+Israel won't rule out more strikes as airstrike hits Beirut suburb
+Israeli strike hits Beirut suburb, army won't rule out more
+إسرائيل لا تستبعد غارات جديدة بعد غارة على الضاحية""".splitlines()
+
 
 def kind(h):
     return RT.kinetic_event(h.lower())[1]
@@ -59,6 +72,11 @@ for h in DENIED:
     check('denied: ' + h, denies_strike(h.lower()) and kind(h) is None, (without_denied(h.lower()), kind(h)))
 for h in STRIKES:
     check('strike: ' + h, kind(h) == 'israeli_strike', (without_denied(h.lower()), kind(h)))
+
+for h in POSSIBLE:
+    check('only possible: ' + h, kind(h) is None, (without_denied(h.lower()), kind(h)))
+check('"neither confirms nor denies" is not a denial', not denies_strike('israel neither confirms nor denies strike on beirut'))
+check('"does not deny" is not a denial', not denies_strike('israel does not deny strike on beirut'))
 
 D = [art(DENIED[0][1:], 'Naharnet', 8), art(DENIED[1][1:], 'ANI', 8), art(DENIED[2][1:], 'Al Jadeed', 8)]
 quiet, r = T.scan(T.ROADS), T.scan(T.ROADS + D)
