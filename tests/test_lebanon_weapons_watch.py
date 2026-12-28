@@ -40,7 +40,7 @@ ev = s['events'][0]
 check('Dec 28: one card, for a site in the southern suburbs', s['on'] and len(s['events']) == 1 and ev['kind'] == 'site' and 'suburbs' in ev['area'], s)
 check('... the cause is not called confirmed', 'cause is not confirmed' in s['short'] and row(s, 'accident')['label'] == 'claimed', s['short'])
 check('... Hizballah, not Israel, is the source for the fire', row(s, 'accident')['who'] == 'Hizballah', row(s, 'accident'))
-check('... Israel is the source for "not a strike"', "Israel's military" in row(s, 'not_strike')['who'], row(s, 'not_strike'))
+check('... Israel is the source for "not a strike"', row(s, 'not_strike')['who'] == 'Israel' , row(s, 'not_strike'))
 check('... one outlet reports a weapons store and names no source: not confirmed', row(s, 'depot')['label'] == 'not confirmed' and 'MTV Lebanon' in row(s, 'depot')['who'], row(s, 'depot'))
 check('... two outlets report that the engineers were kept out: confirmed', row(s, 'kept_out')['label'] == 'confirmed', row(s, 'kept_out'))
 check('... the first line: nobody has proved the cause, and the state could not check',
@@ -64,6 +64,19 @@ for head, claim, who in (('Hezbollah MP: shoe factory chemicals caused Beirut bl
                          ('Lebanese army says it foiled plot to kill judge', 'plot', 'army'), ('Plot to kill Lebanese minister foiled, security source says', 'plot', 'source'),
                          ('Interior minister says plot to assassinate Lebanese officials foiled', 'plot', 'government'), ('الجيش: إحباط مخطط لاغتيال رئيس الحكومة نواف سلام', 'plot', 'army'),
                          ('إحباط مخطط لاغتيال رئيس الحكومة نواف سلام', 'plot', ''), ('Israel denies strike on Beirut suburbs after fire triggers explosions', 'accident', ''),
+                         # another country's army, government or source is never Lebanon's
+                         ('Israeli army says did not conduct any strikes overnight in Beirut', 'not_strike', 'israel'), ("Israeli army says did not conduct 'any strikes overnight' in Beirut", 'not_strike', 'israel'),
+                         ('IDF says it did not strike Beirut suburb', 'not_strike', 'israel'), ("Israel's army: no strikes in Beirut", 'not_strike', 'israel'),
+                         ('الجيش الإسرائيلي ينفي شن غارات على بيروت', 'not_strike', 'israel'), ('جيش الاحتلال: لم نشن غارات على الضاحية', 'not_strike', 'israel'), ('جيش العدو الإسرائيلي ينفي شن غارات على الضاحية', 'not_strike', 'israel'),
+                         ('الجيش اللبناني: لا غارات على الضاحية', 'not_strike', 'army'), ('Lebanese army says Beirut blast was not an Israeli strike', 'not_strike', 'army'),
+                         ("Israeli government says Hezbollah weapons depot caused Beirut blast", 'depot', 'israel'), ("Israel's prime minister says Beirut blast was at Hezbollah arms depot", 'depot', 'israel'),
+                         ('Israeli defense minister says Beirut blast was at Hezbollah arms depot', 'depot', 'israel'), ('Netanyahu says Beirut blast was at Hezbollah weapons depot', 'depot', 'israel'),
+                         ('Beirut blast was at Hezbollah arms depot, Israeli security source says', 'depot', 'israel'), ('مصدر أمني إسرائيلي: انفجار الضاحية في مخزن أسلحة لحزب الله', 'depot', 'israel'),
+                         ('وزير الدفاع الإسرائيلي: انفجار الضاحية في مخزن أسلحة', 'depot', 'israel'), ('رئيس الحكومة الإسرائيلية يعلن أن انفجار الضاحية وقع في مخزن أسلحة', 'depot', 'israel'),
+                         ('Trump says Beirut blast was at Hezbollah arms depot', 'depot', 'foreign'), ('US president says Beirut blast was at Hezbollah arms depot', 'depot', 'foreign'),
+                         ('US official says Hezbollah arms depot exploded in Beirut', 'depot', 'foreign'), ('Syrian army says Hezbollah arms depot exploded in Beirut', 'depot', 'foreign'),
+                         ('الرئيس الأميركي يعلن أن انفجار الضاحية وقع في مخزن أسلحة', 'depot', 'foreign'),
+                         ('Iranian foreign minister says plot to assassinate Lebanese officials foiled', 'plot', 'foreign'),
                          ('MP Adib Abdel Massih says explosives were stored in Beirut suburb building that blew up', 'depot', 'lawmaker')):
     got = (W.read(head) or {'by': {}})['by'].get(claim)
     check('who says it: %s -> %s' % (head, who or 'no one named'), got == who, W.read(head))
@@ -73,6 +86,32 @@ check('later the engineers get in: the text says both, in order', 'kept out at f
 s3 = show(*BLASTS + DENIAL + [rep('Car bomb may have exploded early in Beirut\'s southern suburbs, unconfirmed reports say', 'The National')])
 check('a car bomb "may have exploded": on the page as not confirmed', row(s3, 'car').get('label') == 'not confirmed' and 'possible, not proved' in row(s3, 'car')['note'], row(s3, 'car'))
 s4 = show(*BLASTS + DENIAL + [rep('Car bomb exploded early in Beirut\'s southern suburbs', 'rumors', telegram=True), rep('Was it a car bomb? The Beirut suburb blast', 'The961')])
+r = W.read('Blasts rock Beirut suburbs as Hezbollah mourns commander killed in Israeli strike')
+check('the blasts are not mixed with the strike of two days before', r and r['family'] == 'site' and 'strike' not in r['claims'], r)
+r = W.read('Explosions in Beirut suburb two days after Israeli strike killed Hezbollah chief of staff')
+check('... nor here', r and r['family'] == 'site' and 'strike' not in r['claims'], r)
+r = W.read('Israeli strike kills Hezbollah commander in Beirut suburb, explosions heard')
+check('... and a real strike with explosions is still a strike', r and r['claims'] == ['strike'], r)
+r = W.read("Hezbollah's account of a shoe factory fire turned explosion in Beirut fails to convince")
+check('an outlet that doubts an account does not make that claim', r and r['question'], r)
+check('Arabic vowel marks do not hide a report', 'accident' in W.read('الجيش: حريق تسبّب بانفجارات حيّ ماضي')['claims'])
+for head, claim in (('Hezbollah denies explosion in munitions warehouse in Beirut suburb', 'depot'), ('Hezbollah denies weapons depot caused Beirut blast', 'depot'), ('Hezbollah denies blocking army from entering Beirut blast site', 'kept_out'),
+                    ('حزب الله ينفي وجود مخزن أسلحة في موقع انفجار الضاحية', 'depot'), ('Lebanese army denies car bomb caused Beirut blast', 'car')):
+    r = W.read(head)
+    check('a denial is not the claim: ' + head, not r or claim not in r['claims'], r)
+check('... and it is shown as what it is', W.read('Hezbollah denies weapons depot caused Beirut blast')['by'].get('no_depot') == 'hizballah')
+r = W.read('Hezbollah denies strike, says weapons depot exploded in Beirut suburb')
+check('... a denial of something else leaves the claim', r and 'depot' in r['claims'], r)
+r = W.read('مصادر: مجموعات تستعد لتنفيذ سلسلة اغتيالات في لبنان ضد سياسيين')
+check('"to carry out" is not "to deny" in Arabic', not r or 'no_plot' not in r['claims'], r)
+for head in ('Israeli army enters building in south Lebanon', 'Israeli troops inspect site in south Lebanon after blast', 'Israeli prosecutor opens investigation into Beirut blast'):
+    r = W.read(head)
+    check('Israel acts, not the Lebanese state: ' + head, not r or not {'got_in', 'probe'} & set(r['claims']), r)
+for head in ('Syria seizes explosives bound for Lebanon', 'Syrian army finds explosives near Lebanon border', 'Kuwait foils plot, seizes explosives linked to Hezbollah', 'Jordan seizes explosives sent by Hezbollah from Lebanon'):
+    check('another state finds explosives, not Lebanon: ' + head, not W.read(head) or W.read(head)['family'] != 'found', W.read(head))
+foe = show(*BLASTS + DENIAL + KEPT + [rep('Israeli army confirms Hezbollah weapons depot caused Beirut suburb blast', 'Reuters', 1), rep('US president confirms Hezbollah arms depot exploded in Beirut', 'AP', 1)])
+check('Israel or the US "confirms" a cause: a claim, not proof by the state', foe['answer'].startswith('Nobody has proved') and row(foe, 'depot')['label'] == 'claimed'
+      and 'army' not in row(foe, 'depot')['who'] and 'Israel' in row(foe, 'depot')['who'] and 'a foreign official' in row(foe, 'depot')['who'], row(foe, 'depot'))
 check('a car bomb only on Telegram, or only as a question: not on the page', s4['on'] and not row(s4, 'car'), row(s4, 'car'))
 old = rep('الضاحية: الحزب رفض دخول الجيش ولبنان تبلغ', 'Kataeb', 3, own=False)
 s5 = show(*BLASTS + DENIAL + [old])

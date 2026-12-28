@@ -149,16 +149,22 @@ _OFFICIAL = _rx(r"\b(?:aoun|salam|berri|haykal|president|prime minister|premier|
                 r"عون|سلام(?!ة)|بري|هيكل|رئيس|الرئيس|وزير|وزراء|قائد الجيش|نائب|نواب|قاض|قضاة|مسؤول|مسؤولين|شخصي(?:ة|ات)|جعجع|جنبلاط|الجميل|ريفي|سياسي(?:ين|ة)?|ضباط|الحريري|السنيورة|البطريرك")
 _PLOT = _rx(r"\b(?:plots?|plotting|plotted|scheme|conspiracy|plan(?:s|ned|ning)?|attempt(?:s|ed)?|bid|cell|threats?|warn\w*|fears?|alert\w*)\b[^.;]{0,60}?\b(?:assassinat\w+|kill|murder|target(?:ing)?|blow up)\b", r"\bassassination (?:plots?|attempts?|plans?|bids?|threats?|fears?|warnings?|campaign|scheme|list)\b", r"\bcarry(?:ing)? out\b[^.;]{0,25}\bassassinations?\b",
             r"(?:مخطط|مخططات|محاولة|محاولات|خطة|إحباط|تحذير\S*|يحذر|مؤامرة|تهديد\S*|معلومات عن|مخاوف|هاجس|خلية)\s+(?:\S+\s+){0,5}?(?:ل|بال|ال|با|من )?(?:اغتيال|الاغتيال|اغتيالات|الاغتيالات|لاغتيال|تصفية)")
-_NO_PLOT = _rx(r"\b(?:den(?:y|ies|ied|ying)|no|rejects?|dismiss\w*|baseless|false)\b[^.;]{0,45}?\b(?:assassinat\w+|plots?|kill)\b|\bassassinat\w+[^.;]{0,40}\b(?:baseless|denied|false|untrue)\b", r"(?:ينفي|نفى|تنفي|نفت|لا صحة|يرفض|باطل)\S*\s+(?:\S+\s+){0,6}?\S*(?:اغتيال|الاغتيال|اغتيالات|مخطط)")
+_NO_PLOT = _rx(r"\b(?:den(?:y|ies|ied|ying)|no|rejects?|dismiss\w*|baseless|false)\b[^.;]{0,45}?\b(?:assassinat\w+|plots?|kill)\b|\bassassinat\w+[^.;]{0,40}\b(?:baseless|denied|false|untrue)\b", r"(?<!\w)(?:و)?(?:ينفي|نفى|تنفي|نفت|لا صحة|يرفض|باطل)(?!\w)(?:\s+\S+){0,6}?\s+\S*(?:اغتيال|الاغتيال|اغتيالات|مخطط)")
 _ISRAEL_KILLS = _rx(r"\bisrael\w*\b[^.;]{0,50}\b(?:assassinat|kill|target)\w*|\bassassinat\w+ of (?:hezbollah|hizballah|a hezbollah|senior hezbollah)|\bafter (?:the )?(?:israeli )?assassination|\b(?:hezbollah|hizballah)(?:'s|’s)? (?:chief|commander|leader|official)\b", r"(?:إسرائيل|الاحتلال|العدو|إسرائيلي\S*)[^.;]{0,50}(?:اغتيال|تغتال|اغتالت)|اغتيال\s+(?:\S+\s+){0,2}?(?:قيادي|القيادي|قائد في|رئيس أركان)")
 
 # ── Who says it ─────────────────────────────────────────────────────────
+# "Blasts rock Beirut suburbs as Hezbollah mourns commander killed in Israeli strike": the strike is an earlier event.
+_EARLIER_STRIKE = _rx(r"\b(?:kill\w*|slain|dead|died|wounded|assassinat\w*|martyred|hit|targeted)\s+(?:\w+\s+){0,3}?(?:in|by|during)\s+(?:an?\s+|the\s+)?(?:\w+\s+){0,2}?(?:air ?)?(?:strikes?|raids?|airstrikes?)\b",
+                      r"\b(?:(?:hours|days?|week)\s+after|after|following|since|in the wake of)\s+(?:an?\s+|the\s+)?(?:[\w'’]+\s+){0,2}?israel\w*\s+(?:\w+\s+)?(?:air ?)?(?:strikes?|raids?|airstrikes?|kill\w*|assassinat\w*)\b[^,;]*",
+                      r"\b(?:mourns?|buries|funeral)\b[^,;]*", r"(?:بعد|عقب|إثر)\s+(?:\S+\s+){0,3}?(?:غارة|غارات|قصف|اغتيال)[^،,;:]*|(?:يشيع|تشييع|ينعى|تنعى)[^،,;:]*")
+_DOUBT = _rx(r"\bfails? to convince\b|\bdoubts?\b|\bskeptic\w*|\bquestions? (?:over|about|grow|remain)\b|\bcontradict\w*", r"يشكك|تشكك|تشكيك|شكوك حول|علامات استفهام|لا تقنع|غير مقنع")
 _QUESTION = _rx(r"[?؟]\s*$|^\s*(?:was|is|did|could|who|why|how|what)\b|^\s*(?:هل|ماذا|لماذا|من يقف|ما الذي|كيف)\b")
 _RUMOR = _rx(r"\bunconfirmed\b|\brumou?rs?\b|\bspeculat\w+|\bpossib(?:le|ly|ility)\b|\bsuspicions?\b|\bmay have\b|\bmight have\b", r"غير مؤكد\S*|شائعات|تكهنات|فرضي(?:ة|ات)|احتمال\S*|شكوك")
 _SAY = r"(?:says?|said|claims?|claimed|denies|denied|den(?:y|ying)|insists?|statement|rules? out|ruled out|blames?|cites?|did not|didn['’]t|announces?|confirms?|:)"
 _SPEAKERS = (
     ('israel', _rx(r"\b(?:israel(?:i (?:army|military|official|source)s?)?|idf)\b[^,;]{0,25}?" + _SAY, r"\baccording to (?:the )?(?:israeli|idf)", r"(?:الجيش الإسرائيلي|إسرائيل|مصدر إسرائيلي|أدرعي)[^,;]{0,15}?(?::|ينفي|تنفي|نفى|نفت|يقول|تقول|أعلن|يعلن)|(?:تنفي|نفت|ينفي|نفى) (?:إسرائيل|الجيش الإسرائيلي)")),
     ('hizballah', _rx(r"\b(?:hezbollah|hizballah|hizbullah)(?:'s|’s)?(?:\s+(?:mp|lawmaker|official|media|source|spokes\w+)s?(?:\s+[\w-]+){0,3})?(?:\s*:|\s+" + _SAY + r")", r"\b(?:mp|lawmaker)s? (?:from|of|for|with) (?:hezbollah|hizballah)", r"\bmouss?awi\b|\bfadlallah\b|\bqassem\b", r"الموسوي|فضل الله|نعيم قاسم|حزب الله\S*\s*(?::|ينفي|نفى|يقول|يوضح|أعلن|يعلن)|(?:ينفي|نفى) حزب الله|نائب (?:في |عن )?حزب الله")),
+    ('foreign', _rx(r"\bforeign officials?\b[^,;]{0,25}?" + _SAY, r"مسؤول أجنبي[^,;]{0,20}?(?::|ينفي|نفى|يقول|أعلن|يعلن|أكد|يؤكد)|(?:قال|أعلن|أكد|ينفي|نفى) مسؤول أجنبي")),
     ('judiciary', _rx(r"\b(?:judge|prosecutors?|judicial sources?|judiciary|military court|military tribunal)\b", r"القاضي|القضاء|مصدر قضائي|مصادر قضائية|مفوض الحكومة|النيابة العامة|المدعي العام")),
     ('source', _rx(r"\b(?:security|military|lebanese|informed|western|diplomatic|unnamed|official) (?:security )?sources?\b|\bsources?\b[^,;]{0,12}?(?:say|says|said|tell|tells|told|:)|\bsources?\s*$|\bsecurity official\b|\bto (?:reuters|afp|ap)\b", r"مصدر|مصادر")),
     ('army', _rx(r"\b(?:lebanese army|lebanon(?:'s|’s)? army|army|laf)\b[^,;]{0,15}?" + _SAY, r"\b(?:lebanese army|lebanon(?:'s|’s)? army)\s+(?:find|found|seiz|foil|dismantl|discover|defus|inspect|enter|open|arrest|confiscat|intercept|raid)\w*", r"(?:الجيش(?: اللبناني)?|قيادة الجيش|مديرية التوجيه)\s*(?::|يعلن|أعلن|يوضح|يضبط|ضبط|يعثر|عثر|يصادر|يوقف|يداهم)|بيان (?:ال)?جيش")),
@@ -190,7 +196,7 @@ def _speaker(head, claim, at):
     for who, a, b in _speakers(head):
         if who in _CANNOT.get(claim, ()):
             continue
-        if claim in _ACTS and (who in ('israel', 'hizballah') or who == 'judiciary' and claim == 'probe'
+        if claim in _ACTS and (who in ('israel', 'hizballah', 'foreign') or who == 'judiciary' and claim == 'probe'
                                or who in ('army', 'government') and not _ARMY_SPEAKS.search(head)):
             continue
         near.append((0 if a <= at <= b else min(abs(at - b), abs(a - at)), who))
@@ -216,9 +222,39 @@ _KEPT_OPEN = _rx(r"(?:\b(?:does|do|did|has|have|had|is|are|was|can|could|will|wo
 _NOR_DENIES = _rx(r"\b(?:neither confirm\w*(?: or| nor)? den\w+|(?:does|did)\s?(?:not|n['’]t) deny|nor den\w+)\b", r"(?<!\S)(?:لا|لم) (?:ي|ت)نف(?:ي)?(?!\w)")
 
 
-def _clean(headline):
-    head = re.sub(r'[\u200e\u200f\u0640]', '', str(headline or '')).strip()
-    return _NOR_DENIES.sub('asks about', _KEPT_OPEN.sub('sees as possible', head))
+# Another country's army, government or source is not Lebanon's. "Israeli army says" once read as
+# "the Lebanese army says". These phrases are renamed before anything else reads the headline.
+_NATION = (r"(?:syrian?|iranian?|iraqi?|u\.?s\.?a?|american?|french|france|british|uk|german|italian|spanish|russian?|chinese|turkish|t[uü]rkiye|egyptian?|jordan(?:ian)?|saudi|qatari?|kuwaiti?|emirati|uae|"
+           r"cypriot|cyprus|greek|european|eu|nato|yemeni|houthi|palestinian|hamas|pakistani|ukrainian?|indian?|foreign)")
+_OFFICE = (r"(?:(?:the|new|former|senior|top|deputy|acting|state|national|prime|foreign|defen[cs]e|security|interior|finance|energy|health|military|army|intelligence|air|navy|police|government|supreme)\s+){0,4}"
+           r"(?:army|military|forces?|troops|soldiers|navy|air force|president|pm|premier|minister|ministry|cabinet|government|govt|officials?|lawmakers?|mps?|senators?|congress\w*|parliament|judges?|courts?|prosecutors?|police|intelligence|"
+           r"state department|white house|pentagon|centcom|spokes\w+|sources?|envoy|ambassador|leader|authorities|chief of staff|army chief|embassy)\b")
+_ISRAEL_NAMES = r"\b(?:benjamin netanyahu|bibi netanyahu|netanyahu|israel katz|gideon sa['’]?ar|eyal zamir|avichay adraee|adraee)\b(?:['’]s\b)?"
+_FOREIGN_NAMES = r"\b(?:(?:donald )?trump|(?:marco )?rubio|hegseth|witkoff|barrack|macron|barrot|(?:al-?)?sharaa|araghchi|pezeshkian|(?:mojtaba |ali )?khamenei|putin|erdogan|guterres)\b(?:['’]s\b)?"
+_AR_OFFICE = (r"(?:(?:ال)?(?:جيش|قوات|حكومة|رئيس|خارجية|شرطة|استخبارات|قضاء|سفير(?:ة)?|مبعوث)|وزير(?:\s+\S+)?|وزارة\s+\S+|رئيس\s+\S+|رئيس\s+هيئة\s+\S+|(?:ال)?مسؤول(?:ون|ين|ان)?(?:\s+\S+)?|مصدر(?:ان)?(?:\s+\S+)?|مصادر(?:\s+\S+)?|"
+              r"(?:ال)?(?:متحدث|ناطق)(?:\s+باسم\s+\S+)?)")
+_AR_NATION = r"(?:ال)?(?:أميركي|أمريكي|امريكي|سوري|إيراني|ايراني|عراقي|فرنسي|بريطاني|ألماني|إيطالي|روسي|تركي|مصري|أردني|سعودي|قطري|كويتي|إماراتي|قبرصي|يوناني|أوروبي|فلسطيني|غربي|أجنبي)(?:ة|ون|ين|ان)?(?!\w)"
+_RENAMED = (
+    (_rx(r"\b(?:israel(?:i|['’]s)?|idf)\s+" + _OFFICE, _ISRAEL_NAMES), 'Israel'),
+    (_rx(_AR_OFFICE + r"\s+(?:ال)?(?:إ|ا)سرائيلي(?:ة|ون|ين|ان)?(?!\w)", r"(?:جيش|قوات|طيران)\s+(?:الاحتلال|العدو)(?:\s+ال(?:إ|ا)سرائيلي(?:ة)?)?", r"(?:بنيامين\s+)?نتنياهو|يسرائيل كاتس|أفيخاي أدرعي|أدرعي"), 'إسرائيل'),
+    (_rx(r"\b" + _NATION + r"(?:['’]s)?\s+" + _OFFICE, _FOREIGN_NAMES), 'Foreign official'),
+    (_rx(_AR_OFFICE + r"\s+" + _AR_NATION, r"(?:دونالد\s+)?ترامب|ترمب|روبيو|ماكرون|الشرع|عراقجي|بزشكيان|خامنئي|بوتين|أردوغان|غوتيريش"), 'مسؤول أجنبي'),
+)
+_FOREIGN_FINDS = _rx(r"\b(?:" + _NATION + r"|foreign official|syria|iraq|iran|jordan|kuwait|turkey|egypt|germany|france|greece|bahrain|israel)\b(?:\s+\w+){0,2}\s+(?:seiz\w*|find\w*|found|intercept\w*|foil\w*|discover\w*|confiscat\w*|captur\w*|uncover\w*|thwart\w*|arrest\w*)\b"
+                     r"|\b(?:seized|found|intercepted|confiscated|discovered)\s+(?:in|by|at)\s+(?:the\s+)?(?:\w+\s+)?(?:syria|iraq|iran|jordan|kuwait|turkey|egypt|cyprus|germany|greece|bahrain|foreign official|israel)\b",
+                     r"(?:سوريا|دمشق|الأردن|العراق|الكويت|تركيا|قبرص|إسرائيل|مسؤول أجنبي)\s*:?\s*(?:\S+\s+){0,2}(?:ضبط|(?:ي|ت)ضبط|(?:ي|ت)حبط|إحباط|أحبط|العثور|(?:ي|ت)عثر|مصادرة)")
+
+
+def _rename_foreign(head):
+    for rx, name in _RENAMED:
+        head = rx.sub(name, head)
+    return head
+
+
+def _clean(headline, rename=True):
+    head = re.sub(r'[\u200e\u200f\u0640\u064b-\u0652]', '', str(headline or '')).strip()
+    head = _NOR_DENIES.sub('asks about', _KEPT_OPEN.sub('sees as possible', head))
+    return _rename_foreign(head) if rename else head
 
 
 def _at(claim, head):
@@ -227,21 +263,31 @@ def _at(claim, head):
     return m.start() if m else len(head)
 
 
+_DENIES = _rx(r"\b(?:den(?:y|ies|ied|ying)|rejects?|rejected|dismiss\w*|refut\w+|no evidence of|false (?:claims?|reports?) of)\b", r"(?<!\w)(?:و)?(?:ينفي|نفى|تنفي|نفت|لا صحة)(?!\w)")
+
+
+def _denied(head, at):
+    """True when a denial comes before this place in the same statement."""
+    found = [m for m in _DENIES.finditer(head) if m.start() <= at]
+    return bool(found) and not re.search(r"[,،;؛:]|\b(?:but|as|after|while|over)\b|(?<!\S)(?:لكن|بعد|و(?:ي|ت)ؤكد)(?!\S)", head[found[-1].end():at])
+
+
 def _read(headline, outlet, when):
-    head = _clean(headline)
+    head, raw = _clean(headline), _clean(headline, rename=False)
     if not head or _LEFTOVER.search(head) or _OTHER_RULES.search(head) or _FUTURE.search(head) or _OLD.search(_this_year_out(head, when)):
         return None
     area = _area(head)
-    if not area and not _LEBANON.search(head) and (_AWAY.search(head) or not _LEBANESE_OUTLET.search(str(outlet))):
+    if not area and not _LEBANON.search(head) and (_AWAY.search(raw) or not _LEBANESE_OUTLET.search(str(outlet))):
         return None
-    if _AWAY.search(head) and not area and not re.search(r"\bleban|لبنان", head, re.I):
+    if _AWAY.search(raw) and not area and not re.search(r"\bleban|لبنان", head, re.I):
         return None
     if re.search(r"\b(?:explosions?|blasts?)\b[^.;]{0,30}\b(?:in|near|at) (?:syria|damascus|homs|iraq|baghdad|gaza|tehran)\b", head, re.I):
         return None
     out = {'area': area, 'claims': [], 'blast': False,
-           'question': bool(_QUESTION.search(head)), 'rumor': bool(_RUMOR.search(head))}
+           'question': bool(_QUESTION.search(head) or _DOUBT.search(head)), 'rumor': bool(_RUMOR.search(head))}
     not_strike = bool(_NOT_STRIKE.search(head))
-    israel = bool(_ISRAEL_ACTS.search(head)) and not not_strike
+    now_head = _EARLIER_STRIKE.sub(' ', head) if _BLAST.search(head) else head
+    israel = bool(_ISRAEL_ACTS.search(now_head)) and not not_strike
     if israel and area and _STRIKE.search(head) and _DENIED_LATER.search(head):      # "Sources: 3 Israeli strikes on Beirut, Israel denies"
         return dict(out, family='site', claims=['strike', 'not_strike'])
     claims = out['claims']
@@ -258,6 +304,8 @@ def _read(headline, outlet, when):
     kept, late = bool(_KEPT_OUT.search(head)), bool(_DELAYED.search(head))
     got_in = bool(_GOT_IN.search(head) and _SITE.search(head)) and not kept and not late
     # Explosives or a rigged vehicle found by the state
+    if _FOUND.search(head) and _FOREIGN_FINDS.search(head):
+        return None
     if _FOUND.search(head) and not israel and not kept and not (blast and not _CAR.search(head) and not re.search(r"\bfoil|\bdefus|إحباط|يحبط|أحبط", head, re.I)):
         late_case = (when or datetime.now(timezone.utc)) > _CASE_SINCE and _SEIZED_CASE.search(head) and not _FRESH.search(head)
         if late_case or _COURT.search(head):
@@ -276,6 +324,11 @@ def _read(headline, outlet, when):
                       ('car', _CAR.search(head)), ('depot', _DEPOT.search(head)), ('sabotage', _SABOTAGE.search(head)), ('probe', _PROBE.search(head))):
         if on:
             claims.append(claim)
+    # "Hezbollah denies explosion in munitions warehouse" says the opposite of "weapons were stored there".
+    for claim in [c for c in claims if c in ('depot', 'car', 'sabotage', 'kept_out', 'delayed') and _denied(head, _at(c, head))]:
+        claims.remove(claim)
+        if claim == 'depot':
+            claims.append('no_depot')
     if blast and _ACCIDENT.search(head) and 'depot' not in claims and 'car' not in claims:
         claims.append('accident')
     if not blast and not kept and not late and not got_in and not area:
@@ -283,7 +336,7 @@ def _read(headline, outlet, when):
     return dict(out, family='site')
 
 
-_MARKS = {'accident': _ACCIDENT, 'depot': _DEPOT, 'car': _CAR, 'sabotage': _SABOTAGE, 'not_strike': _rx(_NOT_STRIKE.pattern, _DENIED_LATER.pattern), 'strike': _STRIKE,
+_MARKS = {'accident': _ACCIDENT, 'depot': _DEPOT, 'no_depot': _DEPOT, 'car': _CAR, 'sabotage': _SABOTAGE, 'not_strike': _rx(_NOT_STRIKE.pattern, _DENIED_LATER.pattern), 'strike': _STRIKE,
           'kept_out': _KEPT_OUT, 'delayed': _DELAYED, 'got_in': _GOT_IN, 'probe': _PROBE, 'no_target': _TARGET_NO, 'plot': _PLOT, 'no_plot': _NO_PLOT, 'explosives': _FOUND}
 
 
@@ -330,12 +383,13 @@ def keep(kept, new, now=None):
 
 # ── What the page says ──────────────────────────────────────────────────
 # In the order in which the page names them.
-WHO = {'army': 'the Lebanese army', 'judiciary': 'the judiciary', 'government': 'the Lebanese state', 'israel': "Israel's military", 'hizballah': 'Hizballah', 'source': 'an unnamed source', 'lawmaker': 'a Lebanese lawmaker', '': ''}
+WHO = {'army': 'the Lebanese army', 'judiciary': 'the judiciary', 'government': 'the Lebanese state', 'israel': 'Israel', 'foreign': 'a foreign official', 'hizballah': 'Hizballah', 'source': 'an unnamed source', 'lawmaker': 'a Lebanese lawmaker', '': ''}
 # claim: (what is said, order on the page). "%s" is not used, so a headline's words never enter the text.
 SAID = {
     'event': 'There was an explosion.',
     'accident': 'A fire or a fault caused it.',
     'depot': 'Weapons or explosives were stored there.',
+    'no_depot': 'No weapons were stored there.',
     'car': 'A car bomb or a rigged vehicle exploded.',
     'sabotage': 'It was a secret operation or sabotage.',
     'not_strike': 'It was not an Israeli strike.',
@@ -349,8 +403,8 @@ SAID = {
     'no_plot': 'There is no plot to kill Lebanese officials.',
     'explosives': 'The state found or seized explosives.',
 }
-_ORDER = ('event', 'probe', 'got_in', 'kept_out', 'delayed', 'depot', 'accident', 'car', 'sabotage', 'not_strike', 'strike', 'no_target', 'plot', 'no_plot', 'explosives')
-_CUES = {'depot', 'car', 'sabotage', 'kept_out', 'delayed', 'not_strike'}
+_ORDER = ('event', 'probe', 'got_in', 'kept_out', 'delayed', 'depot', 'no_depot', 'accident', 'car', 'sabotage', 'not_strike', 'strike', 'no_target', 'plot', 'no_plot', 'explosives')
+_CUES = {'depot', 'no_depot', 'car', 'sabotage', 'kept_out', 'delayed', 'not_strike'}
 LABELS = ('confirmed', 'claimed', 'not confirmed')
 _FINAL = _rx(r"\b(?:confirm\w*|conclud\w*|final|results? show\w*|tests? show\w*|prove[sd]?|found traces|determin\w+)\b", r"تؤكد|يؤكد|أكد\S*|نتائج|نتيجة|أثبت\S*|خلص\S*")      # not a first statement
 _FACTS = ('event', 'explosives', 'probe', 'kept_out', 'delayed', 'got_in')      # two newsrooms confirm these; a cause is only claimed
@@ -471,7 +525,7 @@ def _cause_line(claims):
     car, sab = _has(claims, 'car'), _has(claims, 'sabotage')
     bits = []
     for rows, text in ((acc, 'that a fire or a fault caused it'), (dep, 'that weapons or explosives were stored there'),
-                       (car, 'that a car bomb exploded'), (sab, 'that it was a secret operation')):
+                       (_has(claims, 'no_depot'), 'that no weapons were stored there'), (car, 'that a car bomb exploded'), (sab, 'that it was a secret operation')):
         if rows:
             v = _voices(rows)
             if rows[0]['label'] == 'not confirmed':
