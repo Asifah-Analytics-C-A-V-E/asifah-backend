@@ -484,7 +484,6 @@ def _call(facts):
         out = getattr(msg.usage, 'output_tokens', 0) or 0
         raise RuntimeError('no usable text: stop_reason=%s, output_tokens=%s, text_chars=%d'
                            % (stop, out, len(text)))
-    view = _validate(json.loads(text))
     u = msg.usage
     usage = {'input_tokens': getattr(u, 'input_tokens', 0) or 0,
              'output_tokens': getattr(u, 'output_tokens', 0) or 0,
@@ -494,6 +493,12 @@ def _call(facts):
     usage['est_cost_usd'] = round((usage['input_tokens'] * pin + usage['output_tokens'] * pout
                                    + usage['cache_read_tokens'] * pin * 0.1
                                    + usage['cache_write_tokens'] * pin * 1.25) / 1e6, 5)
+    try:
+        import voice_budget
+        voice_budget.add('country', usage['est_cost_usd'])
+    except ImportError:
+        pass
+    view = _validate(json.loads(text))
     return view, usage
 
 
@@ -529,6 +534,12 @@ def _write(country, facts, allow_call, reason):
         return {'status': 'daily_cap_reached', 'cap': COUNTRY_DAILY_CAP}
     if n_all >= COUNTRY_TOTAL_CAP:
         return {'status': 'total_cap_reached', 'cap': COUNTRY_TOTAL_CAP}
+    try:                              # Dec 28 2026: one monthly budget for all writers
+        import voice_budget
+        if not voice_budget.allow('country', event=fresh):
+            return {'status': 'month_budget_wait'}
+    except ImportError:
+        pass
     _gv._rset(CALLS_KEY % (country, day), {'n': n_c + 1}, 2 * 24 * 3600)
     _gv._rset(CALLS_KEY % ('all', day), {'n': n_all + 1}, 2 * 24 * 3600)
     latest['last_attempt_epoch'] = now

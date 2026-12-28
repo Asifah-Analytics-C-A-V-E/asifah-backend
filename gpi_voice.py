@@ -650,12 +650,14 @@ def style_flags(views):
     return out[:20]
 
 
-def _call_claude(facts, system=None, schema=None, validate=None, max_tokens=None):
+def _call_claude(facts, system=None, schema=None, validate=None, max_tokens=None, writer='gpi', earlier=None):
     """One Messages API call. Returns (writeup, usage) or raises.
 
     v1.1.0 -- the prompt, schema and validator are arguments (defaults: the
     GPI's), so regional_voice.py shares this call, its pricing log and its
-    thinking-off setting rather than keeping a second copy."""
+    thinking-off setting rather than keeping a second copy.
+    Dec 28 2026 -- `writer` names the caller in the monthly budget. `earlier` is
+    (the answer as an object, what is wrong with it): the writer gets one more try."""
     system = system or SYSTEM_PROMPT
     schema = schema or OUTPUT_SCHEMA
     validate = validate or _validate
@@ -664,6 +666,12 @@ def _call_claude(facts, system=None, schema=None, validate=None, max_tokens=None
     if not key:
         raise RuntimeError('ANTHROPIC_API_KEY not set')
     client = anthropic.Anthropic(api_key=key, timeout=VOICE_TIMEOUT_SEC, max_retries=1)
+    messages = [{'role': 'user', 'content': json.dumps(facts, separators=(',', ':'),
+                                                       ensure_ascii=False, default=str)}]
+    if earlier:
+        messages += [{'role': 'assistant', 'content': json.dumps(earlier[0], ensure_ascii=False)},
+                     {'role': 'user', 'content': 'This breaks these rules: %s. Write the whole object again '
+                                                 'and keep every rule.' % earlier[1]}]
     msg = client.messages.create(
         model=VOICE_MODEL,
         max_tokens=max_tokens or VOICE_MAX_TOKENS,
@@ -673,12 +681,9 @@ def _call_claude(facts, system=None, schema=None, validate=None, max_tokens=None
         thinking={'type': VOICE_THINKING_OFF},
         system=[{'type': 'text', 'text': system,
                  'cache_control': {'type': 'ephemeral'}}],
-        messages=[{'role': 'user', 'content': json.dumps(facts, separators=(',', ':'),
-                                                         ensure_ascii=False, default=str)}],
+        messages=messages,
         output_config={'format': {'type': 'json_schema', 'schema': schema}},
     )
-    text = ''.join(getattr(b, 'text', '') for b in msg.content if getattr(b, 'type', '') == 'text')
-    writeup = validate(json.loads(text))
     u = msg.usage
     usage = {'input_tokens': getattr(u, 'input_tokens', 0) or 0,
              'output_tokens': getattr(u, 'output_tokens', 0) or 0,
@@ -689,6 +694,13 @@ def _call_claude(facts, system=None, schema=None, validate=None, max_tokens=None
     usage['est_cost_usd'] = round((usage['input_tokens'] * pin + usage['output_tokens'] * pout
                                    + usage['cache_read_tokens'] * pin * 0.1
                                    + usage['cache_write_tokens'] * pin * 1.25) / 1e6, 4)
+    try:                                   # an answer that fails its check costs money too
+        import voice_budget
+        voice_budget.add(writer, usage['est_cost_usd'])
+    except ImportError:
+        pass
+    text = ''.join(getattr(b, 'text', '') for b in msg.content if getattr(b, 'type', '') == 'text')
+    writeup = validate(json.loads(text))
     return writeup, usage
 
 
@@ -812,6 +824,12 @@ def _refresh(gpi_payload, allow_call=True, reason='organic'):
         cap = VOICE_DAILY_CAP if reason in ('level_jump', 'manual') else VOICE_DAILY_CAP - JUMP_RESERVE
         if calls >= cap:
             return dict(_fp, status='daily_cap_reached', cap=cap)
+        try:                              # Dec 28 2026: one monthly budget for all writers
+            import voice_budget
+            if not voice_budget.allow('gpi', event=reason in ('level_jump', 'manual')):
+                return dict(_fp, status='month_budget_wait')
+        except ImportError:
+            pass
         _rset(calls_key, {'n': calls + 1}, 2 * 24 * 3600)
         latest['last_attempt_epoch'] = now
         _rset(VOICE_KEY, latest, VOICE_TTL)
@@ -912,6 +930,7 @@ def latest():
 _REASON = {
     'call_failed': 'the writing call failed',
     'daily_cap_reached': "today's cost cap for the writer was reached",
+    'month_budget_wait': "this month's writing budget has no room yet today",
     'min_gap': 'the writer ran very recently; a retry is scheduled',
     'facts_changed_call_not_allowed': 'the last rebuild came from a page view or a forced refresh, which never calls the writer (cost rule)',
     'already_running': 'a rewrite was already in progress',

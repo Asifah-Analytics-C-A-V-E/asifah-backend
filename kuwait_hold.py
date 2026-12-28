@@ -723,17 +723,18 @@ SAY = {
 }
 SAY_CLAIMED = '{who} says that it attacked a target in Kuwait, and nobody else confirms an attack'
 _OIL = 'Kuwait sends all of its oil through the Strait of Hormuz, and before the war it had become Europe\u2019s largest supplier of jet fuel.'
-# What each event can set off: in Kuwait, in the region, and in the world.
+# What each event can set off: in Kuwait, in the region, and in the world. Standing facts and open choices only:
+# never this week's news, never what a government must do. The regional text shows these sentences too.
 RIPPLE = {
-    'held': 'In Kuwait, the state itself is at stake, as in 1990. In the region, every Gulf state would call in its allies. ' + _OIL,
-    'war': 'In Kuwait, a small army depends on its partners. In the region, the Gulf states would have to take a side. ' + _OIL,
+    'held': 'In Kuwait, the state itself is at stake, as in 1990. In the region, Kuwait\u2019s neighbors rely on the same allies for their own defense. ' + _OIL,
+    'war': 'In Kuwait, a small army depends on its partners. In the region, it becomes harder for the Gulf states to stay neutral. ' + _OIL,
     'mass': 'In Kuwait, deaths on this scale test the shelters, the hospitals and trust in the state. In the region, they bring shared defense closer. ' + _OIL,
-    'harm': 'In Kuwait, deaths or a closed site end the claim that the war passes overhead. In the region, envoys are summoned and Gulf states move closer together. ' + _OIL,
+    'harm': 'In Kuwait, deaths or a closed site end the claim that the war passes overhead. In the region, such an attack can bring the Gulf states closer together. ' + _OIL,
     'landing': 'In Kuwait, a landing touches the coast and the islands, not only the air defenses. In the region, the sea border with Iraq and Iran turns into a front. ' + _OIL,
-    'strikes': 'In Kuwait, the state gives up its place outside the war. In the region, Iraq or Iran would have to answer. ' + _OIL,
-    'cutoff': 'In Kuwait, tap water comes from the sea through power plants, so a power cut soon becomes a water cut. In the region, neighbors take the load. ' + _OIL,
-    'campaign': 'In Kuwait, daily life and flights go on under a steady threat. In the region, Kuwait can claim self-defense, and the US must add air defenses or hit back. ' + _OIL,
-    'launch': 'In Kuwait, sirens sound and flights divert. In the region, neighbors condemn it, and US bases raise their guard. One stopped launch rarely moves the oil price.',
+    'strikes': 'In Kuwait, the state gives up its place outside the war. In the region, Iraq and Iran would face a choice between an answer and a truce. ' + _OIL,
+    'cutoff': 'In Kuwait, tap water comes from the sea through power plants, so a power cut soon becomes a water cut. In the region, Kuwait shares a power grid with its neighbors. ' + _OIL,
+    'campaign': 'In Kuwait, homes, the airport and oil sites are within reach of drones from Iraq and missiles from Iran. In the region, the US has troops in Kuwait, and its choice is between more defenses, a strike back or a deal. ' + _OIL,
+    'launch': 'In Kuwait, a launch can close the airspace and divert flights. In the region, US bases in the Gulf states are within the same reach. One stopped launch rarely moves the oil price.',
     'threat': 'In Kuwait, a threat tests the state before any launch. In the region, airlines, embassies and oil companies may pull people out. An attack would raise the level.',
     'plot': 'In Kuwait, a plot brings the conflict inside the borders and can sharpen pressure on the Shia minority. In the region, it points to who sent the cell.',
     'rupture': 'In Kuwait, a broken tie closes a channel that calms crises. In the region, it shows that a neighbor crossed a line.',

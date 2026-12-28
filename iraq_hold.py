@@ -171,9 +171,9 @@ RIPPLE = {
     'fighting': 'In Iraq, the state could lose control of its cities. In the region, Iran, Turkey and the Gulf states would each back a side. ' + _OIL,
     'takeover': 'In Iraq, it would show that the state cannot protect its own capital. In the region, it would invite a direct answer from abroad. ' + _OIL,
     'strike':   'In Iraq, each strike puts the prime minister under pressure from both sides and gives the militias a reason to hit back. In the region, their answer can land in Kuwait, Jordan or Syria. ' + _OIL,
-    'abroad':   'In Iraq, the militias act over the head of the government. In the region, a neighbor becomes a target, and Baghdad must answer for it. ' + _OIL,
+    'abroad':   'In Iraq, the militias act over the head of the government. In the region, a neighbor becomes a target of groups that Baghdad does not fully control. ' + _OIL,
     'militia':  'In Iraq, it tests whether the state will act against armed groups that it also pays. In the region, it shows how far Iran\u2019s partners will go. ' + _OIL,
-    'clash':    'In Iraq, a clash can split the security forces, because many militias are part of them. In the region, Iran must choose between the government and the groups that it backs. ' + _OIL,
+    'clash':    'In Iraq, a clash can split the security forces, because many militias are part of them. In the region, Iran has ties to both sides: the government and the groups that it backs. ' + _OIL,
     'threat':   'In Iraq, a threat tests the government before any shot is fired. In the region, embassies, airlines and oil companies may pull people out. An attack would raise the level.',
     'standoff': 'In Iraq, the question is who controls the weapons: the state or the militias. In the region, Iran and the United States both watch which side gives way. A clash with deaths would raise the level.',
 }
