@@ -347,3 +347,167 @@ plot | الأمن العام اللبناني: توقيف شبكة كانت تخ
 - | مصادر أمنية تحذّر من موجة اغتيالات جديدة قد تطال جعجع والجميل
 - | المكتب الإعلامي لجعجع ينفي شائعات تعرضه لمحاولة اغتيال
 - | المحكمة العسكرية تؤجل محاكمة متهم بتهديد سامي الجميل بالقتل عبر مواقع التواصل
+
+# v1.2.0: the living former presidents, and Sleiman Frangieh. Not the late president Suleiman Frangieh, not Tony Frangieh by name, not Emile Lahoud the son
+killed | Former Lebanese president Michel Aoun killed in Rabieh car bombing
+killed | Ex-President Amine Gemayel assassinated in Bikfaya
+killed | Former president Emile Lahoud shot dead in Baabdat
+killed | Car bomb kills former Lebanese president Michel Sleiman
+killed | Former President Suleiman killed in blast near Amchit, Lebanon says
+killed | Former president Aoun assassinated in Beirut
+killed | Lebanon's former president Émile Lahoud killed in attack on his convoy
+killed | Marada leader Sleiman Frangieh assassinated in Zgharta
+killed | Suleiman Frangieh, leader of Lebanon's Marada Movement, killed in bombing
+killed | Lebanese Christian politician Sleiman Franjieh killed in car bomb
+killed | Former presidential candidate Suleiman Frangieh shot dead in north Lebanon
+- | Car bomb kills Marada leader in Zgharta
+killed | Lebanon's Frangieh killed in Ehden car bombing
+killed | Free Patriotic Movement founder Michel Aoun killed in explosion
+killed | Amin Gemayel, former Lebanese president, killed in Bikfaya bombing
+killed | Emile Lahoud, Lebanon's former president, assassinated
+killed | MP Tony Frangieh killed in Zgharta shooting
+killed | اغتيال الرئيس السابق ميشال عون في الرابية
+killed | اغتيال رئيس تيار المردة سليمان فرنجية بتفجير في زغرتا
+killed | مقتل الرئيس أمين الجميل بانفجار سيارة في بكفيا
+killed | اغتيال الرئيس السابق للجمهورية إميل لحود
+killed | اغتيال الرئيس الأسبق إميل لحود في بعبدات
+killed | استشهاد رئيس الجمهورية السابق ميشال سليمان بتفجير في عمشيت
+killed | اغتيال فرنجية بعبوة ناسفة في زغرتا
+killed | اغتيال النائب طوني فرنجية في زغرتا
+killed | اغتيال العماد ميشال عون في بيروت
+attempt | Michel Aoun survives assassination attempt in Rabieh
+attempt | Gunmen open fire on Sleiman Frangieh's convoy in north Lebanon
+attempt | Former president Michel Sleiman escapes unhurt after bomb targets his convoy
+attempt | نجاة سليمان فرنجية من محاولة اغتيال في زغرتا
+attempt | محاولة اغتيال الرئيس السابق ميشال عون
+attempt | نجاة الرئيس أمين الجميل من انفجار استهدف موكبه
+attempt | Frangieh survives assassination attempt in Zgharta
+plot | Lebanese army foils plot to assassinate former president Michel Aoun
+plot | الجيش: إحباط مخطط لاغتيال سليمان فرنجية
+claim | Sources: plot to assassinate Marada leader Sleiman Frangieh uncovered
+- | Emile Lahoud Jr, former MP, killed in Beirut car bomb
+- | Former MP Emile Lahoud shot dead in Baabdat
+- | اغتيال النائب السابق إميل لحود في بعبدات
+- | President Suleiman Frangieh's son Tony killed by Phalangist gunmen in Ehden
+- | Tony Frangieh, his wife and daughter killed in Ehden massacre
+- | Ehden massacre: how Tony Frangieh was killed
+- | مجزرة إهدن: اغتيال طوني فرنجية وعائلته
+- | Former president Michel Aoun to face trial over Beirut port blast
+- | Michel Aoun, 91, hospitalized after a fall
+- | Former president Michel Sleiman dies of heart attack
+- | Former president Emile Lahoud dies aged 90
+- | US hits Marada leader Sleiman Frangieh with sanctions
+- | US sanctions target Hezbollah ally Frangieh
+- | Lebanon parliament to try ex-president Aoun over deadly port explosion
+- | Port blast judge charges Michel Aoun over explosion that killed 220
+- | Amine Gemayel recalls how his brother Bachir was killed
+- | Amine Gemayel mourns son Pierre, killed by gunmen
+- | Bachir Gemayel, president-elect, assassinated in Beirut
+- | Aide to former president Michel Aoun killed in car bomb
+- | Michel Aoun's nephew shot dead in Beirut
+- | Former president Michel Aoun condemns killing of soldier in Tyre
+- | Aoun: attack on UNIFIL patrol that killed two will not go unpunished
+- | Marada official killed in Zgharta shooting, Frangieh calls for calm
+- | Three killed in Zgharta feud, Marada leader urges restraint
+- | Alain Aoun attacked by protesters in Baabda
+- | Michel Sleiman Khoury shot dead in Akkar
+- | Local Marada leader in Koura shot dead
+- | فرنجية: اغتيال القائد العسكري في الضاحية جريمة
+- | الرئيس السابق ميشال عون يدين اغتيال المسؤول
+- | وفاة الرئيس السابق إميل لحود عن 90 عاما
+- | عون: مقتل الجنود لن يمر
+- | Syrian ex-president's ally Sleiman Frangieh visits Damascus after attack killed 12
+- | Hezbollah chief of staff killed as Frangieh offers condolences
+- | Rafik Hariri was killed when Emile Lahoud was president
+- | Michel Aoun escaped assassination in 1990
+killed | Lebanon ex-president Michel Aoun assassinated, state media reports
+killed | Blast kills Lebanese former president Amin Gemayel and two guards
+killed | BREAKING: Former Lebanese President Michel Suleiman Killed in Beirut Explosion
+killed | Lebanese politician Frangieh gunned down outside home in Bnachii
+killed | Hezbollah ally Suleiman Frangieh killed in car bombing in Lebanon
+killed | Lebanon mourns ex-president Gemayel, killed in bombing
+killed | Marada Movement chief Sleiman Franjieh dead after bomb hits convoy in north Lebanon
+killed | Gunmen kill Lebanon's former president Emile Lahoud at home
+killed | Former army chief and president Michel Sleiman assassinated in Jbeil
+killed | عاجل: اغتيال سليمان فرنجية
+killed | مقتل زعيم المردة سليمان فرنجية بانفجار عبوة
+killed | اغتيال الرئيس ميشال عون بتفجير استهدف موكبه في الرابية
+killed | لبنان: مقتل الرئيس الأسبق أمين الجميل
+killed | استشهاد الوزير السابق سليمان فرنجية في انفجار
+attempt | Lebanon: ex-president Aoun survives bomb attack on motorcade
+attempt | Bomb targets convoy of former president Amine Gemayel in Metn
+attempt | Frangieh unhurt after shots fired at his convoy near Zgharta
+attempt | نجاة رئيس المردة سليمان فرنجية من كمين مسلح
+attempt | إطلاق نار على موكب الرئيس السابق ميشال سليمان
+attempt | Failed assassination attempt on Marada's Frangieh, Lebanese army says
+plot | ISF arrests cell planning to assassinate Sleiman Frangieh
+plot | أمن الدولة يحبط مخططا لاغتيال الرئيس السابق ميشال عون
+- | Former presidents Aoun and Sleiman condemn killing of army soldier
+- | Frangieh: Killing of Hezbollah commander is an attack on Lebanon
+- | Frangieh meets Berri after strike kills three in Tyre
+- | Joseph Aoun meets Amine Gemayel after deadly bombing
+- | Michel Aoun rejects charges over blast that killed 220 people
+- | Ex-president Michel Aoun under fire over port blast charges
+- | Aoun under fire from Hezbollah MPs over army decision
+- | Gemayel, Geagea urge calm after strike kills civilians
+- | Bodyguard of Sleiman Frangieh killed in traffic dispute
+- | Supporter of Frangieh killed in Koura clash
+- | Frangieh supporters attacked in Bsharri
+- | Israeli strike kills Hezbollah official, Frangieh ally says
+- | Marada member killed in Zgharta
+- | Sleiman Frangieh's cousin shot dead
+- | Emile Lahoud's son attacked by protesters
+- | Suleiman Frangieh, president during outbreak of civil war, dies
+- | Tony Frangieh Jr attacked on social media
+- | Samir Frangieh, intellectual and former MP, dies at 71
+- | Michel Suleiman, professor of architecture, killed in Boston crash
+- | Tribute to Michel Aoun: the general who survived
+- | فرنجية يعزي بمقتل القائد
+- | سليمان فرنجية: اغتيال الطبطبائي لن يغير موقفنا
+- | مقتل مرافق سليمان فرنجية في إشكال فردي
+- | ميشال عون: الاعتداء على الجيش مرفوض بعد مقتل جندي
+- | محاكمة ميشال عون في انفجار مرفأ بيروت
+- | الرئيس عون يلتقي الرئيس أمين الجميل بعد الانفجار
+- | مقتل شاب من آل فرنجية في زغرتا
+- | نجل الرئيس السابق إميل لحود ينجو من حادث سير
+- | اغتيال بشير الجميل: أمين الجميل يروي
+- | السفير الأميركي يزور الرئيس أمين الجميل
+- | Israel strikes near home of former president Emile Lahoud
+- | Former president Michel Aoun killed the deal, critics say
+# v1.2.0: the post after the name, with "of Lebanon" or a party behind it.
+killed | Amine Gemayel, former president of Lebanon, shot dead in Bikfaya
+killed | Amin Gemayel, the former president of Lebanon, killed in car bombing
+killed | Emile Lahoud, former president of Lebanon, shot dead in Baabdat
+killed | Emile Lahoud, the ex-president of Lebanon, assassinated in Beirut
+killed | Michel Aoun, former president of Lebanon, killed in Rabieh blast
+killed | Michel Aoun, former president and army chief, killed in Rabieh blast
+killed | Michel Sleiman, former president of the Lebanese Republic, assassinated in Jbeil
+killed | Najib Mikati, former prime minister of Lebanon, killed in Tripoli car bombing
+killed | Najib Mikati, the ex-premier of Lebanon, shot dead in Beirut
+killed | Mikati, former PM of Lebanon, killed in Tripoli car bombing
+killed | Saad Hariri, former prime minister of Lebanon, assassinated in Beirut
+killed | Tammam Salam, former prime minister of Lebanon, killed in explosion
+killed | Fouad Siniora, former premier of Lebanon, killed in Beirut bombing
+killed | Hassan Diab, former prime minister of Lebanon, shot dead in Beirut
+killed | Walid Joumblatt, former leader of the Progressive Socialist Party, shot dead in Mukhtara
+killed | Walid Jumblatt, the former leader of Lebanon's Druze party, killed in car bomb
+killed | Taymour Joumblatt, leader of the Progressive Socialist Party, killed in Beirut car bomb
+killed | Samir Geagea, leader of the Lebanese Forces, assassinated in Maarab
+killed | Sleiman Frangieh, leader of the Marada Movement, killed in Zgharta blast
+killed | Car bomb kills Amine Gemayel, former president of Lebanon
+killed | Amine Gemayel (former president of Lebanon) shot dead in Bikfaya
+killed | Michel Aoun – former president of Lebanon – killed in Rabieh blast
+attempt | Najib Mikati, former prime minister of Lebanon, survives assassination attempt in Tripoli
+attempt | Michel Aoun, former president of Lebanon, escapes car bomb in Rabieh
+- | Amine Gemayel, former president of Lebanon, dies at 84
+- | Emile Lahoud, former president of Lebanon, dies aged 90
+- | Pierre Gemayel, son of the former president of Lebanon, killed in 2006 shooting
+- | Najib Mikati, former prime minister of Lebanon, condemns killing of soldier in Tyre
+- | Walid Joumblatt, former leader of the PSP, mourns officer killed in Aley
+- | Emile Lahoud, former member of parliament, shot dead in Baabdat
+- | Asif Ali Zardari, former president of Pakistan, shot dead in Karachi
+- | Michel Aoun, former president of Lebanon, says strike killed his neighbour
+- | Bodyguard of Najib Mikati, former prime minister of Lebanon, shot dead in Tripoli
+killed | Car bomb in Beirut kills Samir Geagea, leader of the Lebanese Forces
+killed | Tripoli car bomb kills Najib Mikati, former prime minister
+- | Israel strike kills aide to Michel Aoun, former president of Lebanon
