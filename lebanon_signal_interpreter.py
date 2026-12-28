@@ -2395,7 +2395,7 @@ def interpret_signals(scan_data):
             # It names who says what, and sets no level.
             _arms = scan_data.get('weapons_watch') or {}
             if _arms.get('on'):
-                _ki.insert(0, 'WEAPONS WATCH -- %s' % _arms['answer'])
+                _ki.insert(0, 'WEAPONS WATCH -- %s' % _arms['line'])
                 _wl.insert(0, _arms['watch'])
             _l5 = scan_data.get('l5_rule') or {}
             if _l5.get('on'):

@@ -34,6 +34,8 @@ site | accident | Fireworks warehouse explosion in Sidon injures five
 - | | Judicial Council opens hearing in Dahr al-Baidar explosives case
 - | | المجلس العدلي يتسلم ملف متفجرات ضهر البيدر
 - | | Hezbollah supporters block roads to protest explosives case
+site | accident | Hezbollah MP: shoe factory chemicals caused Beirut blast
+plot | plot | Plot to assassinate Lebanon's prime minister foiled, army says
 - | | IDF finds explosives and weapons cache in south Lebanon tunnel
 - | | Israeli army blows up houses in south Lebanon village
 - | | الجيش اللبناني يفجر ذخائر غير منفجرة من مخلفات العدوان في صور

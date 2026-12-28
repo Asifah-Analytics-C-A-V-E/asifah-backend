@@ -100,7 +100,7 @@ _FIRE = _rx(r"\b(?:factory|warehouse|building|depot|workshop) (?:fire|blaze)\b|\
 _ARMS = r"(?:weapons?|arms|ammunition|ammo|munitions?|explosives?|missiles?|rockets?|tnt|c-?4)"
 _STORE = r"(?:depots?|stores?|storage(?: (?:site|facility|room))?|stockpiles?|caches?|warehouses?|dumps?|hideouts?|stash(?:es)?|arsenal)"
 _DEPOT = _rx(r"\b" + _ARMS + r"(?:[ -](?:and|or) \w+)?[ -]" + _STORE + r"\b", r"\b" + _STORE + r"\s+(?:\w+\s+){0,3}?(?:of|for|with|holding|housing|containing|used to store|full of)\s+(?:\w+\s+){0,3}?" + _ARMS + r"\b",
-             r"\b(?:stored|hidden|storing|hous(?:ed|ing))\s+(?:\w+\s+){0,3}?" + _ARMS + r"\b",
+             r"\b" + _ARMS + r"\s+(?:(?:was|were|had been|being|are)\s+)?(?:stored|hidden|kept|stockpiled)\b", r"\b(?:stored|hidden|storing|hous(?:ed|ing))\s+(?:\w+\s+){0,3}?" + _ARMS + r"\b",
              r"(?:مخزن|مخازن|مستودع|مستودعات|مخبأ|مخابئ|تخزين|معمل|ورشة)\S*\s+(?:\S+\s+){0,3}?(?:ل|لل|ال)?(?:أسلحة|سلاح|ذخيرة|ذخائر|متفجرات|صواريخ|عبوات|الأسلحة|الذخيرة|الذخائر|المتفجرات)|(?:أسلحة|ذخائر|متفجرات|صواريخ) (?:مخزنة|مخبأة)",
              r"(?:dépôt|entrepôt|cache)s? (?:d['’]armes|de munitions|d['’]explosifs)")
 _CAR = _rx(r"\b(?:car|truck|vehicle|van|motorcycle|scooter)[ -]bombs?\b|\b(?:booby[ -]trapped|rigged|bomb-laden|explosives?-(?:laden|rigged|packed))\s+(?:\w+\s+)?(?:cars?|vehicles?|trucks?|vans?|motorcycles?|scooters?)\b|\bvbied\b",
@@ -158,13 +158,14 @@ _RUMOR = _rx(r"\bunconfirmed\b|\brumou?rs?\b|\bspeculat\w+|\bpossib(?:le|ly|ilit
 _SAY = r"(?:says?|said|claims?|claimed|denies|denied|den(?:y|ying)|insists?|statement|rules? out|ruled out|blames?|cites?|did not|didn['’]t|announces?|confirms?|:)"
 _SPEAKERS = (
     ('israel', _rx(r"\b(?:israel(?:i (?:army|military|official|source)s?)?|idf)\b[^,;]{0,25}?" + _SAY, r"\baccording to (?:the )?(?:israeli|idf)", r"(?:الجيش الإسرائيلي|إسرائيل|مصدر إسرائيلي|أدرعي)[^,;]{0,15}?(?::|ينفي|تنفي|نفى|نفت|يقول|تقول|أعلن|يعلن)|(?:تنفي|نفت|ينفي|نفى) (?:إسرائيل|الجيش الإسرائيلي)")),
-    ('hizballah', _rx(r"\b(?:hezbollah|hizballah|hizbullah)(?:'s|’s)?(?:\s+(?:mp|lawmaker|official|media|source)s?(?:\s+[\w-]+){0,3})?\s+" + _SAY, r"\bmouss?awi\b|\bfadlallah\b|\bqassem\b", r"الموسوي|فضل الله|نعيم قاسم|حزب الله\S*\s*(?::|ينفي|نفى|يقول|يوضح|أعلن|يعلن)|(?:ينفي|نفى) حزب الله|نائب (?:في |عن )?حزب الله")),
+    ('hizballah', _rx(r"\b(?:hezbollah|hizballah|hizbullah)(?:'s|’s)?(?:\s+(?:mp|lawmaker|official|media|source|spokes\w+)s?(?:\s+[\w-]+){0,3})?(?:\s*:|\s+" + _SAY + r")", r"\b(?:mp|lawmaker)s? (?:from|of|for|with) (?:hezbollah|hizballah)", r"\bmouss?awi\b|\bfadlallah\b|\bqassem\b", r"الموسوي|فضل الله|نعيم قاسم|حزب الله\S*\s*(?::|ينفي|نفى|يقول|يوضح|أعلن|يعلن)|(?:ينفي|نفى) حزب الله|نائب (?:في |عن )?حزب الله")),
     ('judiciary', _rx(r"\b(?:judge|prosecutors?|judicial sources?|judiciary|military court|military tribunal)\b", r"القاضي|القضاء|مصدر قضائي|مصادر قضائية|مفوض الحكومة|النيابة العامة|المدعي العام")),
     ('source', _rx(r"\b(?:security|military|lebanese|informed|western|diplomatic|unnamed|official) (?:security )?sources?\b|\bsources?\b[^,;]{0,12}?(?:say|says|said|tell|tells|told|:)|\bsources?\s*$|\bsecurity official\b|\bto (?:reuters|afp|ap)\b", r"مصدر|مصادر")),
     ('army', _rx(r"\b(?:lebanese army|lebanon(?:'s|’s)? army|army|laf)\b[^,;]{0,15}?" + _SAY, r"\b(?:lebanese army|lebanon(?:'s|’s)? army)\s+(?:find|found|seiz|foil|dismantl|discover|defus|inspect|enter|open|arrest|confiscat|intercept|raid)\w*", r"(?:الجيش(?: اللبناني)?|قيادة الجيش|مديرية التوجيه)\s*(?::|يعلن|أعلن|يوضح|يضبط|ضبط|يعثر|عثر|يصادر|يوقف|يداهم)|بيان (?:ال)?جيش")),
-    ('government', _rx(r"\b(?:prime minister|minister|pm|president|cabinet|government|isf|state security|general security)\b[^,;]{0,25}?(?:" + _SAY + r"|vow\w*|seiz\w*|foil\w*|arrest\w*)", r"(?:رئيس الحكومة|وزير \S+|الحكومة|رئيس الجمهورية|قوى الأمن|أمن الدولة|الأمن العام|شعبة المعلومات)")),
+    ('government', _rx(r"\b(?:prime minister|minister|pm|president|cabinet|government|isf|state security|general security)\b[^,;]{0,25}?(?:" + _SAY + r"|vow\w*|seiz\w*|foil\w*|arrest\w*)", r"(?:رئيس الحكومة|وزير \S+|الحكومة|رئيس الجمهورية|قوى الأمن(?: الداخلي)?|أمن الدولة|الأمن العام|شعبة المعلومات)[^,;]{0,15}?(?::|يقول|تقول|(?:أ|ي|ت)?علن|أعلنت|أكد|يؤكد|تؤكد|ينفي|نفى|تنفي|ضبط\S*|(?:ي|ت)ضبط|أحبط\S*|(?:ي|ت)حبط|(?:أ|ي|ت)وقف\S*|(?:ي|ت)فكك|كشف\S*)|(?:أعلن\S*|أكد\S*|ضبط\S*|أحبط\S*|أوقف\S*|كشف\S*|(?:ي|ت)ضبط|(?:ي|ت)حبط) (?:رئيس الحكومة|وزير \S+|الحكومة|رئيس الجمهورية|قوى الأمن|أمن الدولة|الأمن العام|شعبة المعلومات)")),
     ('lawmaker', _rx(r"\b(?:mp|lawmaker)\b", r"النائب|نائب")),
 )
+_STATE_VOICE = ('army', 'judiciary', 'government')
 # Who can say what. "Israel denies strike after fire" does not make Israel the source of the fire,
 # and "army denied access" is not the army speaking.
 _CANNOT = {'accident': {'israel'}, 'strike': {'israel', 'hizballah'}, 'not_strike': {'lawmaker'}, 'no_plot': {'lawmaker'}}
@@ -172,8 +173,15 @@ _ACTS = ('kept_out', 'delayed', 'got_in', 'probe')           # things people do 
 _ARMY_SPEAKS = _rx(r"\b(?:army|laf)(?: \w+)? (?:says?|said|statement|announces?|confirms?)\b|\barmy:", r"الجيش(?: اللبناني)?\s*(?::|يعلن|أعلن|يوضح)|بيان (?:ال)?جيش")
 
 
+# The person whom a plot is about does not speak: "Plot to assassinate Lebanon's prime minister foiled, army says".
+_VICTIM = _rx(r"\b(?:assassinat\w+|kill\w*|murder\w*|target\w*|attack(?: on)?|plot against|threats? (?:to|against))\b(?:\s+(?:attempt|bid|plot))?[^,;:.]{0,60}",
+              r"(?:ل|ال|ب)?(?:اغتيال|تصفية|استهداف|قتل)\S*[^,،;؛:.]{0,60}")
+
+
 def _speakers(head):
-    return [(who, m.start(), m.end()) for who, rx in _SPEAKERS for m in rx.finditer(head)]
+    about = [m.span() for m in _VICTIM.finditer(head)]
+    return [(who, m.start(), m.end()) for who, rx in _SPEAKERS for m in rx.finditer(head)
+            if who not in ('government', 'judiciary', 'lawmaker') or not any(a <= m.start() < b for a, b in about)]
 
 
 def _speaker(head, claim, at):
@@ -202,8 +210,15 @@ def read(headline, outlet='', when=None):
     return out
 
 
+# "Does not rule out a car bomb" keeps it open. It is no denial, and no claim that it was one.
+_KEPT_OPEN = _rx(r"(?:\b(?:does|do|did|has|have|had|is|are|was|can|could|will|would)\s?(?:not|n['’]t)|\bcannot|\bwon['’]t|\bnot|\bnever|\bwithout|\b(?:refus|declin)\w+ to)\s+(?:rul(?:e|es|ed|ing) out|exclud(?:e|ed|ing))",
+                 r"(?<!\S)(?:لا|لم|لن) (?:ي|ت|ن)ستبعد")
+_NOR_DENIES = _rx(r"\b(?:neither confirm\w*(?: or| nor)? den\w+|(?:does|did)\s?(?:not|n['’]t) deny|nor den\w+)\b", r"(?<!\S)(?:لا|لم) (?:ي|ت)نف(?:ي)?(?!\w)")
+
+
 def _clean(headline):
-    return re.sub(r'[\u200e\u200f\u0640]', '', str(headline or '')).strip()
+    head = re.sub(r'[\u200e\u200f\u0640]', '', str(headline or '')).strip()
+    return _NOR_DENIES.sub('asks about', _KEPT_OPEN.sub('sees as possible', head))
 
 
 def _at(claim, head):
@@ -337,11 +352,13 @@ SAID = {
 _ORDER = ('event', 'probe', 'got_in', 'kept_out', 'delayed', 'depot', 'accident', 'car', 'sabotage', 'not_strike', 'strike', 'no_target', 'plot', 'no_plot', 'explosives')
 _CUES = {'depot', 'car', 'sabotage', 'kept_out', 'delayed', 'not_strike'}
 LABELS = ('confirmed', 'claimed', 'not confirmed')
+_FINAL = _rx(r"\b(?:confirm\w*|conclud\w*|final|results? show\w*|tests? show\w*|prove[sd]?|found traces|determin\w+)\b", r"تؤكد|يؤكد|أكد\S*|نتائج|نتيجة|أثبت\S*|خلص\S*")      # not a first statement
 _FACTS = ('event', 'explosives', 'probe', 'kept_out', 'delayed', 'got_in')      # two newsrooms confirm these; a cause is only claimed
 
 # Dated facts, each with a public source. They leave the page when their last day passes.
+TRUCK_UNTIL = '2027-03-31'
 BACKGROUND = (
-    {'date': '2026-10-05', 'until': '2027-03-31', 'for': ('site', 'found', 'plot'), 'source': 'The National', 'url': 'https://www.thenationalnews.com/news/mena/2026/10/15/hezbollah-claims-ownership-of-explosive-laden-vehicle-seized-by-lebanese-army/',
+    {'date': '2026-10-05', 'until': TRUCK_UNTIL, 'for': ('site', 'found', 'plot'), 'source': 'The National', 'url': 'https://www.thenationalnews.com/news/mena/2026/10/15/hezbollah-claims-ownership-of-explosive-laden-vehicle-seized-by-lebanese-army/',
      'text': 'On Oct 5, 2026 the state stopped a truck with hundreds of kilograms of explosives on the road to Beirut. Hizballah later said that the load was its own and was meant for Israeli forces. It denied a plan to kill anyone in Lebanon.'},
 )
 
@@ -413,7 +430,8 @@ def _claims(items, family):
         else:
             label, who = 'not confirmed', _names(rows)
             note = 'The reports call it possible, not proved.' if set(voices) == {'rumor'} else 'The headline names no source.'
-        out.append({'claim': claim, 'says': SAID[claim] if not (family == 'found' and claim == 'car') else 'The state found a car bomb or a rigged vehicle.',
+        final = [i['read']['by'][claim] for i in rows if i['read']['by'].get(claim) in _STATE_VOICE and _FINAL.search(i['title']) and not re.search(r'preliminar|initial|أولي', i['title'], re.I)]
+        out.append({'claim': claim, 'final': _join([WHO[w] for w in WHO if w in final]), 'says': SAID[claim] if not (family == 'found' and claim == 'car') else 'The state found a car bomb or a rigged vehicle.',
                     'who': who[:1].upper() + who[1:], 'label': label, 'note': note, 'outlets': len(_rooms(rows)), 'reports': _rows(rows), 'last': rows[0]['pub']})
     denied = _has(out, 'not_strike')
     for c in out:
@@ -463,43 +481,64 @@ def _cause_line(claims):
     return ' '.join(bits)
 
 
-def _site(items, area):
+def _targets(has_plot, now):
+    """Who could be a target. Only for reports of stored weapons or a rigged vehicle."""
+    truck = now.date().isoformat() <= TRUCK_UNTIL
+    return [('Israeli forces. Hizballah said that the explosives in the truck of Oct 5, 2026 were for use against them.' if truck else
+             'Israeli forces. Hizballah says that its weapons are for use against them.'),
+            "Inside Lebanon, officials who push for disarmament would have the most to fear. This is Asifah's reading, not a report.",
+            'This page also has reports of a plot against Lebanese officials. They do not prove a link to this place.' if has_plot else
+            'No report that this page reads names a target.']
+
+
+def _site(items, area, has_plot, now):
     claims = _claims(items, 'site')
+
     def has(*n):
         return _has(claims, *n)
     blast = [i for i in items if i['read']['blast']]
     where = area or 'Lebanon'
+    beirut = 'Beirut' in where
     out, access = has('kept_out', 'delayed'), has('got_in')
     let_in = access and (not out or max(c['last'] for c in access) >= max(c['last'] for c in out))
-    if blast:
+    settled = [c for c in has('depot', 'car', 'sabotage', 'accident', 'strike') if c['final']]
+    if settled:
+        short = 'Explosion in %s: the state names a cause' % where
+        answer = _say(settled[0]['final'][:1].upper() + settled[0]['final'][1:], {'depot': 'weapons or explosives were stored there', 'car': 'a car bomb exploded', 'sabotage': 'it was a secret operation',
+                                         'accident': 'a fire or a fault caused it', 'strike': 'it was an Israeli strike'}[settled[0]['claim']])
+        if out:
+            answer += ' The larger question is why the state could not check at once.'
+    elif blast:
         short = 'Explosion in %s: the cause is not confirmed' % where
-        answer = 'An explosion in %s is not explained yet. ' % where + _cause_line(claims)
-        if has('not_strike'):
-            answer += ' ' + _say(_voices(has('not_strike')), 'it was not an Israeli strike')
+        answer = 'Nobody has proved what exploded.' + (' The larger question is why the state could not check at once.' if out else '')
     else:
         short = 'The state was kept from a site in %s' % where
-        answer = 'Reports say that the state could not inspect a site in %s.' % where
+        answer = 'The state could not inspect a site in %s. So it cannot say what is inside.' % where
+    detail = _cause_line([c for c in claims if c not in settled])
+    if has('not_strike'):
+        detail += ' ' + _say(_voices(has('not_strike')), 'it was not an Israeli strike')
     if out and let_in:
-        answer += ' Reports said that the state was kept out at first. Later reports say that state experts entered the site.'
-    elif out and blast:
-        answer += ' %s reported that the state was kept from the site.' % _voices(out)
-    why = []
-    if has('depot', 'car'):
-        why.append('If explosives were stored there, the people who live near are the first at risk. Heat, a fault or a mistake can set off a store in a busy street.')
-        why.append('Stored explosives also raise the question of what they were for. They could be meant for Israeli forces, or for use inside Lebanon. %s'
-                   % ('Reports of a plot against Lebanese officials are listed on this card.' if has('plot') else 'No report that this page reads shows a target.'))
+        detail += ' Reports said that the state was kept out at first. Later reports say that state experts entered the site.'
+    elif out:
+        detail += ' %s reported that the state was kept from the site.' % _voices(out)
+    why, targets, store = [], [], has('depot', 'car')
+    if store:
+        why.append(('If it was a weapons store, it stood under people\'s homes.' if beirut else 'If it was a weapons store, the people who live near were at risk.')
+                   + ' Heat, a fault or a mistake can set off a store like this.')
+        targets = _targets(has_plot, now)
     if out:
-        why.append('Who controls the site matters as much as the cause. If the state cannot inspect it, every cause stays a claim.' if blast else
-                   'If the state cannot inspect a site, it cannot say what is inside.')
+        why.append('Who controls the site matters as much as the cause. Until the state can inspect it, every cause stays a claim.' if blast else
+                   'Who controls the site is the point. A state that needs consent to enter does not control the place.')
     elif blast and not access:
         why.append('What the state may inspect, and how fast, shows how much control it has in this area.')
     why.append('It touches the main dispute in Lebanon. The government wants all weapons under the state. Hizballah refuses to give up its weapons.')
-    why.append('Beyond Lebanon: Israel can use proof of a weapons store as a reason to strike again. Countries that pay for the Lebanese army look at whether it can act in such places.')
-    watch = (['The result from the army engineers: traces of explosives, or only of a fire.'] if blast else []) + [
-        'Whether the army and the judge can work at the site without conditions.' if not let_in else 'Whether the army publishes what its experts found at the site.',
-        'Any official name for a target, or a second store.',
+    if store or out:
+        why.append('Beyond Lebanon: Israel could use proof of a store as a reason to strike %s again. Countries that support the Lebanese army look at whether it can enter such sites.' % ('Beirut' if beirut else 'there'))
+    watch = (['What the army engineers found: traces of explosives, or only of a fire.'] if blast else []) + [
+        'Whether the judge gets the samples.' if has('probe', 'delayed') else 'Whether the state can work at the site without conditions.',
+        'Whether anyone official names a target, or a second store is found.',
         'Whether Israel names the place as a weapons store. That can come before a strike.']
-    return dict(kind='site', short=short, answer=answer.strip(), claims=claims, why=why, watch=watch)
+    return dict(kind='site', short=short, answer=answer, detail=detail.strip(), claims=claims, why=why, targets=targets, watch=watch)
 
 
 def _found(items, area):
@@ -553,6 +592,8 @@ def state(kept, now=None):
             items.append(dict(i, read=r))
     items.sort(key=lambda i: i['pub'], reverse=True)
     events = []
+    plot = [i for i in items if i['read']['family'] == 'plot']
+    plotted = _two([i for i in plot if 'plot' in i['read']['claims']])
     # A site: its reports are joined by area. Beirut and its southern suburbs are one area here.
     zone = lambda a: 'beirut' if 'Beirut' in a else a
     site = [i for i in items if i['read']['family'] in ('site', 'strike')]
@@ -574,7 +615,7 @@ def state(kept, now=None):
         rows = [i for i in rows if i['read']['family'] == 'site' or abs(_when(i) - datetime.fromisoformat(first)) <= timedelta(hours=18) and _when(i) >= datetime.fromisoformat(first) - timedelta(hours=6)]
         areas = [i['read']['area'] for i in rows if i['read']['area']]
         area = max(sorted(set(areas)), key=lambda a: (areas.count(a) + (100 if 'suburbs' in a and areas.count(a) >= 2 else 0))) if areas else ''
-        events.append((rows, dict(_site(rows, area), area=area)))
+        events.append((rows, dict(_site(rows, area, plotted, now), area=area)))
     found = {}
     for i in items:
         if i['read']['family'] == 'found':
@@ -585,8 +626,7 @@ def state(kept, now=None):
     for area, rows in found.items():
         if _two(rows):
             events.append((rows, dict(_found(rows, area), area=area)))
-    plot = [i for i in items if i['read']['family'] == 'plot']
-    if _two([i for i in plot if 'plot' in i['read']['claims']]):
+    if plotted:
         events.append((plot, dict(_plot(plot, ''), area='')))
     if not events:
         return {'on': False, 'level_effect': 'none', 'version': __version__}
@@ -599,7 +639,7 @@ def state(kept, now=None):
     out.sort(key=lambda e: e['last_report'], reverse=True)
     out.sort(key=lambda e: ('site', 'plot', 'found').index(e['kind']))
     top = out[0]
-    return {'on': True, 'short': top['short'], 'answer': top['answer'], 'watch': top['watch'][0], 'events': out,
+    return {'on': True, 'short': top['short'], 'answer': top['answer'], 'detail': top.get('detail', ''), 'line': '%s. %s' % (top['short'].split(':')[0], top['answer']), 'watch': top['watch'][0], 'events': out,
             'first_report': top['first_report'], 'last_report': top['last_report'],
             'level_effect': 'none', 'level_note': 'This card sets no level. It tells what is known, and who says it.',
             'fades': 'The card leaves the page when no outlet has reported on this for 7 days.', 'version': __version__}

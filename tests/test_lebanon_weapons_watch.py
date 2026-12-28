@@ -43,10 +43,33 @@ check('... Hizballah, not Israel, is the source for the fire', row(s, 'accident'
 check('... Israel is the source for "not a strike"', "Israel's military" in row(s, 'not_strike')['who'], row(s, 'not_strike'))
 check('... one outlet reports a weapons store and names no source: not confirmed', row(s, 'depot')['label'] == 'not confirmed' and 'MTV Lebanon' in row(s, 'depot')['who'], row(s, 'depot'))
 check('... two outlets report that the engineers were kept out: confirmed', row(s, 'kept_out')['label'] == 'confirmed', row(s, 'kept_out'))
-check('... nobody spoke of a car bomb or a target, and the page says so', not row(s, 'car') and 'No report that this page reads shows a target' in ' '.join(ev['why']), ev['why'])
+check('... the first line: nobody has proved the cause, and the state could not check',
+      s['answer'] == 'Nobody has proved what exploded. The larger question is why the state could not check at once.', s['answer'])
+says = ' '.join(ev['targets'])
+check('... who could be a target: Israeli forces, or officials as a marked reading, and no report names one',
+      'Israeli forces. Hizballah said that the explosives in the truck' in says and "officials who push for disarmament would have the most to fear. This is Asifah's reading" in says
+      and 'No report that this page reads names a target' in says and not row(s, 'car'), ev['targets'])
+bare = show(*BLASTS + DENIAL)
+check('no report of a blocked site: the first line does not ask why the state could not check', bare['answer'] == 'Nobody has proved what exploded.', bare['answer'])
+check('... and with no report of weapons there is no part on targets', bare['events'][0]['targets'] == [] and "stood under" not in ' '.join(bare['events'][0]['why']), bare['events'][0])
+done = show(*BLASTS + DENIAL + KEPT + [rep('Lebanese army confirms weapons depot caused Beirut suburb blast', 'Reuters', 1)])
+check('the army confirms a cause: the first line names it, and no longer says that nobody has proved it',
+      done['answer'].startswith('The Lebanese army says that weapons or explosives were stored there.') and 'the state names a cause' in done['short'], done['answer'])
+early = show(*BLASTS + DENIAL + KEPT + [rep('Army says preliminary investigations suggest Dahiyeh blasts caused by fire', 'Naharnet', 2)])
+check('a first statement by the army is not proof', early['answer'].startswith('Nobody has proved'), early['answer'])
+maybe = show(*BLASTS + DENIAL + [rep('Lebanese army does not rule out car bomb in Beirut suburb blast', 'Naharnet', 2)])
+check('"does not rule out a car bomb": possible, not a claim by the army', row(maybe, 'car').get('label') == 'not confirmed', row(maybe, 'car'))
+for head, claim, who in (('Hezbollah MP: shoe factory chemicals caused Beirut blast', 'accident', 'hizballah'), ('Hezbollah MP Ibrahim al-Moussawi: factory fire caused Beirut blasts', 'accident', 'hizballah'),
+                         ('MP from Hezbollah says factory fire caused Beirut blast', 'accident', 'hizballah'), ("Plot to assassinate Lebanon's prime minister foiled, army says", 'plot', 'army'),
+                         ('Lebanese army says it foiled plot to kill judge', 'plot', 'army'), ('Plot to kill Lebanese minister foiled, security source says', 'plot', 'source'),
+                         ('Interior minister says plot to assassinate Lebanese officials foiled', 'plot', 'government'), ('الجيش: إحباط مخطط لاغتيال رئيس الحكومة نواف سلام', 'plot', 'army'),
+                         ('إحباط مخطط لاغتيال رئيس الحكومة نواف سلام', 'plot', ''), ('Israel denies strike on Beirut suburbs after fire triggers explosions', 'accident', ''),
+                         ('MP Adib Abdel Massih says explosives were stored in Beirut suburb building that blew up', 'depot', 'lawmaker')):
+    got = (W.read(head) or {'by': {}})['by'].get(claim)
+    check('who says it: %s -> %s' % (head, who or 'no one named'), got == who, W.read(head))
 check('... it sets no level, and it says so', s['level_effect'] == 'none' and 'sets no level' in s['level_note'])
 s2 = show(*BLASTS + DENIAL + KEPT + IN)
-check('later the engineers get in: the text says both, in order', 'kept out at first' in s2['answer'] and 'entered the site' in s2['answer'], s2['answer'])
+check('later the engineers get in: the text says both, in order', 'kept out at first' in s2['events'][0]['detail'] and 'entered the site' in s2['events'][0]['detail'], s2['events'][0]['detail'])
 s3 = show(*BLASTS + DENIAL + [rep('Car bomb may have exploded early in Beirut\'s southern suburbs, unconfirmed reports say', 'The National')])
 check('a car bomb "may have exploded": on the page as not confirmed', row(s3, 'car').get('label') == 'not confirmed' and 'possible, not proved' in row(s3, 'car')['note'], row(s3, 'car'))
 s4 = show(*BLASTS + DENIAL + [rep('Car bomb exploded early in Beirut\'s southern suburbs', 'rumors', telegram=True), rep('Was it a car bomb? The Beirut suburb blast', 'The961')])
@@ -111,7 +134,7 @@ check('... level, score, actors and level evidence are the same as without it',
       and [e.get('title') for e in r.get('level_evidence') or []] == [e.get('title') for e in base.get('level_evidence') or []]
       and {k: v['statement_count'] for k, v in r['actors'].items()} == {k: v['statement_count'] for k, v in base['actors'].items()}, (r['theatre_level'], r['rhetoric_score']))
 so = r['interpretation']['so_what']
-check('... the key indicators and the watch list name it', so['key_indicators'][0].startswith('WEAPONS WATCH -- An explosion in') and so['watch_list'][0] == r['weapons_watch']['watch'], so['key_indicators'][:2])
+check('... the key indicators and the watch list name it', so['key_indicators'][0].startswith('WEAPONS WATCH -- Explosion in') and so['watch_list'][0] == r['weapons_watch']['watch'], so['key_indicators'][:2])
 check('... no signal is sent to other pages', not any('weapon' in str(x.get('category', '')) for x in r.get('top_signals') or []))
 r = scan(T.STRIKES, [], keep=True)
 check('the next scan misses the reports: the card stays, because the week is kept', r['weapons_watch']['on'])
