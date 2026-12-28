@@ -165,6 +165,19 @@ SAY = {
     'threat':   'a militia threatened or attacked a named target',
     'standoff': 'the state and a militia are in a standoff',
 }
+_STRIKER = re.compile(r"\b(U\.?S\.?|American?|United States|Israeli?|Turkish|Iranian)(?:['\u2019]s)?(?: [a-z]+){0,2} (?:air ?strikes?|strikes?|bombs|bombing|drone|raid)\b")
+
+
+def with_striker(say, title):
+    """'a foreign strike hit Iraq ...' -> 'a US strike hit Iraq ...' when the report that the page quotes names who struck."""
+    m = _STRIKER.search(str(title or ''))
+    if not m:
+        return say
+    who = m.group(1).replace('.', '')
+    who = {'American': 'a US', 'America': 'a US', 'United States': 'a US', 'US': 'a US', 'Israel': 'an Israeli', 'Israeli': 'an Israeli', 'Iranian': 'an Iranian'}.get(who, 'a ' + who)
+    return say.replace('a foreign strike', who + ' strike', 1)
+
+
 # What each event can set off: in Iraq, in the region, and in the world.
 _OIL = 'Iraq is one of the largest oil producers in OPEC, and most of its oil leaves through the Gulf, so a wider fight can move world prices.'
 RIPPLE = {

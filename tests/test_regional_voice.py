@@ -2,6 +2,7 @@
 Run: python tests/test_regional_voice.py. No network, no AI call."""
 import contextlib
 import io
+import json
 import os
 import sys
 import time
@@ -58,8 +59,8 @@ SAMPLES = {
             'read': 'Cuba rose from L3 to L4, a coercion posture. In Haiti, gangs killed three soldiers, and violence drove thousands of people from their homes. Haiti is also at L4. In Colombia, more than one outlet reports a drone attack on the president. Colombia is at L3, a confrontation posture. Honduras rose from L2 to L3 after more than one outlet reported a mass killing. In Brazil, police stopped an armed plot against the federal government. Ten countries are at L2 or lower.',
             'watch': ['Whether more outlets report deaths or damage from the strike on Cuba', 'Whether Russia or China answers the strike with an act', 'Whether Haiti holds its vote']},
     'africa': {'headline': 'Armed men kill at least 30 civilians in Burkina Faso, and attackers kill 34 in Mozambique',
-               'so_what': 'In Burkina Faso, attackers also abducted people in Ouagadougou, the capital, so the danger is not only in the east. In Mozambique, armed militants attacked two northern areas in one week. Farther away, fighting in eastern DR Congo puts at risk a US-brokered deal over cobalt and copper.',
-               'read': 'The war between the army of Sudan and the RSF militia goes on. The RSF pushed toward Blue Nile state this week, and Sudan is at L4, a coercion posture. In Mali, the army struck militant bases in the Ségou region, and fighting broke out in Bamako. Mali is also at L4. In Nigeria, armed men killed 24 to 25 people in Zamfara State. Nigeria is at L3, a confrontation posture. Somalia fell from L4 to L3. Six countries are at L2 or lower.',
+               'so_what': 'In Burkina Faso, attackers also abducted people in Ouagadougou, the capital, so the danger is not only in the east. In Mozambique, armed militants attacked two northern areas in one week. The attacks also drive people over the borders to Togo and Benin.',
+               'read': 'The war between the army of Sudan and the RSF militia goes on. The RSF pushed toward Blue Nile state this week, and Sudan is at L4, a coercion posture. In Mali, the army struck militant bases in the Ségou region, and fighting broke out in Bamako. Mali is also at L4. In Nigeria, armed men killed 24 to 25 people in Zamfara State. Fighting broke out in Uvira in DR Congo, which is also at L4. Nigeria is at L3, a confrontation posture. Somalia fell from L4 to L3. Six countries are at L2 or lower.',
                'watch': ['Whether the rebels in eastern DR Congo take Uvira', 'Whether the RSF militia enters Blue Nile state in Sudan', 'Whether attackers strike Ouagadougou again']},
     'asia': {'headline': 'China announces a sea operation near Taiwan, and Pakistan launches airstrikes in Afghanistan',
              'so_what': 'Taiwan makes most of the world’s advanced chips, so a blockade there would hit nearly every economy. It could also pull in the US and Japan. In Afghanistan, the Taliban say they struck back, so two neighbours now attack each other across one border.',
@@ -67,11 +68,11 @@ SAMPLES = {
              'watch': ['Whether China sends more ships to the sea east of Taiwan', 'Whether Pakistan and the Taliban strike each other again', 'Whether the US and Japan answer the operation near Taiwan together']},
     'europe': {'headline': 'Investigators say that a likely Russian attack drone hit Poland',
                'so_what': 'Poland is the main route for aid to Ukraine, and Russian drones and sabotage aim to wear down its support. Each object that crosses into a NATO country also tests how the alliance treats its airspace.',
-               'read': 'Poland is at L4, a coercion posture, and news.az reports that it vows a response. In Finland, President Stubb says that an object shot down by Finland was “highly likely” a Russian cruise missile, Yle News reports. Finland is at L3, a confrontation posture. Romania rose from L2 to L3 on news of Russian sabotage plots. The war in Ukraine goes on, and President Zelensky warns that Russia prepares an attack with about 70 missiles. Twelve countries are at L2 or lower.',
+               'read': 'Poland is at L4, a coercion posture, and it vows a response, one news site reports. In Finland, President Stubb says that an object shot down by Finland was “highly likely” a Russian cruise missile, Yle News reports. Finland is at L3, a confrontation posture. Romania rose from L2 to L3 on news of Russian sabotage plots. The war in Ukraine goes on, and President Zelensky warns that Russia prepares an attack with about 70 missiles. Twelve countries are at L2 or lower.',
                'watch': ['Whether Poland and NATO agree on an answer to the drone', 'Whether Russia fires the missiles that Ukraine expects', 'Whether another object crosses into Finland or Romania']},
     'me': {'headline': 'Drones from Iraq and missiles from Iran target Kuwait, the fourth attack in 30 days',
            'so_what': 'Homes, the airport and oil sites in Kuwait are within reach of both. The US has troops there, and its choice is between more defenses, a strike back or a deal. Kuwait sends all of its oil through the Strait of Hormuz, so buyers of its fuel in Europe also depend on what happens next.',
-           'read': 'Kuwait is at L4, a coercion posture. In Saudi Arabia, CNN and the BBC report that a Houthi missile killed two women in the Riyadh region. Saudi Arabia is also at L4. Yemen, the base of the Houthis, is at L5, an active conflict posture. In Iraq, a US strike killed three Iranians and a militia commander, NBC News reports, and Baghdad did not approve it. Qatar accuses Iran of an attack on a gas tanker, the third this month. Libya, Oman and the UAE are quiet.',
+           'read': 'Kuwait is at L4, a coercion posture. In Saudi Arabia, CNN and the BBC report that a Houthi missile killed two women in the Riyadh region. Saudi Arabia is also at L4. Yemen, the base of the Houthis, is at L5, an active conflict posture. In Iraq, a US strike killed three Iranians and a militia commander, NBC News reports, and Baghdad did not approve it. Qatar accuses Iran of an attack on a gas tanker, the third this month. In Lebanon, the news is about rocket fire and air strikes. Libya, Oman and the UAE are quiet.',
            'watch': ['Whether Kuwait or the US answers the attacks with force', 'Whether Houthi missiles hit Saudi cities again', 'Whether another gas tanker is hit on its way from Qatar']},
 }
 for region, view in SAMPLES.items():
@@ -110,6 +111,7 @@ MANY = ('Drones from Iraq hit Kuwait. Kuwait is at L4, a coercion posture. In Sa
         'Yemen, the base of the Houthis, is at L5, an active conflict posture. Egypt is also at L3. Libya, Oman and the UAE are quiet.')
 got = R.check(dict(SAMPLES['me'], read=MANY), packed('me')[0])
 ok('Middle East, refused as "a list of levels": nine levels, and an event before nearly each one', not got[1] and any('gives 9 levels' in x for x in got[2]), got[1:])
+ok('... and so is "Iran could not hold the strait"', 'guesses' in broken({'read': unread + ' Iran could not hold the strait.'}, 'asia'))
 ok('... a bare list of levels is still refused', 'list of levels' in broken({'read': 'Kuwait is at L4 and Iraq is at L4. Qatar is at L4 and Yemen is at L5. Syria is at L3 and Egypt is at L3. Libya is quiet.'}, 'me'))
 
 # A sentence that still breaks a rule after the second try goes, and the rest stays.
@@ -120,6 +122,75 @@ ok('code takes out a forecast, a number without a source and a banned word, and 
 got = R.repair(R.check(dict(SAMPLES['wha'], headline='Cuba is at the highest level, L4'), packed('wha')[0])[0], packed('wha')[0])
 ok('a headline without the event gets the tracker’s own sentence', got and got['headline'] == 'Two or more outlets report a US strike on Cuba', got)
 ok('a text that is broken all through stays out', R.repair(R.check(OLD['asia'], packed('asia')[0])[0], packed('asia')[0]) is None or 'pressure' not in str(R.repair(R.check(OLD['asia'], packed('asia')[0])[0], packed('asia')[0])))
+
+# December 28, 11:56 AM: the first live texts by the rules, checked against their reports. Word for word from the server log.
+LIVE_ME = [
+    {'headline': 'A US strike killed three Iranians and a militia commander in Iraq',
+     'so_what': 'Iraq condemns the strike, because it says Baghdad did not approve it. US troops left Iraq in September 2026, but Washington still targets the Iran-backed militias there. Iran backs these militias, so Iraq now sits between the two. Kuwait has been attacked four times in 30 days, and it reserves the right to respond to drones launched from Iraq.',
+     'read': 'Iraq rose from L2 to L4, a coercion posture, on December 27, after the strike. Qatar also rose to L4, from L3. Qatar accuses Iran of a hostile act after a third LNG tanker was hit this month, and Nakilat is assessing the damage. In Saudi Arabia, officials say a Houthi missile killed two women in Riyadh after an interception, and Saudi Arabia also intercepted Houthi drones after a Jeddah power station attack. Saudi Arabia is also at L4, and Yemen stays at L5, active conflict. Lebanon rose from L3 to L4 on December 26, and Hizballah says a chemical reaction, not an Israeli strike, caused a Beirut factory fire. Libya, Oman and the UAE stay quiet.',
+     'watch': ["Whether Iraq's government acts against the US or the militias after the strike that killed three Iranians", 'Whether another LNG tanker is hit near Qatar after the third attack this month', 'Whether Kuwait answers the drone attacks launched from Iraq']},
+    {'headline': 'A US strike killed three Iranians and a senior militia commander in Iraq, and Qatar accuses Iran of hitting an LNG tanker',
+     'so_what': 'Iraq says Baghdad did not approve the US strike, which puts the Iraqi government between Washington and the Iran-backed militias. Qatar says a third LNG carrier was hit this month, and OilPrice.com reports that its gas export disruptions will drag into 2027. Kuwait, Saudi Arabia and Yemen also face attacks.',
+     'read': 'Iraq rose from L2 to L4 on December 27, a coercion posture, after the US strike. Qatar also rose to L4 after Qatar accused Iran of a hostile act against an LNG tanker. Lebanon rose from L3 to L4 on December 26, and Hizballah claims a chemical reaction, not an Israeli strike, caused a Beirut factory fire. Kuwait is also at L4 after four attacks in 30 days, and Kuwait reserves the right to respond to drone attacks launched from Iraq. Saudi Arabia is also at L4. Two women died in Riyadh from an intercepted Houthi missile, Saudi Arabia says. Yemen stays at L5 as active conflict continues. Iran and Syria rose to L3, Egypt rose to L3, and Israel fell to L3. Libya, Oman and the UAE stay at L2 or lower.',
+     'watch': ["Whether Iraq's government answers the US strike with action against Washington or against the militias in Iraq", 'Whether another LNG tanker is hit near Qatar after the third attack this month', 'Whether Kuwait acts on its stated right to respond to drone attacks launched from Iraq']}]
+
+
+def sheet_of(region, leads, **levels):
+    """The fact sheet of this morning with the country and the moves of the live hour."""
+    f = json.loads(json.dumps(packed(region)[0]))
+    f['countries'].sort(key=lambda c: c['id'] not in leads)
+    f['live'] = ['third LNG carrier, 2027, December 26 and 27, September 2026, four attacks in 30 days, three Iranians', 'reserves right to respond']
+    for c in f['countries']:
+        if c['id'] in levels:
+            c['was'] = levels[c['id']]
+        c['reports'] = (c.get('reports') or []) + [{'outlet': 'Roya News English', 'headline': 'Kuwait reserves right to respond, and Iraq condemns U.S. strike that killed 3 Iranians'}]
+    return f
+
+
+me_now = sheet_of('me', ['iraq'], iraq=2, qatar=3, lebanon=3)
+first, second = (R.check(x, me_now) for x in LIVE_ME)
+ok('a move from L2 to L4 is one level, not two', not any('list of levels' in x for x in first[1]), first[1])
+answers_, asked = [json.loads(json.dumps(x)) for x in LIVE_ME], []
+
+
+def two_drafts(facts, system=None, validate=None, earlier=None, **kw):
+    asked.append(earlier)
+    return validate(answers_.pop(0)), {'input_tokens': 1, 'output_tokens': 1, 'est_cost_usd': 0.01}
+
+
+real_call, R._gv._call_claude = R._gv._call_claude, two_drafts
+with contextlib.redirect_stdout(io.StringIO()):
+    got = R._ask(me_now)[0]
+R._gv._call_claude = real_call
+text = ' '.join([got['headline'], got['so_what'], got['read']])
+ok('two drafts that both break a rule: the headline is one that the writer wrote, with who did it', got['headline'] == LIVE_ME[0]['headline'], got)
+ok('... and no country at L4 or L5 is lost, nor one at L3', all(x in text for x in ('Lebanon', 'Yemen', 'Kuwait', 'Qatar', 'Saudi Arabia', 'Egypt', 'Israel', 'Iran', 'Syria')), got)
+ok('... and a long sentence with the news is split, not lost', 'killed two women in Riyadh after an interception. Saudi Arabia also intercepted Houthi drones' in got['read'], got['read'])
+ok('... and the only L5 says who strikes whom', 'In Yemen, the news is about Houthi strikes on Saudi Arabia.' in got['read'], got['read'])
+ok('... and the finished text passes every hard rule', not R.check(got, me_now)[1], R.check(got, me_now)[1])
+bare = R.complete(R.check(dict(SAMPLES['me'], read='Kuwait is at L4, a coercion posture. In Saudi Arabia, CNN reports that a Houthi missile killed two women. Libya, Oman and the UAE are quiet.'), facts_me)[0], facts_me)
+ok('code adds what the writer left out, before the last sentence', 'In Lebanon, the news is about' in bare['read'] and 'Yemen is at L5, an active conflict posture.' in bare['read']
+   and bare['read'].endswith('Libya, Oman and the UAE are quiet.') and not R.check(bare, facts_me)[1], (bare, R.check(bare, facts_me)[1]))
+ok('... in a sentence for each level, and L3 is one sentence', bare['read'].count('L3') == 1, bare['read'])
+asia_ = SAMPLES['asia']['read']
+got = R.check(dict(SAMPLES['asia'], read=asia_ + ' Vietnam and India stay quiet, and all countries were read. Asifah read all countries this week.'), packed('asia')[0])
+ok('how many countries Asifah read is not news: code takes it out', 'were read' not in got[0]['read'] and 'Asifah read' not in got[0]['read'], got[0]['read'])
+ok('refused: "quiet" for a country at L2', any('Vietnam quiet' in x for x in got[1]) and not any('India quiet' in x for x in got[1]), got[1])
+ok('refused: a cause for a level that fell', 'why a level fell' in broken({'read': asia_ + ' Japan fell from L3 to L2 after China and Japan traded protests.'}, 'asia'))
+ok('refused: a level for "it"', 'to "it"' in broken({'watch': ['Whether the US makes a second strike on Cuba, which would make it L4']}))
+ok('refused: "candidate" when no report says it', 'candidate' in broken({'read': SAMPLES['wha']['read'].replace('attack on the president', 'attack on a presidential candidate')}))
+ok('a list with ", and" is not split', R._split_long('Russia says that talks go on with the envoys of France, Germany, Italy, Spain, Poland, Norway, Sweden, Denmark, Finland, Austria, Greece, and Canada and Mexico in one hall.').count('.') == 1)
+soft_ = lambda change, region: ' | '.join(R.check(dict(SAMPLES[region], **change), packed(region)[0])[2])
+ok('sent back: "so_what" that moves to another country', 'leaves the event' in soft_({'so_what': SAMPLES['africa']['so_what'] + ' In Somalia, landmine blasts killed a soldier.'}, 'africa'))
+ok('... a reaction to the event may name other countries', 'leaves the event' not in soft_({'so_what': 'Brazil and Colombia condemn the strike. Fuel was already short in Cuba.'}, 'wha'))
+ok('sent back: "active conflict continues" for the only L5', 'Say who attacks whom' in soft_({'read': SAMPLES['me']['read'] + ' Yemen stays at L5 as active conflict continues.'}, 'me'))
+ok('no fact sheet counts outlets', V.happened('iraq', {'reason': 'A US strike hit Iraq without Baghdad\u2019s approval, and 2 outlets report it. The newest report is from December 26.'})['acts'] == ['A US strike hit Iraq without Baghdad\u2019s approval.'],
+   V.happened('iraq', {'reason': 'A US strike hit Iraq without Baghdad\u2019s approval, and 2 outlets report it.'}))
+ok('... but one outlet is a caution, and it stays', V.happened('haiti', {'reason': 'Gangs killed three soldiers, and one outlet reports it.'})['acts'] == ['Gangs killed three soldiers, and one outlet reports it.'])
+import iraq_hold
+SAY = iraq_hold.SAY['strike']
+ok('Iraq: the report that the page quotes says who struck', iraq_hold.with_striker(SAY, 'Iraq condemns U.S. strike that killed 3 Iranians and senior militia commander').startswith('a US strike hit Iraq'))
+ok('... and without a name it stays a foreign strike', iraq_hold.with_striker(SAY, 'Strike near Erbil kills three') == SAY and iraq_hold.with_striker(SAY, 'Turkish airstrikes hit Duhok').startswith('a Turkish strike'))
 
 ok('refused: a list of countries by level', 'by level' in broken({'read': 'Argentina, Brazil, Colombia and Honduras are at L3. ' + SAMPLES['wha']['read']}))
 

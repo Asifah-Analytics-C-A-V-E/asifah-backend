@@ -1,5 +1,6 @@
 """
 voice_levels.py -- Asifah Analytics -- ME backend
+v1.3.2 -- 28 December 2026: a count of outlets is not a part of the event; what an event can set off stays apart from what followed it
 v1.3.1 -- 28 December 2026: the description of a red line is never told as news; countries past the limit get their own level
 v1.3.0 -- 28 December 2026: the event is named once in full, then with a short name, and no phrase stands three times in a paragraph
 v1.2.0 -- 28 December 2026: every sentence of the short read names its event or its place (EVERY SENTENCE IS CLEAR, below)
@@ -47,7 +48,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-__version__ = '1.3.1'
+__version__ = '1.3.2'
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 BLUF_KEY = 'rhetoric:%s:regional_bluf'
@@ -187,6 +188,10 @@ LABEL_RX = re.compile(r"^((?:In|On|At) [^,.:]{2,40}): (?=\w)")
 _POINTS_BACK = re.compile(r"^(?:It|This|That|These|Those|They|He|She|Its|Their|Others?)\b")
 
 
+# "A US strike hit Iraq, and 2 outlets report it." The count is our bookkeeping. One outlet is a caution, and it stays.
+_COUNT_TAIL = re.compile(r",? and (?:\d+|two or more|more than one|several) outlets report (?:it|the newest \w+)(?=\.?$)", re.I)
+
+
 def clear(lines):
     """The saved sentences that a general reader understands. A label becomes a part of the sentence."""
     out = []
@@ -228,11 +233,14 @@ def happened(th, why):
     if (why or {}).get('lifted_by'):             # Iran: the groups it backs set its level, not an act of its own
         return out
     out['effects'] = [x for x in clear((why or {}).get('effects') or []) if not ORDERS_RX.search(x)]
-    lines = clear(sentences((why or {}).get('reason')))
+    lines = [_COUNT_TAIL.sub('', x) for x in clear(sentences((why or {}).get('reason')))]
     about = re.compile(r'^In (?:the )?%s\b' % re.escape(re.sub('^the ', '', _name(th))), re.I)
     for i, x in enumerate(lines):
         if out['effects'] and out['acts'] and (_WHY.search(x) or about.search(x) or any(x in e for e in out['effects'])):
-            break                                # the tracker saved what followed the event on its own
+            # the tracker saved what followed the event on its own; the rest says what the event can set off
+            out['why'] = [y for y in lines[i:] if not any(y in e or e in y for e in out['effects']) and not _RULE_LINE.search(y) and not ORDERS_RX.search(y)
+                          and not re.search(r'\b(?:condemns?|opposes?|backs?|outlets)\b', y)]
+            break
         pair = i and _RULE_LINE.search(x) and x.lower().startswith(('this does', 'these statements'))
         if pair and out['acts']:
             out['acts'].pop()                    # "China warned Japan. This does not change the level."
@@ -336,7 +344,7 @@ def matters(bluf, th, most=2):
             if 'Record:' in str(text or ''):
                 continue                         # "A Houthi missile hits a Saudi city (not only intercepted). Record: ..." describes a red line. It is not news
             for one in sentences(re.sub(r'\s--\s', ', ', str(text or ''))):
-                if one not in out and clear([one]) == [one] and not _POINTS_BACK.match(one) and 5 <= len(one.split()) <= 32 and not re.search(r'\bL\d\b|[;()]', one) and not ORDERS_RX.search(one):
+                if one not in out and clear([one]) == [one] and not _POINTS_BACK.match(one) and 5 <= len(one.split()) <= 32 and not re.search(r'\bL\d\b|[;:()]', one) and not ORDERS_RX.search(one):
                     out.append(one)
     return out[:most]
 
