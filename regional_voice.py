@@ -1,6 +1,7 @@
 """
 regional_voice.py -- Asifah Analytics -- ME backend
-v2.1.0 -- 28 December 2026: every sentence stands alone (the rules are in voice_levels.py)
+v2.2.0 -- 28 December 2026: the event is named once in full, then with a short name (the rules are in voice_levels.py)
+v2.1.0 -- 28 December 2026: every sentence names its event or its place
 v2.0.0 -- 28 December 2026
 ================================================================================
 THE TOP TEXT OF THE FIVE REGIONAL PAGES
@@ -68,7 +69,7 @@ import requests
 import gpi_voice as _gv
 import voice_levels as _vl
 
-__version__ = '2.1.0'
+__version__ = '2.2.0'
 PROMPT_VERSION = 'regional-v6'   # a prompt upgrade rewrites each region once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
@@ -121,7 +122,7 @@ SYSTEM_PROMPT = """You write the top text of a regional page of Asifah Analytics
 THE ORDER (MINTO): the answer first, then the support.
 - "headline": what happened, and where. One sentence, 16 words at most. Name the actor, the act and the place. Tell the event of the first country in "countries". You may add the event of the second one. Do not give a level, a count of countries, or a word such as "pressure" or "tension" in place of the event.
 - "so_what": why the event in the headline matters. Two or three sentences, 60 words at most. Start with the people there, then the neighbours, then the world. Say how one leads to the other ("Kuwait sends all of its oil through the strait, so ..."). If "since_then" is there, tell that news first. Then use "why_it_matters" and "background". Stop at the last step that the facts support. Do not repeat the headline.
-- "read": the next two to four developments, the most important first. 70 to 130 words. For each: what happened, then the country's level in this form: "Haiti is at L4, a coercion posture." If "level_change" is there, give the event and the move in one sentence: "Honduras rose from L2 to L3 after more than one outlet reported a mass killing." Use at most four levels. Group countries that share one event. End with one sentence on what stays quiet or what Asifah could not read.
+- "read": the next two to four developments, the most important first. 70 to 130 words. For each: what happened, then the country's level in this form: "Haiti is at L4, a coercion posture." The next country at that level is only "also at L4". If "level_change" is there, give the event and the move in one sentence: "Honduras rose from L2 to L3 after more than one outlet reported a mass killing." Use at most four levels. Group countries that share one event. End with one sentence on what stays quiet or what Asifah could not read.
 - "watch": two or three items, 18 words at most each. Each starts with "Whether" and names the place and the event that would change the picture.
 
 FACTS
@@ -138,8 +139,10 @@ FACTS
 - "wider_pattern" and "traders" are extra. Use at most one sentence for one of them, in "read" only, and only if it adds something. Say "Traders on prediction markets", and never treat a bet as an event.
 - "not_read" lists countries with no fresh scan. That does not mean calm. Say it in one sentence, such as "Asifah could not read the newest reports on Nigeria."
 
-EVERY SENTENCE STANDS ALONE
-- Each sentence names the event or the place that it is about. A reader who sees only that sentence understands it. Not "No deaths are reported" but "No two outlets have reported deaths from the US strike on Cuba so far".
+CLEAR TO EVERY READER, AND NOT LIKE A FORM
+- Name the main event once in full, in the headline: "a US strike on Cuba". After that use a short name that can mean only that event: "the strike". If the text tells of two strikes, say which one: "the Cuba strike".
+- Each sentence still says which event or place it is about. Not "No deaths are reported" but "No two outlets have reported deaths from the strike so far".
+- Use no phrase more than twice in a paragraph. Join the countries that did the same: "Russia and China condemn the strike, and Mexico opposes it." Join the countries that share a level: "Mali and Sudan are at L4, a coercion posture." Explain the posture of a level only the first time.
 - A reaction says what it is: condemns, opposes, backs, offers aid, warns. Never only "answered", "reacted" or "responded". Use only the reaction that the fact sheet gives.
 - Tell each event once. If one event moved the level of two countries, say it once and name both countries.
 - The event comes before the level.
@@ -310,6 +313,10 @@ def check(obj, facts):
         extra = sorted(d for d in re.findall(r'\d+(?:\.\d+)?', re.sub(r'(?<=\d)[,.](?=\d{3}\b)', '', _LEVEL_RX.sub(' ', text))) if d not in given)
         if extra:
             hard.append('"%s" gives the number %s, which the fact sheet does not have' % (f, extra[0]))
+    for f in ('so_what', 'read'):
+        again = _vl.repeated(v[f])
+        if again:
+            soft.append('"%s" uses the phrase "%s" more than twice. Use a short name, or join the sentences' % (f, again))
     if len(_LEVEL_RX.findall(v['read'])) > 8:
         hard.append('"read" is a list of levels')
     if len(_LEVEL_RX.findall(v['so_what'])) > 1:

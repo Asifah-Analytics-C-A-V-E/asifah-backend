@@ -128,7 +128,7 @@ same = dict(rec, needs_short_read=False, levels_at_write={k: x['level'] for k, x
 ok('no level moved: the stored text stays', V.current_region('wha', dict(same))['view']['headline'] == 'Old story in Cuba')
 ok('... unless its rewrite had to wait: then the short read shows', 'US strike' in V.current_region('wha', dict(same, needs_short_read=True))['view']['headline'])
 
-# ── 3b. every sentence stands alone ─────────────────────────────────────
+# ── 3b. every sentence is clear, and none reads like a form ─────────────────────────────────────
 # The short read of Dec 28, 9:08 AM. Nobody could tell what the deaths came from, or what "answered" meant.
 BAD = ('Cuba is at L4, a coercion posture, up from L3. In Cuba: This scan found no report of deaths on two outlets. In the region: Mexico and Brazil oppose the strike. '
        'In the world: Russia, China and Iran answered. The United States is now at L3 (confrontation), up from L1. Two or more outlets report a US strike on Cuba. '
@@ -145,8 +145,8 @@ for words in ('No two outlets have reported deaths from the US strike on Cuba so
 STRIKE = 'Two or more outlets report a US strike on Cuba.'
 OLD_CUBA = (STRIKE + ' In Cuba: This scan found no report of deaths on two outlets. The strike adds danger to a crisis of power cuts and shortages. In the region: Mexico and Brazil oppose '
             'the strike. In the world: Russia, China and Iran answered. These are words: no military move by Russia, China or Iran is confirmed.')
-EFFECTS = ['In Cuba, no two outlets have reported deaths from the US strike so far.', 'In the region, Mexico and Brazil oppose the US strike on Cuba.',
-           'In the world, Russia and China condemn the US strike on Cuba. ']
+EFFECTS = ['No two outlets have reported deaths from the US strike so far, but two or more report injured people.',
+           'Brazil, Russia, China and Iran condemn the strike, and Mexico opposes it. ']
 
 
 def short(cuba, region='wha', moved=(), **them):
@@ -163,11 +163,18 @@ def short(cuba, region='wha', moved=(), **them):
 
 
 new = short({'reason': STRIKE + ' ' + ' '.join(EFFECTS), 'effects': [x.strip() for x in EFFECTS]}, moved=[('us', 1), ('cuba', 3), ('honduras', 2), ('argentina', 2)])
-ok('the short read: what followed the strike, one line for both countries, the reason beside the move', new['so_what'] ==
-   'In Cuba, no two outlets have reported deaths from the US strike so far. In the region, Mexico and Brazil oppose the US strike on Cuba. '
-   'In the world, Russia and China condemn the US strike on Cuba. After the strike, Cuba rose from L3 to L4 (coercion), and the United States rose from L1 to L3 (confrontation). '
+ok('the short read: what followed the strike, both levels in one sentence, the reason beside the move', new['so_what'] ==
+   'No two outlets have reported deaths from the US strike so far, but two or more report injured people. Brazil, Russia, China and Iran condemn the strike, and Mexico opposes it. '
+   'Cuba rose from L3 to L4, a coercion posture, and the United States rose from L1 to L3. '
    'Honduras rose from L2 to L3 (confrontation) after more than one outlet reported a mass killing.', new['so_what'])
 ok('the event stands before the level', new['read'].startswith('Gangs killed three soldiers in Haiti this week. Haiti is at L4, a coercion posture.'), new['read'])
+ok('two countries at one level share the sentence', 'Brazil and Colombia are at L3, a confrontation posture.' in new['read'], new['read'])
+FORM = ('In Cuba, no two outlets have reported deaths from the US strike on Cuba. Mexico opposes the US strike on Cuba. Russia condemns the US strike on Cuba.')
+ok('a phrase that stands three times is found', V.repeated(FORM) == 'the us strike on cuba' and not V.repeated(new['so_what']), V.repeated(FORM))
+got = R.check(dict(SAMPLES['wha'], so_what=FORM), packed('wha')[0])
+ok('... and the AI writer hears it once, as a small fault', any('more than twice' in x for x in got[2]) and not any('more than twice' in x for x in got[1]), got)
+ok('countries with a subject only: the news first, one sentence for the level', 'In Lebanon, the news is about rocket fire and air strikes. In Qatar, it is about its gas fields and gas exports.'
+   in short(None, 'me')['read'] and 'Kuwait, Lebanon, Qatar and Saudi Arabia are at L4, a coercion posture.' in short(None, 'me')['read'], short(None, 'me')['read'])
 old = short({'reason': OLD_CUBA}, moved=[('us', 1), ('cuba', 3), ('honduras', 2), ('argentina', 2)])
 ok('until the Americas server has the new sentences, the unclear ones are left out', 'scan' not in str(old) and 'answered' not in str(old) and 'the region, Mexico and Brazil oppose the strike' in old['so_what'], old)
 for region in F.THEATRES:
@@ -176,11 +183,11 @@ for region in F.THEATRES:
     bad = [x for x in V.sentences(text) if V.OWN_WORDS_RX.search(x) or V.NO_CONTENT_RX.search(x) or V.LABEL_RX.match(x) or V._POINTS_BACK.match(x)]
     acts = [V.happened(t, x['level_reason'])['acts'][:1] for t, x in F.THEATRES[region].items() if x['level'] >= 3]
     twice = [a[0] for a in acts if a and text.lower().count(a[0].lower().rstrip('.')) > 1]
-    ok('%s: no own words, no labels, no event twice, and text under the headline' % region, not bad and not twice and v['so_what'], (bad, twice, text))
+    ok('%s: no own words, no labels, no event and no phrase told over and over, and text under the headline' % region, not bad and not twice and v['so_what'] and not V.repeated(v['so_what']) and not V.repeated(v['read']), (bad, twice, text))
 bl = F.bluf('wha')
 bl['theatre_summary']['cuba'] = dict(bl['theatre_summary']['cuba'], level_reason={'reason': STRIKE + ' ' + ' '.join(EFFECTS), 'effects': EFFECTS})
 row = R.pack('wha', bl, {}, memory('wha'), NOW)[0]['countries'][0]
-ok('the AI writer gets the news after the strike as news, not as standing facts', len(row['since_then']) == 3 and row['what_happened'] == [STRIKE] and 'condemn' not in str(row.get('why_it_matters')), row)
+ok('the AI writer gets the news after the strike as news, not as standing facts', len(row['since_then']) == 2 and row['what_happened'] == [STRIKE] and 'condemn' not in str(row.get('why_it_matters')), row)
 
 # ── 4. when a new text is written ───────────────────────────────────────
 t0 = 1_800_000_000
