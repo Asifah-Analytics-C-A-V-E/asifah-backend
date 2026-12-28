@@ -42,6 +42,7 @@ import re
 from datetime import datetime, timezone, timedelta
 
 import evidence_rules as _ER
+import strike_words as _SW     # who struck: a state, an army, jets, drones
 
 __version__ = '1.2.1'
 
@@ -116,7 +117,7 @@ _ACCIDENT = _rx(
     r"\baccident(?:s|al|ally)?\b", r"\bmishaps?\b", r"\bcrash(?:es|ed)?\b", r"\bcollisions?\b", r"\bcollid\w*\b", r"\boverturn\w*\b", r"\broll(?:s|ed)? over\b", r"\bderail\w*\b", r"\bcapsiz\w*\b", r"\bdrown\w*\b",
     r"\b(?:plung\w*|falls?|fell|veer\w*) (?:\w+ ){0,2}?(?:into|down|off) (?:an? |the )?(?:\w+ )?(?:ravine|gorge|ditch|valley|river|canal|well|road|bridge|cliff)\b",
     r"\b(?:wild|forest|bush|house|home|apartment|building|market|shop|factory|warehouse|depot|hospital|clinic|school|hotel|prison|camp|tents?|bakery|kitchen|bus|minibus|car|truck|vehicle|tanker|train|boat|farm|crop|refinery|church|mosque|shrine)[ -]?fires?\b",
-    r"\bfire at\b", r"\bfires? (?:in|aboard|inside|kills?|killed|guts?|engulfs?|destroys?|sweeps?|rips?|tears?|erupts?|breaks? out|broke out)\b", r"\b(?:catch(?:es)?|caught|on) fire\b", r"\bin(?:to)? flames\b", r"\bblaze\b", r"\binferno\b",
+    r"\bfire at\b", r"\bfires? (?:in|aboard|inside|hits?|kills?|killed|guts?|engulfs?|destroys?|sweeps?|rips?|tears?|erupts?|breaks? out|broke out)\b", r"\b(?:catch(?:es)?|caught|on) fire\b", r"\bin(?:to)? flames\b", r"\bblaze\b", r"\binferno\b",
     r"\bgas (?:explosion|leak|blast|cylinder|canister|tank)\b", r"\b(?:boiler|heater|stove|generator|fuel tank(?:er)?)\b[^.]{0,15}\b(?:explo\w*|blasts?|fires?)\b", r"\bcarbon monoxide\b", r"\bsuffocat\w*\b", r"\belectrocut\w*\b", r"\bshort[- ]circuit\w*\b", r"\blightning\b", r"\bstampedes?\b",
     r"\b(?:mines?|pit|quarry|tunnel|well|roof|wall|ceiling|bridge|dam|building|house|school|tower)\b(?: \w+)?[ ,-]+(?:partial(?:ly)? )?(?:collaps\w*|cave-?ins?|caves? in)\b", r"\bcollaps\w* of (?:an? |the )?(?:\w+ ){0,2}?(?:mine|pit|quarry|tunnel|well|roof|wall|bridge|dam|building|house|school|tower)\b", r"\bcoal mine (?:blast|explosion|disaster|fire)\b",
     r"\bcauses? (?:of (?:\w+ ){1,4})?(?:is |are |was |remains? |still |yet )*(?:unknown|unclear|undetermined|under investigation|not (?:yet )?(?:known|clear))\b", r"\bunknown causes?\b",
@@ -139,8 +140,8 @@ def an_accident(h):
     """The headline tells of a fire, a crash or a collapse, and names nobody who caused it."""
     if not _ACCIDENT.search(_CEASEFIRE.sub(' ', h)):
         return False
-    t = _NO_ATTACK.sub(' ', h)
-    return not (_ARMED.search(t) or _DONE_BY.search(t))
+    t = _SW.clean(_NO_ATTACK.sub(' ', h))
+    return not (_ARMED.search(t) or _DONE_BY.search(t) or _SW.acted(t))
 
 
 _OLD = _rx(r"\banniversary\b", r"\byears? (?:after|since|ago|on)\b", r"\bin (?:20[01]\d|202[0-5])\b", r"\bsince 20\d\d\b", r"\blook(?:ing)? back\b", r"\btimeline\b", r"\bso far this year\b", r"\bthis year\b", r"ذكرى",
@@ -155,7 +156,8 @@ _HURT = (r"\bkill(?:s|ed|ing)?\b", r"\bwound(?:s|ed|ing)?\b", r"\bdead\b", r"\bs
 _ACT = _rx(*(_CLASH + _FIRE + _HURT))
 _RAID = _rx(
     r"\bincursions?\b", r"\braid(?:s|ed|ing)?\b", r"\bstorm(?:s|ed)?\b", r"\b(?:detain|arrest|abduct|kidnap|seiz)\w*\b", r"\babduction\b", r"\bcheckpoints?\b", r"\bbulldoz\w*\b", r"\bopens? fire\b", r"\bopened fire\b", r"\bfires? (?:on|at)\b",
-    r"\b(?:enters?|entered|advances?|advanced|push(?:es|ed)?|thrusts?|moves?|moved) (?:\w+ ){0,3}?(?:into|toward|towards|in|deeper)\b", r"\b(?:strikes?|struck|hits?|targets?)\b", r"\bdestroy\w*\b",
+    r"\b(?:enters?|entered|advances?|advanced|push(?:es|ed)?|thrusts?|moves?|moved) (?:\w+ ){0,3}?(?:into|toward|towards|in|deeper)\b", r"\b(?:strikes?|struck|hits?|targets?)\b", r"\b(?:pound|pummel)\w*\b", r"\bdestroy\w*\b",
+    r"(?<!\w)(?:[يت]ستهدف|استهدفت?|[يت]ضرب|ضربت|[يت]غير على)(?!\w)|(?<!\w)ضرب(?:ة|ات) (?:جوية|صاروخية|إسرائيلية|اسرائيلية)",
     r"توغل|اقتحام|تقتحم|تتوغل|اعتقال|تعتقل|(?:نصب|تنصب|ينصب|أقام\w*|تقيم) (?:\w+ )?حاجز|تجريف", r"פשיט\w*|פשט[הו]|תקיפ\w*|תקפ[הו]|תקף|עצר(?:ה|ו)?\b|ירי\b|הפציצ?\w*")
 _OFFENSIVE = _rx(
     r"\b(?:launch(?:es|ed)?|begins?|began|starts?|started|widens?) (?:\w+ ){0,3}?(?:offensive|invasion|(?:ground|cross-border|military) operation|assault)\b", r"\b(?:ground|major|military) offensive\b", r"\b(?:in|with|as) (?:a |the )?(?:(?:new|fresh|major|ground|cross-border|surprise) )+(?:offensive|assault|incursion|invasion)\b", r"\binvad(?:es?|ed)\b",
@@ -339,7 +341,7 @@ def classify(h):
             return 'turkey', 'grave'
         if real and _TURKEY_SENDS.search(h) and not routine:
             return 'turkey', 'act'
-        if real and (_rx(*_FIRE).search(h) or _MASSING.search(h) and not routine or re.search(r"\b(?:turkish|turkey)\b[^.]{0,40}\b(?:strikes?|struck|hits?|kills?|attacks?|shells?)\b|\bturkish (?:drones?|jets?|warplanes?|fire|army|forces|troops)\b[^.]{0,25}\bkilled\b", h, re.I)):
+        if real and (_rx(*_FIRE).search(h) or _MASSING.search(h) and not routine or re.search(r"\b(?:turkish|turkey)\b[^.]{0,40}\b(?:strikes?|struck|hits?|pounds?|pounded|bombs|kills?|attacks?|shells?)\b|(?:طائرات|مسي[ّ]?رات|مقاتلات|طيران) (?:ال)?تركي\w* (?:حربية |مسيرة )?(?:[يت]ستهدف|استهدفت|[يت]ضرب|ضربت)|\bturkish (?:drones?|jets?|warplanes?|fire|army|forces|troops)\b[^.]{0,25}\bkilled\b", h, re.I)):
             return 'turkey', 'grave' if n >= GRAVE_DEATHS else 'act'
         if not _KURDS.search(h):
             return ('turkey', 'talk') if _TURKEY_TALK.search(h) else (None, None)
@@ -373,12 +375,12 @@ def _israel_acts(h):
     Not its police at home, and not a release."""
     if _ISRAEL_HOME.search(h):
         return False
-    return bool(re.search(r"\b(?:israeli?|idf)\b[^.]{0,70}\b(?:incursions?|raid\w*|storm\w*|detain\w*|arrest\w*|abduct\w*|kidnap\w*|seiz\w*|checkpoints?|bulldoz\w*|fires?|opens? fire|opened fire|shell\w*|strikes?|struck|air ?strikes?|bomb\w*|hits?|targets?|destroy\w*|kill\w*|wound\w*|shoots?|shot|shooting|enter\w*|advance\w*|push\w*|thrust\w*|artillery)\b"
+    return bool(re.search(r"\b(?:israeli?|idf)\b[^.]{0,70}\b(?:incursions?|raid\w*|storm\w*|detain\w*|arrest\w*|abduct\w*|kidnap\w*|seiz\w*|checkpoints?|bulldoz\w*|fires?|opens? fire|opened fire|shell\w*|strikes?|struck|air ?strikes?|bomb\w*|pound\w*|pummel\w*|hits?|targets?|destroy\w*|kill\w*|wound\w*|shoots?|shot|shooting|enter\w*|advance\w*|push\w*|thrust\w*|artillery)\b"
                           r"|\b(?:by|during|in) (?:an? |the )?israeli?\b|(?:إسرائيل|اسرائيل|الاحتلال)|ישראל|צה\"ל", h, re.I))
 
 
 def _strikes_state(h):
-    hit = r"(?:strikes?|struck|air ?strikes?|bomb(?:s|ed)?|hits?|targets?|attacks?|shells?)"
+    hit = r"(?:strikes?|struck|air ?strikes?|bomb(?:s|ed)?|pound(?:s|ed)?|hits?|targets?|attacks?|shells?)"
     if _ISRAEL_HOME.search(h):
         return False
     what = r"(?:damascus(?! (?:claims?|says|over))|air ?bases?|airport|palace|defen[cs]e ministry|" + _STATE + r")"

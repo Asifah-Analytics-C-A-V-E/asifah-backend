@@ -102,6 +102,66 @@ for t in ACCIDENTS:
 for t, f, tier in ATTACKS:
     check('attack: ' + t, F.classify(t), (f, tier))
 
+# A strike with a fire or a collapse after it is an act, in both word orders.
+STRIKES = """Israel strikes arms depot in Daraa, fire breaks out
+Israeli jets hit Damascus building, collapse kills six
+Fire at depot after Israeli strike in Daraa, Syria
+Building collapse kills six in Damascus after Israeli jets strike
+Israeli army hits warehouse in Quneitra, Syria, blaze seen for miles
+Israeli artillery targets village in Daraa, homes on fire
+Israeli drone hits car in Quneitra, Syria, vehicle on fire
+Israeli warplanes pound Syrian army base near Damascus, fires break out
+Depot in Daraa, Syria on fire after being hit by Israeli jets
+Turkish jets strike village in northern Syria, building collapse kills five
+Turkey hits Kurdish oil site in Hasakah, Syria, fire kills six
+Turkish drone hits truck near Qamishli, Syria, vehicle in flames, two Kurds killed
+Fire at Kurdish oil depot in northeast Syria after Turkish strike kills 5
+Turkey bombs power station in Kurdish northeast Syria, fire erupts
+Russian warplanes hit Suwayda, Syria, house collapse kills five
+Syrian army hits Druze village in Suwayda, houses on fire, 6 killed
+Syrian forces pound Suwayda, building collapse kills seven
+Syrian army strikes Kurdish post in Hasakah, fire kills six
+Fire kills six in Suwayda, Syria after army strike
+Building collapses in Suwayda, Syria after strike by Syrian army jets, 5 killed
+Israel has hit Daraa again, fire breaks out at Syrian base
+Israeli missile hits building in Damascus, collapse kills two
+إسرائيل تستهدف مستودع أسلحة في درعا واندلاع حريق
+حريق في مستودع بدرعا بعد ضربة إسرائيلية
+الطيران الإسرائيلي يضرب مبنى في دمشق وانهيار المبنى ومقتل ستة
+انهيار مبنى في دمشق إثر غارة إسرائيلية
+الجيش السوري يستهدف السويداء واندلاع حرائق ومقتل خمسة
+طائرات تركية تضرب موقعا للأكراد في الحسكة واندلاع حريق
+ישראל תקפה מחסן נשק בדרעא בסוריה, שריפה פרצה
+שריפה במחסן נשק בדרעא בסוריה לאחר תקיפה ישראלית""".split('\n')
+# US strikes on ISIS are pressure on the group, so its line stays "talk", as before. They are not accidents.
+NOT_ACCIDENTS = """US strikes ISIS site in Syria, building collapse kills nine
+US jets target Islamic State cave in Syria, collapse of tunnel kills 7
+מטוסי חיל האוויר פגעו במבנה בדמשק, קריסת הבניין""".split('\n')
+MORE_ACCIDENTS = """Lightning strikes house in Suwayda, Syria, fire kills five
+Lightning strike sparks fire in Suwayda, Syria, 5 killed
+Syria strikes deal with Druze after Suwayda bus fire kills 9
+Truck strikes bus in Suwayda, Syria, accident kills 7
+Storm hits Suwayda, Syria, building collapse kills five
+Syrian army truck hits bus in Suwayda, crash kills six
+Turkish army vehicle hits wall in northern Syria, accident kills three soldiers
+Fire hits Syrian army depot in Suwayda, five killed
+Israeli helicopter hit by technical fault, crash in Quneitra, Syria
+Syrian army hit by bus crash in Suwayda, six killed
+Earthquake hits Syria, building collapse kills 9 in Suwayda
+Floods in Syria hit Suwayda, house collapse kills five
+Workers strike in Suwayda, Syria after factory fire kills 5
+Turkey hits record heat, fires in northern Syria kill 5
+Fire at Israeli army base in Golan near Quneitra, Syria
+Wildfire hits Quneitra, Syria, near Israeli border
+صاعقة تضرب منزلا في السويداء وحريق يقتل خمسة
+حريق في السويداء يقتل خمسة والجيش السوري يساعد""".split('\n')
+for t in STRIKES:
+    check('strike: ' + t, F.classify(t)[1] in ('act', 'grave'), True)
+for t in NOT_ACCIDENTS:
+    check('not an accident: ' + t, F.an_accident(t), False)
+for t in MORE_ACCIDENTS:
+    check('accident: ' + t, (F.an_accident(t), F.classify(t)[1] in ('act', 'grave')), (True, False))
+
 # The level. Two outlets with the same accident move nothing; two outlets that name attackers do.
 FIRE = ['18 killed in Sweida, Syria bus fire - Reuters', 'Bus fire kills 18 in Suwayda, Syria - AP', 'Suwayda bus fire in Syria kills 18, cause unknown - AFP']
 NAMED = ['Gunmen set bus on fire in Suwayda, Syria, killing 18 - Reuters', 'Suwayda bus fire in Syria was an attack, 18 killed - AP']
@@ -109,6 +169,7 @@ check('three outlets on a bus fire: no level', level(*FIRE), 0)
 check('one outlet names attackers: no level yet', level(*(FIRE + NAMED[:1])), 0)
 check('two outlets name attackers: L4', level(*(FIRE + NAMED)), 4)
 check('a bus fire beside Israeli raids: L3 stays', level(*(FIRE + ['Israeli forces raid village in Quneitra, Syria - Reuters', 'Israeli army stages fresh incursion into southern Syria - AP'])), 3)
+check('Israeli jets hit a Damascus building, two outlets: L4', level('Israeli jets hit Damascus building, collapse kills six - Reuters', 'Israel strikes Damascus building, collapse kills six - AP'), 4)
 
 print()
 print('ALL PASS' if not FAILS else '%d FAILED: %s' % (len(FAILS), '\n  '.join(FAILS)))
