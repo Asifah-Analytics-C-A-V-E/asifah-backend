@@ -1,0 +1,107 @@
+# result | headline.  killed = L5 thread, attempt / plot = L4, claim = a plot that the state has not confirmed, - = not this rule
+killed | Lebanon's prime minister Nawaf Salam assassinated in Beirut car bombing
+killed | Car bomb kills Lebanese minister in Beirut
+killed | Lebanese MP killed in Beirut car bomb attack
+killed | Lebanese army chief killed in explosion
+killed | Lebanese interior minister shot dead outside Beirut home
+killed | Gunmen assassinate top Lebanese prosecutor in Sidon
+killed | ISF chief killed in car bombing in Beirut
+killed | US ambassador to Lebanon killed in attack on convoy
+killed | US ambassador Michel Issa killed in Beirut blast
+killed | French ambassador to Lebanon killed in Beirut bombing
+killed | Saudi ambassador assassinated in Beirut
+killed | UN special coordinator for Lebanon killed in Beirut attack
+killed | UNIFIL commander killed in ambush in south Lebanon
+killed | Israeli strike kills Lebanese MP in Nabatieh
+killed | President Joseph Aoun assassinated
+killed | اغتيال رئيس الحكومة نواف سلام بتفجير في بيروت
+killed | اغتيال السفير الأميركي ميشال عيسى في بيروت
+killed | مقتل وزير الداخلية اللبناني في انفجار سيارة مفخخة
+killed | اغتيال النائب اللبناني في صيدا
+killed | مقتل قائد اليونيفيل في جنوب لبنان
+killed | اغتيال السفير الفرنسي في لبنان
+killed | مقتل المنسقة الخاصة للأمم المتحدة في لبنان بتفجير
+attempt | Lebanon's prime minister survives assassination attempt
+attempt | Lebanese minister survives car bomb attack in Beirut
+attempt | Gunmen open fire on convoy of Lebanese army commander
+attempt | US ambassador to Lebanon survives assassination attempt
+attempt | US ambassador Michel Issa escapes bomb attack in Beirut
+attempt | Bomb hits US ambassador's convoy in Beirut
+attempt | Assassination attempt on Lebanese justice minister fails
+attempt | UNIFIL commander survives roadside bomb in south Lebanon
+attempt | UN special coordinator for Lebanon unhurt after attack on car
+attempt | Lebanese MP wounded in shooting in Tripoli, Lebanon
+attempt | Failed attempt to assassinate Speaker Berri in Beirut
+attempt | محاولة اغتيال السفير الأميركي ميشال عيسى في بيروت
+attempt | نجاة رئيس الحكومة نواف سلام من محاولة اغتيال
+attempt | إطلاق نار على موكب وزير العدل في بيروت
+attempt | محاولة اغتيال قائد الجيش اللبناني
+attempt | نجاة قائد اليونيفيل من انفجار عبوة في جنوب لبنان
+plot | Lebanese army says it foiled plot to assassinate Prime Minister Salam
+plot | Lebanon foils plot to assassinate US ambassador Michel Issa
+plot | Lebanese security forces arrest cell planning to kill ministers
+plot | Plot to assassinate Lebanon's prime minister foiled, army says
+plot | Lebanese judge charges five in plot to kill US ambassador in Beirut
+plot | الجيش: إحباط مخطط لاغتيال رئيس الحكومة نواف سلام
+plot | الأمن العام اللبناني يحبط مخططا لاغتيال السفير الأميركي
+claim | Plot to assassinate Lebanon's prime minister foiled, security source says
+claim | Israel says Hezbollah plotted to assassinate Lebanese prime minister
+claim | US official says Iran planned to assassinate President Aoun of Lebanon
+claim | European diplomats warn of Iranian plot to assassinate Aoun and Salam
+claim | مصادر: مخطط لاغتيال رئيس الحكومة نواف سلام
+- | US ambassador Michel Issa meets President Aoun in Baabda
+- | US ambassador to Lebanon warns Hezbollah over weapons
+- | Lebanon summons Iranian ambassador over remarks
+- | Hezbollah MP calls for the expulsion of the US ambassador
+- | السفير الأميركي ميشال عيسى يلتقي الرئيس عون
+- | السفير الأميركي يحذر حزب الله
+- | US ambassador killed in Libya attack
+- | Russian ambassador shot dead in Ankara
+- | Israeli ambassador wounded in London shooting
+- | Lebanon's ambassador to Iraq killed in Baghdad blast
+- | Lebanese ambassador survives attack in Damascus
+- | اغتيال السفير الروسي في أنقرة
+- | مقتل سفير لبنان في بغداد بانفجار
+- | Gunman opens fire at US embassy in Beirut
+- | Rockets hit near US embassy in Awkar, Lebanon
+- | إطلاق نار على السفارة الأميركية في عوكر
+- | Two UNIFIL peacekeepers killed in south Lebanon blast
+- | UNIFIL patrol attacked in south Lebanon
+- | UNIFIL commander condemns killing of peacekeeper in south Lebanon
+- | Israeli strike kills Hezbollah commander in Beirut suburb
+- | Hezbollah chief of staff killed in Israeli strike south of Beirut
+- | اغتيال القيادي في حزب الله في غارة على الضاحية
+- | Israeli army commander killed in south Lebanon
+- | Lebanese army soldier killed in Israeli strike
+- | Lebanese minister dies after long illness
+- | Lebanese MP killed in car crash
+- | وفاة نائب لبناني بنوبة قلبية
+- | مقتل نائب لبناني في حادث سير
+- | Hariri assassination: tribunal verdict upheld
+- | Lebanon marks anniversary of Rafik Hariri assassination
+- | ذكرى اغتيال الرئيس رفيق الحريري
+- | Trial opens over killing of Lebanese minister
+- | Funeral held for assassinated Lebanese minister in Beirut
+- | Former Lebanese minister killed in Beirut shooting
+- | Bodyguard of Lebanese minister killed in Beirut shooting
+- | Lebanese minister's brother killed in Beirut shooting
+- | Lebanese PM condemns killing of soldier in south
+- | Prime Minister Salam: three killed in Israeli strike on Tyre
+- | Lebanese health minister says 12 killed in Israeli strikes
+- | Salam denies assassination attempt rumors
+- | Lebanon's prime minister fears assassination, sources say
+- | Hezbollah attacks Lebanese prime minister over disarmament plan
+- | Lebanese MPs attack finance minister over budget
+- | Lebanese army chief visits family of soldier killed in blast
+- | Was it a plot to kill Lebanon's president?
+- | Syrian president survives assassination attempt, Lebanon condemns attack
+- | Iraqi minister killed in Baghdad, Beirut sends condolences
+- | Slovakia's prime minister shot, Lebanon condemns attack
+- | US president Trump survives assassination attempt, Aoun of Lebanon says relieved
+- | Explosives truck in Lebanon revives fears of political assassinations
+- | Three explosions rock Beirut's southern suburbs
+- | Hezbollah claims confiscated truck of explosives, but denies assassination plans
+- | رئيس الحكومة يدين اغتيال جندي في الجنوب
+- | وزير الصحة: مقتل 12 في غارات إسرائيلية
+- | وزير الدفاع الإسرائيلي: اغتيال رئيس أركان حزب الله
+- | الرئيس السوري ينجو من محاولة اغتيال ولبنان يدين

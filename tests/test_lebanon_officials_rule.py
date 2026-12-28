@@ -1,0 +1,101 @@
+# Attacks on senior officials in Lebanon (lebanon_officials_rule.py): headlines, the rule, and a whole Lebanon scan.
+# Run: python3 -I tests/test_lebanon_officials_rule.py
+import os, sys
+from datetime import datetime, timedelta, timezone
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.dirname(HERE), HERE]
+sys.dont_write_bytecode = True
+import test_lebanon_l5_scan as T
+import lebanon_officials_rule as O
+RT, check, art, scan, NOW = T.RT, T.check, T.art, T.scan, datetime.now(timezone.utc)
+NAMES = {'killed': O.KILLED, 'attempt': O.ATTEMPT, 'plot': O.PLOT, 'claim': O.PLOT_CLAIM, '-': None}
+
+for line in open(os.path.join(HERE, 'lebanon_officials_headlines.txt'), encoding='utf-8'):
+    if line.strip() and line[0] != '#':
+        want, head = [x.strip() for x in line.rstrip('\n').split('|', 1)]
+        got = O.read(head)
+        check('%s: %s' % (want, head), (got[0][0] if got else None) == NAMES[want], got)
+check('a 2006 killing with a year in it is old', O.read('Lebanese minister Pierre Gemayel killed in 2006 Beirut shooting') == [])
+
+
+def google(a):
+    return dict(a, url='https://news.google.com/rss/articles/' + a['url'][-8:])
+
+
+KILLED = [art("Lebanon's prime minister killed in Beirut car bombing", 'Reuters', 1), art('اغتيال رئيس الحكومة نواف سلام بتفجير في بيروت', 'An-Nahar (AR)', 1)]
+AMB = [art('US ambassador to Lebanon killed in attack on convoy', 'AP', 1), art('اغتيال السفير الأميركي ميشال عيسى في بيروت', 'LBCI', 1)]
+SURVIVED = [art('US ambassador Michel Issa escapes bomb attack in Beirut', 'Reuters', 1), art('محاولة اغتيال السفير الأميركي ميشال عيسى في بيروت', 'LBCI', 1)]
+PLOT = [art('Lebanese army says it foiled plot to assassinate Prime Minister Salam', 'Naharnet', 1), art('الجيش: إحباط مخطط لاغتيال رئيس الحكومة نواف سلام', 'LBCI', 1)]
+CLAIM = [art("Plot to assassinate Lebanon's prime minister foiled, security source says", 'Al Arabiya', 1), art('مصادر: مخطط لاغتيال رئيس الحكومة نواف سلام', 'MTV Lebanon', 1)]
+STORE = [art("Explosion in Beirut's southern suburbs was at Hezbollah arms depot, security source says", 'Al Arabiya', 1), art('منع فوج الهندسة من معاينة موقع انفجار مخزن أسلحة في الضاحية', 'MTV Lebanon', 1)]
+
+
+QUIET = [art('Lebanese cabinet meets on the budget in Baabda', 'Naharnet', 5), art('Lebanon parliament sets date for budget vote', 'LBCI', 5)]
+
+
+def level(r):
+    return r['theatre_level']
+
+
+quiet = scan(QUIET)
+base = scan(T.STRIKES + QUIET)
+check('before: the week with strikes is L4, the week without is L3', (level(base), level(quiet)) == (4, 3), (level(base), level(quiet)))
+for name, news in (('the prime minister', KILLED), ('the US ambassador', AMB)):
+    r = scan(QUIET + news)
+    says = r['level_explainer']['sentence']
+    check('%s is killed: L5, from a quiet week too' % name, level(r) == 5 and r['l5_rule']['on'] and r['l5_rule']['event'] == 'official_killed', (level(r), r['l5_rule']))
+    check('... the level line says who, which outlets, and what brings it down', 'was killed' in says and 'Reuters' in says + 'Reuters' * (name != 'the prime minister') and 'seven days after' in says, says)
+    check('... the score is not touched', r['rhetoric_score'] == quiet['rhetoric_score'], (r['rhetoric_score'], quiet['rhetoric_score']))
+r = scan(QUIET + AMB)
+check('... and the page names an ambassador, not a Lebanese official', 'A foreign ambassador in Lebanon was killed' in r['l5_rule']['reason'], r['l5_rule']['reason'])
+r = scan(QUIET + KILLED[:1])
+check('one outlet: no change, and the page says that it waits for a second', level(r) == 3 and any(k.startswith('ATTACKS ON OFFICIALS -- ') for k in r['interpretation']['so_what']['key_indicators']), (level(r), r['l5_rule']))
+r = scan(QUIET + [KILLED[0], google(KILLED[1])])
+check('two outlets, one with only Google\'s date: not L5 yet', level(r) == 3 and 'Google News gives the date' in r['l5_rule']['official_note'], r['l5_rule'])
+r = scan(QUIET + SURVIVED)
+says = r['level_explainer']['sentence']
+check('the US ambassador survives an attack: L4 from a quiet week', level(r) == 4 and not r['l5_rule']['on'], (level(r), r['l5_rule']))
+check('... and the level line says so', 'A foreign ambassador in Lebanon survived an attack' in says and 'L5 needs the death' in says, says)
+r = scan(QUIET + PLOT)
+check('the army confirms a plot: L4', level(r) == 4 and 'confirmed a plot to kill' in r['level_explainer']['sentence'], (level(r), r['level_explainer']['sentence']))
+r = scan(QUIET + CLAIM)
+check('only unnamed sources speak of a plot: L3 stays, and the page says what is missing', level(r) == 3 and 'has not confirmed it' in r['l5_rule']['official_note'], (level(r), r['l5_rule']['official_note']))
+r = scan(T.STRIKES + QUIET + CLAIM)
+check('... in a week with strikes: L4 stays', level(r) == 4)
+r = scan(QUIET + STORE)
+check('a weapons store and a blocked site alone: no change', level(r) == 3 and not r['l5_rule']['official_line'], level(r))
+r = scan(T.STRIKES + QUIET + STORE)
+check('... in a week with strikes, like Dec 28: L4 before and after', level(r) == 4 and r['rhetoric_score'] == base['rhetoric_score'], (level(r), r['rhetoric_score']))
+r = scan(T.STRIKES + QUIET + SURVIVED)
+check('strikes and a failed attempt: L4, and both are named', level(r) == 4 and 'Israel struck' in r['level_explainer']['sentence'] and 'survived an attack' in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
+r = scan(T.STRIKES + T.CLOSED + SURVIVED)
+check('Beirut airport out and a failed attempt: L4, and both are named', level(r) == 4 and 'Beirut airport has stopped' in r['level_explainer']['sentence'] and 'survived an attack' in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
+r = scan(T.CLOSED + T.QLAYAAT + KILLED)
+check('both airports out and a killing: L5, and both are named', level(r) == 5 and 'Both airports' in r['l5_rule']['reason'] and 'was killed' in r['l5_rule']['reason'], r['l5_rule']['reason'])
+
+# How it steps down
+scan(QUIET + KILLED)
+later = [art("Thousands attend funeral of Lebanon's prime minister killed in Beirut", 'Reuters', 0), art("Lebanon's prime minister killed: judge opens inquiry", 'AP', 0)]
+r = scan(QUIET + later, keep=True)
+check('the next scan: L5 holds', level(r) == 5)
+week = T.store[RT.WEEK_EVIDENCE_KEY]['threads'][O.KILLED]
+check('... a funeral and an inquiry do not renew it', all('funeral' not in i['title'] and 'inquiry' not in i['title'] for by in week.values() for i in by.values()), week)
+for by in week.values():
+    for i in by.values():
+        i['pub'] = (NOW - timedelta(days=7, hours=1)).isoformat()
+r = scan(QUIET + later, keep=True)
+check('seven days after the last report of the killing: back to what the other news says, L3 while the war goes on', level(r) == 3 and not r['l5_rule']['on'], level(r))
+
+# UNIFIL's own rules and attacks on an embassy building stay as they were
+for name, news in {'an attack on ordinary peacekeepers': [art('Two UNIFIL peacekeepers killed in south Lebanon blast', 'Reuters', 1), art('UNIFIL peacekeepers killed in attack in south Lebanon', 'AP', 1)],
+                   'shots at an embassy building': [art('Gunman opens fire at US embassy in Beirut', 'Reuters', 1), art('Shooting outside US embassy in Beirut', 'AP', 1)]}.items():
+    keep, O.read = O.read, lambda *a, **k: []
+    before = scan(QUIET + news)
+    O.read = keep
+    after = scan(QUIET + news)
+    check('%s: this rule changes nothing (L%d before and after)' % (name, level(before)), level(before) == level(after) and before['rhetoric_score'] == after['rhetoric_score'], (level(before), level(after)))
+r = scan(QUIET + [art('UN chief names new head of UN presence in Lebanon as UNIFIL leaves', 'Reuters', 1), art('Last UNIFIL troops leave south Lebanon', 'AP', 1)])
+check('UNIFIL leaves: nothing breaks', level(r) == 3)
+
+print('%d failed' % T.fails)
+sys.exit(1 if T.fails else 0)
