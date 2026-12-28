@@ -1,5 +1,7 @@
 """
 shock_voice.py -- Asifah Analytics -- ME backend
+v1.1.1 -- 28 December 2026: after the first live texts. "Not clear" is sent back when three outlets tell of a
+                             threat or an act; a text that is too long hears by how much; no doubled name
 v1.1.0 -- 28 December 2026: the newest confirmed event opens the text, also when it came after the jump.
                              The cause of the jump is second, and code writes that it came first
 v1.0.0 -- 28 December 2026
@@ -29,7 +31,9 @@ THE RULES, CHECKED BY CODE AFTER EVERY WRITE-UP
      media and social posts are not counted.
   3. NO GUESS. When two outlets do not tell one story from those days, the text
      says that the cause is not clear yet. With no report at all, there is no
-     call: code says it.
+     call: code says it. The first live text called Cuba "not clear" while six
+     outlets told of US threats. So code sends "not clear" back when three
+     outlets tell of a threat or an act.
   4. NO CAUSAL CLAIM. The text never says that an event made people read.
   A write-up that breaks a rule is sent back once with the reason, and then
   dropped. The page then shows the last valid text or today's fixed sentence.
@@ -38,7 +42,7 @@ COST GUARDRAILS (the same as gpi_voice and country_voice)
   * A rewrite only when the facts change: the jump, the main reports of those
     days, or a new act since.
   * A page view never makes a call.
-  * Caps a day: 3 calls a country, 24 for all countries, 4 for the lead lines.
+  * Caps a day: 4 calls a country, 24 for all countries, 4 for the lead lines.
   * About 0.04 cent a call. The worst day (28 calls, all at the longest text)
     is about 2 cents. The Console's cap stays the outer fence.
 
@@ -55,11 +59,11 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.1.0'
-PROMPT_VERSION = 'shock-v2'          # part of the fingerprint: a new prompt rewrites once
+__version__ = '1.1.1'
+PROMPT_VERSION = 'shock-v3'          # part of the fingerprint: a new prompt rewrites once
 
 MODEL = os.environ.get('SHOCK_VOICE_MODEL', 'claude-haiku-5-5')
-COUNTRY_CAP = int(os.environ.get('SHOCK_VOICE_COUNTRY_CAP', '3'))
+COUNTRY_CAP = int(os.environ.get('SHOCK_VOICE_COUNTRY_CAP', '4'))
 TOTAL_CAP = int(os.environ.get('SHOCK_VOICE_TOTAL_CAP', '24'))
 LEAD_CAP = int(os.environ.get('SHOCK_VOICE_LEAD_CAP', '4'))
 MAX_TOKENS = 700
@@ -241,7 +245,7 @@ THE ORDER (MINTO): what happened comes first, then why it matters. Another line,
 
 WHAT HAPPENED
 - "reports_then" are news headlines from the days of the jump and the two days before it. "what" states the main event or crisis that they tell, with its date.
-- "explained" is true only when at least two different outlets in "reports_then" report the same event or the same crisis. Reports with "state_media": true do not count.
+- "explained" is true when at least two different outlets in "reports_then" report the same event or the same crisis. A threat of force, a warship off the coast or a warning of war is a crisis, also when each headline tells another part of it. You do not have to prove that it made people read: "explained" only says that two outlets tell of the same trouble in those days. Reactions to a threat (a protest note, an offer to mediate) count as reports of the threat. With fewer than two outlets, it is false. Reports with "state_media": true do not count.
 - "what" is a list of one or two sentences, 40 words at most together. Each has "text" and "ids", the reports behind that sentence. Each sentence needs reports from two different outlets. If only one outlet tells it, the sentence names that outlet: "Naharnet reports that ...".
 - Lead with the act or the threat itself, not with a reaction to it (a condemnation, an offer to mediate, a comment). If the reports show a threat only through the reactions, say who threatens whom first, and then date the reaction.
 - When "explained" is false, never guess. If one report from those days tells an event that could be news far outside the country (an attack, a death, an arrest, a disaster, a vote), "what" holds one sentence that says so and names the outlet: "One outlet, Garowe Online, reported on December 25 that ...". A routine visit, a meeting or an agreement is no such event. Otherwise "what" is an empty list.
@@ -252,7 +256,7 @@ DATES
 - Use a date only when a report carries it.
 
 WHY IT MATTERS
-- "why" is one sentence of 24 words at most. It says what the event in "what" can change for the people there, the neighbours or the world. Use "context" and "ripples". State a risk as a risk ("can", "raises the risk that"), never as a forecast. Do not mention the later act of "since" here.
+- "why" is one sentence of 24 words at most, with one idea. Do not add a second idea after a comma ("..., disrupting ..."). It says what the event in "what" can change for the people there, the neighbours or the world. Use "context" and "ripples". State a risk as a risk ("can", "raises the risk that"), never as a forecast. Do not mention the later act of "since" here.
 - "already_on_this_page" is text that the reader sees on the same page. Agree with it, and do not repeat its sentences or its point. Give another reason.
 - When "explained" is false, "why" is empty.
 
@@ -262,7 +266,7 @@ NEVER
 - What a government or an armed group says is a claim: name who says it.
 
 THE SHORT CLAUSE
-- "clause" goes after the country's name and a colon on a world page: "Lebanon: Israel killed a Hizballah commander near Beirut". 16 words at most, no full stop. It tells the main act or threat. If "since" is there, it tells that act, with its date. When "explained" is false, "clause" is empty.
+- "clause" goes after the country's name and a colon on a world page. The page writes the name and the colon, so do not write them. After "Lebanon:" the clause is "Israel killed a Hizballah commander near Beirut". 16 words at most, no full stop. It tells the main act or threat. If "since" is there, it tells that act, with its date. When "explained" is false, "clause" is empty.
 
 """ + STYLE + """
 
@@ -288,6 +292,21 @@ OUTPUT: only a JSON object with one key for each group id, and the sentence as i
 
 
 # ── the checks ──────────────────────────────────────────────────────────
+MOST = {'what': (40, 55), 'why': (24, 32), 'clause': (16, 21)}     # words: (what the writer is told, what passes)
+
+
+# Words that lead_story.py does not weigh: "confrontacion militar", "les rebelles prennent".
+_CRISIS = re.compile(r"\b(?:military (?:action|intervention|strike|operation)|militar(?:es)?|militaires?|warships?|buques? de guerra|navires? de guerre|"
+                     r"invasi\w+|offensi\w+|ofensiva|rebels|rebelles|rebeldes|amenaza\w*|menace\w*|combats|combates)\b|вторж|угроз|удар")
+
+
+def _heard(rows):
+    """The outlets that tell of a threat or an act: {outlet}. Rows of the fact sheet, or saved reports."""
+    title = lambda r: r.get('headline') or r.get('title') or ''
+    return {outlet_key(r['outlet']) for r in rows if not (r.get('state_media') or is_state(r['outlet']))
+            and (_weight({'title': title(r)}) >= 1 or _CRISIS.search(_fold(title(r))))}
+
+
 _MONTHS = 'January February March April May June July August September October November December'.split()
 _DATES = re.compile(r'\b(%s) (\d{1,2})\b' % '|'.join(_MONTHS))
 _READERS = r"(?:readers?|reading|attention|interest|wikipedia|look(?:ed|s|ing)? (?:up|at)|search\w*|the jump|this jump|the surge|curiosity)"
@@ -381,6 +400,7 @@ def check(obj, facts):
     said = [x for x in (obj.get('what') or []) if isinstance(x, dict) and _clean(x.get('text'))]
     v = fix_terms({k: _clean(obj.get(k)) for k in ('why', 'since', 'clause')})
     v['what'] = fix_terms({'t': ' '.join(_clean(x['text']) for x in said)})['t']
+    v['clause'] = re.sub(r'^(?:%s|the country)\s*:\s*' % re.escape(facts['country']), '', v['clause'], flags=re.I)      # the page writes the name
     v['clause'] = v['clause'][:1].upper() + v['clause'][1:].rstrip('.')
     v['explained'] = obj.get('explained') is True
     v['since'] = re.sub(r'^Later, (\w)', lambda m: m.group(1).upper(), v['since'])
@@ -410,11 +430,15 @@ def check(obj, facts):
         for text, rows in parts:
             if len(_outlets(rows)) < 2 and not _names(text, rows):
                 raise Broken('"%s..." rests on fewer than two outlets, so it must name its outlet' % text[:50])
-        if len(v['what'].split()) > 46 or len(v['why'].split()) > 30 or len(v['clause'].split()) > 19:
-            raise Broken('"what", "why" or "clause" is too long')
+        for f, (told, most) in MOST.items():
+            if len(v[f].split()) > most:
+                raise Broken('"%s" has %d words%s. Write it with %d words at most' % (f, len(v[f].split()), ' in total' if f == 'what' else '', told))
         if _overlap(v['why'], facts['already_on_this_page']):
             raise Broken('"why" repeats text that is already on the page')
     else:
+        if len(_heard(facts['reports_then'])) >= 3:
+            raise Broken('"explained" is false, but %d outlets in "reports_then" tell of a threat or an act. Find the event or the crisis that two or more of them '
+                         'share, set "explained" to true, and tell it in "what"' % len(_heard(facts['reports_then'])))
         v['why'] = v['clause'] = v['since'] = ''
         later = []
         if v['what']:
@@ -629,7 +653,10 @@ def _refresh_country(item, rget, rset, now, ask, records, log):
     facts = pack(item, payload, then, since, page=(rget('country_voice:%s:latest' % slug) or {}).get('view'))
     view, info = _write(SYSTEM, facts, SCHEMA, lambda o: check(o, facts), lambda: _room(rget, rset, c, COUNTRY_CAP, day), ask)
     if view is None:
-        rset(VOICE_KEY % c, dict(rec, last_error=info, last_error_at=base['generated_at']), KEEP)
+        rec = dict(rec, last_error=info, last_error_at=base['generated_at'])
+        if not (rec.get('view') or {}).get('explained') and len(_heard(then)) >= 3:
+            rec.pop('view', None)            # an old "not clear" is wrong when the reports do tell something: the plain sentence is right
+        rset(VOICE_KEY % c, rec, KEEP)
         return 'not written (%s)' % info
     by_id = {**{'b%d' % (i + 1): r for i, r in enumerate(then)}, **{'s%d' % (i + 1): dict(r, since=True) for i, r in enumerate(since)}}
     src, used = [], set()
