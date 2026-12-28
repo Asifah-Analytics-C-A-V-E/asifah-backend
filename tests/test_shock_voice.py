@@ -126,6 +126,13 @@ check('an unclear cause may name one lead', V.check(lead, f_som)['what'].startsw
 breaks('but must name its outlet', 'must name it', f_som, none, what=[{'text': 'UN experts say Al-Shabaab took part in attacks.', 'ids': ['b1']}])
 check('and never explains', V.check(dict(lead, why='It matters.', clause='x'), f_som)['why'], '')
 
+# ── the first live texts, December 28 ──
+breaks('Cuba "not clear" goes back: outlets tell of US threats', 'tell of a threat or an act', f, none)
+check('Niger and Somalia may stay "not clear"', (V.check(none, f_som)['explained'], len(V._heard(sheet(NIGER)[0]['reports_then']))), (False, 0))
+check('the name is not doubled', V.check(dict(GOOD, since='', since_ids=[], before='', clause='Cuba: the United States threatened military action'), f)['clause'],
+      'The United States threatened military action')
+breaks('a text that is too long hears by how much', '"what" has 66 words in total. Write it with 40', what=[dict(GOOD['what'][0], text=' '.join(['The United States threatened Cuba and sent ships to the coast.'] * 6))])
+
 # ── what the page gets ──
 rec = {'view': view, 'article': 'Cuba', 'first_day': '2026-12-26', 'last_day': '2026-12-27', 'sources': []}
 p = V.prose(CUBA, rec)
@@ -203,7 +210,9 @@ out = run({'Cuba': bad}, fresh, [CUBA])
 check('broken twice: the fixed sentence stays', (len(calls), 'prose' in out['active'][0], out['active'][0]['text']), (2, False, 'fixed sentence'))
 run({'Cuba': bad}, fresh, [CUBA])
 run({'Cuba': bad}, fresh, [CUBA])
-check('three calls a day for one country, then none', len(calls), V.COUNTRY_CAP)
+check('four calls a day for one country, then none', len(calls), V.COUNTRY_CAP)
+fresh = {'rhetoric:cuba:latest': P['cuba'], V.VOICE_KEY % 'cuba': {'view': dict(none, what=''), 'article': 'Cuba', 'first_day': '2026-12-26', 'last_day': '2026-12-27'}}
+check('an old wrong "not clear" does not stay when no better text comes', 'prose' in run({'Cuba': none}, fresh, [CUBA])['active'][0], False)
 calls.clear()
 full = {'rhetoric:cuba:latest': P['cuba'], V.CALLS_KEY % ('all', '2026-12-28'): {'n': V.TOTAL_CAP}}
 run({'Cuba': GOOD}, full, [CUBA])
