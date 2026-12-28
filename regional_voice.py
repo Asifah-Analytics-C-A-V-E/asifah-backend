@@ -668,16 +668,24 @@ _KNOWN_RX = re.compile(r"\b(?:reuters|associated press|ap news|afp|bbc|cnn|nbc|c
 
 
 _DEAD_RX = re.compile(r"\b(?:kill(?:s|ed|ing)?|dead|deaths?|die[sd]?|behead\w*|massacre\w*|slain)\b", re.I)
-_ACT_RX = re.compile(r"\b(?:struck|strikes?|hits?|attack(?:s|ed)?|bomb(?:s|ed)?|shell(?:s|ed)?|fire[sd]|shot|crash(?:es|ed)?|seiz(?:e|es|ed)|captur(?:e|es|ed)|target(?:s|ed)|intercept(?:s|ed)?|abduct(?:s|ed)?)\b", re.I)
-_DENY_RX = re.compile(r"\b(?:den(?:y|ies|ied)|did not|didn['\u2019]t|not an?\b|not [A-Z]\w+ (?:strike|attack)|claims?(?! (?:responsibility|credit|attack|strike|drone)))\b", re.I)
-_OWN_GROUP = {'lebanon': re.compile(r"(?<!kataib )(?<!kata\u2019ib )(?<!kata'ib )\bh[ei]zb\w+", re.I), 'yemen': re.compile(r'\bhouthis?\b', re.I)}
+_ACT_RX = re.compile(r"\b(?:struck|strikes?|hit(?:s|ting)?|attack(?:s|ed|ing)?|bomb(?:s|ed)?|shell(?:s|ed)?|fire[sd]|shot|crash(?:es|ed)?|seiz(?:e|es|ed)|captur(?:e|es|ed)|target(?:s|ed)|intercept(?:s|ed)?|abduct(?:s|ed)?)\b", re.I)
+_DENY_RX = re.compile(r"\b(?:den(?:y|ies|ied)|(?:did not|didn['\u2019]t)(?: [\w'\u2019-]+){0,2}? (?:strike|carry out|conduct|attack|hit|target|bomb|launch|shell)|not an?\b|not [A-Z]\w+ (?:strike|attack)|claims?(?! (?:responsibility|credit|attack|strike|drone)))\b", re.I)
+_TOTAL_RX = re.compile(r"\b(?:this year|last year|so far|in total|total of|death toll|a year|in (?:19|20)\d\d|since (?:the|january|february|march|april|may|june|july|august|september|october|november|december|(?:19|20)\d\d)|(?:killed|dead|deaths) in (?:the (?:past|last) )?[\w-]+ (?:months|years))\b", re.I)
+_PLACES = {'lebanon': re.compile(r"\b(?:beirut|bekaa|beqaa|baalbek|tyre|sidon|nabatieh|dahiyeh|dahieh|tripoli port|south lebanon|southern lebanon)\b", re.I)}
+_THERE_RX = re.compile(r"\b(?:in|on|near|inside|outside|across|over|into|hits?|strikes?|struck|bombs?|bombed|shells?|shelled|attacks?|attacked)\s+((?:[\w'\u2019-]+\s*){1,4})", re.I)
+
+
+def _act_there(th, t):
+    """The headline puts the act in this country: 'targeted in Lebanon', 'strike near Beirut'. A group's name is not enough:
+    'Israel hits Hizballah arms in Syria' is news on Syria, and 'Lebanon condemns the strike on Syria' is too."""
+    return any(_vl._named(th, m.group(1)) or th in _PLACES and _PLACES[th].search(m.group(1)) for m in _THERE_RX.finditer(t))
 
 
 _NUMBERS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
 _TENS = {'twenty': 20, 'thirty': 30, 'forty': 40, 'fifty': 50, 'sixty': 60, 'seventy': 70, 'eighty': 80, 'ninety': 90, 'hundred': 100, 'dozens': 24, 'scores': 40, 'hundreds': 200}
 _N = r"(\d[\d,]*|%s)" % '|'.join(_NUMBERS + list(_TENS))
 _DIE = r"(?:kill(?:s|ed|ing)?|dead|die[sd]?|behead(?:s|ed)?|massacred?|slain)"
-_TOLL_RX = re.compile(r"\b%s\b(?: (?!and |or |but |abduct|kidnap|injur|wound)[\w'\u2019-]+){0,4}? %s\b|\b%s(?: (?:at least|more than|over|about|around|some|up to|nearly))? %s\b" % (_N, _DIE, _DIE, _N), re.I)
+_TOLL_RX = re.compile(r"\b%s\b(?: (?!and |or |but |abduct|kidnap|injur|wound|hours?\b|days?\b|weeks?\b|months?\b|years?\b|attacks?\b|strikes?\b)[\w'\u2019-]+){0,4}? %s\b|\b%s(?: (?:at least|more than|over|about|around|some|up to|nearly))? %s\b" % (_N, _DIE, _DIE, _N), re.I)
 
 
 def _count_of(x):
@@ -686,12 +694,15 @@ def _count_of(x):
 
 
 def _tells(t):
-    """How much a headline tells: 0 deaths, 1 an act, 2 other news, 3 a denial. Then the number of dead, the highest first."""
-    if _DENY_RX.search(t):
+    """How much a headline tells: 0 deaths, 1 an act, 2 other news, 3 a denial. Then the number of dead, the highest first.
+    A total ('more than 200 dead this year') is no event, so its number does not count."""
+    deny, dead = _DENY_RX.search(t), _DEAD_RX.search(t)
+    if deny and not (dead and dead.start() < deny.start()):          # "Strike kills four, Israel denies it" still tells of deaths
         return 3, 0
-    if _DEAD_RX.search(t):
-        return 0, -max([0] + [_count_of(x) for m in _TOLL_RX.finditer(t) for x in m.groups() if x])
-    return (1 if _ACT_RX.search(t) else 2), 0
+    now = [x for x in re.split(r'[,;:.](?=\s)|\s[\u2013\u2014-]\s', t) if not _TOTAL_RX.search(x)]
+    if any(_DEAD_RX.search(x) for x in now):
+        return 0, -max([0] + [_count_of(x) for one in now for m in _TOLL_RX.finditer(one) for x in m.groups() if x])
+    return (1 if any(_ACT_RX.search(x) for x in now) else 2), 0
 
 
 def _outlet(x):
@@ -702,14 +713,13 @@ def _outlet(x):
 
 def _reports(th, why, own, others=()):
     """[{outlet, headline}]: the headline behind the level, then the sources of the country's own signals, then a headline
-    under another country that names this one or its armed group with an act. The one that tells the most comes first."""
+    under another country that puts an act in this one. The one that tells the most comes first."""
     out, seen = [], set()
     rows = [(why.get('headline'), why.get('outlet'))]
     for s in own:
         rows += [((x or {}).get('title'), (x or {}).get('source') or (x or {}).get('outlet'))
                  for x in (s.get('sources') or [])[:3] if isinstance(x, dict)]
-    group = _OWN_GROUP.get(th)
-    near = [(t, o) for t, o in others if t and _outlet(o) and _tells(str(t))[0] <= 1 and (_vl._named(th, str(t)) or group and group.search(str(t)))]
+    near = [(t, o) for t, o in others if t and _outlet(o) and _tells(str(t))[0] <= 1 and _act_there(th, str(t))]
     for title, outlet in rows + near[:4]:
         t = re.sub(r'\s+-\s+([^-]{2,40})$', '', _txt(title, 170))
         tail = re.search(r'\s-\s([^-]{2,40})$', _txt(title, 170))

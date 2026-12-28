@@ -435,8 +435,15 @@ got = R._reports('mozambique', {'headline': 'Attackers kill three people in the 
                  [{'sources': [{'title': 'Nineteen people killed in the attack in the north, a bishop says', 'source': 'Second Paper'}]}])
 ok('the higher count of the dead comes first', got[0]['headline'].startswith('Nineteen'), got)
 for text, n_ in (('Attackers kill three people in the north, and take fifty away', 3), ('Iraq condemns U.S. strike that killed 3 Iranians and senior militia commander', 3), ('Two women killed in Riyadh', 2),
-                 ('50 abducted and 12 found dead in the north', 12), ('Strike kills at least 1,200', 1200), ('Dozens killed in market strike', 24), ('Israeli strike kills commander', 0), ('Landmine kills soldier, wounds three', 0)):
+                 ('50 abducted and 12 found dead in the north', 12), ('Strike kills at least 1,200', 1200), ('Dozens killed in market strike', 24), ('Israel strike kills two, army did not comment', 2), ('Bomb kills 6 in Syria, more than 200 dead this year', 6),
+                 ('Strike kills four in Tyre, Israel denies it', 4), ('First strike in two months kills 5', 5), ('Israeli strike kills commander', 0), ('Landmine kills soldier, wounds three', 0)):
     ok('the number of the dead, and not of others: ' + text[:40], R._tells(text) == (0, -n_), R._tells(text))
+for text, want in (('More than 200 dead this year in the border war', 2), ('4,390 killed in Lebanon since March', 2), ("Israeli army says did not conduct 'any strikes overnight' in Beirut", 3), ('Army says it did not carry out the attack', 3),
+                   ('Israel denies strike that killed four', 3), ('Minister did not attend talks', 2), ('Drone hits power station', 1)):
+    ok('what a headline tells: ' + text[:44], R._tells(text)[0] == want, R._tells(text))
+for text, want in (('Israel hits Hezbollah arms depot in Syria', False), ('Israel strikes Hezbollah near Beirut, four dead', True), ('Israel strikes Syria, Lebanon condemns it', False), ('Hezbollah commander killed in Iraq', False),
+                   ('Senior Hezbollah figure targeted in Lebanon', True), ('Hezbollah chief killed, Iran says', False)):
+    ok('an act in Lebanon, not only a word about Hizballah: ' + text[:44], R._act_there('lebanon', text) is want)
 ok('a claim of responsibility is no denial', R._tells('Islamic State claims responsibility for attack that killed nine') == (0, -9))
 
 ROWS = [{'id': i, 'country': n_, 'level': lv} for i, n_, lv in (('yemen', 'Yemen', 5), ('iraq', 'Iraq', 4), ('lebanon', 'Lebanon', 4), ('qatar', 'Qatar', 4), ('saudi_arabia', 'Saudi Arabia', 4),
