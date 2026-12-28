@@ -1,6 +1,6 @@
 """
 hormuz_page.py -- Asifah Analytics -- Middle East backend
-v1.1.1 -- 28 December 2026 ("and N more outlets" only for the same claim).
+v1.2.0 -- 28 December 2026 (the week's attack reports are kept, so the outlet count does not fall when one search fails).
 
 THE STRAIT OF HORMUZ CARD ON THE IRAN PAGE: ONE LIVE COUNT, AND WHAT THE NEWS SAYS.
 
@@ -44,7 +44,7 @@ import hormuz_signal as _hs
 import leader_voices as _lv
 import us_iran_state as _ui
 
-__version__ = '1.1.1'
+__version__ = '1.2.0'
 
 DAYS = 7                 # a report is this week's news
 COUNT_DAYS = 21          # a monitor's count stays useful longer, and it shows its date
@@ -251,6 +251,26 @@ def merge(old, new, now=None):
     return out[:60]
 
 
+def merge_attacks(old, new, now=None):
+    """The week's reports of ships hit: this scan's, plus the ones an earlier scan kept. One per outlet and per story,
+    as in hormuz_signal.attacks(). Without this, the week's total fell from 30 to 7 when Google refused one search."""
+    now = now or datetime.now(timezone.utc)
+    out, seen, texts = [], set(), set()
+    for r in sorted(list(new or []) + list(old or []), key=lambda r: (not _hs._KNOWN.search(str(r.get('outlet') or '')), str(r.get('date') or ''))):
+        try:
+            key, text = _act._brand(r['outlet']), re.sub(r'\W+', '', r['headline'].lower())
+            if key in seen or now - _at(r) > timedelta(days=DAYS) or (len(text) >= _hs.COPY_LEN and text in texts):
+                continue
+            seen.add(key)
+            texts.add(text)
+            out.append(r)
+        except Exception:
+            continue
+    out.sort(key=lambda r: r['date'], reverse=True)
+    out.sort(key=lambda r: not _hs._KNOWN.search(r['outlet']))
+    return out
+
+
 # ── The small store ──────────────────────────────────────────────────────
 def _get(key):
     try:
@@ -276,12 +296,14 @@ def _put(key, value, days):
 
 
 def save_reports(articles, signal=None, now=None, get=None, put=None):
-    """The Iran rhetoric scan calls this with the articles that it has already fetched."""
+    """The Iran rhetoric scan calls this with the articles that it has already fetched. `signal` is not read any more:
+    its list holds four attack reports, and the card needs the week's."""
     now = now or datetime.now(timezone.utc)
     get, put = get or _get, put or _put
     old = get(REPORTS_KEY) or {}
-    rec = {'reports': merge((old or {}).get('reports'), read_reports(articles, now), now), 'read_at': now.isoformat(), 'version': __version__,
-           'attacks': (signal or {}).get('attacks') or [], 'attack_outlets': (signal or {}).get('attack_outlets') or 0}
+    hits = merge_attacks(old.get('attacks'), _hs.attacks(articles, now), now)
+    rec = {'reports': merge(old.get('reports'), read_reports(articles, now), now), 'read_at': now.isoformat(), 'version': __version__,
+           'attacks': hits[:120], 'attack_outlets': len(hits)}
     put(REPORTS_KEY, rec, COUNT_DAYS)
     return rec
 
@@ -289,19 +311,22 @@ def save_reports(articles, signal=None, now=None, get=None, put=None):
 def add_reports(articles, who='', now=None, get=None, put=None):
     """Other scans that already read about the strait call this with their own articles: the shared RSS list
     (it has a search for the strait), Qatar, and the commodity tracker. No new search. It keeps the rest of the
-    record as the Iran scan left it, and it writes only when there is something new. It never raises."""
+    record, the scan time included, as the Iran scan left it, and it writes only when there is something new. It never raises."""
     try:
         now = now or datetime.now(timezone.utc)
-        new = read_reports(articles, now)
-        if not new:
+        new, hits = read_reports(articles, now), _hs.attacks(articles, now)
+        if not new and not hits:
+            print('[Hormuz page] %s: no report about the strait in this scan' % (who or 'scan'))
             return 0
         rec = (get or _get)(REPORTS_KEY) or {}
         old = rec.get('reports') or []
         both = merge(old, new, now)
-        added = len(both) - len(merge(old, [], now))
-        if added > 0:
-            (put or _put)(REPORTS_KEY, dict(rec, reports=both), COUNT_DAYS)
-            print('[Hormuz page] %s: %d new report(s) about the strait' % (who or 'scan', added))
+        kept = merge_attacks(rec.get('attacks'), [], now)
+        week = merge_attacks(rec.get('attacks'), hits, now)
+        added = max(0, len(both) - len(merge(old, [], now))) + max(0, len(week) - len(kept))
+        if added:
+            (put or _put)(REPORTS_KEY, dict(rec, reports=both, attacks=week[:120], attack_outlets=len(week)), COUNT_DAYS)
+        print('[Hormuz page] %s: %d new report(s) about the strait' % (who or 'scan', added))
         return added
     except Exception as e:
         print('[Hormuz page] %s: reports skipped: %s' % (who or 'scan', str(e)[:80]))
@@ -423,15 +448,15 @@ def news(rec, c, now=None):
         if r['kind'] in ('open', 'closed') and (r['kind'], r['by']) not in sure:
             continue                                   # one outlet, or no outlet with its own date
         shown.append(r)
-    hit = rec.get('attacks') or []
-    if (rec.get('attack_outlets') or 0) >= 2 and hit:
+    hit = merge_attacks(rec.get('attacks'), [], now)
+    if len(hit) >= 2:
         # The best-known outlet's report, and the newest one if it is another. The outlets report several attacks, not
         # one, so the row gives the week's total in its label and never as "and N more outlets" for one headline.
         newest = max(hit, key=lambda r: r['date'])
         rows = [hit[0]] + ([newest] if newest['date'][:10] > hit[0]['date'][:10] else [])
         for i, r in enumerate(rows):
             shown.append(dict(r, kind='attack', by='', url=_ui._sf._safe_url(r.get('url')), first=i == 0,
-                              label='%s, %d outlets this week' % (LABEL['attack'], rec['attack_outlets']) if i == 0 else LABEL['attack']))
+                              label='%s, %d outlets this week' % (LABEL['attack'], len(hit)) if i == 0 else LABEL['attack']))
     order = {'open': 0, 'closed': 0, 'count': 1, 'limits': 2, 'attack': 2, 'down': 3, 'up': 3}
     picked, per, brands = [], {}, set()
     for r in sorted(shown, key=lambda r: (order[r['kind']], not r.get('first', True), not r.get('own', True), -_at(r).timestamp())):

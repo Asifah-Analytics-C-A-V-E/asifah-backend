@@ -134,7 +134,8 @@ def title_of(a):
     title = re.sub(r'\s[-–]\s[^-–|]{2,45}\|[^-–|]{2,45}$', '', title)
     title, _ = _lv.headline(dict(a, title=title))
     tail = ' - ' + (outlet_of(a) or ' ')
-    return title[:-len(tail)].strip() if title.lower().endswith(tail.lower()) else title
+    plain = title.replace('’', "'").lower()
+    return title[:-len(tail)].strip() if plain.endswith(tail.replace('’', "'").lower()) else title
 
 
 def attacks(articles, now=None):

@@ -229,6 +229,23 @@ def test_outlets_are_never_credited_with_another_headline():
     assert len([r for r in rows if r['kind'] == 'count']) == 2 and all(r['more_outlets'] == 0 for r in rows)
 
 
+def test_the_week_total_does_not_fall_when_a_search_fails():
+    store = {}
+    put = lambda k, v, d: store.update({k: v})
+    many = [story('Tanker hit by drone in Strait of Hormuz, version %d' % i, 'Outlet %s' % n, 1) for i, n in enumerate(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo'])]
+    P.save_reports(many, None, NOW, store.get, put)
+    P.save_reports(many[:1], None, NOW + timedelta(hours=1), store.get, put)                       # Google refused the rest
+    label = lambda at: [r['label'] for r in P.view(at, SHIPS, store[P.REPORTS_KEY], NONE)['reports'] if r['kind'] == 'attack'][:1]
+    assert label(NOW + timedelta(hours=1)) == ['Ships hit, 5 outlets this week']
+    # Another scan's attack report counts too, and the time of the Iran scan stays.
+    read_at = store[P.REPORTS_KEY]['read_at']
+    assert P.add_reports([story('Oil tanker struck by missile near Hormuz', 'Reuters', 0)], 'shared RSS', NOW + timedelta(hours=1), store.get, put) == 1
+    assert label(NOW + timedelta(hours=1)) == ['Ships hit, 6 outlets this week'] and store[P.REPORTS_KEY]['read_at'] == read_at
+    # After a week, the old reports do not count.
+    P.save_reports([], None, NOW + timedelta(days=9), store.get, put)
+    assert label(NOW + timedelta(days=9)) == [] and store[P.REPORTS_KEY]['attack_outlets'] == 0
+
+
 def test_one_story_on_many_sites_counts_once():
     copied = 'Tanker hit by projectile in Strait of Hormuz, UKMTO reports crew safe'
     arts = [story(copied, 'GDELT (eng)', 0, 'http://www.%s/news/279529383/tanker-hit' % s) for s in ('afghanistannews.net', 'oklahomacitysun.com', 'nigeriasun.com')]
