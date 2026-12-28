@@ -1,5 +1,7 @@
 """
 shock_voice.py -- Asifah Analytics -- ME backend
+v1.2.0 -- 28 December 2026: the parts of a text go out one by one (happened, why, led_up), so that the world page
+                             can be short and the country page long. The same saved text, no new call
 v1.1.4 -- 28 December 2026: the steps of one advance may stand in one sentence ("took Sange and moved toward
                              Uvira"). A newer report that another outlet denies is not shown
 v1.1.3 -- 28 December 2026: after the third live read. An act that another report denies does not open the text.
@@ -69,7 +71,7 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.1.4'
+__version__ = '1.2.0'
 PROMPT_VERSION = 'shock-v4'          # part of the fingerprint: a new prompt rewrites once
 
 MODEL = os.environ.get('SHOCK_VOICE_MODEL', 'claude-haiku-5-5')
@@ -811,6 +813,7 @@ def prose(item, rec):
     if not _fits(rec, item):
         return None
     v = rec['view']
+    parts = {}
     if v['explained']:
         since = re.sub(r'^Later, (\w)', lambda m: m.group(1).upper(), v['since'])
         first = _came_first(item, v) if since else ''
@@ -818,6 +821,8 @@ def prose(item, rec):
             said = [since, first, '' if v.get('before') else v['what'], v['why']]
         else:
             said = [v['what'], v['why'], since]
+        # The world page shows the first two. The country page also shows what led up to it, when the text above leaves it out.
+        parts = {'happened': since or (_sentences(v['what']) or [''])[0], 'why': v['why'], 'led_up': v['what'] if first and v.get('before') else ''}
     else:
         said = [NOT_CLEAR % (_subject_words(item), day_words(item['peak_day'])), v['what'] or NO_REPORT]
     said = ' '.join(x for x in said if x)
@@ -826,7 +831,7 @@ def prose(item, rec):
     return {'explained': v['explained'], 'said': said, 'readers': count, 'evidence': proof, 'plain': '%s %s' % (said, proof),
             'clause': v['clause'] or 'The cause is not clear yet', 'sources': (rec.get('sources') or [])[:5],
             'written_at': rec.get('generated_at'), 'by_ai': bool(rec.get('model')),
-            **({'newer': rec['newer']} if rec.get('newer') and not v['since'] else {})}
+            **parts, **({'newer': rec['newer']} if rec.get('newer') and not v['since'] else {})}
 
 
 def _newer(since):
