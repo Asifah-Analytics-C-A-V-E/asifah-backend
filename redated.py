@@ -25,6 +25,14 @@ WHAT IS LEFT OUT (before any scoring)
     Turkish and Arabic names. A new campaign gets a new name, so these names
     cannot describe a new fight.
 
+  * Manila Standard, in the copies that come through Google News
+    (news.google.com links). On Dec 28 2026 Google News put that day's date,
+    07:52 to 09:22 GMT, on Manila Standard stories from July 2024 to early
+    December 2026. "China Coast Guard fires water cannon, 'sideswipes'
+    Philippine vessel" is dated December 4, 2024 on its own page, and it set
+    the Philippines page at L3. A Manila Standard item read from the outlet's
+    own site or feed is not touched.
+
 WHAT IS NOT LEFT OUT
   * "Peace Spring": Turkish outlets still use it as the name of an area.
   * "Olive branch" alone: it also means an offer of peace.
@@ -41,12 +49,18 @@ import re
 import threading
 import time
 
-__version__ = '1.0.1'   # Dec 26 2026: only operation names; places and battles stay in
+__version__ = '1.1.0'   # Dec 28 2026: Manila Standard's Google News copies are left out
+# v1.0.1 Dec 26 2026: only operation names; places and battles stay in
 COUNT_FOR = 900                     # seconds: one scan's count is not used for a later scan
 
 # Outlets whose archive Google News re-dates in bulk. The name is read from the
 # item's source field or from the " - Outlet" tail of a Google News headline.
 _REDATED_OUTLET = re.compile(r"\byeni\s*[sş]afak\s+english\b|\byenisafak\.com/en\b", re.I)
+
+# Outlets whose copies on Google News are re-dated in bulk. Only an item whose
+# link is a news.google.com link is left out; the outlet's own feed stays in.
+_REDATED_VIA_GOOGLE = re.compile(r"\bmanila\s+standard\b|\bmanilastandard\.net\b", re.I)
+_GOOGLE_NEWS_LINK = re.compile(r"^\s*https?://news\.google\.com/", re.I)
 
 # Past campaigns named by their own name, in the headline only.
 _PAST_CAMPAIGN = re.compile(
@@ -88,6 +102,9 @@ def why_redated(article):
             return ''
         if _REDATED_OUTLET.search(_outlet_text(article)):
             return 'outlet whose archive Google News re-dates'
+        link = _s(article.get('url')) or _s(article.get('link'))
+        if _GOOGLE_NEWS_LINK.match(link) and _REDATED_VIA_GOOGLE.search(_outlet_text(article)):
+            return 'outlet whose Google News copies are re-dated'
         m = _PAST_CAMPAIGN.search(_headline(article))
         if m:
             return 'names a past campaign (%s)' % m.group(0).lower()
