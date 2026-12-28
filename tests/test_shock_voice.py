@@ -1,0 +1,201 @@
+"""shock_voice.py on the five countries that were flagged on December 28, 2026. No call to a model.
+Run: python tests/test_shock_voice.py"""
+import copy
+import os
+import sys
+from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import gpi_countries as G  # noqa: E402
+import shock_voice as V  # noqa: E402
+
+fails = []
+
+
+def check(name, got, want=True):
+    ok = got == want
+    print(('ok   ' if ok else 'FAIL ') + name + ('' if ok else ': got %r, want %r' % (got, want)))
+    if not ok:
+        fails.append(name)
+
+
+def item(c, name, region, article, day, ratio, last=None):
+    return {'country': c, 'name': name, 'region': region, 'article': article, 'first_day': day, 'last_day': last or day,
+            'peak_day': last or day, 'ratio': ratio, 'level': 4, 'text': 'fixed sentence'}
+
+
+def payload(rows, **more):
+    return dict(more, top_articles=[{'title': t, 'outlet': o, 'published': d + ':00+00:00',
+                                     'url': ('https://t.me/x/%d' if o.startswith('Telegram') else 'https://example.org/%d') % i}
+                                    for i, (d, o, t) in enumerate(rows)])
+
+
+CUBA = item('cuba', 'Cuba', 'wha', 'Cuba', '2026-12-26', 10.2, '2026-12-27')
+LEB = item('lebanon', 'Lebanon', 'me', 'Hezbollah', '2026-12-27', 4.3)
+DRC = item('drc', 'DR Congo', 'africa', 'M23 campaign (2022\u2013present)', '2026-12-21', 4.7)
+NIGER = item('niger', 'Niger', 'africa', 'Niger', '2026-12-21', 3.0)
+SOM = item('somalia', 'Somalia', 'africa', 'Al-Shabaab (militant group)', '2026-12-25', 2.5)
+P = {
+    'cuba': payload([
+        ('2026-12-24T16:10', 'Yahoo (es-us.noticias.yahoo.com)', 'Rusia se suma a China y pide a Estados Unidos poner fin a las amenazas contra Cuba'),
+        ('2026-12-25T20:18', 'peri\u00f3dico cubano', 'China exige a EEUU detener las amenazas militares contra Cuba tras las advertencias de Trump'),
+        ('2026-12-26T12:25', 'al jazeera (aljazeera.com)', 'As the US threatens Cuba, what are the possible scenarios?'),
+        ('2026-12-27T16:26', 'infobae', 'La Caricom ofrece mediar entre Cuba y Estados Unidos ante el riesgo de una confrontaci\u00f3n militar regional - Infobae'),
+        ('2026-12-27T19:24', 'icn diario', 'CARICOM alerta sobre una posible intervenci\u00f3n militar de EE.UU. en Cuba y ofrece mediar para evitar un conflicto'),
+        ('2026-12-28T08:09', 'Marti Noticias (US-funded)', 'Estados Unidos ataca objetivos militares en Cuba - Mart\u00ed Noticias'),
+        ('2026-12-28T09:07', 'DroneXL', 'U.S. Strikes Havana to Destroy Drones: What the Released Photos Show'),
+        ('2026-12-28T10:42', 'Diario de Cuba (Dissident)', "EEUU lanza un 'ataque de precisi\u00f3n' en Cuba")],
+        level_act={'at': 4, 'say': 'Two or more outlets report a US strike on Cuba. In Cuba, people are in danger and the government fights to survive.'}),
+    'lebanon': payload([
+        ('2026-12-26T14:03', 'Naharnet', 'Beirut airport suspends Sunday morning flights as Hezbollah supporters blockade roads - Naharnet'),
+        ('2026-12-26T19:46', "L'Orient Today", "Hezbollah vows to continue protests after lifting airport road blockade for military chief's funeral"),
+        ('2026-12-26T20:56', 'Naharnet', "Israel says struck Hezbollah 'chief of staff' south of Beirut - Naharnet"),
+        ('2026-12-27T05:11', 'i24NEWS', 'Hezbollah Confirms Chief Of Staff Killed In Israeli Strike South Of Beirut - i24NEWS'),
+        ('2026-12-27T23:31', 'Telegram @Middle_East_Spectator', 'BREAKING: Israeli airstrikes in Dahye, southern Beirut, Lebanon'),
+        ('2026-12-28T01:09', 'Naharnet', "Israeli army says did not conduct 'any strikes overnight' in Beirut - Naharnet")]),
+    'drc': payload([
+        ('2026-12-20T12:00', 'SOS M\u00e9dias Burundi', 'RDC \u2013 Sud-Kivu : Sange tombe aux mains du FRN, le Burundi accus\u00e9'),
+        ('2026-12-21T17:34', 'La Libre.be', "Violences dans l'est de la RDC - Les rebelles du FRN tentent de nouveau de prendre Uvira"),
+        ('2026-12-21T18:06', 'Actualite.cd', 'RDC : alors que le FRN poursuit ses offensives vers Uvira, l\u2019ONU ouvre la voie \u00e0 une pr\u00e9sence de la MONUSCO au Sud-Kivu')]),
+    'niger': payload([('2026-12-22T05:40', 'Africa Intelligence', 'Spotlight Algeria, Niger Oil dispute between Niamey and Beijing puts Algiers in a corner')]),
+    'somalia': payload([
+        ('2026-12-23T10:00', 'Dawan Africa', 'UN Experts Say Al Shabaab Took Part in Baidoa Attacks'),
+        ('2026-12-25T17:00', 'Dawan Africa', "Opinion | Al-Shabaab's Scheme and the Illusions of Its Political Allies - Dawan Africa")]),
+}
+
+
+def sheet(it, page=None):
+    then, since = V.split(it, V.reports(it, P[it['country']]))
+    return V.pack(it, P[it['country']], then, since, page), then, since
+
+
+# ── what counts as a report, and on which side of the jump ──
+f, then, since = sheet(CUBA)
+check('Cuba: the strike of December 28 is after the jump', (len(since), all('2026-12-28' in r['date'] for r in since)), (3, True))
+check('Cuba: the threats are from the days of the jump', [r['day'] for r in f['reports_then']][-1], 'December 27')
+check('an outlet reads as a reader knows it', [r['outlet'] for r in f['reports_then']][:3], ['Yahoo', 'Peri\u00f3dico Cubano', 'Infobae'])
+check('the page text goes in, so that it is not repeated', f['already_on_this_page'][0].startswith('Two or more outlets'))
+f_leb, then_leb, _ = sheet(LEB)
+check('Lebanon: the false Telegram alert is out', any('Dahye' in r['title'] for r in then_leb), False)
+check('DR Congo: French reports count', len(sheet(DRC)[1]), 3)
+check('Somalia: an opinion piece is no report', [r['title'][:10] for r in sheet(SOM)[1]], ['UN Experts'])
+day = {'countries': {'cuba': {'headline': {'title': 'Avistan frente a Cuba un buque de guerra', 'outlet': 'El Nuevo Herald', 'link': 'https://e.org/h', 'date': '2026-12-26T01:38:00+00:00'}}}}
+check('the day record adds its headline', sum('buque' in r['title'] for r in V.reports(CUBA, P['cuba'], [day])), 1)
+check('saved reports stay when the tracker forgets them', len(V.reports(CUBA, {}, saved=then)), len(then))
+check('one outlet, two spellings', (V.outlet_key('Al Arabiya English'), V.outlet_key('dw.com')), (V.outlet_key('Al Arabiya'), V.outlet_key('DW')))
+check('state media', [V.is_state(x) for x in ('Press TV', 'TASS', 'Reuters', 'Prensa Latina', 'Art News')], [True, True, False, True, False])
+
+# ── the checks on a write-up ──
+ids = {r['headline'][:12]: r['id'] for r in f['reports_then'] + f['reports_since']}
+GOOD = {'explained': True, 'why': 'Cuba already has long power cuts, so a military conflict can make daily life much harder.',
+        'what': [{'text': 'The United States threatened Cuba with military action, and on December 25 China demanded that the threats stop.', 'ids': ['b1', 'b2']},
+                 {'text': 'On December 27, the Caribbean bloc CARICOM warned of a possible US military intervention.', 'ids': ['b3', 'b4']}],
+        'since': 'Later, on December 28, the United States struck military targets in Cuba.', 'since_ids': ['s1', 's2', 's3'],
+        'clause': 'The United States threatened military action, before the US strike on December 28'}
+
+
+def breaks(name, word, facts=f, base=GOOD, **change):
+    o = dict(copy.deepcopy(base), **change)
+    try:
+        V.check(o, facts)
+        check(name, 'passed', 'broken')
+    except V.Broken as e:
+        check(name, word in str(e) or str(e))
+
+
+view = V.check(GOOD, f)
+check('a good write-up passes', view['explained'])
+two = GOOD['what'][1]
+breaks('the later strike cannot be what happened', 'not in the list', what=[{'text': 'The United States struck Cuba on December 28.', 'ids': ['s1', 's2']}])
+breaks('one outlet must be named', 'must name its outlet', what=[{'text': 'China demanded on December 25 that the threats stop.', 'ids': ['b2']}, two])
+check('one outlet that is named passes', V.check(dict(GOOD, what=[{'text': 'Peri\u00f3dico Cubano reports that China demanded an end to the threats.', 'ids': ['b2']}, two]), f)['explained'])
+breaks('one outlet alone does not explain', 'fewer than two outlets', what=[{'text': 'Yahoo reports a threat.', 'ids': ['b1']}])
+breaks('no claim that an event made people read', 'made people read', why='The threats drove the surge in readers.')
+breaks('no forecast', 'forecast', why='The conflict will spread to Florida.')
+breaks('no level', 'contains', why='This can keep Cuba at L4.')
+breaks('no invented number', 'number 40', why='A conflict can hurt 40 towns.')
+breaks('no date without a report', 'December 22', what=[{'text': 'The United States threatened Cuba on December 22.', 'ids': ['b1', 'b2']}, two])
+breaks('not the text that is on the page', 'already on the page', why='In Cuba, people are in danger and the government fights to survive.')
+breaks('later news gives its date first', 'Later, on', since='The United States struck Cuba.')
+breaks('later news needs two outlets', 'two outlets', since_ids=['s1'])
+breaks('English only', 'English', why='\u041a\u0440\u0438\u0437\u0438\u0441 can grow.')
+f_som = sheet(SOM)[0]
+none = {'explained': False, 'what': [], 'why': '', 'since': '', 'since_ids': [], 'clause': ''}
+lead = dict(none, what=[{'text': 'One outlet, Dawan Africa, reported on December 23 that UN experts say Al-Shabaab took part in attacks in Baidoa.', 'ids': ['b1']}])
+check('an unclear cause may name one lead', V.check(lead, f_som)['what'].startswith('One outlet, Dawan'))
+breaks('but must name its outlet', 'must name it', f_som, none, what=[{'text': 'UN experts say Al-Shabaab took part in attacks.', 'ids': ['b1']}])
+check('and never explains', V.check(dict(lead, why='It matters.', clause='x'), f_som)['why'], '')
+
+# ── what the page gets ──
+rec = {'view': view, 'article': 'Cuba', 'first_day': '2026-12-26', 'last_day': '2026-12-27', 'sources': []}
+p = V.prose(CUBA, rec)
+check('what happened comes first', p['plain'].startswith('The United States threatened Cuba'))
+check('the figure is the evidence, and comes before the later strike', p['evidence'], 'The attention came first: on December 27, about 10 times as many people as usual '
+      'read about Cuba on Wikipedia. This is attention, not proof of an event, and it changes no level.')
+check('a text for another jump is not shown', V.prose(dict(CUBA, first_day='2026-12-30'), rec), None)
+check('a text whose later news now falls inside the jump is not shown',
+      V.prose(dict(CUBA, last_day='2026-12-28'), dict(rec, sources=[{'date': '2026-12-28T08:09', 'since': True}])), None)
+
+# ── a full read, with a stand-in for the model ──
+G.read_days = lambda days: {}
+now = datetime(2026, 12, 28, 14, tzinfo=timezone.utc)
+calls = []
+
+
+def run(answers, store, items, when=now):
+    def ask(system, facts, schema=None, earlier=None):
+        calls.append((facts.get('country', 'lead'), earlier and earlier[1]))
+        if 'country' not in facts:
+            return {g: 'The United States threatened Cuba, and Israel killed a Hizballah commander.' for g in facts}, {'in': 500, 'out': 40, 'usd': 0.00007}
+        a = answers[facts['country']]
+        return (a.pop(0) if isinstance(a, list) else a), {'in': 2500, 'out': 250, 'usd': 0.000375}
+    out = {'active': [copy.deepcopy(x) for x in items]}
+    return V.refresh(out, store.get, lambda k, v, t: store.__setitem__(k, v), when, ask)
+
+
+LEBANON = {'explained': True, 'what': [{'text': "Israel killed Hezbollah's chief of staff in a strike south of Beirut on December 26.", 'ids': ['b3', 'b4']}],
+           'why': 'The road blockades raise the risk of a clash between Hezbollah and the state.', 'since': '', 'since_ids': [],
+           'clause': "Israel killed Hezbollah's chief of staff in a strike south of Beirut"}
+store = {'rhetoric:%s:latest' % c: P[c] for c in P}
+every = [CUBA, LEB, NIGER]
+out = run({'Cuba': GOOD, 'Lebanon': LEBANON}, store, every)
+check('no report from those days: no call, plain words', (out['active'][2]['prose']['said'], [c[0] for c in calls]),
+      ('It is not clear yet why so many people read about Niger on December 21. The news reports that Asifah saved from those days do not explain it.', ['Cuba', 'Lebanon', 'lead']))
+check('house spelling', 'Hizballah' in out['active'][1]['prose']['said'] and 'Hezbollah' not in out['active'][1]['prose']['said'])
+check('an opening sentence for the world page, none for one country', sorted(out['leads']), ['all'])
+calls.clear()
+run({}, store, every, now.replace(hour=20))
+check('nothing changed: no call', calls, [])
+later = copy.deepcopy(P['cuba'])
+later['top_articles'].append({'title': 'Rusia condena el ataque de EEUU a Cuba', 'outlet': 'EFE', 'published': '2026-12-28T15:00:00+00:00', 'url': 'https://example.org/z'})
+store['rhetoric:cuba:latest'] = later
+run({}, store, every, now.replace(hour=21))
+check('one more report on the same strike: no call', calls, [])
+fresh = {'rhetoric:cuba:latest': P['cuba']}
+bad = dict(GOOD, why='The threats drove the surge in readers.')
+out = run({'Cuba': [bad, GOOD]}, fresh, [CUBA])
+check('a broken text goes back once, with the reason', (len(calls), 'made people read' in calls[1][1], 'prose' in out['active'][0]), (2, True, True))
+calls.clear()
+fresh = {'rhetoric:cuba:latest': P['cuba']}
+out = run({'Cuba': bad}, fresh, [CUBA])
+check('broken twice: the fixed sentence stays', (len(calls), 'prose' in out['active'][0], out['active'][0]['text']), (2, False, 'fixed sentence'))
+run({'Cuba': bad}, fresh, [CUBA])
+run({'Cuba': bad}, fresh, [CUBA])
+check('three calls a day for one country, then none', len(calls), V.COUNTRY_CAP)
+calls.clear()
+full = {'rhetoric:cuba:latest': P['cuba'], V.CALLS_KEY % ('all', '2026-12-28'): {'n': V.TOTAL_CAP}}
+run({'Cuba': GOOD}, full, [CUBA])
+check('the cap for all countries holds', calls, [])
+
+
+def down(*a):
+    raise RuntimeError('no key')
+
+
+out = V.refresh({'active': [copy.deepcopy(CUBA)]}, store.get, lambda *a: None, now, down)
+check('model down: the last valid text or the fixed sentence', out['active'][0]['text'], 'fixed sentence')
+check('no flag, nothing to do', V.refresh({'active': []}, store.get, down, now, down), {'active': []})
+check('the worst day stays under 3 cents', (V.TOTAL_CAP + V.LEAD_CAP) * (4000 * 0.10 + V.MAX_TOKENS * 0.50) / 1e6 < 0.03)
+
+print('\n%d failed' % len(fails))
+sys.exit(1 if fails else 0)

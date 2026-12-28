@@ -1,5 +1,5 @@
 """
-country_voice.py -- Asifah Analytics -- ME backend -- v1.0.2
+country_voice.py -- Asifah Analytics -- ME backend -- v1.1.0
 6 December 2026
 ================================================================================
 THE PLAIN-LANGUAGE VOICE FOR COUNTRY RHETORIC PAGES
@@ -54,7 +54,7 @@ from datetime import datetime, timezone
 
 import gpi_voice as _gv
 
-__version__ = '1.0.9'   # Dec 21 2026 (b): Honduras enabled (rhetoric-honduras.html + honduras-stability.html); total cap 42 -> 44 (22 pages x 2 refreshes). 1.0.8 Dec 21 2026: Bolivia enabled (rhetoric-bolivia.html + bolivia-stability.html); total cap 40 -> 42 (21 pages x 2 refreshes). 1.0.7 Dec 19 2026 (b): total cap 28 -> 40 so all 20 pages get both daily refreshes. 1.0.6 Dec 19 2026: Yemen and Saudi Arabia enabled (four-scale So What on their rhetoric pages); string theatre_level read from theatre_escalation_level; standing page questions for both; total cap 24 -> 28. 1.0.5 Dec 18 2026: Haiku runs with thinking off (between_tools is Sonnet-only, so Haiku fell back to adaptive thinking that used up max_tokens and returned no text); 2000-token room; stop_reason checked before parsing. 1.0.4 Dec 6 2026 (e): Panama enabled. 1.0.3 Dec 6 2026 (d): the eight WHA rhetoric pages enabled (Argentina, Paraguay, Mexico, Canada, Chile, Peru, Cuba, Venezuela); WHA payload shapes packed (red-lines list, summary dict, name, China-US drift band); the unasked question always reaches region, hemisphere/continent and world (prompt country-v2); total cap 24. 1.0.2 Dec 6 2026 (c): Dec 6 2026 (c): Niger, CAR and the DRC enabled. 1.0.1 Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
+__version__ = '1.1.0'   # Dec 28 2026: the event that sets the level leads the write-up, and a new event may use a third write that day (the total cap stays). 1.0.9 Dec 21 2026 (b): Honduras enabled (rhetoric-honduras.html + honduras-stability.html); total cap 42 -> 44 (22 pages x 2 refreshes). 1.0.8 Dec 21 2026: Bolivia enabled (rhetoric-bolivia.html + bolivia-stability.html); total cap 40 -> 42 (21 pages x 2 refreshes). 1.0.7 Dec 19 2026 (b): total cap 28 -> 40 so all 20 pages get both daily refreshes. 1.0.6 Dec 19 2026: Yemen and Saudi Arabia enabled (four-scale So What on their rhetoric pages); string theatre_level read from theatre_escalation_level; standing page questions for both; total cap 24 -> 28. 1.0.5 Dec 18 2026: Haiku runs with thinking off (between_tools is Sonnet-only, so Haiku fell back to adaptive thinking that used up max_tokens and returned no text); 2000-token room; stop_reason checked before parsing. 1.0.4 Dec 6 2026 (e): Panama enabled. 1.0.3 Dec 6 2026 (d): the eight WHA rhetoric pages enabled (Argentina, Paraguay, Mexico, Canada, Chile, Peru, Cuba, Venezuela); WHA payload shapes packed (red-lines list, summary dict, name, China-US drift band); the unasked question always reaches region, hemisphere/continent and world (prompt country-v2); total cap 24. 1.0.2 Dec 6 2026 (c): Dec 6 2026 (c): Niger, CAR and the DRC enabled. 1.0.1 Dec 6 2026 (b): Somalia + Sudan enabled; older payload shapes (interpretation so_what dict, junction / compound / multi-hub trajectory reads) packed too. 1.0.0 Dec 6 2026
 PROMPT_VERSION = 'country-v3'      # part of the fingerprint: a prompt upgrade rewrites once
 
 # Pages with the voice. Add a country the day its page gets the script line.
@@ -123,6 +123,11 @@ LEVELS
 - Say a level in words first, with the number in parentheses the first time, e.g. "standoff hardening (L3)". After that, words only. Use "level_words".
 - Ladder, for your own use: L0 quiet; L1 rhetorical signalling; L2 pressure building; L3 standoff hardening; L4 armed incident; L5 active war footing.
 - ACTIVE CONFLICT RULE: a keyword alert or a surge in reporting is never "active conflict" on its own. Use "fighting" or "active conflict" only where "fronts" or a signal report actual fighting (attacks, clashes, strikes). A front marked "standing" is a long-running war: say it continues, briefly; it is not news unless its level changed.
+
+THE EVENT BEHIND THE LEVEL
+- "deciding_event" is the reported event that sets this country's level today. When it is there, it is the news. The headline names it in plain words (who did what, and where), and so does the first sentence of "so_what".
+- Never write "no decisive break", "no event is confirmed" or similar words beside it. Never replace it with a general phrase such as "armed incidents" or "force signals".
+- Say no more about it than its text says. It does not give damage, deaths or motives unless the text does.
 
 THE SIGNATURE READS
 - "reads" are this country's own instruments (for example a northern frontier, a gold-and-currency read, a China deal watch). Each has a state and a one-line reading. Use them as the evidence for your supports. Translate state names into plain words; never print a state name with underscores.
@@ -357,6 +362,7 @@ def pack(country, payload, mem, now):
     facts = {
         'country': payload.get('country_display') or payload.get('name') or DISPLAY_NAMES.get(country) or country,
         'level': lvl, 'level_words': LEVEL_WORDS.get(lvl, ''), 'level_change': level_change,
+        'deciding_event': _deciding_event(payload, lvl),
         'page_question': _txt(payload.get('unasked_question'), 300) or PAGE_QUESTIONS.get(country),
         'tracker_summary': _summary(payload),
         'tracker_so_what': _so_what_lines(payload),
@@ -418,6 +424,21 @@ def _so_what_lines(payload):
     return []
 
 
+def _event_key(event):
+    """The event in its first sentence. A new headline on the same event is not a new event."""
+    return re.split(r'(?<=[.!?]) ', event['what'])[0][:160]
+
+
+def _deciding_event(payload, level):
+    """The act that sets the level, as the tracker saved it: {'at': level, 'say', 'item'}. None when another
+    level stands, so an old event never leads the page (Dec 28 2026)."""
+    a = payload.get('level_act')
+    if not isinstance(a, dict) or a.get('at') != level or level < 3 or not _txt(a.get('say')):
+        return None
+    i = a.get('item') if isinstance(a.get('item'), dict) else {}
+    return {'what': _txt(a['say'], 700), 'report': _txt(i.get('title'), 200) or None, 'outlet': _txt(i.get('outlet') or i.get('source'), 60) or None}
+
+
 def fingerprint(facts):
     core = {
         'v': PROMPT_VERSION,
@@ -428,6 +449,8 @@ def fingerprint(facts):
                     + ('|new' if s['is_new'] else '') for s in facts.get('signals') or []),
         'x': sorted('%s|%s' % (r['what'], r['status']) for r in facts.get('red_lines') or []),
     }
+    if facts.get('deciding_event'):       # only then, so the other pages are not written again
+        core['e'] = _event_key(facts['deciding_event'])
     blob = json.dumps(core, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(blob.encode('utf-8')).hexdigest()[:16]
 
@@ -499,7 +522,10 @@ def _write(country, facts, allow_call, reason):
         return {'status': 'min_gap'}
     day = _today()
     n_c, n_all = _count(CALLS_KEY % (country, day)), _count(CALLS_KEY % ('all', day))
-    if n_c >= COUNTRY_DAILY_CAP:
+    event = facts.get('deciding_event')
+    key = _event_key(event) if event else ''
+    fresh = bool(key) and key != latest.get('event')        # one more write for a new event; the total cap still holds
+    if n_c >= COUNTRY_DAILY_CAP + (1 if fresh else 0):
         return {'status': 'daily_cap_reached', 'cap': COUNTRY_DAILY_CAP}
     if n_all >= COUNTRY_TOTAL_CAP:
         return {'status': 'total_cap_reached', 'cap': COUNTRY_TOTAL_CAP}
@@ -519,7 +545,7 @@ def _write(country, facts, allow_call, reason):
                'tracker_scanned_at': facts.get('tracker_scanned_at'),
                'model': COUNTRY_VOICE_MODEL, 'voice_version': __version__, 'usage': usage,
                'seconds': round(time.time() - t0, 1), 'reason': reason,
-               'last_attempt_epoch': now, 'calls_today': n_c + 1,
+               'last_attempt_epoch': now, 'calls_today': n_c + 1, 'event': key,
                'label': 'Plain-language read, AI-drafted from Asifah signals',
                'style_flags': _gv.style_flags({'country': view})}
         _gv._rset(LATEST_KEY % country, rec, VOICE_TTL)

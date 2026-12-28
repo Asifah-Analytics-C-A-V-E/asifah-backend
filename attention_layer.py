@@ -44,7 +44,7 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '1.2.0'   # Dec 27 2026 (b): shock_watch.py's flag joins the others | 1.1.1 Dec 27 2026: reads the country's own level, not the GPI rollup's highest signal
+__version__ = '1.2.1'   # Dec 28 2026: the shock flag carries what happened | 1.2.0 Dec 27 2026 (b): shock_watch.py's flag joins the others | 1.1.1 Dec 27 2026: reads the country's own level, not the GPI rollup's highest signal
 
 UPSTASH_REDIS_URL = os.environ.get('UPSTASH_REDIS_URL')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN')
@@ -212,7 +212,7 @@ def country(c, src=None):
     # Dec 27 2026: a sudden jump in readers, at any level. Shown, never scored.
     jump = next((a for a in (src.get('shock') or {}).get('active') or [] if a.get('country') == c), None)
     if jump:
-        flags.append({'kind': 'shock_watch', 'text': jump.get('text')})
+        flags.append({'kind': 'shock_watch', 'text': (jump.get('prose') or {}).get('plain') or jump.get('text')})
     if bal and bal.get('lopsided'):
         flags.append({'kind': 'lopsided', 'text': bal.get('sentence')})
 
