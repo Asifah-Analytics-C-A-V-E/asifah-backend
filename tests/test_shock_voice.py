@@ -251,6 +251,11 @@ check('a page on a group or a war', [V.readers(x) for x in (LEB, DRC, SOM)], [
       'On the busiest day, December 27, the Wikipedia page on Hizballah had about 4 times its usual readers.',
       'On the busiest day, December 21, the Wikipedia page on the M23 campaign had about 5 times its usual readers.',
       'On the busiest day, December 25, the Wikipedia page on Al-Shabaab had about 2.5 times its usual readers.'])
+p = V.prose(CUBA, rec)
+check('the parts for the short and the long read', (p['happened'], p['why'], p['led_up']), (rec['view']['since'], rec['view']['why'], rec['view']['what']))
+p = V.prose(CUBA, dict(rec, view=dict(rec['view'], since='', before='')))
+check('with no later event the first sentence is what happened, and nothing is left out', (p['happened'] in p['said'], p['happened'].endswith('.'), p['led_up']), (True, True, ''))
+check('"not clear" has no parts', 'happened' in V.prose(CUBA, dict(rec, view=dict(none, what=''))), False)
 check('a text for another jump is not shown', V.prose(dict(CUBA, first_day='2026-12-30'), rec), None)
 check('a text whose later news now falls inside the jump is not shown',
       V.prose(dict(CUBA, last_day='2026-12-28'), dict(rec, sources=[{'date': '2026-12-28T08:09', 'since': True}])), None)
