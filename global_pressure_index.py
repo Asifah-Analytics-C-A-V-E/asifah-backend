@@ -7704,6 +7704,11 @@ def register_gpi_routes(app):
     """Register GPI endpoints on the given Flask app."""
     from flask import jsonify, request as flask_request
     _start_scheduled_rebuild()
+    try:                                  # Dec 28 2026: a level that moves gets its regional text at any hour
+        import regional_voice
+        regional_voice.start_watch()
+    except Exception as _rwe:
+        print('[GPI] regional voice loop not started: %s' % str(_rwe)[:120])
 
     @app.route('/api/gpi', methods=['GET'])
     def get_gpi():

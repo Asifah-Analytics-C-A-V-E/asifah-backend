@@ -1,5 +1,6 @@
 """
 voice_levels.py -- Asifah Analytics -- ME backend
+v1.1.0 -- 28 December 2026: the short read says what happened, not only the levels
 v1.0.0 -- 24 December 2026
 
 THE HEADLINE MUST AGREE WITH THE LEVELS BESIDE IT.
@@ -14,7 +15,9 @@ What it does, when a page asks for a write-up:
     regional summary that is already saved in Redis;
   * REGIONAL read: if the headline or the So What names a country whose level
     moved, or three or more countries moved at L3 or higher, the page gets a
-    short read built from the current levels instead. If only the longer read
+    short read instead. Code builds it from the reason that each tracker saved
+    with its level (theatre_summary[...]['level_reason']): what happened comes
+    first, then why it matters, then the next countries. If only the longer read
     names one, only that part and its watch items are replaced;
   * WORLD read: the words stay (they lead with events, not with levels) and the
     freshness line names the countries that moved.
@@ -28,7 +31,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 BLUF_KEY = 'rhetoric:%s:regional_bluf'
@@ -40,9 +43,11 @@ MANY_MOVED = 3
 NAMES = {
     'us': 'the United States', 'uk': 'the United Kingdom', 'uae': 'the UAE',
     'dprk': 'North Korea', 'drc': 'DR Congo', 'car': 'the Central African Republic',
-    'cote_d_ivoire': "Côte d'Ivoire", 'turkey': 'Türkiye',
+    'cote_d_ivoire': "Côte d'Ivoire", 'turkey': 'Türkiye', 'philippines': 'the Philippines',
+    'baltics': 'the Baltic states',
 }
 ALIASES = {
+    'philippines': ('Philippines',), 'baltics': ('Baltic', 'Baltics'),
     'us': ('United States',), 'uk': ('United Kingdom', 'UK', 'Britain'),
     'uae': ('UAE', 'United Arab Emirates', 'Emirates'), 'turkey': ('Türkiye', 'Turkey'),
     'dprk': ('North Korea', 'DPRK'), 'drc': ('DR Congo', 'DRC', 'Democratic Republic of the Congo'),
@@ -50,7 +55,7 @@ ALIASES = {
 }
 REGION_WORDS = {'me': 'the Middle East and North Africa', 'asia': 'Asia-Pacific', 'europe': 'Europe',
                 'wha': 'the Western Hemisphere', 'africa': 'Africa'}
-LABEL = 'Short read, built from the current tracker levels'
+LABEL = 'Short read, built from the newest tracker reports'
 
 _cache = {}
 
@@ -153,26 +158,142 @@ def _change_line(m, exact):
     return line + '.'
 
 
-def _headline(region, levels):
+# ── what happened, in the words that the trackers saved ─────────────────
+# Lines about the level rule itself. They are right on a country page; here they are not news.
+_RULE_LINE = re.compile(r"do(?:es)? not change the level|^L\d stays|^The level (?:rests|rule|holds)|^The newest report is from"
+                        r"|^This week.s reports together|^No single event|^A higher level needs|^This pattern lifts"
+                        r"|keeps it at L\d or higher|^Reports show talk|^No report shows|takes the levels of the groups|levels? lifts? it", re.I)
+_TOPIC = re.compile(r"^The level comes from news on (.+?)\.?$")
+_WHY = re.compile(r"^In (?:the region|the world|Europe|Africa|Asia|the Americas)\b", re.I)
+
+
+def sentences(text):
+    return [x.strip() for x in re.split(r"(?<=[.!?])\s+(?=[A-Z\u201c])", ' '.join(str(text or '').split())) if x.strip()]
+
+
+def happened(th, why):
+    """{'acts', 'why', 'topic'} from one country's level_reason. Nothing is added to what the tracker saved."""
+    out = {'acts': [], 'why': [], 'topic': ''}
+    if (why or {}).get('lifted_by'):             # Iran: the groups it backs set its level, not an act of its own
+        return out
+    lines = sentences((why or {}).get('reason'))
+    about = re.compile(r'^In (?:the )?%s\b' % re.escape(re.sub('^the ', '', _name(th))), re.I)
+    for i, x in enumerate(lines):
+        pair = i and _RULE_LINE.search(x) and x.lower().startswith(('this does', 'these statements'))
+        if pair and out['acts']:
+            out['acts'].pop()                    # "China warned Japan. This does not change the level."
+        topic = _TOPIC.match(x)
+        if topic:
+            out['topic'] = topic.group(1)
+        elif _WHY.search(x) or about.search(x) and out['acts']:
+            out['why'].append(x)
+        elif not _RULE_LINE.search(x):
+            out['acts'].append(x)
+    return out
+
+
+def _low(t):
+    return t[:1].lower() + t[1:] if re.match(r'(?:More|Two|The|A|An|One|Several|Police|Gangs|Armed|Attackers|Fighting|Violence)\b', t) else t
+
+
+def event_line(th, level, why):
+    """One sentence that says what happened and where, or '' when the tracker saved no reason."""
+    h = happened(th, why)
+    if (why or {}).get('lifted_by'):
+        return '%s is at L%d because of the groups that it backs in %s.' % (
+            _cap(_name(th)), level, _join([_name(x) for x in why['lifted_by']]))
+    if h['acts']:
+        act = h['acts'][0]
+        return act if _named(th, act) else '%s: %s' % (_cap(_name(th)), _low(act))
+    if h['topic']:
+        return '%s %s at L%d because of news on %s.' % (_cap(_name(th)), 'are' if th == 'baltics' else 'is', level, h['topic'])
+    return ''
+
+
+def matters(bluf, th, most=2):
+    """Why it matters, in the sentences that the country's own tracker saved with its signals."""
+    rows = [x for x in ((bluf or {}).get('signals') or (bluf or {}).get('top_signals') or [])
+            if isinstance(x, dict) and str(x.get('theatre') or '').lower() == th]
+    rows.sort(key=lambda x: -(x.get('priority') or 0))
+    out = []
+    for x in rows:
+        w = x.get('what_it_means') if isinstance(x.get('what_it_means'), dict) else {}
+        for text in (x.get('meaning'), w.get('global'), w.get('region')):
+            for one in sentences(re.sub(r'\s--\s', ', ', str(text or ''))):
+                if one not in out and 5 <= len(one.split()) <= 32 and not re.search(r'\bL\d\b|;|Record:', one):
+                    out.append(one)
+    return out[:most]
+
+
+def order(levels, reasons, moves=()):
+    """Country ids, the most important first: the level, then a rise, then an event that two outlets carry."""
+    up = {m['id'] for m in moves if m['now'] > m['was']}
+
+    def rank(th):
+        why = reasons.get(th) or {}
+        return (-(levels[th] * 10 + (8 if th in up and levels[th] >= 3 else 0)
+                  + (3 if happened(th, why)['acts'] and not why.get('lifted_by') else 0)), th)
+    return sorted((t for t in levels if levels[t] >= 2), key=rank)
+
+
+def _together(th, levels, reasons, pool):
+    """This country and the others in the pool that are at the same level for the same act."""
+    act = (happened(th, reasons.get(th))['acts'] or [''])[0]
+    return [th] + [t for t in pool if t != th and act and levels[t] == levels[th]
+                   and (happened(t, reasons.get(t))['acts'] or [None])[0] == act]
+
+
+def _posture(ids, level):
+    word = _label(level)
+    many = len(ids) > 1 or ids[0] == 'baltics'
+    return '%s %s at L%d, %s %s posture' % (_cap(_join([_name(t) for t in ids])), 'are' if many else 'is', level,
+                                            'an' if word[:1] in 'aeiou' else 'a', word)
+
+
+def _bare(line, th):
+    """The sentence without the 'Country: ' in front."""
+    head = _cap(_name(th)) + ': '
+    return _cap(line[len(head):]) if line.startswith(head) else line
+
+
+def _headline(region, levels, reasons=None, moves=()):
     top = max(levels.values())
     where = REGION_WORDS.get(region, region)
     if top <= 1:
         return 'All countries tracked in %s are quiet, at L%d or lower' % (where, max(top, 1))
+    for th in order(levels, reasons or {}, moves):
+        line = event_line(th, levels[th], (reasons or {}).get(th)).rstrip('.')
+        if len(line.split()) > 18 and ',' in line and len(line.split(',')[0].split()) >= 6:
+            line = line.split(',')[0]
+        if line and len(line.split()) <= 22:
+            return line
     at = sorted(_name(t) for t, lv in levels.items() if lv == top)
     who = _join(at) if len(at) <= 3 else '%d countries' % len(at)
     return '%s %s at the highest level in %s now: L%d, %s' % (
         _cap(who), 'is' if len(at) == 1 else 'are', where, top, _label(top))
 
 
-def _listing(levels):
-    parts = []
-    for lv in sorted({v for v in levels.values() if v >= 2}, reverse=True):
-        parts.append('L%d, %s: %s.' % (lv, _label(lv),
-                                       _join(sorted(_cap(_name(t)) for t, v in levels.items() if v == lv))))
-    quiet = sum(1 for v in levels.values() if v <= 1)
-    if quiet:
-        parts.append('%d %s at L1 or lower.' % (quiet, 'country is' if quiet == 1 else 'countries are'))
-    return ' '.join(parts)
+def _rest(levels, reasons, done, limit=8):
+    """The next countries at L3 or higher, each with what happened there. Never a bare list of levels."""
+    out, seen, left = [], set(done), []
+    pool = [t for t in order(levels, reasons) if levels[t] >= 3 and t not in seen]
+    for th in pool:
+        if th in seen:
+            continue
+        line = event_line(th, levels[th], reasons.get(th))
+        if not line or len(out) >= limit:
+            left.append(th)
+            continue
+        ids = _together(th, levels, reasons, [t for t in pool if t not in seen])
+        seen.update(ids)
+        out.append(line if ' because of ' in line else '%s. %s' % (_posture(ids, levels[th]), _bare(line, th)))
+    if left:
+        out.append('%s %s also at L3 or higher.' % (_cap(_join(sorted(_name(t) for t in left))), 'is' if len(left) == 1 else 'are'))
+    n = sum(1 for t in levels if levels[t] <= 2 and t not in done)
+    if n:
+        out.append('%s %s at L2 or lower.' % ('One country' if n == 1 else 'The other %d countries' % n if out else '%d countries' % n,
+                                              'is' if n == 1 else 'are'))
+    return ' '.join(out)
 
 
 def current_region(region, rec):
@@ -180,27 +301,48 @@ def current_region(region, rec):
     try:
         view = rec.get('view') or {}
         moves, bluf, exact = moved(region, rec)
-        if not moves or not view:
+        force = bool(rec.get('needs_short_read')) and bool(levels_of(bluf))
+        if not view or not (moves or force):
             return rec
         top_text = '%s %s' % (view.get('headline') or '', view.get('so_what') or '')
         low_text = '%s %s' % (view.get('read') or '', ' '.join(view.get('watch') or []))
         in_top = [m for m in moves if _named(m['id'], top_text)]
         in_low = [m for m in moves if _named(m['id'], low_text)]
-        if not in_top and not in_low and len(moves) < MANY_MOVED:
+        if not force and not in_top and not in_low and len(moves) < MANY_MOVED:
             return rec
         levels = levels_of(bluf)
+        reasons = {t: (x or {}).get('level_reason') or {} for t, x in (bluf.get('theatre_summary') or {}).items()}
         out, new = dict(rec), dict(view)
         gone = {m['id'] for m in moves}
-        new['read'] = 'Current levels. ' + _listing(levels)
+        new['read'] = _rest(levels, reasons, set())
         new['watch'] = [w for w in (view.get('watch') or []) if not any(_named(t, w) for t in gone)]
         out['levels_moved'] = moves
-        if in_top or len(moves) >= MANY_MOVED:
+        if force or in_top or len(moves) >= MANY_MOVED:
             say = (in_top + [m for m in moves if m not in in_top])[:3]
-            new['headline'] = _headline(region, levels)
-            new['so_what'] = ' '.join([_change_line(m, exact) for m in say]
-                                      + ['%s changed after the last full read was written. The next full read '
-                                         'comes with a scheduled update.'
-                                         % ('This level' if len(say) == 1 else 'These levels')])
+            lead = next((t for t in order(levels, reasons, moves)
+                         if event_line(t, levels[t], reasons.get(t))), None)
+            new['headline'] = _headline(region, levels, reasons, moves)
+            text, was = [], {m['id']: m for m in moves}
+            if lead:
+                h = happened(lead, reasons.get(lead))
+                m = was.get(lead)
+                ids = _together(lead, levels, reasons, order(levels, reasons, moves))
+                if ' because of ' not in new['headline']:
+                    text.append(_posture(ids, levels[lead]) + (', %s from L%d' % ('up' if m['now'] > m['was'] else 'down', m['was'])
+                                                                if m and exact else '') + '.')
+                text += h['why'][:3] or matters(bluf, lead) or h['acts'][1:3]
+            else:
+                ids = []
+            for m in say:
+                if m['id'] in ids:
+                    continue
+                text.append(_change_line(m, exact))
+                line = event_line(m['id'], m['now'], reasons.get(m['id']))
+                if line and m['now'] > m['was']:
+                    text.append('The news is about %s.' % line.split(' because of news on ')[1].rstrip('.') if ' because of news on ' in line
+                                else _bare(line, m['id']))
+            new['so_what'] = ' '.join(text)
+            new['read'] = _rest(levels, reasons, set(ids) | {m['id'] for m in say}) or new['read']
             out.update(label=LABEL, generated_at=bluf.get('generated_at'),
                        read_written_at=rec.get('generated_at'), rebuilt=True)
         out['view'] = new

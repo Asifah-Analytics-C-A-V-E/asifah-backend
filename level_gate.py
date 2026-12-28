@@ -629,4 +629,9 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
             print('[Level Gate] %s: skipped (%s)' % (tracker, str(e)[:80]))
         except Exception:
             pass
+    try:                                  # Dec 28 2026: the regional summary follows a level that moved
+        import summary_refresh
+        summary_refresh.scanned(tracker, _raw_level(result, tuple(level_keys or LEVEL_KEYS))[0])
+    except Exception:
+        pass
     return result

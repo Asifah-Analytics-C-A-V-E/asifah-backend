@@ -468,12 +468,23 @@ def _ask(system, facts, schema=None, earlier=None):
     n = lambda k: getattr(u, k, 0) or 0
     cost = (n('input_tokens') * pin + n('output_tokens') * pout + n('cache_read_input_tokens') * pin * 0.1
             + n('cache_creation_input_tokens') * pin * 1.25) / 1e6
+    try:
+        import voice_budget
+        voice_budget.add('shock', cost)
+    except ImportError:
+        pass
     return json.loads(text), {'in': n('input_tokens') + n('cache_read_input_tokens') + n('cache_creation_input_tokens'),
                               'out': n('output_tokens'), 'usd': round(cost, 6)}
 
 
 def _room(rget, rset, who, cap, day):
     """True when one more call is allowed today, and counts it."""
+    try:
+        import voice_budget
+        if not voice_budget.allow('shock'):
+            return False
+    except ImportError:
+        pass
     n = int((rget(CALLS_KEY % (who, day)) or {}).get('n', 0))
     total = int((rget(CALLS_KEY % ('all', day)) or {}).get('n', 0)) if who != 'lead' else 0
     if n >= cap or total >= TOTAL_CAP:
