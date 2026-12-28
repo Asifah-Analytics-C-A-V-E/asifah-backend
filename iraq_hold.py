@@ -1,6 +1,7 @@
 """
 iraq_hold.py -- Asifah Analytics -- Middle East backend
 v1.1.0 -- 27 December 2026 (after the first live scan: no withdrawn reports, no fact-checks, better sources first)
+28 December 2026: "without Baghdad's approval" now counts as Baghdad's no, and "without congressional approval" does not.
 28 December 2026: words only. The sentence on a strike gives its date, and says what the reports say (see below).
 
 IRAQ'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
@@ -143,11 +144,43 @@ _OLD = _rx(r"\b(?:anniversar\w+|years? (?:ago|after|since|on)|last (?:year|month
 _ISIS = _rx(r"\bisis\b|\bislamic state\b|\bisil\b|\bdaesh\b", r"داعش|تنظيم الدولة")
 _APPROVED = _rx(r"\bjoint(?:ly)?\b|\bin coordination with (?:iraq|baghdad)|\bat (?:iraq|baghdad)(?:['\u2019]s)? request|(?<!without )(?<!without the )\b(?:baghdad|iraq|zaidi)(?:['\u2019]s|i)? (?:government )?(?:approval|consent|permission)\b|\b(?:iraq|baghdad|zaidi) (?:approved|authori[sz]ed|agreed to|requested)\b|\bwith (?:the )?(?:approval|consent) of (?:iraq|baghdad)",
                 r"بالتنسيق مع (?:بغداد|العراق|الحكومة)|(?<!دون )(?<!بدون )بموافقة|عملية مشتركة|بطلب من (?:بغداد|الحكومة|العراق)")
-# Baghdad itself says no: the state is the one who condemns, or the headline says "sovereignty" or "without approval".
-_NO_APPROVAL = _rx(r"\bwithout (?:the )?(?:\w+ )?(?:approval|consent|permission|coordination)\b|\bwithout (?:informing|telling|notifying) (?:iraq|baghdad)\b|\b(?:violat\w+|breach\w*|infring\w+)\b[^.]{0,40}\bsovereignty\b|\bsovereignty (?:violation|breach)",
+# "Without Baghdad's approval". The approval of Congress, the UN or anyone else is another matter. When the headline
+# does not say whose approval it means, it is Baghdad's, unless the headline names one of the others.
+_BGD = r"(?:(?:the )?(?:government (?:of|in) )?(?:iraq|baghdad|zaidi|al-zaidi)(?:i (?:government|state|pm|prime minister|authorities))?)"
+_ANY = r"(?:the |any |its |prior |official |formal |explicit |clear |government |government['\u2019]s )"
+_BGDS = r"(?:(?:iraqi|(?:iraq|baghdad|zaidi|al-zaidi|pm|prime minister)['\u2019]?s?)['\u2019]? )"
+_YES = r"(?:approval|consent|permission|coordination|authori[sz]ation)"
+_LACKS = r"\b(?:without|lack(?:s|ed|ing)?|had no|has no|no)"
+_WITHOUT = _rx(_LACKS + r" (?:" + _ANY + r"|" + _BGDS + r"){0,4}" + _BGDS + r"(?:" + _ANY + r"){0,2}(?:" + _YES + r"|knowledge)\b",
+               _LACKS + r" " + _ANY + r"{0,3}" + _YES + r" (?:of|from|by|with) " + _BGD + r"\b",
+               r"\bwithout (?:first )?(?:informing|telling|notifying|consulting|asking) " + _BGD + r"\b",
+               r"\b(?:did not|didn['\u2019]t|never|failed to) (?:first )?(?:inform|tell|notify|consult|ask) " + _BGD + r"\b",
+               r"\b" + _BGD + r"(?: says?| said)?(?: it| that it| he)? (?:did not|didn['\u2019]t|never|had not) (?:approved?|authori[sz]ed?|agreed? to|consent(?:ed)? to)\b",
+               r"\b" + _BGD + r" (?:was|were|is) (?:not|never) (?:informed|told|notified|consulted|asked)\b",
+               r"\bnot (?:coordinated|approved|authori[sz]ed) (?:with|by) " + _BGD + r"\b",
+               r"(?:دون|بدون) (?:موافقة|علم|تنسيق|إذن)(?: مسبقة?)?(?: من| مع)? ?(?:بغداد|العراق|الحكومة|السلطات العراقية|الزيدي|الدولة)")
+_BARE = _rx(r"\bwithout " + _ANY + r"{0,3}" + _YES + r"\b(?! (?:of|from|by|with)\b)", r"(?:دون|بدون) (?:موافقة|علم|تنسيق|إذن)(?! (?:من |مع )?\S)")
+_OTHERS = _rx(r"\bcongress\w*\b|\bsenat\w+\b|\blawmakers?\b|\bdemocrats?\b|\brepublicans?\b|\bwar powers\b|\bun\b|\bu\.n\.|\bunited nations\b|\bsecurity council\b|\bnato\b|\bparliament\w*\b|\bknesset\b|\bcabinet\b", r"الكونغرس|الكونجرس|مجلس الأمن|مجلس الشيوخ|الأمم المتحدة|البرلمان|الناتو")
+
+# "No strike without Baghdad's approval" is a promise or a demand. A flight through Iraq's airspace is no strike on Iraq.
+_NOT_DONE = _rx(r"\b(?:no|not|never|won['\u2019]t|can['\u2019]t|cannot|must|should|shall|refus\w+ to) (?:\S+ ){0,4}?(?:air ?strikes?|strikes?|attacks?|bomb|hit|raids?|operations?)\b.*\bwithout\b|\bairspace\b|\boverfl(?:y|ew|ies|ights?)\b",
+                r"(?:لا|لن|يجب|ممنوع) .*(?:دون|بدون)|أجواء|المجال الجوي")
+
+
+def _no_yes(h):
+    """The headline says that Baghdad did not approve a strike, or that it was not asked or told."""
+    return not _NOT_DONE.search(h) and not _by_militia(h) and bool(_WITHOUT.search(h) or (_BARE.search(h) and not _OTHERS.search(h)))
+
+
+def _approved(h):
+    """The headline says that Baghdad did approve. "Without prior Iraqi approval" does not."""
+    return bool(_APPROVED.search(_WITHOUT.sub(' ', h)))
+
+
+# Baghdad itself says no: the state is the one who condemns, or the headline says "sovereignty". See also _no_yes().
+_NO_APPROVAL = _rx(r"\b(?:violat\w+|breach\w*|infring\w+)\b[^.]{0,40}\bsovereignty\b|\bsovereignty (?:violation|breach)",
                    r"^(?:\W*)(?:iraq|iraqi (?:pm|leader|government|prime minister|president|foreign ministry|military|army)|baghdad|zaidi|al-zaidi)\b(?:\s+\S+){0,2}?\s+(?:condemns?|condemned|denounce[sd]?|slams?|protests?|summons|rejects?|warns? (?:the )?u\.?s|tells (?:the )?u\.?s)",
-                   r"انتهاك\w* (?:\S+ )?(?:ل?ل?سيادة|لسيادته|سيادة)|انتهاك\w* لل?سياد\w*|(?:دون|بدون|من دون) (?:موافقة|علم|تنسيق|إذن)|(?:العراق|بغداد|الحكومة العراقية|حكومة بغداد) (?:يدين|تدين|يستنكر|تستنكر|يندد|تندد)")
-_UNASKED = _rx(r"\bwithout (?:(?:the|any|its|prior|iraqi|iraq['\u2019]?s|baghdad['\u2019]?s|government|official) ){0,3}(?:approval|consent|permission|coordination)\b(?! (?:of|from|by) (?:the )?(?:us |u\.s\. )?congress)|\bwithout (?:informing|telling|notifying) (?:iraq|baghdad)\b", r"(?:دون|بدون) (?:موافقة|علم|تنسيق|إذن)")
+                   r"انتهاك\w* (?:\S+ )?(?:ل?ل?سيادة|لسيادته|سيادة)|انتهاك\w* لل?سياد\w*|(?:العراق|بغداد|الحكومة العراقية|حكومة بغداد) (?:يدين|تدين|يستنكر|تستنكر|يندد|تندد)")
 _CONDEMNS = _rx(r"^(?:\W*)(?:iraq|iraqi (?:pm|leader|government|prime minister|president|foreign ministry|military|army)|baghdad|zaidi|al-zaidi)\b(?:\s+\S+){0,2}?\s+(?:condemns?|condemned|denounce[sd]?|slams?)",
                 r"(?:العراق|بغداد|الحكومة العراقية|حكومة بغداد) (?:يدين|تدين|يستنكر|تستنكر|يندد|تندد)")
 _CALM = _rx(r"\bstand(?:s|ing)? down\b|\bcalm\w*|\bde-?escalat\w+|\bwithdraws?\b|\b(?:truce|deal|agreement) (?:reached|signed)|\bagree[sd]? to disarm\b", r"تهدئة|انسحاب|اتفاق|وقف التصعيد")
@@ -353,16 +386,16 @@ def _takes_state_site(h):
 
 def _refused(h):
     """Baghdad condemned a strike, or a report says that it did not approve it."""
-    return bool(_NO_APPROVAL.search(h)) and not _ISIS.search(h) and not _NOT_STATE.search(_VERB.split(h)[0]) and not _ABROAD.search(h) \
+    return bool(_NO_APPROVAL.search(h) or _no_yes(h)) and not _ISIS.search(h) and not _NOT_STATE.search(_VERB.split(h)[0]) and not _ABROAD.search(h) \
         and bool(_STRIKE.search(h)) and bool(_FOREIGN.search(h) or _SOVEREIGN.search(h))
 
 
 def _no_of(rows):
     """What the reports of Baghdad's "no" say, in their own words: a key of SAY_NO. "Without approval" needs two outlets."""
-    outlets = lambda rx: len({r['outlet'].lower() for r in rows if rx.search(r['title'])})
-    if outlets(_UNASKED) >= 2:
+    outlets = lambda says: len({r['outlet'].lower() for r in rows if says(r['title'])})
+    if outlets(_no_yes) >= 2:
         return 'unapproved'
-    if outlets(_CONDEMNS):
+    if outlets(_CONDEMNS.search):
         return 'condemned'
     return 'objected' if any(_VERB.search(r['title']) for r in rows) else 'sovereignty'
 
@@ -378,7 +411,7 @@ def _first_day(rows, last, now):
 
 
 def _is_strike(h):
-    if _ISIS.search(h) or _APPROVED.search(h) or _ABROAD_ONLY.search(h) or _AT_SEA.search(h) or _WORDS_ONLY.search(h):
+    if _ISIS.search(h) or _approved(h) or _ABROAD_ONLY.search(h) or _AT_SEA.search(h) or _WORDS_ONLY.search(h):
         return False
     return bool((_AIR.search(h) or _FIRE.search(h) or _HIT_BY_STATE.search(h)) and _FOREIGN.search(h) and _by_foreign(h) and not _DOWNED.search(h)) or _refused(h)
 
@@ -493,7 +526,7 @@ def read(articles, now=None):
                     got['iran_hits'].append(dict(row, place=place, us=bool(_US_SITE.search(head))))
             if kind == 'strike' and _refused(head):
                 got['refused'].append(row)
-            elif _APPROVED.search(head) and _AIR.search(head) and _FOREIGN.search(head) and _IRAQ.search(head) and not _OLD.search(head) and not _MAYBE.search(head):
+            elif _approved(head) and _AIR.search(head) and _FOREIGN.search(head) and _IRAQ.search(head) and not _OLD.search(head) and not _MAYBE.search(head):
                 got['approved'].append(row)
         except Exception:
             continue
