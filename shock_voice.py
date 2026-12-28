@@ -1,7 +1,5 @@
 """
 shock_voice.py -- Asifah Analytics -- ME backend
-v1.1.2 -- 28 December 2026: after the second live texts. The day of a report is a number that a report carries. When
-                             only "why" or "since" breaks a rule twice, the rest of the text still shows
 v1.1.1 -- 28 December 2026: after the first live texts. "Not clear" is sent back when three outlets tell of a
                              threat or an act; a text that is too long hears by how much; no doubled name
 v1.1.0 -- 28 December 2026: the newest confirmed event opens the text, also when it came after the jump.
@@ -61,8 +59,8 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.1.2'
-PROMPT_VERSION = 'shock-v4'          # part of the fingerprint: a new prompt rewrites once
+__version__ = '1.1.1'
+PROMPT_VERSION = 'shock-v3'          # part of the fingerprint: a new prompt rewrites once
 
 MODEL = os.environ.get('SHOCK_VOICE_MODEL', 'claude-haiku-5-5')
 COUNTRY_CAP = int(os.environ.get('SHOCK_VOICE_COUNTRY_CAP', '4'))
@@ -346,8 +344,7 @@ def _sentences(t):
 
 
 def _clean(t):
-    t = re.sub(r"\bU\.S\.(?=\s+[a-z]|\s+[A-Z][a-z]|['\u2019,])", 'US', str(t or ''))      # its points would end a sentence
-    return ' '.join(t.split())
+    return ' '.join(str(t or '').split())
 
 
 def _cited(ids, known, what):
@@ -395,8 +392,8 @@ def _check_numbers(text, sources, field):
             raise Broken('"%s" gives the number %s, which no report carries' % (field, n))
 
 
-def check(obj, facts, whole=True):
-    """The clean write-up, or Broken with the reason. whole=False: "why" and "clause" may be missing (rescue())."""
+def check(obj, facts):
+    """The clean write-up, or Broken with the reason."""
     if not isinstance(obj, dict):
         raise Broken('not a JSON object')
     from gpi_voice import fix_terms
@@ -426,9 +423,7 @@ def check(obj, facts, whole=True):
         if any(len(s.split()) > 28 for s in _sentences(t)):
             raise Broken('"%s" has a sentence of more than 24 words' % f)
     if v['explained']:
-        if not whole and v['what'] and not v['clause']:
-            v['clause'] = _sentences(v['what'])[0].rstrip('.')
-        if not v['what'] or not v['clause'] or whole and not v['why']:
+        if not v['what'] or not v['why'] or not v['clause']:
             raise Broken('"what", "why" and "clause" are needed when "explained" is true')
         if len(_outlets(then)) < 2:
             raise Broken('"explained" is true, but "what_ids" names fewer than two outlets that count')
@@ -436,7 +431,7 @@ def check(obj, facts, whole=True):
             if len(_outlets(rows)) < 2 and not _names(text, rows):
                 raise Broken('"%s..." rests on fewer than two outlets, so it must name its outlet' % text[:50])
         for f, (told, most) in MOST.items():
-            if len(v[f].split()) > most and (whole or f != 'clause'):
+            if len(v[f].split()) > most:
                 raise Broken('"%s" has %d words%s. Write it with %d words at most' % (f, len(v[f].split()), ' in total' if f == 'what' else '', told))
         if _overlap(v['why'], facts['already_on_this_page']):
             raise Broken('"why" repeats text that is already on the page')
@@ -472,7 +467,7 @@ def check(obj, facts, whole=True):
     _check_dates(v['what'], then + jump, 'what')
     _check_dates(v['clause'], then + later + jump, 'clause')
     _check_dates(v['why'], then + later + jump, 'why')
-    heads = lambda rs: ' '.join('%s %s' % (r['headline'], r['day']) for r in rs)      # "December 24 and 25": the day is a number too
+    heads = lambda rs: ' '.join(r['headline'] for r in rs)
     _check_numbers(v['what'], heads(then), 'what')
     _check_numbers(v['since'], heads(later), 'since')
     _check_numbers(v['clause'], heads(then + later) + ' ' + context, 'clause')
@@ -480,20 +475,6 @@ def check(obj, facts, whole=True):
     order = [rows[0] for _, rows in parts if rows] + then        # the page links one report of each sentence first
     v['what_ids'], v['since_ids'] = list(dict.fromkeys(r['id'] for r in order if r in then)), [r['id'] for r in later]
     return v
-
-
-def rescue(obj, facts):
-    """A text that broke a rule twice: the parts that pass, or None. "what" must pass every rule. "why" goes first, and
-    "since" after it: the newest event is the part that a reader needs most."""
-    if not isinstance(obj, dict) or obj.get('explained') is not True:
-        return None
-    no_why, no_since = {'why': '', 'clause': ''}, {'since': '', 'since_ids': [], 'before': '', 'clause': ''}
-    for cut in (no_why, no_since, dict(no_since, **no_why)):
-        try:
-            return check(dict(obj, **cut), facts, whole=False)
-        except Broken:
-            continue
-    return None
 
 
 def check_leads(obj, groups):
@@ -568,28 +549,19 @@ def _room(rget, rset, who, cap, day):
     return True
 
 
-def _write(system, facts, schema, test, room, ask, save=None):
-    """(checked result, usage) or (None, reason). A broken text goes back once. Then save() keeps the parts that pass."""
-    earlier, spent, tries = None, {'in': 0, 'out': 0, 'usd': 0.0, 'calls': 0}, []
-
-    def last(reason):
-        for obj, why in reversed(tries):
-            print('[Shock Voice] refused text (%s): %s' % (why[:200], json.dumps(obj, ensure_ascii=False)[:1200]))
-            got = save(obj) if save else None
-            if got:
-                return got, dict(spent, rescued=why[:200])
-        return None, reason
+def _write(system, facts, schema, test, room, ask):
+    """(checked result, usage) or (None, reason). A broken text goes back once."""
+    earlier, spent = None, {'in': 0, 'out': 0, 'usd': 0.0, 'calls': 0}
     for _ in range(2):
         if not room():
-            return last('daily cap reached' + (' after: %s' % earlier[1] if earlier else ''))
+            return None, 'daily cap reached' + (' after: %s' % earlier[1] if earlier else '')
         obj, u = ask(system, facts, schema, earlier)
         spent = {'in': spent['in'] + u['in'], 'out': spent['out'] + u['out'], 'usd': round(spent['usd'] + u['usd'], 6), 'calls': spent['calls'] + 1}
         try:
             return test(obj), spent
         except Broken as e:
             earlier = (obj, str(e))
-            tries.append(earlier)
-    return last('broken twice: %s' % earlier[1])
+    return None, 'broken twice: %s' % earlier[1]
 
 
 # ── what the page gets ──────────────────────────────────────────────────
@@ -679,8 +651,7 @@ def _refresh_country(item, rget, rset, now, ask, records, log):
         rset(VOICE_KEY % c, dict(base, view={'explained': False, 'what': '', 'why': '', 'since': '', 'clause': ''}, sources=[]), KEEP)
         return 'no report from those days'
     facts = pack(item, payload, then, since, page=(rget('country_voice:%s:latest' % slug) or {}).get('view'))
-    view, info = _write(SYSTEM, facts, SCHEMA, lambda o: check(o, facts),
-                        lambda: _room(rget, rset, '%s:%s' % (c, PROMPT_VERSION), COUNTRY_CAP, day), ask, lambda o: rescue(o, facts))      # new rules: a new count
+    view, info = _write(SYSTEM, facts, SCHEMA, lambda o: check(o, facts), lambda: _room(rget, rset, c, COUNTRY_CAP, day), ask)
     if view is None:
         rec = dict(rec, last_error=info, last_error_at=base['generated_at'])
         if not (rec.get('view') or {}).get('explained') and len(_heard(then)) >= 3:
