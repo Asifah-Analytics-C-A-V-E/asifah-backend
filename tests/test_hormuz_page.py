@@ -112,6 +112,16 @@ def test_one_side_says_it():
     assert v['news_text'].startswith('The US says that the strait is open (2 outlets). ') and 'Iran says that the strait is closed (2 outlets).' in v['news_text']
 
 
+def test_the_usual_words_on_the_day_it_reopens():
+    v = card([google('Strait of Hormuz reopens after ceasefire', 'Gulf News'), story('Oil falls 9% after Iran reopens Strait of Hormuz', 'Example Wire')])
+    assert v['news_text'].startswith('2 outlets report this week that the strait is open.')
+
+
+def test_says_the_guards_is_a_claim_by_iran():
+    v = card([story('Strait of Hormuz remains closed, says IRGC', 'A News'), story("Hormuz still closed, according to Iran's navy", 'B Post')])
+    assert v['news_text'] == 'Iran says that the strait is closed (2 outlets).'
+
+
 def test_outlets_that_disagree():
     v = card([story('Hormuz reopens', 'A News'), story('Strait of Hormuz reopens', 'B News'), story('Iran closes Strait of Hormuz again', 'C Post'), story('Hormuz closed again', 'D Post')])
     assert v['news_text'].startswith('Outlets disagree. 2 outlets report')

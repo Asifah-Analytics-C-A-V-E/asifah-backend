@@ -66,13 +66,14 @@ _OPEN = [re.compile(x, re.I) for x in (
     r"\b%s\s+['‘“\"]?(?:fully |completely )?open\b" % _H,
 )]
 _CLOSED = [re.compile(x, re.I) for x in (
-    r"\b%s%s\s+(?:closed|shut|sealed|blocked|closes|shuts)\b(?!\s+(?:to|for)\s+(?:\w+\s+){0,2}(?:ships?|vessels?|tankers?|carriers?))" % (_H, _GAP),
-    r"\b(?:closes|closed|shuts|shut|seals|sealed|blocks|blocked|re-?closes|re-?closed)\s+(?:down\s+|off\s+)?%s\b(?!\s+(?:to|for)\s+(?:\w+\s+){0,2}(?:ships?|vessels?|tankers?|carriers?))" % _H,
+    r"\b%s%s\s+(?:closed|shut|sealed|blocked|closes|shuts)\b(?!\s+(?:to|for)\s+(?!(?:all|any|commercial)\b)(?:[\w-]+\s+){0,4}(?:ships?|vessels?|tankers?|carriers?)\b)" % (_H, _GAP),
+    r"\b(?:closes|closed|shuts|shut|seals|sealed|blocks|blocked|re-?closes|re-?closed)\s+(?:down\s+|off\s+)?%s\b(?!\s+(?:to|for)\s+(?!(?:all|any|commercial)\b)(?:[\w-]+\s+){0,4}(?:ships?|vessels?|tankers?|carriers?)\b)" % _H,
     r"\b(?:keeps?|kept|keeping)\s+%s\s+(?:closed|shut|sealed|blocked)\b" % _H,
     r"\b%s\s+(?:will\s+not|won['’]t|is\s+not|isn['’]t|not\s+to\s+be)\s+(?:be\s+)?re-?open(?:ed)?\b" % _H,
 )]
 _LIMITS = [re.compile(x, re.I) for x in (
     r"\b(?:closes|closed|shuts|bars|bans|blocks|barred|banned|restricts?|restricted|limits|curbs|tightens)\b.*\b(?:ships?|vessels?|tankers?|carriers?|passage|transits?|shipping|traffic|crossings?|navigation)\b",
+    r"\b(?:re-?)?open(?:s|ed)?\b.*\bto\b.*\b(?:ships?|vessels?|tankers?|carriers?)\b",
     r"\b(?:only|exempt\w*|allows?|permits?|lets?|waves?|eases|loosens)\b.*\b(?:ships?|vessels?|tankers?|flagged|transits?|passage)\b|\bone by one\b|\b(?:remains?|stays?|still) (?:heavily |tightly )?(?:restricted|limited)\b",
     r"\b(?:charges?|imposes?|collects?|demands?|agree\w*)\b.*\b(?:tolls?|fees?|permits?)\b|\bwithout (?:permission|authori[sz]ation|a permit)\b",
 )]
@@ -96,8 +97,20 @@ _NOT_YET = re.compile(r"\b(?:could|may|might|would|can|should|must|if|unless|whe
                       r"proposal|talks?|deal to|terms|conditions? (?:for|to)|pressure to|push(?:es)? to|bid to|efforts? to|race to|resolution|to (?:re-?open|open|close|shut|block|seal|resume|restore|restrict|ban|limit|impose|charge)|den(?:y|ies|ied)|lie|false|myth|"
                       r"insurance|toll road|simulat\w*|drills?|exercises?)\b", re.I)
 _STILL_SHUT = re.compile(r"\b(?:will|to|would) (?:remain|stay|keep|be kept)\b|\b(?:will not|won['’]t|not to be) (?:be )?re-?open", re.I)
-_OPEN_NOT = re.compile(r"\b(?:not|never|no|isn['’]t|hasn['’]t|won['’]t|before|after|until|without|unlikely|yet to|far from|refus\w+)\b", re.I)
-_CLOSED_NOT = re.compile(r"\b(?:not|never|isn['’]t|hasn['’]t|before|after)\b(?!\s+(?:to\s+)?(?:be\s+)?re-?open)", re.I)
+_NEG = r"not|never|no|isn['’]t|hasn['’]t|won['’]t|without|unlikely|yet to|far from|refus\w+"
+_NEG_OPEN = re.compile(r"\b(?:%s)\b" % _NEG, re.I)
+_NEG_CLOSED = re.compile(r"\b(?:%s)\b(?!\s+(?:to\s+)?(?:be\s+)?re-?open)" % _NEG, re.I)
+# Which side of "after"? "Hormuz reopens after ceasefire" is an event. "Output returns after Hormuz reopens" is not:
+# there the reopening is only a time. So these words count only when they stand in front of the opening or closing.
+_TIME = re.compile(r"\b(?:before|after|until|till|since|following|by the time)\b", re.I)
+# One exception: a market that has already moved. "Oil falls after Iran reopens Hormuz" says that it happened.
+_MOVED = re.compile(r"^(?:(?:global|world|asian|european|us|gulf|brent|wti|crude|oil|gas|lng|fuel|petrol|stock|share|tanker|freight)\s+)*(?:oil|brent|wti|crude|gas|prices?|futures|stocks?|shares|markets?|rates|gold)\s+(?:\w+\s+)?"
+                    r"(?:falls?|fell|drops?|dropped|slides?|slid|slips?|slipped|sinks?|sank|tumbles?|tumbled|plunges?|plunged|eases?|eased|retreats?|jumps?|jumped|surges?|surged|soars?|soared|spikes?|spiked|rises?|rose|climbs?|climbed|rall(?:y|ies|ied)|gains?|gained)\b"
+                    r"(?:\s+(?!(?:days?|weeks?|months?|years?)\b)\S+){0,4}\s+(?:after|following)\s+", re.I)
+# What follows "after" is the cause or the background, so "talks" or "deal to" there says nothing about the event.
+_CAUSE = re.compile(r"\b(?:after|following|before|since|under|thanks to)\b.*$", re.I)
+_SOME = re.compile(r"\s+(?:only|to\s+(?!(?:all|any|commercial|merchant|global|world|international|normal|civilian)\b)(?:[\w-]+,?\s+){1,4}(?:ships?|vessels?|tankers?|carriers?))\b", re.I)
+_SPAN = re.compile(r"(?:\b(?:hours|days|weeks|months)\s+)?\bafter\b.*$", re.I)
 _OLD = re.compile(r"\b(?:year in review|look(?:ing)? back|anniversary|years? ago|months? ago|(?:last|previous) (?:month|year|spring|summer|autumn|fall|winter)|earlier this year|in 20(?:[01]\d|2[0-5])|what we know|what to know|live updates?|timeline|history|"
                   r"here['’]?s|map|quiz|book|film|movie|scenario|year of|months? (?:after|since|into)|lessons)\b", re.I)
 _BASE_YEAR = re.compile(r"\b(?:of|from|than|below|versus|vs\.?|in) (?:the |its |their )?2025(?= (?:levels?|average|flows?|total))", re.I)
@@ -106,29 +119,54 @@ _PART = re.compile(r"\s*(?:;|\s[-–—|]\s|,\s|\?\s|\b(?:as|while|amid|despite|
 
 # ── Who says it? ─────────────────────────────────────────────────────────
 _SAY = r"(?:says?|said|claims?|claimed|insists?|insisted|declares?|declared|announces?|announced|asserts?|asserted|tells?|suggests?|confirms?|boasts?)"
-_IRAN = r"(?:iran(?:['’]s)?|iranian|tehran|irgc|(?:revolutionary )?guards?|araghchi|ghalibaf|qalibaf|pezeshkian|khamenei|larijani|baghaei)"
+_IRAN = r"(?:iran(?:['’]s)?|iranian|tehran|irgc|(?:revolutionary )?guards?|araghchi|ghalibaf|qalibaf|pezeshkian|khamenei|larijani|baghaei|rezaei|vahidi)"
 _US = r"(?:trump|us|u\.s\.|united states|washington|white house|pentagon|centcom|hegseth|rubio|vance|american)"
 
 
-def _speaker(title, end=False):
+def _speaker(before, title):
     """'Iran', 'The US' or ''. The one who speaks, not the one who is spoken about.
-    end: look only at the end of the headline ("Strait is closed, Iran says")."""
+    before: the words in front of the report ("Iran says", "According to Tehran").
+    title: the whole headline, for a speaker at its end ("..., says IRGC", "..., Trump says", "...: Iran")."""
+    tail = r"(?:[\s'’]+[\w.-]+){0,4}"
+    found = []
     for name, who in (('Iran', _IRAN), ('The US', _US)):
-        if not end and (re.search(r"^(?:[\w'’.-]+\s+){0,3}?%s\b(?:[\s'’.-]+\w+){0,4}?\s+%s\b" % (who, _SAY), title, re.I) or re.match(r"^%s\s*:" % who, title, re.I)):
-            return name
-        if re.search(r"(?:,|:|\s[-–—])\s*%s(?:[\s'’]+\w+){0,3}(?:\s+%s)?\s*$" % (who, _SAY), title, re.I):
+        for m in re.finditer(r"\b%s\b%s?\s+%s\b|\baccording to (?:the )?%s\b|^(?:[\w'’.-]+\s+){0,2}?%s%s\s*:" % (who, tail, _SAY, who, who, tail), before, re.I):
+            found.append((m.start(), name))
+    if found:
+        return max(found)[1]                    # the one nearest to the report: "Oil falls after Trump says ..."
+    for name, who in (('Iran', _IRAN), ('The US', _US)):
+        if re.match(r"(?:according to|as per)\s+(?:the\s+)?%s\b[^,]*," % who, title, re.I) or \
+           re.search(r"(?:,|:|\s[-–—])\s*%s%s(?:\s+%s)?\s*$" % (who, tail, _SAY), title, re.I) or \
+           re.search(r"(?:\b%s|\baccording to)\s+(?:the\s+|an?\s+)?(?:senior\s+|top\s+)?%s%s\s*$" % (_SAY, who, tail), title, re.I):
             return name
     return ''
+
+
+def _event(patterns, neg, p):
+    """The match when this part of a headline reports that it happened, or None."""
+    for rx in patterns:
+        for m in rx.finditer(p):
+            front, back = p[:m.start()], p[m.end():]
+            if _TIME.search(front) and not _MOVED.match(front):
+                continue
+            if patterns is _OPEN and _SOME.match(back):
+                continue                            # open to some ships is a limit, not an opening
+            said_so = front + m.group(0) + ' ' + _CAUSE.sub('', back)
+            if neg.search(said_so) or _NOT_YET.search(_ONLY_REOPEN.sub(' ', said_so) if patterns is _CLOSED else said_so):
+                continue
+            if re.search(r"\bwill\b", said_so, re.I) and not (patterns is _CLOSED and _STILL_SHUT.search(said_so)):
+                continue
+            return m
+    return None
 
 
 def classify(title):
     """(kind, by) for one headline, or ('', ''). kind is a key of LABEL."""
     t = re.sub(r"\s+", ' ', str(title or '')).strip()
-    if not _PLACE.search(t) or _lv._SKIP.search(_BASE_YEAR.sub(' ', t)) or _OLD.search(t):
+    if not _PLACE.search(t) or _lv._SKIP.search(_BASE_YEAR.sub(' ', t)) or _OLD.search(_SPAN.sub(' ', t) if _PLACE.search(_SPAN.sub(' ', t)) else t):
         return '', ''
     parts = [p for p in _PART.split(t) if p and p.strip()]
     both = re.match(r"^(?:%s(?:,| and) (?:the )?%s|%s(?:,| and) %s)\s+(?:%s)\b" % (_IRAN, _US, _US, _IRAN, _SAY[3:-1]), t, re.I)
-    said = lambda p: '' if both else _speaker(p) or (_speaker(t) if p is parts[0] else _speaker(t, end=True))
     # A count is the most useful report, so it is read first.
     for p in parts:
         if any(rx.search(p) for rx in _COUNT) and not _MONEY.search(p) and not re.search(r"\b(?:could|may|might|would|if|will|global|world['’]?s?)\b", p, re.I):
@@ -136,12 +174,11 @@ def classify(title):
     for p in parts:
         if not (_PLACE.search(p) or re.search(r"\bstrait\b", p, re.I)):
             continue
-        stays = _STILL_SHUT.search(p)
-        if any(rx.search(p) for rx in _CLOSED) and not _CLOSED_NOT.search(p) and (stays or not re.search(r"\bwill\b", p, re.I)) and not _NOT_YET.search(_ONLY_REOPEN.sub(' ', p)):
-            return 'closed', said(p)
-        if any(rx.search(p) for rx in _OPEN) and not _OPEN_NOT.search(p) and not _NOT_YET.search(p) and not re.search(r"\bwill\b", p, re.I):
-            return 'open', said(p)
-    p = _WIDE.split(t)[0]
+        for kind, patterns, neg in (('closed', _CLOSED, _NEG_CLOSED), ('open', _OPEN, _NEG_OPEN)):
+            m = _event(patterns, neg, p)
+            if m:
+                return kind, '' if both else _speaker(p[:m.start()] + (re.match(r"%s\b" % _SAY, m.group(0), re.I) or re.match('', '')).group(0), t)
+    p = _CAUSE.sub('', _WIDE.split(t)[0])
     if _PLACE.search(p) and any(rx.search(p) for rx in _LIMITS) and not _MONEY.search(re.sub(r"\btolls?|fees?\b", ' ', p)) and \
             not _NOT_YET.search(re.sub(r"\bwarns?\b(?=.*without)|\bdemands?\b(?=.*\b(?:tolls?|fees?)\b)", ' ', p, flags=re.I)):
         return 'limits', ''
