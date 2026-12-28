@@ -12,7 +12,7 @@ QUIET = 'No report shows pressure above normal this week.'
 
 THEATRES = {
     'wha': {
-        'cuba': c(4, 'Two or more outlets report a US strike on Cuba. In Cuba, people are in danger and the government fights to survive. In the region, Florida, Mexico and the Caribbean prepare for refugees. In the world, Russia and China must decide how to answer. The United States threatened Cuba at least 5 times this week. This does not change the level.'),
+        'cuba': c(4, 'Two or more outlets report a US strike on Cuba. In Cuba, fuel and electricity were already short, so damage is hard to repair. In the region, people who leave Cuba by sea usually reach Florida, Mexico or the Caribbean islands first. In the world, Russia and China are Cuba’s main partners, and each can choose between protest, aid and force. The United States threatened Cuba at least 5 times this week. This does not change the level.'),
         'haiti': c(4, 'The level rests at L4 until Haiti votes and 30 days pass with no mass killing and no major battle. Gangs killed three soldiers in Haiti this week. Violence drove thousands of people from their homes in Haiti this week.'),
         'argentina': c(3, 'More than one outlet reports a general strike.'),
         'brazil': c(3, 'Police stopped an armed plot against the federal government.'),
@@ -100,7 +100,7 @@ SIGNALS = {
          'sources': [{'title': 'Romania Exposes Russian Sabotage Plots Amid Black Sea Drone Attacks', 'source': 'cwibc.co.id'}]}],
     'me': [
         {'theatre': 'kuwait', 'level': 4, 'priority': 13, 'category': 'tripwire', 'type': 'tripwire', 'short_text': 'Kuwait was attacked 4 times in 30 days',
-         'meaning': 'In Kuwait, daily life and flights go on under a steady threat. In the region, Kuwait can claim self-defense, and the US must add air defenses or hit back. Kuwait sends all of its oil through the Strait of Hormuz, and before the war it had become Europe’s largest supplier of jet fuel.',
+         'meaning': 'In Kuwait, homes, the airport and oil sites are within reach of drones from Iraq and missiles from Iran. In the region, the US has troops in Kuwait, and its choice is between more defenses, a strike back or a deal. Kuwait sends all of its oil through the Strait of Hormuz, and before the war it had become Europe’s largest supplier of jet fuel.',
          'sources': [{'title': 'Kuwait intercepts Iranian drone, missiles over one week after last attack', 'source': 'Khaleej Times'}]},
         {'theatre': 'saudi_arabia', 'level': 'high', 'priority': 5, 'category': 'unknown', 'type': 'tripwire', 'short_text': 'Tripwire: Houthi Salvo on Saudi Territory',
          'sources': [{'title': 'Two women killed from intercepted Houthi missile over Riyadh region, Saudi Arabia says', 'source': 'CNN'}, {'title': 'Two women killed by intercepted Houthi missile debris in Riyadh, officials say', 'source': 'BBC'}]},

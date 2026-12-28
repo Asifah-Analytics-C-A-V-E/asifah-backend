@@ -131,7 +131,9 @@ FACTS
 - A level is not an event, and a high level is not news. Something is new only if "new" is true or "level_change" is there. Say that a long war goes on, briefly.
 - Say that people fight, attack or strike only when "what_happened" or a report says so.
 - Never add a fact, a name, a number, a date or a cause that the fact sheet does not give. Never write that something will happen, could spread or is likely. Give no advice.
-- "background" gives standing facts. Use one only when it explains why this event matters to others. Never present it as news.
+- "why_it_matters" and "background" are standing facts. They were true before this week. Use them to explain, and never as this week's news. Nobody "prepares", "responds" or "rushes" unless "what_happened" or a report says so.
+- Take no side. Never say what a government must, should, has to or needs to do. Show an open choice as a choice: "The US has a choice between more defenses, a strike back or a deal." If a person said it, name the speaker and quote the words.
+- "could", "may" and "might" are guesses. Use one only where the fact sheet uses it for the same thing.
 - "wider_pattern" and "traders" are extra. Use at most one sentence for one of them, in "read" only, and only if it adds something. Say "Traders on prediction markets", and never treat a bet as an event.
 - "not_read" lists countries with no fresh scan. That does not mean calm. Say it in one sentence.
 
@@ -179,6 +181,11 @@ _BANNED_RX = re.compile(
 _MARKS_RX = re.compile(r";|\u2014| \u2013 | -- | - |\?")
 _FORECAST_RX = re.compile(r"\b(?:will|won.t|is going to|are going to|is set to|are set to|is likely to|are likely to|could spread|inevitabl\w+)\b", re.I)
 _LEVEL_RX = re.compile(r"\bL([0-6])\b")
+_QUOTE_RX = re.compile(r'\u201c[^\u201d]*\u201d|"[^"]*"')
+_SPEAKER_RX = re.compile(r"\b(?:says?|said|told|according to|wrote|warns?|warned)\b", re.I)
+_MAYBE_RX = re.compile(r"\b(could|may|might)\s+(?:(?:not|also|soon|still|now|even|then)\s+)*([a-z]+)", re.I)
+# Acts that a writer likes to invent for a government. Each needs a report this week.
+_INVENTED_RX = re.compile(r"\b(prepar|brac(?=e[sd]?\b|ing\b)|mobili[sz]|evacuat|condemn|retaliat|respond|rush(?=e[sd]\b|ing\b)|scrambl)\w*", re.I)
 _WORDS_TO_DIGITS = {'one': '1', 'two': '2', 'three': '3', 'four': '4', 'five': '5', 'six': '6', 'seven': '7', 'eight': '8',
                     'nine': '9', 'ten': '10', 'eleven': '11', 'twelve': '12'}
 
@@ -231,7 +238,9 @@ def check(obj, facts):
         soft.append('"read" has %d words. It needs 70 to 130' % n(v['read']))
     if not v['watch']:
         soft.append('"watch" is empty')
-    given = _digits(json.dumps(facts, ensure_ascii=False, default=str))
+    sheet = json.dumps(facts, ensure_ascii=False, default=str)
+    news = json.dumps([[c.get(k) for k in ('what_happened', 'topic', 'reports')] for c in rows], ensure_ascii=False, default=str).lower()
+    given = _digits(sheet)
     for f, text in [('headline', v['headline']), ('so_what', v['so_what']), ('read', v['read'])] + [('watch', w) for w in v['watch']]:
         bad = _BANNED_RX.search(text)
         if bad:
@@ -243,6 +252,16 @@ def check(obj, facts):
         if guess and f != 'watch':
             hard.append('"%s" makes a forecast ("%s")' % (f, guess.group(0)))
         for one in _vl.sentences(text):
+            own = _QUOTE_RX.sub(' ', one) if _SPEAKER_RX.search(one) else one      # a quote with its speaker may say it
+            order = _vl.ORDERS_RX.search(own)
+            if order:
+                hard.append('"%s" says what someone "%s" do: "%s". Show a choice, or quote the speaker' % (f, order.group(0), one[:90]))
+            for m in _MAYBE_RX.finditer(own):
+                if f != 'watch' and not re.search(r'\b%s\s+(?:\w+\s+)?%s' % (m.group(1), m.group(2)), sheet, re.I):
+                    hard.append('"%s" guesses ("%s"), and the fact sheet does not' % (f, m.group(0)))
+            act = _INVENTED_RX.search(own)
+            if act and f != 'watch' and act.group(1).lower() not in news:
+                hard.append('"%s" gives "%s" as news, and no report says it' % (f, act.group(0)))
             if n(one) > 28:
                 hard.append('"%s" has a sentence of %d words: "%s..."' % (f, n(one), ' '.join(one.split()[:6])))
             elif n(one) > 24:
@@ -389,7 +408,8 @@ def _background(bluf, th, most=3):
     out = []
     for x in notes:
         for one in _vl.sentences(_txt(x['relationship_note']))[:2]:
-            if one not in out and 6 <= len(one.split()) <= 34 and not re.search(r'\bL\d\b|;|\u2026|spoke|\bwheel', one):
+            if one not in out and 6 <= len(one.split()) <= 34 and not re.search(r'\bL\d\b|;|\u2026|spoke|\bwheel', one) \
+                    and not _vl.ORDERS_RX.search(one):
                 out.append(one)
     return out[:most]
 

@@ -167,6 +167,10 @@ _TOPIC = re.compile(r"^The level comes from news on (.+?)\.?$")
 _WHY = re.compile(r"^In (?:the region|the world|Europe|Africa|Asia|the Americas)\b", re.I)
 
 
+# What a government must or should do is not Asifah's to say. Saved sentences that say it stay out of the summaries.
+ORDERS_RX = re.compile(r"\b(?:must|should|ought to|ha(?:s|ve|d) to|needs? to)\b", re.I)
+
+
 def sentences(text):
     return [x.strip() for x in re.split(r"(?<=[.!?])\s+(?=[A-Z\u201c])", ' '.join(str(text or '').split())) if x.strip()]
 
@@ -186,7 +190,8 @@ def happened(th, why):
         if topic:
             out['topic'] = topic.group(1)
         elif _WHY.search(x) or about.search(x) and out['acts']:
-            out['why'].append(x)
+            if not ORDERS_RX.search(x):
+                out['why'].append(x)
         elif not _RULE_LINE.search(x):
             out['acts'].append(x)
     return out
@@ -220,7 +225,7 @@ def matters(bluf, th, most=2):
         w = x.get('what_it_means') if isinstance(x.get('what_it_means'), dict) else {}
         for text in (x.get('meaning'), w.get('global'), w.get('region')):
             for one in sentences(re.sub(r'\s--\s', ', ', str(text or ''))):
-                if one not in out and 5 <= len(one.split()) <= 32 and not re.search(r'\bL\d\b|;|Record:', one):
+                if one not in out and 5 <= len(one.split()) <= 32 and not re.search(r'\bL\d\b|;|Record:', one) and not ORDERS_RX.search(one):
                     out.append(one)
     return out[:most]
 

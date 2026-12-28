@@ -54,7 +54,7 @@ ok('standing facts are kept apart from news', 'advanced chips' in str([c.get('ba
 # ── 2. the checks: samples by the rules pass, the old texts do not ──────
 SAMPLES = {
     'wha': {'headline': 'The US strikes Cuba, two or more outlets report',
-            'so_what': 'People in Cuba are in danger, and the government there fights to survive. Florida, Mexico and the Caribbean prepare for refugees. Russia and China must decide how to answer.',
+            'so_what': 'Fuel and electricity were already short in Cuba, so damage is hard to repair. People who leave the island by sea usually reach Florida, Mexico or the Caribbean islands first. Cuba’s main partners are Russia and China, and each can choose between protest, aid and force.',
             'read': 'Cuba rose from L3 to L4, a coercion posture. In Haiti, gangs killed three soldiers, and violence drove thousands of people from their homes. Haiti is also at L4. In Colombia, more than one outlet reports a drone attack on the president. Colombia is at L3, a confrontation posture. Honduras rose from L2 to L3 after more than one outlet reported a mass killing. In Brazil, police stopped an armed plot against the federal government. Ten countries are at L2 or lower.',
             'watch': ['Whether more outlets report deaths or damage in Cuba', 'Whether Russia or China answers the strike with an act', 'Whether Haiti holds its vote']},
     'africa': {'headline': 'Armed men kill at least 30 civilians in Burkina Faso, and attackers kill 34 in Mozambique',
@@ -70,7 +70,7 @@ SAMPLES = {
                'read': 'Poland is at L4, a coercion posture, and news.az reports that it vows a response. In Finland, President Stubb says that an object shot down by Finland was “highly likely” a Russian cruise missile, Yle News reports. Finland is at L3, a confrontation posture. Romania rose from L2 to L3 on news of Russian sabotage plots. The war in Ukraine goes on, and President Zelensky warns that Russia prepares an attack with about 70 missiles. Twelve countries are at L2 or lower.',
                'watch': ['Whether Poland and NATO agree on an answer to the drone', 'Whether Russia fires the missiles that Ukraine expects', 'Whether another object crosses into Finland or Romania']},
     'me': {'headline': 'Drones from Iraq and missiles from Iran target Kuwait, the fourth attack in 30 days',
-           'so_what': 'In Kuwait, daily life and flights go on under a steady threat. Kuwait can claim self-defense, and the US must add air defenses or hit back. Kuwait sends all of its oil through the Strait of Hormuz, so buyers of its fuel in Europe also depend on what happens next.',
+           'so_what': 'Homes, the airport and oil sites in Kuwait are within reach of both. The US has troops there, and its choice is between more defenses, a strike back or a deal. Kuwait sends all of its oil through the Strait of Hormuz, so buyers of its fuel in Europe also depend on what happens next.',
            'read': 'Kuwait is at L4, a coercion posture. In Saudi Arabia, CNN and the BBC report that a Houthi missile killed two women in the Riyadh region. Saudi Arabia is also at L4. Yemen, the base of the Houthis, is at L5, an active conflict posture. In Iraq, a US strike killed three Iranians and a militia commander, NBC News reports, and Baghdad did not approve it. Qatar accuses Iran of an attack on a gas tanker, the third this month. Libya, Oman and the UAE are quiet.',
            'watch': ['Whether Kuwait or the US answers the attacks with force', 'Whether Houthi missiles hit Saudi cities again', 'Whether another gas tanker is hit on its way from Qatar']},
 }
@@ -96,10 +96,20 @@ def broken(change, region='wha'):
 
 
 ok('refused: a wrong level', 'wrong level' in broken({'read': SAMPLES['wha']['read'].replace('Haiti is also at L4', 'Haiti is also at L5')}))
-ok('refused: a number that no fact gives', 'the number 80' in broken({'so_what': 'The strike killed 80 people in Cuba. Florida prepares for refugees.'}))
-ok('refused: a forecast', 'forecast' in broken({'so_what': 'Russia will answer with force. Florida prepares for refugees.'}))
+ok('refused: a number that no fact gives', 'the number 80' in broken({'so_what': 'The strike killed 80 people in Cuba. Fuel was already short there.'}))
+ok('refused: a forecast', 'forecast' in broken({'so_what': 'Russia will answer with force. Fuel was already short in Cuba.'}))
 ok('refused: a headline that does not name the place of the main event', 'does not name' in broken({'headline': 'Bolivia sees roadblocks this week'}))
 ok('refused: a list of countries by level', 'by level' in broken({'read': 'Argentina, Brazil, Colombia and Honduras are at L3. ' + SAMPLES['wha']['read']}))
+
+for words, region in [('The US must add air defenses or hit back.', 'me'), ('Washington should respond to Cuba now.', 'wha'), ('Baghdad has to answer for it.', 'me'),
+                      ('Florida, Mexico and the Caribbean prepare for refugees.', 'wha'), ('Russia could respond and may send ships.', 'wha')]:
+    got = broken({'so_what': SAMPLES[region]['so_what'] + ' ' + words}, region)
+    ok('refused: "%s"' % words, any(x in got for x in ('says what someone', 'as news', 'guesses')), got)
+quote = SAMPLES['wha']['read'].replace('In Brazil, police', 'In London, an MP says that the UK “should condemn” the strike. In Brazil, police')
+ok('a quote that names its speaker may say it', not broken({'read': quote}), broken({'read': quote}))
+ok('a guess that the facts make may stay', not broken({}, 'asia') and 'could also pull in' in SAMPLES['asia']['so_what'])
+old = {'reason': 'Two or more outlets report a US strike on Cuba. In the region, Florida must take people in. In the world, Cuba has partners.'}
+ok('a saved line that gives a government orders never reaches the writer', V.happened('cuba', old)['why'] == ['In the world, Cuba has partners.'], V.happened('cuba', old))
 
 # ── 3. the text built by code never is a list of levels ─────────────────
 for region in F.THEATRES:
