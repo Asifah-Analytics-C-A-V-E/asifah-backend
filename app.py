@@ -1714,6 +1714,12 @@ if UNHCR_AVAILABLE:
 # Libya Oil Pulse (oil production-status sensor — force majeure / blockades / output)
 if LIBYA_OIL_PULSE_AVAILABLE:
     register_libya_oil_pulse_endpoints(app)
+# Central bank lines for the governance cards (Dec 28 2026). Information only: no level, no score.
+try:
+    from central_bank_lines import register_central_bank_lines
+    register_central_bank_lines(app, ['libya', 'lebanon'])
+except Exception as e:
+    print(f"[ME Backend] WARNING: Central bank lines unavailable ({e})")
 # Yemen Stability + Houthi Rhetoric Modules
 if YEMEN_AVAILABLE:
     register_yemen_routes(app)
