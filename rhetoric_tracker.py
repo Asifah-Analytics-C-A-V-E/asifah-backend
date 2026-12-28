@@ -2980,9 +2980,12 @@ def lebanon_reason(level, merged, held_from=None):
     tail = ''
     if held_from is not None and held_from > lv:
         tail = ' The tracker read L%d. The shared level rule holds it at L%d.' % (held_from, lv)
+    # Dec 28 2026: the act in one sentence, with its reports, for the regional summary (lebanon_strike_act.py)
+    act = second.strip() if kind == 'israeli_strike' or (kind == 'hizballah_attack' and attacks >= 2) else ''
     return {'sentence': first + second + third + tail, 'headline': str(top.get('title') or ''),
             'outlet': _outlet_label(top), 'thread': top['thread'], 'url': top.get('url', ''),
-            'published': top.get('pub', '')}
+            'published': top.get('pub', ''), 'first': first, 'act': act,
+            'act_items': [dict(it, outlet_name=_outlet_label(it)) for it in same] if act else []}
 
 
 def l5_reason(rule):
@@ -4404,6 +4407,18 @@ def run_rhetoric_scan(days=3):
             _why['sentence'] = (_why['sentence'].replace(" Two or more outlets carry this week\u2019s reporting at this level.", '')
                                 + ' ' + l5_rule['l4_line'])
         _old = result.get('level_explainer') if isinstance(result.get('level_explainer'), dict) else {}
+        # Dec 28 2026: the strike behind the level is saved as an event, with its own report. No level moves.
+        try:
+            import lebanon_strike_act as _SA
+            _killed = _SA.killing(_fresh_list, _redis_get, _redis_set)
+            _official = (l5_rule.get('official_line') or '').split('. ')[0].rstrip('.')
+            _told = _SA.save(result, theatre_level, _killed, _why.get('act', ''), _SA.newsroom(_why.get('act_items') or []),
+                             _official + '.' if _official else '', (l5_rule.get('official_rows') or [None])[0])
+            if _told:                          # the page's level line names it first
+                _why['sentence'] = _why['sentence'].replace(_why.get('first') or '\0', (_why.get('first') or '') + ' ' + _told, 1)
+                _why['headline'], _why['outlet'] = _killed['item'].get('title', ''), _killed['item'].get('outlet', '')
+        except Exception as _sa_err:
+            print(f"[Lebanon Rhetoric] strike event not saved: {str(_sa_err)[:80]}")
         result['level_explainer'] = dict(_old, level=theatre_level, sentence=_why['sentence'],
                                          headline=_why.get('headline', ''), outlet=_why.get('outlet', ''),
                                          thread=_why.get('thread', ''), tracker='lebanon',

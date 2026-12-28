@@ -57,7 +57,7 @@ COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 import re
 from datetime import datetime, timezone, timedelta
 
-VERSION = '1.1.1'   # Dec 27 2026: two lines of news are about two subjects | 1.1.0: Dec 24 2026: no neighbor-level lifts; threats aimed at a country (rhetoric_pattern) | 1.0.1: a failed scan's scan_health note replaces the reason
+VERSION = '1.1.2'   # Dec 28 2026: a headline that only denies an attack is never the source | Dec 27 2026: two lines of news are about two subjects | 1.1.0: Dec 24 2026: no neighbor-level lifts; threats aimed at a country (rhetoric_pattern) | 1.0.1: a failed scan's scan_health note replaces the reason
 
 # The site's ladder (level_gate.PLATFORM_LADDER), in lower case.
 _WORD = {0: 'monitoring', 1: 'rhetoric', 2: 'warning', 3: 'confrontation', 4: 'coercion',
@@ -416,6 +416,17 @@ def _articles(node, depth=0, out=None):
     return out
 
 
+def _denial(title):
+    """The headline only denies an attack ("chemical reaction, not Israeli strike, led to factory fire")
+    and reports no other one, so it can not be the source of a level (Dec 28 2026, strike_denials.py)."""
+    try:
+        import strike_denials
+        rest = strike_denials.without_denied(title)
+        return rest != title and not strike_denials._REAL.search(rest)
+    except Exception:
+        return False
+
+
 def _best_article(arts, level, now):
     """The headline to quote: a dated, recent, non-social report, the one the
     tracker itself scored highest first."""
@@ -429,7 +440,8 @@ def _best_article(arts, level, now):
         return (fresh, own is None or own >= min(level, 3), not any(s in link for s in _SOCIAL),
                 not _NONLATIN.search(title), not _DOUBT.search(title), len(title) <= 160,
                 own or 0, when or datetime.min.replace(tzinfo=timezone.utc))
-    arts = [a for a in arts if isinstance(a, dict) and _s(a.get('title') or a.get('headline'))]
+    arts = [a for a in arts if isinstance(a, dict) and _s(a.get('title') or a.get('headline'))
+            and not _denial(_s(a.get('title') or a.get('headline')))]
     if not arts:
         return None
     best = max(arts, key=rank)
