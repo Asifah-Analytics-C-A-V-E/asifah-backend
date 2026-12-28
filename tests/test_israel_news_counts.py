@@ -233,9 +233,93 @@ for name, a, want in [('Dec 21 motion', story(MOTION, dated=day(7)), None), ('an
 
 # A Telegram channel can be about any country.
 for title, url, want in [('Three killed in Kyiv attack', 'https://t.me/x/1', False), ('Three killed in Gaza attack', 'https://t.me/x/1', True),
-                         ('Three killed in attack - Haaretz', 'https://news.google.com/x', True), ('Israel issues travel warning - War Monitor', 'https://news.google.com/x', False)]:
+                         ('Three killed in attack - Haaretz', 'https://news.google.com/x', False), ('Israel issues travel warning - War Monitor', 'https://news.google.com/x', False)]:
     if C.counts_as_fighting(story(title, url=url)) != want:
         bad.append('counts_as_fighting should be %s: %s' % (want, title))
+
+
+# A news story too must name Israel, a place in or near it, or a side in its fighting.
+def news(title):
+    return C.counts_as_fighting(story(title + ' - The Times of Israel'))
+
+
+t(news, True, [
+    'IDF kills Hizballah commander in drone strike',
+    'IDF: two soldiers killed, five wounded',
+    'Hamas says top commander killed',
+    'Hezbollah vows response after deadly blast',
+    'Hizbullah fighters killed in ambush',
+    'Houthis fire ballistic missile at Israel',
+    'Houthi ballistic missile intercepted, sirens sound across the center',
+    'Iran launches ballistic missile attack on Israel, killing four',
+    'Iranian missiles hit Haifa refinery, three dead',
+    'Mossad blamed for deadly explosion in Tehran',
+    'Palestinian teen killed by settlers',
+    'Two killed in Ashkelon rocket attack',
+    'Five killed in Nuseirat overnight',
+    'Shin Bet foils stabbing attack',
+    'Reservist killed in training accident',
+    'Hostage was killed on October 7, military finds',
+    'UNIFIL peacekeeper wounded in blast',
+    'Blast near Tyre leaves two dead',
+    'Clashes near Naqoura',
+    "Medic dies of wounds after Modi'in attack",
+    'שני חיילים נהרגו בצפון',
+    'חמאס: המלחמה לא נגמרה',
+    'פלסטיני נהרג בחברון',
+    'פיגוע דקירה באשקלון: שני פצועים',
+    'טיל מתימן יורט, אזעקות במרכז: פצוע קל במנוסה למרחב מוגן',
+    'חיזבאללה: שלושה מאנשינו נהרגו',
+    'שב"כ סיכל פיגוע',
+    'מילואימניק נהרג בתאונה מבצעית',
+    'שלושה הרוגים בעזה',
+    'קרבות בין צה"ל לחמאס ברפיח',
+    'استشهاد فلسطيني برصاص مستوطنين',
+    'شهيدان في النصيرات',
+    'مقتل جندي إسرائيلي في غزة',
+    'المقاومة تعلن مقتل جنود',
+    'قتلى وجرحى في صيدا',
+    'حزب الله: مقتل قيادي',
+    'الحوثيون: هجوم بصاروخ باليستي على تل أبيب',
+])
+t(news, False, [
+    'Trump says no more attacks on Cuba planned',
+    'Trump announces US strikes on Cuba',
+    'Three arrested for alleged death threats to Eisenkot, Golan, MK Yonatan Shalev',
+    'ישראל וסוריה מתקרבות להסכם',
+    'Cuban death toll rises after US strikes',
+    'Chief rabbi blocks Argentine meat shipment after mysterious death triggers kosher doubts',
+    "86% of bus drivers say they're afraid to work amid attacks during right-wing riots",
+    'Three killed in Kyiv drone attack',
+    'War in Ukraine enters fifth year',
+    'Two dead in Sydney shooting attack',
+    'Kataib Hezbollah attacks US base in Iraq',
+    "Kata'ib Hizballah claims deadly attack on embassy",
+    'Houthis attack ship in Red Sea, two dead',
+    'Iran executes man over protest killing',
+    'Iranian drone attack on Kuwait kills one',
+    'Yair Golan attacks opposition over riots',
+    'Russian reservists killed in Donetsk',
+    'Sirens in south Korea after missile launch kills two',
+    'Netanyahu attacks Eisenkot over budget',
+    'Rabbi stabbed in Paris attack',
+    'חיילים אמריקאים נהרגו בעיראק',
+    'פיגוע בברלין: ארבעה הרוגים',
+    'נתניהו: המלחמה על הדמוקרטיה',
+    'רצפת המפעל קרסה, שני הרוגים בהודו',
+    'מלחמת רוסיה-אוקראינה: 12 הרוגים בקייב',
+    'مقتل خمسة في انفجار في كابول',
+    'كتائب حزب الله: هجوم على القاعدة الأمريكية',
+    'مقتل قائد في فيلق القدس في طهران',
+    'المقاومة الإسلامية في العراق: هجوم على قاعدة أمريكية',
+    'حرب السودان: عشرات القتلى في الفاشر',
+])
+# Telegram is held to the names it had before.
+if C.counts_as_fighting(story('Two dead in Sydney attack', url='https://t.me/x/1')) or not C.counts_as_fighting(story('Two dead in Gaza', url='https://t.me/x/1')):
+    bad.append('Telegram reads differently')
+for title, want in [('Rain in Haifa', ''), ('Two dead in Sydney attack', 'no place'), ('Two dead in Gaza', None)]:
+    if C.why_not_fighting(story(title)) != want:
+        bad.append('why_not_fighting: %s' % title)
 
 if bad:
     print('\n'.join(bad))
