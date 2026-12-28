@@ -1,5 +1,6 @@
 """
 Asifah Analytics -- WIKIPEDIA ATTENTION  (ME backend)
+v1.1.1  (Dec 28 2026: a second loop looks at the Shock Watch texts every 2 hours; it reads saved data only)
 v1.1.0  (Dec 27 2026: every country with a page is watched; each read also feeds shock_watch.py)
 v1.0.0  (Nov 6 2026)
 
@@ -65,7 +66,7 @@ import requests
 
 import shock_watch
 
-__version__ = '1.1.0'
+__version__ = '1.1.1'
 
 UA = {'User-Agent': 'AsifahAnalytics-WikiAttention/1.0 (+https://www.asifahanalytics.com; OSINT research)'}
 API = 'https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/%s/all-access/user/%s/daily/%s/%s'
@@ -380,6 +381,12 @@ def _loop():
     loop_due.run('wiki_attention', scan, REFRESH_HOURS * 3600, 600)
 
 
+def _text_loop():
+    """The Shock Watch texts, between two reads. Saved data only: no count, no scan, no news search."""
+    import loop_due
+    loop_due.run('shock_text', lambda: shock_watch.write_again(_rget, _rset), 2 * 3600, 300)
+
+
 _started = {'v': False}
 
 
@@ -416,5 +423,6 @@ def register_wiki_routes(app, start=True):
     if start and not _started['v']:
         _started['v'] = True
         threading.Thread(target=_loop, daemon=True).start()
+        threading.Thread(target=_text_loop, daemon=True).start()
     print('[WikiAttention] routes registered: /api/wiki-attention[/<country>|/debug] (v%s, every %dh)'
           % (__version__, REFRESH_HOURS))
