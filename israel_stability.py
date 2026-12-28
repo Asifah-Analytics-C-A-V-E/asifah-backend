@@ -1467,6 +1467,7 @@ def scan_israel_conflict(days=7, check=False):
     elections_articles = []   # v2.1.0 — articles specifically mentioning early elections / dissolution / etc.
 
     elections_left_out = {}   # Dec 28 2026: election headlines that do not count, by reason
+    fighting_elsewhere = []   # Dec 28 2026: reports of fighting or deaths that are not Israel's
 
     for a in all_articles:
         t = a['title'].lower()
@@ -1480,7 +1481,10 @@ def scan_israel_conflict(days=7, check=False):
         is_opposition = any(kw.lower() in combined for kw in OPPOSITION_KW)
         why_not       = _NC.why_not_election(a, days)          # None: it counts
         is_elections  = why_not is None
-        is_severe     = _NC.counts_as_fighting(a)
+        why_not_war   = _NC.why_not_fighting(a)                # None: it counts
+        is_severe     = why_not_war is None
+        if why_not_war and 't.me/' not in str(a.get('url')):
+            fighting_elsewhere.append(a)
         if why_not:
             elections_left_out[why_not] = elections_left_out.get(why_not, 0) + 1
 
@@ -1529,6 +1533,8 @@ def scan_israel_conflict(days=7, check=False):
 
     print(f"[Israel Conflict] War:{war_hits} | Coalition:{coalition_hits} | Hostage:{hostage_hits} | Opposition:{bennett_hits} | Elections:{elections_hits}")
     print('[Israel Conflict] Election headlines left out: %s' % _reasons(elections_left_out))
+    print('[Israel Conflict] Reports of fighting or deaths: %d count. %d news stories left out, no place or side in Israel\'s fighting named%s'
+          % (high_severity, len(fighting_elsewhere), ''.join(' | ' + a['title'][:90] for a in fighting_elsewhere[:8])))
     print(f"[Israel Conflict] Conflict: {conflict_score}/100 | Coalition fragility: {coalition_score}/100 | Elections proximity: {elections_proximity_score}/100")
 
     # Slice 1: electoral cycle stage + decision freeze. Informational; the
@@ -1575,6 +1581,7 @@ def scan_israel_conflict(days=7, check=False):
         'elections_mentions': elections_hits,     # v2.1.0
         'high_severity_count': high_severity,
         'elections_left_out': elections_left_out,
+        'fighting_left_out': len(fighting_elsewhere),
         'news_story_count': sum(1 for a in all_articles if 't.me/' not in str(a.get('url'))),
         'articles': {
             'war': _shown(war_articles)[:10],

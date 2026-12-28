@@ -1,6 +1,6 @@
 """
 israel_news_counts.py -- Asifah Analytics, Middle East backend
-v1.0.0 -- 28 December 2026
+v1.1.0 -- 28 December 2026
 
 WHAT THE NEWS COUNTS ON THE ISRAEL PAGE HOLD.
 
@@ -16,7 +16,10 @@ A count is a count of REPORTS. Ten reports about one strike are ten.
   mentions_strike(text)       a military strike, in Israel's war: Israel, Gaza, the West Bank,
                               Lebanon, or a strike elsewhere that names Israel. Not a strike by
                               workers, a struck deal or a law that is struck down.
-  mentions_fighting(text)     fighting or deaths, whole words only.
+  mentions_fighting(text)     fighting or deaths, whole words only, anywhere in the world.
+  counts_as_fighting(article) the same, and the headline names Israel, a place in or near it, or a
+                              side in its fighting. "Trump says no more attacks on Cuba planned"
+                              from an Israeli paper counted before v1.1.0.
   election_talk(text)         a possible early election or the fall of ISRAEL'S government. Not an
                               election in another country, and not the fall of an earlier government.
   shown(article)              the headline may stand on the page: it comes from an outlet that we
@@ -30,7 +33,7 @@ import re
 import central_bank_lines
 import evidence_rules as _ER
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 _I = re.I
 
@@ -101,9 +104,9 @@ _FIGHTING = re.compile(
     r"\bwars?\b(?! (?:of words|on (?:drugs|waste|crime|cancer)|room|games?|movie|film|museum|memorial|bride|chest))"
     r"|\b(?:explosions?|blasts?|killed|kills?|killing|dead|deaths?|deadly|casualt(?:y|ies)|wounded|(?:dies|died|succumbs?) (?:of|to|from) (?:\w+ )?(?:wounds|injuries)|invasion|invades?|offensive|ground operation|clash(?:es|ed)?|gunfire|gunmen|gunman|ambush(?:ed)?|escalation)\b"
     r"|\b(?:attacks?|attacked|attackers?)\b|\bceasefire collapses?\b|\bballistic\b|\bopen(?:s|ed) fire\b|\bstabb(?:ed|ing)\b"
-    r"|נהרג|הרוג|נרצח|פצוע|פיגוע|פיצוץ|מלחמה|לחימה|קרבות|חילופי אש"
+    r"|נהרג|הרוג|נרצח|פצוע|פיגוע|פיצוץ|מלחמה|לחימה|(?<!מת)קרבות|חילופי אש"
     r"|قتل|قتيل|قتلى|مقتل|شهيد|شهداء|استشه|جرحى|انفجار|حرب|اشتباك|هجوم", _I)
-_WORDS_ONLY = re.compile(r"\b(?:heart|panic|verbal|personal|cyber|legal|political|media) attacks?\b|\bdead(?:lock\w*|line\w*| sea)\b|\bcharm offensive\b", _I)
+_WORDS_ONLY = re.compile(r"\bdeath threats?\b|\b(?:heart|panic|verbal|personal|cyber|legal|political|media) attacks?\b|\bdead(?:lock\w*|line\w*| sea)\b|\bcharm offensive\b", _I)
 
 
 def mentions_fighting(text):
@@ -112,11 +115,50 @@ def mentions_fighting(text):
     return mentions_strike(text) or bool(_FIGHTING.search(_WORDS_ONLY.sub(' ', text)))
 
 
-def counts_as_fighting(article):
-    """The same for one story. A Telegram channel can be about any country, so its message must
-    also name the place."""
+# -- Which fighting is Israel's ----------------------------------------------
+# An Israeli paper also reports on Cuba and Ukraine. So a story must name Israel, Gaza, the West
+# Bank or Lebanon, or a side in Israel's fighting. More names than _here() has:
+_ALSO_HERE = re.compile(
+    r"\bpalestinians?\b|\bsettlers?\b|(?<!russian )(?<!ukrainian )(?<!us )\breservists?\b|\bshin bet\b|\bmossad\b|\biron dome\b|\bhome front command\b|\bunifil\b|\bradwan force\b"
+    r"|\b(?:al-?)?qassam\b|\bal-?quds brigades\b|\boct(?:ober|\.)? 7\b|\b7 oct(?:ober)?\b|\bphiladelphi\b"
+    r"|\b(?:ashkelon|ashdod|sderot|netivot|be'?er ?sheva|beersheba|kiryat shmona|metula|nahariya|safed|tiberias|afula|hadera|netanya|herzliya|ramat gan|bnei brak|holon|bat yam"
+    r"|rishon lezion|rehovot|modi'?in|ben gurion|ramon airport|dimona)\b"
+    r"|\b(?:ramallah|bethlehem|jericho|qalqil[iy]ya|tubas|al-aqsa|temple mount|nuseirat|deir (?:al|el)-balah|beit (?:hanoun|lahi[ay]a?)|khan you?nis|netzarim|zeitoun|shuja'?iyya)\b"
+    r"|\b(?:sidon|baalbek|marjayoun|naqoura|khiam|shebaa)\b|\b(?:near|in|on|at) tyre\b"
+    # Hebrew: whole words, with the letters that can stand in front (in, to, from, the, and, that).
+    r"|(?<![א-ת])[ושבלמהכ]{0,3}(?:חייל(?:ים|י|ת)?(?! (?:אמריק|רוס|אוקראינ|טורק|סור|בריט|צפון קוריא))|מילואים|מילואימניק(?:ים)?|מתנחל(?:ים)?|פלסטינ(?:י|ים|ית|יות|יים)|פלשתינ(?:י|ים|אי|אים)"
+    r"|שב\"?״?כ|כיפת ברזל|פיקוד העורף|עוטף|עזת(?:י|ים|ית)|חיזבללה|חזבאללה|אשקלון|אשדוד|שדרות|נתיבות|באר שבע|קריי?ת שמונה|מטולה|נהריה|צפת|טבריה|עפולה|נתניה|רמת גן|בני ברק"
+    r"|ראשון לציון|נתב\"?״?ג|נגב|גליל|רמת הגולן|רמאללה|בית לחם|חברון|שכם|טולכרם|קלקיליה|יריחו|הר הבית|איו\"?״?ש|נוסייראת|דיר אל[ -]בלח|בית חאנון|צידון|בעלבק|7 באוקטובר)(?![א-ת])|(?<![א-ת])[ושבלמכ]?המוסד(?![א-ת])"
+    r"|فلسطين|مستوطن|القسام|سرايا القدس|اليونيفيل|عسقلان|أسدود|حيفا|إيلات|النقب|(?<!عبد )الجليل|الجولان|(?<!فيلق )(?<!لفيلق )القدس|الأقصى|رام الله|بيت لحم|الخليل|قلقيلية|طوباس|أريحا"
+    r"|خانيونس|النصيرات|دير البلح|بيت حانون|بيت لاهيا|جباليا|صيدا|بعلبك|الناقورة|مرجعيون|تل ابيب|المقاومة(?! الإسلامية في العراق)|7 أكتوبر", _I)
+# A Houthi or Iranian missile that sets off sirens in "the center" is fired at Israel.
+_SIRENS = re.compile(
+    r"^(?=.*(?:\bhouthis?\b|\byemen\b|\biran(?:ian)?\b))(?=.*\b(?:sirens?|alerts?|alarms?)\b.{0,30}\b(?:in|across|throughout) (?:the )?(?:country|(?:north|south|cent(?:er|re))\b(?! (?:yemen|iran|iraq|korea)))"
+    r")|^(?=.*(?:מתימן|מאיראן|חות'?׳?ים))(?=.*(?:אזעק|יורט|בצפון|בדרום|במרכז))", _I | re.S)
+# Names that only look like it: a militia in Iraq, and two politicians.
+_NOT_HERE = re.compile(
+    r"\bkata['’]?[ie]b (?:hi?e?zb[ou]ll?ah|hizballah)\b|\bhi?e?zb[ou]ll?ah brigades\b|\biraqi? hi?e?zb[ou]ll?ah\b|\b(?:yair|may) golan\b|كتائب حزب الله|כתאי?ב חי?זבא?ללה|(?:יאיר|מאי) גולן", _I)
+
+
+def in_israels_fighting(text):
+    """The headline names Israel, a place in or near it, or a side in its fighting."""
+    text = _NOT_HERE.sub(' ', str(text or '').replace('\u2019', "'"))
+    return bool(_here(text) or _ALSO_HERE.search(text) or _SIRENS.search(text))
+
+
+def why_not_fighting(article):
+    """None when the story counts as fighting. '' when it is about another subject. 'no place'
+    when it reports fighting or deaths, but not Israel's. A Telegram message is held to the
+    shorter list of names in _here(), as before."""
     text = _headline(article)
-    return mentions_fighting(text) and (not _telegram(article) or _here(text))
+    if not mentions_fighting(text):
+        return ''
+    return None if (_here(text) if _telegram(article) else in_israels_fighting(text)) else 'no place'
+
+
+def counts_as_fighting(article):
+    """A report of fighting or deaths in or near Israel."""
+    return why_not_fighting(article) is None
 
 
 # -- A possible early election ---------------------------------------------
