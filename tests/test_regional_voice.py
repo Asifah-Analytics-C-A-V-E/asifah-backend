@@ -99,6 +99,28 @@ ok('refused: a wrong level', 'wrong level' in broken({'read': SAMPLES['wha']['re
 ok('refused: a number that no fact gives', 'the number 80' in broken({'so_what': 'The strike killed 80 people in Cuba. Fuel was already short there.'}))
 ok('refused: a forecast', 'forecast' in broken({'so_what': 'Russia will answer with force. Fuel was already short in Cuba.'}))
 ok('refused: a headline that does not name the place of the main event', 'does not name' in broken({'headline': 'Bolivia sees roadblocks this week'}))
+# December 28, 11:12 AM: the first texts by these rules were refused on the server. The log kept the reason and not the text,
+# so each case here is built from its reason. (From now on the log keeps the text too.)
+unread = SAMPLES['asia']['read'].replace('Six countries are', 'Asifah could not read the newest reports on India. Six countries are')
+ok('Asia, refused for "could not read": it says what Asifah could not read, and that is a fact', not broken({'read': unread}, 'asia'), broken({'read': unread}, 'asia'))
+ok('... "could spread" and "might not hold" are still guesses', 'guesses' in broken({'read': unread + ' The fight could reach Kabul.'}, 'asia') and 'guesses' in broken({'read': unread + ' The border might not hold.'}, 'asia'))
+MANY = ('Drones from Iraq hit Kuwait. Kuwait is at L4, a coercion posture. In Saudi Arabia, CNN reports that a Houthi missile killed two women in the Riyadh region. Saudi Arabia is also at L4. '
+        'In Iraq, a US strike killed three Iranians. Iraq is also at L4. In Lebanon, the news is about rocket fire and air strikes. Lebanon is also at L4. Qatar accuses Iran of an attack on a gas tanker. '
+        'Qatar is also at L4. In Israel, the news is about plans to strike. Israel is at L3, a confrontation posture. In Syria, the news is about Israel. Syria is also at L3. '
+        'Yemen, the base of the Houthis, is at L5, an active conflict posture. Egypt is also at L3. Libya, Oman and the UAE are quiet.')
+got = R.check(dict(SAMPLES['me'], read=MANY), packed('me')[0])
+ok('Middle East, refused as "a list of levels": nine levels, and an event before nearly each one', not got[1] and any('gives 9 levels' in x for x in got[2]), got[1:])
+ok('... a bare list of levels is still refused', 'list of levels' in broken({'read': 'Kuwait is at L4 and Iraq is at L4. Qatar is at L4 and Yemen is at L5. Syria is at L3 and Egypt is at L3. Libya is quiet.'}, 'me'))
+
+# A sentence that still breaks a rule after the second try goes, and the rest stays.
+facts_me = packed('me')[0]
+bad = dict(SAMPLES['me'], read=SAMPLES['me']['read'] + ' Iran will answer soon. The strike killed 95 people in Iraq.', watch=SAMPLES['me']['watch'][:2] + ['Whether the red line in Yemen holds'])
+got = R.repair(R.check(bad, facts_me)[0], facts_me)
+ok('code takes out a forecast, a number without a source and a banned word, and nothing else', got and got['read'] == SAMPLES['me']['read'] and got['watch'] == SAMPLES['me']['watch'][:2], got)
+got = R.repair(R.check(dict(SAMPLES['wha'], headline='Cuba is at the highest level, L4'), packed('wha')[0])[0], packed('wha')[0])
+ok('a headline without the event gets the tracker’s own sentence', got and got['headline'] == 'Two or more outlets report a US strike on Cuba', got)
+ok('a text that is broken all through stays out', R.repair(R.check(OLD['asia'], packed('asia')[0])[0], packed('asia')[0]) is None or 'pressure' not in str(R.repair(R.check(OLD['asia'], packed('asia')[0])[0], packed('asia')[0])))
+
 ok('refused: a list of countries by level', 'by level' in broken({'read': 'Argentina, Brazil, Colombia and Honduras are at L3. ' + SAMPLES['wha']['read']}))
 
 for words, region in [('The US must add air defenses or hit back.', 'me'), ('Washington should respond to Cuba now.', 'wha'), ('Baghdad has to answer for it.', 'me'),
@@ -189,6 +211,17 @@ bl['theatre_summary']['cuba'] = dict(bl['theatre_summary']['cuba'], level_reason
 row = R.pack('wha', bl, {}, memory('wha'), NOW)[0]['countries'][0]
 ok('the AI writer gets the news after the strike as news, not as standing facts', len(row['since_then']) == 2 and row['what_happened'] == [STRIKE] and 'condemn' not in str(row.get('why_it_matters')), row)
 
+# The description of a red line is not an event, in any region (Middle East page, December 28, 11:14 AM).
+LINE = 'A Houthi missile or drone hits a Saudi city or energy site (not only intercepted)'
+for region in F.THEATRES:
+    for form in (LINE + '. Record: Pattern since Sep 2026', 'What this red line covers: ' + LINE + '. Record: Pattern since Sep 2026', LINE + '.'):
+        b = F.bluf(region)
+        b['signals'] = [{'theatre': t, 'level': 4, 'priority': 99, 'category': 'tripwire', 'meaning': form} for t in b['theatre_summary']] + list(b.get('signals') or [])
+        V._rget = lambda k: b if k.endswith('regional_bluf') else None
+        shown = V.current_region(region, {'generated_at': '2026-12-28T08:00:00+00:00', 'needs_short_read': True, 'levels_at_write': F.levels_then(region), 'view': {'headline': 'x', 'so_what': 'x', 'read': 'y', 'watch': []}})['view']
+        told = str(shown) + str(R.pack(region, b, {}, memory(region), NOW)[0])
+        ok('%s: a red line is not told as news' % region, 'hits a Saudi city' not in told and 'red line covers' not in told, told)
+
 # ── 4. when a new text is written ───────────────────────────────────────
 t0 = 1_800_000_000
 base = {'view': SAMPLES['wha'], 'prompt_version': R.PROMPT_VERSION, 'levels_at_write': dict(meta['levels']), 'events_at_write': dict(meta['events']),
@@ -208,7 +241,7 @@ ok('a move below L3: no hurry', kind(base, move(chile=1)) == 'wait')
 ok('other changes: once the text is 20 hours old', kind(base, move(chile=1), 21) == 'page')
 story = dict(meta, events=dict(meta['events'], cuba='a second us strike hits cuba'))
 ok('a new main event at the same level: after four hours', kind(base, story) == 'wait' and kind(base, story, 5) == 'story')
-ok('new writing rules: each region is written once', kind(dict(base, prompt_version='regional-v4'), meta) == 'page')
+ok('new writing rules: each region is written once', kind(dict(base, prompt_version='regional-v4'), meta) == 'upgrade' and R._caps('upgrade', 'wha') == [('upgrade', 10)])
 
 # ── 5. one write-up from end to end, with a stand-in for the AI model ───
 store, calls, answers = {}, [], []
@@ -266,6 +299,31 @@ hot['theatre_summary']['brazil']['level'] = 4
 ok('... and only one', look(hot)['status'] == 'daily_cap_reached')
 R.check = real_check
 
+# New rules on a day when the page limit is used up: the text is written all the same. A text by old rules, or from yesterday, never shows.
+store[R.CALLS_KEY % ('page', R._today())] = {'n': 99}
+store[R.LATEST_KEY % 'wha'] = dict(store[R.LATEST_KEY % 'wha'], prompt_version='regional-v5', broken_fingerprint='', view=dict(SAMPLES['wha'], headline='Old text on Cuba'))
+hot2 = F.bluf('wha')
+V._rget = lambda k: dict(hot2, generated_at='2036-01-01T00:00:00+00:00') if k.endswith('regional_bluf') else None
+V._cache.clear()
+ok('a text by the old rules does not show, also before the next look', R.latest('wha')['label'] == V.LABEL and 'Old text' not in str(R.latest('wha')['view']), R.latest('wha'))
+st = R.latest()['status']
+ok('the status says who waits', st['all_written_by_ai'] is False and 'wha' in st['short_read'], st)
+STEADY = dict(SAMPLES['wha'], read=SAMPLES['wha']['read'].replace('Cuba rose from L3 to L4', 'Cuba is at L4').replace('Honduras rose from L2 to L3', 'Honduras is at L3'))      # here no level moved
+answers[:] = [STEADY]
+ok('the daily limit for pages does not hold back new rules', look(hot2)['status'] == 'written', store[R.LATEST_KEY % 'wha'])
+st = R.latest()['status']
+ok('... and the status says that it is written', 'wha' in st['written_by_ai'] and st['rules'] == R.PROMPT_VERSION, st)
+store[R.LATEST_KEY % 'wha']['written_epoch'] = time.time() - 27 * 3600
+ok('a text that is more than 26 hours old gives way to the short read', R.latest('wha')['label'] == V.LABEL)
+store[R.LATEST_KEY % 'wha']['written_epoch'] = time.time()
+hot2['theatre_summary']['haiti']['level'] = 5
+wrong = dict(STEADY, read=STEADY['read'] + ' Russia will send ships.')
+answers[:] = [wrong, wrong]
+store[R.CALLS_KEY % ('wha:event', R._today())], store[R.CALLS_KEY % ('event', R._today())] = {'n': 0}, {'n': 0}
+got = look(hot2)
+now_ = store[R.LATEST_KEY % 'wha']
+ok('one bad sentence, twice: it is taken out, and the text shows with a note in the record', got['status'] == 'written' and 'Russia will' not in now_['view']['read'] and any('took out' in x for x in now_['style_flags']), (got, now_))
+
 # ── 6. the month's budget ───────────────────────────────────────────────
 ledger = {}
 
@@ -293,7 +351,7 @@ ok('ahead of the line: the world page waits, a regional page and an event do not
 # Every writer asks for all it may, every day of a 31-day month (cost a call: the highest in the logs).
 ledger.clear()
 ASK = [('gpi', 0.097, 5, False), ('gpi', 0.097, 1, True), ('tracker', 0.057, 4, False), ('country', 0.001, 44, False), ('shock', 0.0007, 28, False),
-       ('regional', 0.013, R.PAGE_TOTAL_CAP * 2, False), ('regional', 0.013, R.EVENT_TOTAL_CAP * 2, True)]
+       ('regional', 0.013, R.PAGE_TOTAL_CAP * 2, False), ('regional', 0.013, R.UPGRADE_CAP * 2, False), ('regional', 0.013, R.EVENT_TOTAL_CAP * 2, True)]
 free = sum(usd * times for _, usd, times, _e in ASK) * 31
 refused_events = 0
 with contextlib.redirect_stdout(io.StringIO()):

@@ -176,7 +176,7 @@ check('run() looks after its first wait, with no second wait in a line', looks[0
 
 print('Who uses it')
 src = {f: open(os.path.join(os.path.dirname(L.__file__), f + '.py'), encoding='utf-8').read() for f in ('country_voice', 'regional_voice', 'level_jump', 'wikipedia_attention', 'tracker_voice')}
-for f, words in (('country_voice', "loop_due.run('country_voice', _look, LOOP_INTERVAL_SEC, LOOP_FIRST_DELAY)"), ('regional_voice', "loop_due.run('regional_voice_watch', look, WATCH_SEC, 12 * 60)"),
+for f, words in (('country_voice', "loop_due.run('country_voice', _look, LOOP_INTERVAL_SEC, LOOP_FIRST_DELAY)"), ('regional_voice', "loop_due.run('regional_voice_watch', look, WATCH_SEC, first)"),
                  ('level_jump', "loop_due.run('gpi_level_jump', once, LOOK_SEC, LOOK_SEC)"), ('wikipedia_attention', "loop_due.run('wiki_attention', scan, REFRESH_HOURS * 3600, 600)"),
                  ('tracker_voice', "loop_due.run('tracker_voice', _look, LOOP_INTERVAL_SEC, LOOP_FIRST_DELAY_SEC)")):
     check(f + ' uses the shared loop', words in src[f])
