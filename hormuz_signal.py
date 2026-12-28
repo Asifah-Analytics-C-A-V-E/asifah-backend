@@ -1,6 +1,6 @@
 """
 hormuz_signal.py -- Asifah Analytics -- Middle East backend
-v1.2.0 -- 28 December 2026 (outlet names: outlet_of, title_of).
+v1.3.0 -- 28 December 2026 (one story copied by many sites counts once).
 
 ONE ANSWER TO ONE QUESTION: is the Strait of Hormuz under pressure right now?
 
@@ -32,7 +32,7 @@ from datetime import date, datetime, timedelta, timezone
 import confirmed_act as _act
 import leader_voices as _lv
 
-__version__ = '1.2.0'   # outlet_of(): "GDELT (eng)" is a search service, not an outlet
+__version__ = '1.3.0'
 
 SHARE = 50              # percent of normal traffic
 COUNT_MAX_AGE = 21      # days; PortWatch runs about a week behind
@@ -116,6 +116,18 @@ def outlet_of(a):
     return name
 
 
+_KNOWN = re.compile(r"\b(?:reuters|associated press|ap news|afp|bbc|cnn|nbc news|cbs news|abc news|npr|bloomberg|axios|politico|al jazeera|al arabiya|the national|arab news|al-monitor|rudaw|france 24|the guardian|financial times|"
+                    r"new york times|washington post|wall street journal|euronews|sky news|times of israel|haaretz|jerusalem post|anadolu\w*|khaleej times|gulf news|voa|lloyd['’]?s list|gcaptain|tradewinds|maritime executive|usni news)\b|^ap$", re.I)
+COPY_LEN = 50           # letters and digits from which the same headline on two sites is a copy
+
+
+def _known(a):
+    try:
+        return bool(_KNOWN.search(outlet_of(a)))
+    except Exception:
+        return False
+
+
 def title_of(a):
     """The headline without the outlet's name."""
     title = _SLOGAN.sub('', str(a.get('title') or ''))
@@ -126,10 +138,11 @@ def title_of(a):
 
 
 def attacks(articles, now=None):
-    """[{headline, outlet, url, date}], one per outlet, newest first."""
+    """[{headline, outlet, url, date}], one per outlet and per story: well-known outlets first, then the newest."""
     now = now or datetime.now(timezone.utc)
-    seen, out = set(), []
-    for a in articles or []:
+    seen, texts, out = set(), set(), []
+    # Well-known outlets first, so that they are the ones kept when many sites copy one story.
+    for a in sorted((x for x in articles or [] if isinstance(x, dict)), key=lambda x: not _known(x)):
         try:
             at = _lv.when(a)
             if at is None or not timedelta(hours=-3) <= now - at <= timedelta(days=7):
@@ -142,13 +155,17 @@ def attacks(articles, now=None):
             if not outlet:
                 continue
             key = _act._brand(outlet)
-            if key in seen:
+            # The same long headline on many sites is one report, copied (the house rule in us_iran_state.py).
+            text = re.sub(r'\W+', '', title.lower())
+            if key in seen or (len(text) >= COPY_LEN and text in texts):
                 continue
             seen.add(key)
+            texts.add(text)
             out.append({'headline': title[:180], 'outlet': outlet[:50], 'url': str(a.get('url') or a.get('link') or ''), 'date': at.isoformat()})
         except Exception:
             continue
     out.sort(key=lambda r: r['date'], reverse=True)
+    out.sort(key=lambda r: not _KNOWN.search(r['outlet']))
     return out
 
 
