@@ -143,11 +143,57 @@ f_uv = dict(f, country='DR Congo', context=[], ripples=[], already_on_this_page=
                            row('s4', 'December 27', 'Reuters', 'Rebels capture Uvira in eastern Congo'), row('s5', 'December 27', 'RFI', 'RDC : les rebelles prennent Uvira')])
 UV = {'explained': True, 'what': [{'text': 'The FRN rebels advanced on Uvira on December 21.', 'ids': ['b2', 'b3']}], 'why': 'Fighting near Uvira can push more families over the border.',
       'since': 'Rebels launched a new offensive toward Uvira on December 25.', 'since_ids': ['s1', 's2'], 'before': 'a rebel advance on Uvira', 'clause': 'Rebels launched a new offensive'}
-breaks('DR Congo: a report on another town does not confirm the place', 'only one outlet', f_uv, UV)
+breaks('DR Congo: a report on another town does not confirm the place', 'only one outlet', f_uv, UV, since='Rebels captured Uvira on December 25.')
 breaks('DR Congo: the same offensive is not a new event', 'already tell', f_uv, UV, since_ids=['s1', 's3'])
 check('but the fall of the town is', V.check(dict(UV, since='Rebels captured Uvira on December 27.', since_ids=['s4', 's5']), f_uv)['clause'], 'Rebels captured Uvira on December 27')
 v2 = V.check(UV, f_uv, True)
 check('on the last try the weak later event is left out, not the text', (v2['since'], v2['clause'], v2['since_ids'], v2['before']), ('', 'The FRN rebels advanced on Uvira on December 21', [], ''))
+
+# ── a later act that two outlets tell stays, when only one of them names the city ──
+def act(country, since, *heads, then=None):
+    """(the text of the first try or its reason, the later act on the last try, was an act left out)"""
+    g = dict(f_uv, country=country, reports_since=[row('s%d' % (i + 1), 'December 28', o, h) for i, (o, h) in enumerate(heads)])
+    o = dict(UV, since=since, since_ids=[r['id'] for r in g['reports_since']])
+    try:
+        first = V.check(o, g)['since']
+    except V.Broken as e:
+        first = str(e)
+    end = V.check(o, g, True)
+    return first, end['since'], end.get('dropped', False), end['clause']
+
+
+HAV = [('Reuters', 'US strikes Cuba military site'), ('CNN', 'Explosions as US hits Cuban base near Havana'), ('BBC', 'US strikes Cuba, Diaz-Canel vows response')]
+got = act('Cuba', 'The United States struck a military site near Havana on December 28.', *HAV)
+check('Havana on one outlet: the writer hears how to keep the strike', 'Write "Cuba" as the place' in got[0], True)
+check('and on the last try code words the strike', got[1:], ('The United States struck Cuba on December 28.', False, 'The United States struck Cuba on December 28'))
+check('"The U.S. Navy struck" is one sentence', act('Cuba', 'The U.S. Navy struck military sites in Cuba on December 28.', *HAV)[0], 'The US Navy struck military sites in Cuba on December 28.')
+check('a text may end with the US', V._clean('Cuba blamed the U.S.'), 'Cuba blamed the US.')
+check('the date may come first', act('Cuba', 'On December 28, the U.S. military carried out precision strikes near Havana.', *HAV)[1], 'The US military struck Cuba on December 28.')
+BEI = [('Naharnet', 'Israel strikes Beirut'), ('Reuters', 'Israeli strike hits Beirut suburb Dahieh, killing Lebanon commander'), ('AFP', 'Israel strikes Lebanon capital')]
+got = act('Lebanon', 'Israel struck Dahieh in Beirut on December 28.', *BEI)
+check('Israel is an actor, Dahieh is the place', ('Dahieh' in got[0], 'names Israel' in got[0], got[1]), (True, False, 'Israel struck Lebanon on December 28.'))
+check('a place that two outlets name passes', act('Lebanon', 'Israeli forces struck Beirut on December 28.', *BEI)[0], 'Israeli forces struck Beirut on December 28.')
+for who in ('The Rwandan army', 'Turkish jets', 'French forces', 'Russia', 'Saudi Arabia', 'The Houthis'):
+    check('no actor is read as a place: %s' % who, V._places('%s attacked targets in Uvira on December 28.' % who, f_uv), ['uvira'])
+got = act('Cuba', 'The United States struck a military site near Havana on December 28.', ('CNN', 'US hits base near Havana, Cuba'), ('BBC', 'US could strike Cuba within days'))
+check('one outlet and a threat: the strike is left out and marked', got[1:3], ('', True))
+got = act('Cuba', 'The United States struck a tanker near Havana on December 28.', ('CNN', 'US strikes tanker near Havana, Cuba'), ('BBC', 'US strikes tanker off Cuba'))
+check('a ship at sea is not "struck Cuba"', got[1:3], ('', True))
+got = act('Niger', 'Soldiers seized power in Niamey on December 28.', ('RFI', 'Niger: coup in Niamey'), ('Reuters', 'Niger army announces coup'))
+check('a coup keeps its words, with the country as the place', got[1], 'Soldiers seized power in Niger on December 28.')
+got = act('DR Congo', 'Rebels captured Goma on December 28.', ('RFI', 'Rebels capture Goma'), ('Reuters', 'DR Congo rebels capture Bukavu'))
+check('two towns are two events', got[1:3], ('', True))
+check('the same offensive again is no newer act that was left out', V.check(UV, f_uv, True).get('dropped'), False)
+
+# ── what the page gets when the act is left out ──
+late = [{'title': 'US strikes Havana', 'outlet': 'CNN', 'link': 'https://e.org/n', 'date': '2026-12-28T09:00:00+00:00'}]
+check('the newer report', (V._newer(late)['outlet'], V._newer([dict(late[0], title='US could strike Havana')])), ('CNN', None))
+rec = {'view': dict(V.check(UV, f_uv, True), dropped=True), 'article': 'Cuba', 'first_day': CUBA['first_day'], 'last_day': CUBA['last_day'], 'sources': [], 'newer': V._newer(late)}
+new = dict(CUBA, new_day='2026-12-27')
+out = V.attach({'active': [dict(new)]}, lambda k: rec)['active'][0]
+check('it goes with the text, and the purple alert waits', (out['prose']['newer']['title'], out['alert_until']), ('US strikes Havana', None))
+out = V.attach({'active': [out]}, lambda k: dict(rec, view=dict(rec['view'], dropped=False)))['active'][0]
+check('the alert comes back with the next good text', out['alert_until'], '2026-12-30T00:00:00+00:00')
 
 # ── the first live texts, December 28 ──
 breaks('Cuba "not clear" goes back: outlets tell of US threats', 'tell of a threat or an act', f, none)

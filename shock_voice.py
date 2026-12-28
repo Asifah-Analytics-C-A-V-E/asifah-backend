@@ -2,7 +2,8 @@
 shock_voice.py -- Asifah Analytics -- ME backend
 v1.1.2 -- 28 December 2026: after the second live read. "December 25 and 26" is two dates, not the number 26. A
                              later event needs two outlets that name its place, and it is not the same offensive that
-                             the days of the jump already told. On the second try a later event that fails is left out
+                             the days of the jump already told. When two outlets tell the act and only one the place,
+                             code words the act with the country's name. An act that is left out shows as a newer report
 v1.1.1 -- 28 December 2026: after the first live texts. "Not clear" is sent back when three outlets tell of a
                              threat or an act; a text that is too long hears by how much; no doubled name
 v1.1.0 -- 28 December 2026: the newest confirmed event opens the text, also when it came after the jump.
@@ -348,7 +349,10 @@ def _sentences(t):
 
 
 def _clean(t):
-    return ' '.join(str(t or '').split())
+    """One line of text, with 'the U.S. Navy' as 'the US Navy': the points would end a sentence."""
+    t = ' '.join(str(t or '').split())
+    t = re.sub(r"\bU\.S\.$", 'US.', t)
+    return re.sub(r"\bU\.S\.(?=\s+[a-z]|\s+[A-Z][a-z]+\b(?!\s+(?:is|are|was|were|has|have|says?|said)\b)|['\u2019,-])", 'US', t)
 
 
 def _cited(ids, known, what):
@@ -407,16 +411,107 @@ def _check_numbers(text, sources, field):
 
 _UNDER_WAY = re.compile(r"(?i)\b(?:offensives?|advanc\w+|push\w*|fight\w*|battles?|clash\w*|sieges?|campaigns?)\b")
 _TAKEN = re.compile(r"(?i)\b(?:captur\w+|seiz\w+|took|taken|fell|fall|withdr\w+|recaptur\w+)\b")
-_NOT_A_PLACE = set(('united states us january february march april may june july august september october november december '
-                    'monday tuesday wednesday thursday friday saturday sunday the two rebels gunmen fighters soldiers troops police forces army').split())
+# Names that tell WHO, not where: every country and nationality, and the groups in the news.
+_WHO = set("""united states america american americans kingdom britain british english scotland wales ireland irish france french germany german spain spanish
+    italy italian netherlands dutch belgium belgian denmark danish sweden swedish norway norwegian finland finnish switzerland swiss austria austrian poland polish
+    czech slovakia slovak slovenia croatia serbia serbian kosovo montenegro macedonia portugal portuguese iceland malta georgia georgian turkish turks greek greeks
+    india indian indians china chinese japan japanese korea korean north south east west myanmar burma burmese thailand thai laos cambodia cambodian malaysia indonesia
+    singapore bangladesh nepal bhutan maldives filipino filipinos mongolia uzbekistan tajikistan kyrgyzstan zealand papua guinea arab arabia arabian emirates emirati
+    kurdish kurds palestinian palestinians gaza houthi houthis hizballah hezbollah hamas taliban islamic state jihad qaeda guards guard revolutionary shabaab boko haram
+    wagner european europe african africa asian western nato union nations council trump biden putin zelensky netanyahu khamenei cameroon benin togo senegal gambia liberia
+    sierra leone angola zambia zimbabwe malawi botswana namibia congo congolese gabon burundi burundian eritrea djibouti mauritania sahel ecuador uruguay guatemala
+    nicaragua dominican jamaica bahamas trinidad caribbean president minister defense defence ministry army navy air force coast central bank""".split())
+_NO_NAME = set((' '.join(_MONTHS) + ' monday tuesday wednesday thursday friday saturday sunday').lower().split())
+_WHERE = re.compile(r"\b(?:in|near|at|on|of|to|towards?|around|outside|from|over|into|across|captur\w+|seiz\w+|struck|hit|attacked|bombed|shelled|took|entered|reached)\s+"
+                    r"(?:the\s+)?(?:(?:capital|port|border|city|town|village|province|region|state)\s+)*(?:of\s+)?((?:[A-Z][\w'\u2019-]+)(?:\s+(?:de|del|la|el|al)?\s?[A-Z][\w'\u2019-]+)*)"
+                    r"|^((?:[A-Z][\w'\u2019-]+)(?:\s+[A-Z][\w'\u2019-]+)*)\s+(?:fell|falls)\b")
+
+
+def _lands():
+    """The first letters of every country that Asifah follows: 'isra' for Israel, Israeli and Israelis."""
+    from gpi_countries import _ROSTER
+    return {w[:4] for two in _ROSTER.values() for names in two for c in names.split() for w in c.split('_') if len(w) > 3 and c not in ('burkina_faso', 'cote_d_ivoire')} | {'burk', 'ivor'}
 
 
 def _places(text, facts):
-    """The names in a sentence that tell WHERE: 'Uvira', not the country, a date or another country."""
-    from gpi_countries import _ROSTER
-    skip = _NOT_A_PLACE | set(_fold(facts['country']).split()) | {w for c in _ROSTER for w in str(c).replace('_', ' ').split()}
-    lands = {w[:4] for w in skip - _NOT_A_PLACE if len(w) > 3}        # 'Israeli', 'Rwandan'
-    return [w for w in (_fold(x) for x in re.findall(r"\b[A-Z][\w'\u2019-]{3,}", text)) if w and w not in skip and w[:4] not in lands]
+    """The names that tell WHERE something happened: 'Uvira', 'Havana'. Not the country, an actor or a date."""
+    skip, lands, out = _WHO | _NO_NAME | set(_fold(facts['country']).split()), _lands(), []
+    for m in _WHERE.finditer(text):
+        for w in _fold(m.group(1) or m.group(2)).split():
+            if len(w) > 3 and w not in skip and w[:4] not in lands and w not in out:
+                out.append(w)
+    return out
+
+
+# One act in the words of several languages. Two outlets tell the same act when both use one of these families.
+_FAMILY = {
+    'strike': re.compile(r"\b(?:air ?strikes?|strikes?|struck|striking|hits?|bomb(?:s|ed|ing|ings)?|raids?|attack(?:s|ed)?|ataca\w*|ataques?|atacou|bombarde\w*|frappes?|frappent|attaques?|attaquent)\b|удар"),
+    'coup': re.compile(r"\b(?:coup|golpe de estado|coup d etat|putsch|seiz\w+ power|takes? power|took power|junta)\b"),
+    'quake': re.compile(r"\b(?:earthquakes?|quakes?|terremotos?|sismos?|seismes?|tsunami|hurricanes?|cyclones?|floods?|flooding|inundaciones|inondations)\b"),
+    'truce': re.compile(r"\b(?:ceasefire|cease fire|truce|alto el fuego|tregua|cessez le feu|treve)\b")}
+_ONLY_SAID = re.compile(r"\b(?:threat\w*|threaten\w*|amenaz\w*|menac\w*|could|would|may|might|if|plans?|weigh\w*|consider\w*|warns?|warned|fears?|den(?:y|ies|ied)|did not|not|no|"
+                        r"rumou?rs?|possible|posible|podria\w*|pourrait|avert\w*|foil\w*|urges?|calls? for|hunger|labou?r|workers?|unions?|general|huelga|cyber\w*|heart)\b")
+_AT_SEA = re.compile(r"\b(?:ships?|tankers?|vessels?|boats?|buques?|petroleros?|lanchas?|navires?|off)\b")
+_US = re.compile(r"\b(?:us|u s|usa|eeuu|ee uu|eua|united states|estados unidos|estadounidenses?|etats unis|americans?|americaines?)\b|сша")
+_DID_STRIKE = re.compile(r"^(?:On [A-Z][a-z]+ \d{1,2}, )?((?:[Tt]he )?[A-Z][\w.]*(?: [A-Z][\w.]*)?(?: (?:forces|army|military|warplanes|jets|troops|missiles|drones))?)(?: also)? "
+                         r"(?:struck|hit|attacked|bombed|(?:launched|carried out|conducted)(?: \w+){0,3} (?:air ?)?(?:strikes?|attacks?|raids?))\b")
+
+
+def _who(words):
+    """The pattern that finds this country as an actor in a headline, or None when the words name no country."""
+    t = _fold(words)
+    if _US.search(t):
+        return _US
+    w = next((w for w in t.split() if len(w) > 3 and w[:4] in _lands()), None)
+    return re.compile(r'\b%s' % w[:4]) if w else None
+
+
+def _tell(since, facts):
+    """(the family, the later reports that tell the act of this sentence). The act has to be done, not threatened."""
+    m = _DATES.search(since)
+    kind = next((k for k in ('coup', 'quake', 'truce', 'strike') if _FAMILY[k].search(_fold(since))), None)
+    if not m or not kind:
+        return None, []
+    d = datetime.strptime('%s %s 2024' % m.groups(), '%B %d %Y')
+    days = {'%s %d' % (x.strftime('%B'), x.day) for x in (d, d + timedelta(days=1))}
+    actor = target = None
+    if kind == 'strike':
+        did = _DID_STRIKE.search(since)
+        actor = _who(did.group(1)) if did else None
+        own = [w for w in _fold(facts['country']).split() if len(w) > 3]
+        if not actor or not own or _AT_SEA.search(_fold(since)) or actor.search(_fold(facts['country'])):
+            return kind, []
+        target = re.compile(r'\b%s' % own[-1][:4])
+    rows = []
+    for r in facts['reports_since']:
+        t = _fold(r['headline'])
+        if r['day'] in days and not r.get('state_media') and _FAMILY[kind].search(t) and not _ONLY_SAID.search(t):
+            if kind != 'strike' or (actor.search(t) and target.search(t) and not _AT_SEA.search(t)):
+                rows.append(r)
+    return kind, rows
+
+
+def _plain_act(since, facts):
+    """(a sentence that two outlets carry, its reports), or None. 'The United States struck a site near Havana on
+    December 28.' becomes 'The United States struck Cuba on December 28.' Code writes it, from the actor, the act,
+    the country and the date."""
+    kind, rows = _tell(since, facts)
+    if len(_outlets(rows)) < 2:
+        return None
+    country = facts['country']
+    if kind == 'strike':
+        who = _DID_STRIKE.search(since).group(1)
+        return '%s struck %s on %s %s.' % ((who[:1].upper() + who[1:], country) + _DATES.search(since).groups()), rows
+    t = since
+    for place in _places(since, facts):
+        there = '' if country in t else r' in %s' % country
+        t = re.sub(r"\s(?:in|near|at|around|outside|across)\s(?:the\s)?(?:(?:capital|city|town|province|region)\s)*(?:of\s)?[A-Z][\w'\u2019-]*(?:\s[A-Z][\w'\u2019-]*)*",
+                   lambda m: there if place in _fold(m.group(0)).split() else m.group(0), t)
+    return (t, rows) if t != since and not _places(t, facts) else None
+
+
+class Known(Broken):
+    """The later event is fighting that the days of the jump already told: no newer event is lost without it."""
 
 
 def _check_since(v, later, facts):
@@ -431,17 +526,24 @@ def _check_since(v, later, facts):
         raise Broken('"since" is too long')
     _check_dates(v['since'], later, 'since')
     _check_numbers(v['since'], ' '.join(r['headline'] for r in later), 'since')
-    for place in _places(v['since'], facts):
-        tell = [r for r in later if place in _fold(r['headline']).split()]
+    names = lambda place, rows: [r for r in rows if place in _fold(r['headline']).split()]
+    places = _places(v['since'], facts)
+    if _UNDER_WAY.search(v['since']) and not _TAKEN.search(v['since']):
+        for place in places:
+            if any(_heard([r]) for r in names(place, facts['reports_then'])):
+                raise Known('"since" tells of fighting for %s that "reports_then" already tell. Put it in "what" and leave "since" empty' % place.title())
+    for place in places:
+        tell = names(place, later)
         if tell and len(_outlets(tell)) < 2:
+            if _plain_act(v['since'], facts):
+                raise Broken('only one outlet names %s, but two or more tell the act in "since". Keep "since" and its date. Write "%s" as the place, '
+                             'or a place that two outlets name' % (place.title(), facts['country']))
             raise Broken('"since" names %s, but only one outlet in "since_ids" does. Use an act that two outlets tell, or leave "since" empty' % place.title())
-        if _UNDER_WAY.search(v['since']) and not _TAKEN.search(v['since']) and any(place in _fold(r['headline']).split() and _heard([r]) for r in facts['reports_then']):
-            raise Broken('"since" tells of fighting for %s that "reports_then" already tell. Put it in "what" and leave "since" empty' % place.title())
 
 
 def check(obj, facts, last=False):
-    """The clean write-up, or Broken with the reason. On the last try a later event that fails is left out, because
-    what happened in the days of the jump still stands."""
+    """The clean write-up, or Broken with the reason. On the last try code words a later act that two outlets tell.
+    Only when they do not tell it, the act is left out: what happened in the days of the jump still stands."""
     if not isinstance(obj, dict):
         raise Broken('not a JSON object')
     from gpi_voice import fix_terms
@@ -499,11 +601,16 @@ def check(obj, facts, last=False):
     if v['since']:
         try:
             _check_since(v, later, facts)
-        except Broken:
-            first = (_sentences(v['what']) or [''])[0].rstrip('.')
-            if not last or len(first.split()) > MOST['clause'][1]:
+        except Broken as e:
+            if not last:
                 raise
-            v['since'], v['clause'] = '', first       # the clause told the later event
+            plain = None if isinstance(e, Known) else _plain_act(v['since'], facts)
+            if plain:                                     # two outlets do tell the act: code words it
+                v['since'], later = plain
+                _check_since(v, later, facts)
+            else:                                         # the clause told the later event too
+                v['since'], v['clause'] = '', (_sentences(v['what']) or [''])[0].rstrip('.')
+                v['dropped'] = not isinstance(e, Known)
     if v['since']:
         if len(v['since'].split()) <= 19:
             v['clause'] = v['since'].rstrip('.')              # the lists open with the same event
@@ -607,6 +714,7 @@ def _write(system, facts, schema, test, room, ask):
             return test(obj, last), spent
         except Broken as e:
             earlier = (obj, str(e))
+            print('[Shock Voice] refused, %s: %s | %s' % (facts.get('country') or 'opening lines', e, json.dumps(obj, ensure_ascii=False)[:900]))
     return None, 'broken twice: %s' % earlier[1]
 
 
@@ -676,7 +784,14 @@ def prose(item, rec):
     proof = '%s %s' % (count, CLOSING)
     return {'explained': v['explained'], 'said': said, 'readers': count, 'evidence': proof, 'plain': '%s %s' % (said, proof),
             'clause': v['clause'] or 'The cause is not clear yet', 'sources': (rec.get('sources') or [])[:5],
-            'written_at': rec.get('generated_at'), 'by_ai': bool(rec.get('model'))}
+            'written_at': rec.get('generated_at'), 'by_ai': bool(rec.get('model')),
+            **({'newer': rec['newer']} if rec.get('newer') and not v['since'] else {})}
+
+
+def _newer(since):
+    """The report of an act that came after the jump and is not in the text: the page shows it as a newer report."""
+    acts = [r for r in since if _weight(r) == 2 and not is_state(r['outlet']) and not _ONLY_SAID.search(_fold(r['title']))]
+    return {k: acts[-1][k] for k in ('title', 'outlet', 'link', 'date')} if acts else None
 
 
 def _refresh_country(item, rget, rset, now, ask, records, log):
@@ -713,7 +828,7 @@ def _refresh_country(item, rget, rset, now, ask, records, log):
             src.append(by_id[i])
     src = [s for s in src if not s.get('since')][:3] + [s for s in src if s.get('since')][:2]
     src.sort(key=lambda s: s['date'])
-    rset(VOICE_KEY % c, dict(base, view=view, sources=src, model=MODEL, usage=info), KEEP)
+    rset(VOICE_KEY % c, dict(base, view=view, sources=src, newer=_newer(since), model=MODEL, usage=info), KEEP)
     log.append(info['usd'])
     return 'written, $%.5f' % info['usd']
 
@@ -758,6 +873,9 @@ def attach(out, rget):
         except Exception as e:
             print('[Shock Voice] %s not shown: %s' % (item['country'], str(e)[:100]))
             p = None
+        if item.get('new_day'):          # the purple alert may not open with older news when a newer act was left out
+            from shock_watch import alert_until
+            item['alert_until'] = None if p and (rget(VOICE_KEY % item['country']) or {}).get('view', {}).get('dropped') else alert_until(item)
         if p:
             item['prose'] = p
         else:
