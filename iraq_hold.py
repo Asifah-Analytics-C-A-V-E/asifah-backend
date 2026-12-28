@@ -1,6 +1,7 @@
 """
 iraq_hold.py -- Asifah Analytics -- Middle East backend
 v1.1.0 -- 27 December 2026 (after the first live scan: no withdrawn reports, no fact-checks, better sources first)
+28 December 2026: words only. The sentence on a strike gives its date, and says what the reports say (see below).
 
 IRAQ'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
 
@@ -23,6 +24,8 @@ IRAQ'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
 A STRIKE AND BAGHDAD'S APPROVAL
   With approval it is support, and it does not count. Two outlets that report that Baghdad
   condemned it, or that it broke Iraq's sovereignty, mean no approval: L4. Until then: L3.
+  That is this file's rule, not a report. So the page says "and Baghdad condemned it", and
+  it says "without Baghdad's approval" only when two outlets say so themselves.
 
 HOW THE WORDS ARE READ
   * "Drone kills two" and "fires rockets at" are attacks. "Sends missiles to" is not.
@@ -144,6 +147,9 @@ _APPROVED = _rx(r"\bjoint(?:ly)?\b|\bin coordination with (?:iraq|baghdad)|\bat 
 _NO_APPROVAL = _rx(r"\bwithout (?:the )?(?:\w+ )?(?:approval|consent|permission|coordination)\b|\bwithout (?:informing|telling|notifying) (?:iraq|baghdad)\b|\b(?:violat\w+|breach\w*|infring\w+)\b[^.]{0,40}\bsovereignty\b|\bsovereignty (?:violation|breach)",
                    r"^(?:\W*)(?:iraq|iraqi (?:pm|leader|government|prime minister|president|foreign ministry|military|army)|baghdad|zaidi|al-zaidi)\b(?:\s+\S+){0,2}?\s+(?:condemns?|condemned|denounce[sd]?|slams?|protests?|summons|rejects?|warns? (?:the )?u\.?s|tells (?:the )?u\.?s)",
                    r"انتهاك\w* (?:\S+ )?(?:ل?ل?سيادة|لسيادته|سيادة)|انتهاك\w* لل?سياد\w*|(?:دون|بدون|من دون) (?:موافقة|علم|تنسيق|إذن)|(?:العراق|بغداد|الحكومة العراقية|حكومة بغداد) (?:يدين|تدين|يستنكر|تستنكر|يندد|تندد)")
+_UNASKED = _rx(r"\bwithout (?:(?:the|any|its|prior|iraqi|iraq['\u2019]?s|baghdad['\u2019]?s|government|official) ){0,3}(?:approval|consent|permission|coordination)\b(?! (?:of|from|by) (?:the )?(?:us |u\.s\. )?congress)|\bwithout (?:informing|telling|notifying) (?:iraq|baghdad)\b", r"(?:دون|بدون) (?:موافقة|علم|تنسيق|إذن)")
+_CONDEMNS = _rx(r"^(?:\W*)(?:iraq|iraqi (?:pm|leader|government|prime minister|president|foreign ministry|military|army)|baghdad|zaidi|al-zaidi)\b(?:\s+\S+){0,2}?\s+(?:condemns?|condemned|denounce[sd]?|slams?)",
+                r"(?:العراق|بغداد|الحكومة العراقية|حكومة بغداد) (?:يدين|تدين|يستنكر|تستنكر|يندد|تندد)")
 _CALM = _rx(r"\bstand(?:s|ing)? down\b|\bcalm\w*|\bde-?escalat\w+|\bwithdraws?\b|\b(?:truce|deal|agreement) (?:reached|signed)|\bagree[sd]? to disarm\b", r"تهدئة|انسحاب|اتفاق|وقف التصعيد")
 _SOCIAL = re.compile(r"(?:^|\W)(?:t\.me|telegram|reddit|youtube|x\.com|twitter|bsky|bluesky|facebook|instagram|snopes|politifact|misbar|full fact|fatabyyano)(?:\W|$)|مسبار|فتبينوا|^@|^r/", re.I)
 
@@ -158,7 +164,7 @@ LEVEL_OF = {'fighting': 5, 'takeover': 5, 'strike': 4, 'abroad': 3, 'militia': 4
 SAY = {
     'fighting': 'the state and the militias are fighting in several cities',
     'takeover': 'a militia overran the embassy or a state building',
-    'strike':   'a foreign strike hit Iraq without Baghdad\u2019s approval',
+    'strike':   'a foreign strike hit Iraq and Baghdad condemned it',
     'abroad':   'an attack was launched from Iraq on another country, with no confirmed damage or deaths',
     'militia':  'a militia attack killed people in Iraq',
     'clash':    'state and militia forces clashed, and people died',
@@ -193,6 +199,12 @@ RIPPLE = {
 SAY_HARM = 'an attack launched from Iraq caused damage, injuries or deaths in another country'
 HARM_LEVEL = 4
 SAY_UNSAID = 'a foreign strike hit Iraq, and the reports do not say if Baghdad approved it'
+# What the reports of Baghdad's "no" say: `refused` in the record is one of these, or True (a record of Dec 27).
+SAY_NO = {'condemned': SAY['strike'], 'unapproved': 'a foreign strike hit Iraq without Baghdad\u2019s approval',
+          'objected': 'a foreign strike hit Iraq and Baghdad objected to it',
+          'sovereignty': 'a foreign strike hit Iraq, and reports call it a breach of its sovereignty'}
+NO_ORDER = ('unapproved', 'condemned', 'objected', 'sovereignty')       # the first that the reports support
+DATE_DAYS = 10             # a strike older than this at its newest report: the sentence leaves the date out
 STRIKE_UNSAID_LEVEL = 3
 
 
@@ -343,6 +355,26 @@ def _refused(h):
     """Baghdad condemned a strike, or a report says that it did not approve it."""
     return bool(_NO_APPROVAL.search(h)) and not _ISIS.search(h) and not _NOT_STATE.search(_VERB.split(h)[0]) and not _ABROAD.search(h) \
         and bool(_STRIKE.search(h)) and bool(_FOREIGN.search(h) or _SOVEREIGN.search(h))
+
+
+def _no_of(rows):
+    """What the reports of Baghdad's "no" say, in their own words: a key of SAY_NO. "Without approval" needs two outlets."""
+    outlets = lambda rx: len({r['outlet'].lower() for r in rows if rx.search(r['title'])})
+    if outlets(_UNASKED) >= 2:
+        return 'unapproved'
+    if outlets(_CONDEMNS):
+        return 'condemned'
+    return 'objected' if any(_VERB.search(r['title']) for r in rows) else 'sovereignty'
+
+
+def _first_day(rows, last, now):
+    """The day of the first report of the strike, or None when older reports may be out of the week that was read."""
+    first = last
+    for t in sorted((r['when'] for r in rows if r['when'] <= last), reverse=True):
+        if first - t > timedelta(days=SAME_EVENT_DAYS):
+            break
+        first = t
+    return first.isoformat() if now - first < timedelta(days=KEEP_DAYS - 1) else None
 
 
 def _is_strike(h):
@@ -550,7 +582,13 @@ def _level(kind, row):
 def _say(kind, row):
     if kind == 'abroad':
         return (SAY_HARM if row.get('harm') else SAY[kind]).replace('another country', PLACE_NAMES.get(row.get('place'), 'another country'))
-    return SAY_UNSAID if kind == 'strike' and not row.get('refused') else SAY[kind]
+    if kind != 'strike':
+        return SAY[kind]
+    say = SAY_NO.get(row['refused'], SAY['strike']) if row.get('refused') else SAY_UNSAID
+    day, last = _ts(row.get('day')), _ts(row.get('last'))
+    if not day or not last or last - day > timedelta(days=DATE_DAYS):
+        return say
+    return say.replace('hit Iraq', 'hit Iraq on %s' % _day(day + timedelta(hours=3)), 1)       # the day in Iraq
 
 
 def state(articles, redis_get, redis_set, now=None, lanes=0):
@@ -579,10 +617,17 @@ def state(articles, redis_get, redis_set, now=None, lanes=0):
             row, hit = kept.get(k) if isinstance(kept.get(k), dict) else None, fresh[k]
             if row and (_ts(row.get('last')) is None or now - _ts(row['last']) > timedelta(days=KEEP_DAYS) or (k == 'strike' and approved and not refused)):
                 row = None
+            if row and k == 'strike':                # a record of Dec 27 holds True and no day
+                row = dict(row, refused=row['refused'] if row.get('refused') in NO_ORDER else 'condemned' if row.get('refused') else False, day=row.get('day', row.get('since')))
+            old = row or {}
             if hit:
                 when = max([hit['last']] + ([_ts(row['last'])] if row else []))
                 row = {'since': min([hit.get('first', hit['last']).isoformat()] + ([row['since']] if row and row.get('since') else [])), 'last': when.isoformat(), 'item': hit['item'], 'items': hit['items'], 'outlets': hit['outlets'],
-                       'refused': bool(k == 'strike' and (refused or (row or {}).get('refused'))), 'harm': backed[0]['harm'] if k == 'abroad' and backed else None, 'place': backed[0]['place'] if k == 'abroad' and backed else None}
+                       'refused': False, 'harm': backed[0]['harm'] if k == 'abroad' and backed else None, 'place': backed[0]['place'] if k == 'abroad' and backed else None}
+                if k == 'strike':                    # what Baghdad said, and the day: words for the page, not the level
+                    no = [x for x in (_no_of(got['refused']) if refused else None, old.get('refused')) if x]
+                    row.update(refused=min(no, key=NO_ORDER.index) if no else False,
+                               day=old.get('day') if old else _first_day(got['strike'], hit['last'], now))
             if row:
                 live[k] = row
         rows = sorted(live.items(), key=lambda kv: (-_level(*kv), -_ts(kv[1]['last']).timestamp()))

@@ -218,6 +218,54 @@ class Levels(unittest.TestCase):
         self.assertEqual(level(hit + no)[0], 4)
         self.assertEqual(level(hit + yes)[0], 2)
 
+    def say(self, arts, store=None, now=NOW):
+        lv, info = level(arts, store, now)
+        return lv, next(e['say'] for e in info['events'] if e['id'] == 'strike')
+
+    def test_the_sentence_says_what_the_reports_say(self):
+        """Dec 28: the page said "without Baghdad's approval", and no report did. They said that Iraq condemned it."""
+        first = [art('US strike on vehicle kills four in southern Iraq', 'BBC', 6), art('U.S. Airstrike in Southern Iraq Kills Four, Including Three Iranians', 'AP', 5.9)]
+        now = NOW - timedelta(days=0.5)
+        hit = first[:1] + [art('US strike on vehicle kills four in southern Iraq', 'CNN', 5)]
+        cases = [
+            ([art('Iraq condemns U.S. strike that killed 3 Iranians and senior militia commander', 'NBC News', 4.9), art('Iraq condemns deadly Dhi Qar drone strike as breach of sovereignty', '964media', 4.8)],
+             4, 'a foreign strike hit Iraq on December 21 and Baghdad condemned it'),
+            ([art('US strike in Iraq was carried out without Iraqi approval', 'NBC News', 4.9), art('US airstrike hit southern Iraq without the approval of Baghdad, officials say', 'AFP', 4.8)],
+             4, 'a foreign strike hit Iraq on December 21 without Baghdad\u2019s approval'),
+            ([art('US strike in Iraq was carried out without Iraqi approval', 'NBC News', 4.9), art('Iraq condemns US strike in Dhi Qar', 'AFP', 4.8)],
+             4, 'a foreign strike hit Iraq on December 21 and Baghdad condemned it'),
+            ([], 3, 'a foreign strike hit Iraq on December 21, and the reports do not say if Baghdad approved it'),
+        ]
+        for more, lv, say in cases:
+            self.assertEqual(self.say(hit + more, now=now), (lv, say))
+        self.assertEqual(H.with_striker(cases[0][2], cases[0][0][0]['title']), 'a US strike hit Iraq on December 21 and Baghdad condemned it')
+        congress = [{'title': 'US strike in Iraq without congressional approval kills three', 'outlet': o} for o in ('A', 'B')]
+        self.assertNotEqual(H._no_of(congress), 'unapproved')
+        self.assertEqual(H._no_of([{'title': 'US strike in Dhi Qar is a violation of Iraqi sovereignty', 'outlet': 'A'}]), 'sovereignty')
+        self.assertEqual(H._no_of([{'title': 'Iraq summons US envoy after strike', 'outlet': 'A'}]), 'objected')
+
+    def test_the_day_of_the_strike(self):
+        no = lambda d: [art('Iraq condemns US strike in Dhi Qar', 'AP', d), art('Baghdad condemns US airstrike', 'BBC', d)]
+        s = Store()
+        self.assertIn('on December 25 and', self.say(no(2), s)[1])
+        self.assertIn('on December 25 and', self.say(no(-3), s, NOW + timedelta(days=4))[1])          # a later report keeps the day
+        self.assertIn('hit Iraq and', self.say(no(-9), s, NOW + timedelta(days=10))[1])               # too long ago: no day
+        self.assertIn('hit Iraq and', self.say(no(6.5) + no(4))[1])                                    # older reports may be out of the week
+        late = {'title': 'Iraq condemns US strike in Dhi Qar', 'url': 'https://example.com/a', 'published': '2026-12-25T22:30:00+00:00'}
+        self.assertIn('on December 26 and', self.say([dict(late, source='AP'), dict(late, source='BBC')])[1])      # the day in Iraq
+
+    def test_a_record_of_december_27_keeps_its_level(self):
+        """The live record holds True and no day. The words change, and the level and its end do not."""
+        old = {'since': '2026-12-21T16:43:00+00:00', 'last': '2026-12-26T11:48:03+00:00', 'outlets': 2, 'refused': True, 'harm': None, 'place': None,
+               'item': {'title': 'Iraq condemns U.S. strike that killed 3 Iranians and senior militia commander', 'outlet': 'NBC News', 'url': ''}, 'items': []}
+        s = Store({H.KEY: {'events': {'strike': old}, 'version': H.__version__, 'last_scan': NOW.isoformat(), 'quiet_from': NOW.isoformat()}})
+        self.assertEqual(H.__version__, '1.1.0')            # a new version drops the record, and with it the reports of Dec 21
+        for hours in (24, 30, 100):
+            self.assertEqual(self.say([], s, NOW + timedelta(hours=hours)), (4, 'a foreign strike hit Iraq on December 21 and Baghdad condemned it'))
+        more = [art('US strike on vehicle kills four in southern Iraq', 'BBC', 0), art('U.S. Airstrike in Southern Iraq Kills Four', 'AP', 0)]
+        self.assertEqual(self.say(more, s, NOW + timedelta(hours=101)), (4, 'a foreign strike hit Iraq on December 21 and Baghdad condemned it'))
+        self.assertEqual(level([], s, NOW + timedelta(days=9))[0], 2)
+
     def test_seven_days_from_the_newest_report(self):
         s = Store()
         arts = [art("Iraq's Kataib Hezbollah claims drone attack on US base in Kuwait", 'A', 0.1), art('Kataib Hezbollah Claims Drone Attack on US Base in Kuwait', 'B', 0.1)]
