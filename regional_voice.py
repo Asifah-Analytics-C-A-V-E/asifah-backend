@@ -1,5 +1,6 @@
 """
 regional_voice.py -- Asifah Analytics -- ME backend
+v2.1.0 -- 28 December 2026: every sentence stands alone (the rules are in voice_levels.py)
 v2.0.0 -- 28 December 2026
 ================================================================================
 THE TOP TEXT OF THE FIVE REGIONAL PAGES
@@ -67,8 +68,8 @@ import requests
 import gpi_voice as _gv
 import voice_levels as _vl
 
-__version__ = '2.0.0'
-PROMPT_VERSION = 'regional-v5'   # a prompt upgrade rewrites each region once
+__version__ = '2.1.0'
+PROMPT_VERSION = 'regional-v6'   # a prompt upgrade rewrites each region once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 REGION_NAMES = {
@@ -113,14 +114,14 @@ _running = {'busy': False}
 
 
 # ════════════════════════════════════════════════════════════════════════
-# THE WRITER'S INSTRUCTIONS (v5: Minto order, ASD-STE100 style, checked by code)
+# THE WRITER'S INSTRUCTIONS (v6: Minto order, ASD-STE100 style, checked by code)
 # ════════════════════════════════════════════════════════════════════════
 SYSTEM_PROMPT = """You write the top text of a regional page of Asifah Analytics, an open-source geopolitical monitor. Your reader is a general reader who has not followed the region. After ten seconds, this reader must know what happened, where, and why it matters. Use only the fact sheet.
 
 THE ORDER (MINTO): the answer first, then the support.
 - "headline": what happened, and where. One sentence, 16 words at most. Name the actor, the act and the place. Tell the event of the first country in "countries". You may add the event of the second one. Do not give a level, a count of countries, or a word such as "pressure" or "tension" in place of the event.
-- "so_what": why the event in the headline matters. Two or three sentences, 60 words at most. Start with the people there, then the neighbours, then the world. Say how one leads to the other ("Kuwait sends all of its oil through the strait, so ..."). Use "why_it_matters" and "background". Stop at the last step that the facts support. Do not repeat the headline.
-- "read": the next two to four developments, the most important first. 70 to 130 words. For each: what happened, then the country's level in this form: "Haiti is at L4, a coercion posture." If "level_change" is there, say it: "Honduras rose from L2 to L3." Use at most four levels. Group countries that share one event. End with one sentence on what stays quiet or what Asifah could not read.
+- "so_what": why the event in the headline matters. Two or three sentences, 60 words at most. Start with the people there, then the neighbours, then the world. Say how one leads to the other ("Kuwait sends all of its oil through the strait, so ..."). If "since_then" is there, tell that news first. Then use "why_it_matters" and "background". Stop at the last step that the facts support. Do not repeat the headline.
+- "read": the next two to four developments, the most important first. 70 to 130 words. For each: what happened, then the country's level in this form: "Haiti is at L4, a coercion posture." If "level_change" is there, give the event and the move in one sentence: "Honduras rose from L2 to L3 after more than one outlet reported a mass killing." Use at most four levels. Group countries that share one event. End with one sentence on what stays quiet or what Asifah could not read.
 - "watch": two or three items, 18 words at most each. Each starts with "Whether" and names the place and the event that would change the picture.
 
 FACTS
@@ -131,11 +132,19 @@ FACTS
 - A level is not an event, and a high level is not news. Something is new only if "new" is true or "level_change" is there. Say that a long war goes on, briefly.
 - Say that people fight, attack or strike only when "what_happened" or a report says so.
 - Never add a fact, a name, a number, a date or a cause that the fact sheet does not give. Never write that something will happen, could spread or is likely. Give no advice.
-- "why_it_matters" and "background" are standing facts. They were true before this week. Use them to explain, and never as this week's news. Nobody "prepares", "responds" or "rushes" unless "what_happened" or a report says so.
+- "why_it_matters" and "background" are standing facts. They were true before this week. Use them to explain, and never as this week's news. Nobody "prepares", "responds" or "rushes" unless "what_happened", "since_then" or a report says so.
 - Take no side. Never say what a government must, should, has to or needs to do. Show an open choice as a choice: "The US has a choice between more defenses, a strike back or a deal." If a person said it, name the speaker and quote the words.
 - "could", "may" and "might" are guesses. Use one only where the fact sheet uses it for the same thing.
 - "wider_pattern" and "traders" are extra. Use at most one sentence for one of them, in "read" only, and only if it adds something. Say "Traders on prediction markets", and never treat a bet as an event.
-- "not_read" lists countries with no fresh scan. That does not mean calm. Say it in one sentence.
+- "not_read" lists countries with no fresh scan. That does not mean calm. Say it in one sentence, such as "Asifah could not read the newest reports on Nigeria."
+
+EVERY SENTENCE STANDS ALONE
+- Each sentence names the event or the place that it is about. A reader who sees only that sentence understands it. Not "No deaths are reported" but "No two outlets have reported deaths from the US strike on Cuba so far".
+- A reaction says what it is: condemns, opposes, backs, offers aid, warns. Never only "answered", "reacted" or "responded". Use only the reaction that the fact sheet gives.
+- Tell each event once. If one event moved the level of two countries, say it once and name both countries.
+- The event comes before the level.
+- Nothing about how Asifah works: no scan, no "unread". No label in front of a sentence, such as "In Cuba:".
+- "since_then" is this week's news on what followed the event. It is news, not background.
 
 PLAIN ENGLISH (ASD-STE100 STYLE)
 - One idea in a sentence. 20 words is the aim, and 24 is the most.
@@ -177,9 +186,13 @@ _BANNED_RX = re.compile(
     r"\bsignals?\b(?! (?:to|that)\b)|\bvectors?\b|\btheat(?:re|er)s?\b|\btripwires?\b|\bconvergence\b|\bred lines?\b|\bspokes?\b|\bwheels?\b"
     r"|\btrackers?\b|fact[- ]sheet|\bcomposite\b|\binbound pressure\b|standoff hardening|pressure[- ]building|armed incident|war footing"
     r"|\brhetorical signalling\b|\bunprecedented\b|\bscores?\b|\bcurrent levels\b|\bwe (?:assess|read|see|would|judge)\b|\bAsifah (?:assesses|reads|sees)\b"
+    r"|\bscan(?:s|ned|ners?)?\b|\bunread\b|\bthis cycle\b"
     r"|\bhigh[- ]pressure\b|\bpressure (?:front|level)s?\b", re.I)
 _MARKS_RX = re.compile(r";|\u2014| \u2013 | -- | - |\?")
 _FORECAST_RX = re.compile(r"\b(?:will|won.t|is going to|are going to|is set to|are set to|is likely to|are likely to|could spread|inevitabl\w+)\b", re.I)
+_HARM_RX = re.compile(r"\b(?:deaths?|casualties|injuries|death toll)\b", re.I)
+_EVENT_RX = re.compile(r"\b(?:strikes?|airstrikes?|attacks?|fighting|war|battles?|clash\w*|killings?|bomb\w*|explosions?|blasts?|missiles?|drones?|raids?|fires?|outbreak|ebola|"
+                       r"cholera|disease|flood\w*|earthquake|storm|hurricane|crash|protests?|shooting|massacre|famine|hunger|landmines?)\b", re.I)
 _LEVEL_RX = re.compile(r"\bL([0-6])\b")
 _QUOTE_RX = re.compile(r'\u201c[^\u201d]*\u201d|"[^"]*"')
 _SPEAKER_RX = re.compile(r"\b(?:says?|said|told|according to|wrote|warns?|warned)\b", re.I)
@@ -201,6 +214,17 @@ def _rows(facts):
 
 def _named_in(text, rows):
     return [c for c in rows if _vl._named(c['id'], text) or re.search(r'(?<!\w)%s(?!\w)' % re.escape(c['country']), text)]
+
+
+_SMALL = {'the', 'and', 'for', 'from', 'with', 'after', 'that', 'this', 'more', 'than', 'two', 'one', 'outlet', 'outlets', 'say', 'says', 'week', 'its',
+          'their', 'has', 'have', 'are', 'was', 'were', 'rose', 'fell', 'posture', 'report', 'reports', 'reported'}
+
+
+def _same_event(one, headline):
+    """The sentence holds nearly every content word of the headline and adds little."""
+    stem = lambda t: {re.sub(r"(?:ed|es|s|e)$", '', w) for w in re.findall(r"[a-z]{3,}", t.lower()) if w not in _SMALL}
+    a, b = stem(headline), stem(one)
+    return len(a) >= 2 and len(a & b) >= 0.8 * len(a) and len(b - a) <= 1 and not _LEVEL_RX.search(one)
 
 
 def check(obj, facts):
@@ -239,7 +263,7 @@ def check(obj, facts):
     if not v['watch']:
         soft.append('"watch" is empty')
     sheet = json.dumps(facts, ensure_ascii=False, default=str)
-    news = json.dumps([[c.get(k) for k in ('what_happened', 'topic', 'reports')] for c in rows], ensure_ascii=False, default=str).lower()
+    news = json.dumps([[c.get(k) for k in ('what_happened', 'since_then', 'topic', 'reports')] for c in rows], ensure_ascii=False, default=str).lower()
     given = _digits(sheet)
     for f, text in [('headline', v['headline']), ('so_what', v['so_what']), ('read', v['read'])] + [('watch', w) for w in v['watch']]:
         bad = _BANNED_RX.search(text)
@@ -252,6 +276,13 @@ def check(obj, facts):
         if guess and f != 'watch':
             hard.append('"%s" makes a forecast ("%s")' % (f, guess.group(0)))
         for one in _vl.sentences(text):
+            if _vl.LABEL_RX.match(one):
+                hard.append('"%s" puts a label in front of a sentence: "%s". Write a full sentence' % (f, one[:40]))
+            empty = _vl.NO_CONTENT_RX.search(one)
+            if empty and f != 'watch':
+                hard.append('"%s" says "%s" and not what the reaction is (condemns, backs, offers aid, warns): "%s"' % (f, empty.group(0), one[:90]))
+            if _HARM_RX.search(one) and not _EVENT_RX.search(one):
+                (soft if f == 'watch' else hard).append('"%s" gives deaths or injuries without the event: "%s"' % (f, one[:90]))
             own = _QUOTE_RX.sub(' ', one) if _SPEAKER_RX.search(one) else one      # a quote with its speaker may say it
             order = _vl.ORDERS_RX.search(own)
             if order:
@@ -274,6 +305,8 @@ def check(obj, facts):
                     hard.append('"%s" gives a wrong level: "%s"' % (f, one[:90]))
                 if len(named) > 3 or len(levels) > 2:
                     hard.append('"%s" lists countries by level. Say what happened in them' % f)
+            if f in ('so_what', 'read') and _same_event(one, v['headline']):
+                soft.append('"%s" tells the event of the headline again: "%s"' % (f, one[:90]))
         extra = sorted(d for d in re.findall(r'\d+(?:\.\d+)?', re.sub(r'(?<=\d)[,.](?=\d{3}\b)', '', _LEVEL_RX.sub(' ', text))) if d not in given)
         if extra:
             hard.append('"%s" gives the number %s, which the fact sheet does not have' % (f, extra[0]))
@@ -443,6 +476,8 @@ def pack(region, bluf, events=None, levels=None, now=None):
         row = {'id': th, 'country': _tidy((ts[th] or {}).get('display'), th), 'level': lv[th], 'level_word': _vl._label(lv[th])}
         if h['acts']:
             row['what_happened'] = h['acts'][:3]
+            if h['effects']:
+                row['since_then'] = h['effects'][:4]
         elif why[th].get('lifted_by'):
             row['what_happened'] = [_vl.event_line(th, lv[th], why[th])]
         if h['topic']:
