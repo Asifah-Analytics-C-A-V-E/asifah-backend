@@ -46,19 +46,16 @@ class Server:
         self.due = L.start('job', first, db.get, db.set)
         self.wake = clock['t'] + max(L.FLOOR, self.due - clock['t'])
 
-    def turn(self, job):
-        if not self.leader:
-            self.standby = 300
+    def leads(self, job):
         return self.leader
 
     def work(self):
         self.looks.append((clock['t'], self.name))
 
     def tick(self):
-        self.standby = 0
         with contextlib.redirect_stdout(io.StringIO()):
-            self.due, nap = L.step('job', self.work, self.every, self.due, self.db.get, self.db.set, self.turn, self.db.claim)
-        self.wake = clock['t'] + max(1, nap + self.standby)
+            self.due, nap = L.step('job', self.work, self.every, self.due, self.db.get, self.db.set, self.leads, self.db.claim)
+        self.wake = clock['t'] + max(1, nap)
 
 
 def run_until(end, *servers):
@@ -152,10 +149,36 @@ db, looks, t0 = fresh()
 db.kv['loop_due:job'] = {'due': 'x'}
 check('a broken saved time is ignored', Server(db, looks).due == t0 + 900)
 
+print('The real clock and the real leader check')
+slept = []
+
+
+class Stop(Exception):
+    pass
+
+
+def nap(s):
+    slept.append(s)
+    clock['t'] += s
+    if len(slept) > 3:
+        raise Stop()
+
+
+import instance_lock
+db, looks, t0 = fresh()
+L._sleep, L._store, L._claim, instance_lock.own_this_job = nap, lambda: (db.get, db.set), db.claim, lambda job: True
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        L.run('job', lambda: looks.append(clock['t']), 10800, 900)
+except Stop:
+    pass
+check('run() looks after its first wait, with no second wait in a line', looks[0] - t0 == 900 and slept[:3] == [900, 10800, 10800], slept)
+
 print('Who uses it')
-src = {f: open(os.path.join(os.path.dirname(L.__file__), f + '.py'), encoding='utf-8').read() for f in ('country_voice', 'regional_voice', 'level_jump', 'wikipedia_attention')}
+src = {f: open(os.path.join(os.path.dirname(L.__file__), f + '.py'), encoding='utf-8').read() for f in ('country_voice', 'regional_voice', 'level_jump', 'wikipedia_attention', 'tracker_voice')}
 for f, words in (('country_voice', "loop_due.run('country_voice', _look, LOOP_INTERVAL_SEC, LOOP_FIRST_DELAY)"), ('regional_voice', "loop_due.run('regional_voice_watch', look, WATCH_SEC, 12 * 60)"),
-                 ('level_jump', "loop_due.run('gpi_level_jump', once, LOOK_SEC, LOOK_SEC)"), ('wikipedia_attention', "loop_due.run('wiki_attention', scan, REFRESH_HOURS * 3600, 120, floor=120)")):
+                 ('level_jump', "loop_due.run('gpi_level_jump', once, LOOK_SEC, LOOK_SEC)"), ('wikipedia_attention', "loop_due.run('wiki_attention', scan, REFRESH_HOURS * 3600, 600)"),
+                 ('tracker_voice', "loop_due.run('tracker_voice', _look, LOOP_INTERVAL_SEC, LOOP_FIRST_DELAY_SEC)")):
     check(f + ' uses the shared loop', words in src[f])
 import country_voice
 check('no daily limit changed', (country_voice.COUNTRY_DAILY_CAP, country_voice.COUNTRY_TOTAL_CAP) == (2, 44))

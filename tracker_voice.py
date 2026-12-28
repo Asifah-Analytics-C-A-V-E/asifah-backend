@@ -1410,23 +1410,16 @@ def latest(desk):
 # ════════════════════════════════════════════════════════════════════════
 # BACKGROUND LOOP + FLASK
 # ════════════════════════════════════════════════════════════════════════
+def _look():
+    for desk in DESKS:
+        st = refresh(desk, allow_call=True, reason='organic')
+        print('[Tracker voice] %s: %s' % (desk, st.get('status')))
+
+
 def _loop():
-    time.sleep(LOOP_FIRST_DELAY_SEC)
-    try:
-        from instance_lock import my_turn
-    except Exception:
-        def my_turn(_job):
-            return True
-    while True:
-        try:
-            if not my_turn('tracker_voice'):
-                continue
-            for desk in DESKS:
-                st = refresh(desk, allow_call=True, reason='organic')
-                print('[Tracker voice] %s: %s' % (desk, st.get('status')))
-        except Exception as e:
-            print('[Tracker voice] loop error: %s' % str(e)[:160])
-        time.sleep(LOOP_INTERVAL_SEC)
+    """Dec 28 2026: a restart no longer starts the wait again (loop_due.py)."""
+    import loop_due
+    loop_due.run('tracker_voice', _look, LOOP_INTERVAL_SEC, LOOP_FIRST_DELAY_SEC)
 
 
 def register_tracker_voice_endpoints(app, start_background=True):

@@ -6,11 +6,14 @@ THE PROBLEM
   Each writer's loop slept first (country_voice.py: 15 minutes) and looked after that. A restart
   started the sleep again. On the morning of December 28 the server restarted every few minutes, so
   the country texts could not be written for more than an hour after the news.
+  instance_lock.my_turn() then added a second wait of up to 18 minutes, so that 37 jobs do not start
+  together. A restart started that one again too.
 
 WHAT IT DOES
   The time of the next look is saved in Redis, with the time of the last one. After a restart the loop
   waits only for what is left, and never less than FLOOR, so that the first scans can load. It never
-  waits longer than it did before: the first wait after a restart is still the limit.
+  waits longer than it did before: the first wait after a restart is still the limit. It takes no place
+  in the line of my_turn(): the saved times already keep these few jobs apart.
 
 ONE WRITER
   Only the leader looks (instance_lock.py). Before it looks, it claims that one planned look in Redis
@@ -32,6 +35,7 @@ __version__ = '1.0.0'
 
 FLOOR = 150                  # seconds: the least wait after a restart
 CLAIM_TTL = 900              # a look that did not finish in this time may be done again
+STANDBY = 300                # another server leads: ask again after this
 KEEP = 7 * 24 * 3600
 KEY = 'loop_due:%s'
 CLAIM_KEY = 'loop_due:%s:claim:%d'
@@ -75,10 +79,10 @@ def start(job, first, rget, rset):
     return due
 
 
-def step(job, work, every, due, rget, rset, turn, claim=None):
+def step(job, work, every, due, rget, rset, leads, claim=None):
     """One round. Returns (when to look next, seconds to sleep now)."""
-    if not turn(job):                                   # another server is the leader; turn() has already waited
-        return due, 0
+    if not leads(job):
+        return due, STANDBY
     now, saved = _now(), _due(job, rget)
     due = saved or due
     if due - now > 1:                                   # the look is done, or it is not time yet
@@ -97,9 +101,9 @@ def step(job, work, every, due, rget, rset, turn, claim=None):
 def run(job, work, every, first, floor=FLOOR):
     """The loop: work() every `every` seconds, on one server. Run it in a thread; it does not return."""
     try:
-        from instance_lock import my_turn
+        from instance_lock import own_this_job
     except ImportError:
-        def my_turn(_job):
+        def own_this_job(_job):
             return True
     rget, rset = _store()
     due = start(job, first, rget, rset)
@@ -109,7 +113,7 @@ def run(job, work, every, first, floor=FLOOR):
         if nap > 0:
             _sleep(nap)
         try:
-            due, nap = step(job, work, every, due, rget, rset, my_turn)
+            due, nap = step(job, work, every, due, rget, rset, own_this_job)
         except Exception as e:
             print('[Loop] %s: %s' % (job, str(e)[:160]))
             nap = 60

@@ -375,9 +375,9 @@ def latest():
 
 
 def _loop():
-    """Every read also feeds the Shock Watch texts (shock_voice.py). Two minutes after a restart, as before."""
+    """Every read also feeds the Shock Watch texts (shock_voice.py). A restart does not start the wait again."""
     import loop_due
-    loop_due.run('wiki_attention', scan, REFRESH_HOURS * 3600, 120, floor=120)
+    loop_due.run('wiki_attention', scan, REFRESH_HOURS * 3600, 600)
 
 
 _started = {'v': False}
