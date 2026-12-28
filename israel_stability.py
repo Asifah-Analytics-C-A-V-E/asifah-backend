@@ -44,7 +44,11 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
+import threading
 import central_bank      # Dec 28 2026: the governor's early exit, and outlets' English names
+import evidence_rules as _ER            # the shared seven-day search and the outlets' names
+import gaza_ceasefire    # Dec 28 2026: the Gaza ceasefire has its own source
+from recency_gate import filter_recent  # the shared date limit
 from market_day_change import previous_close as _previous_close   # one-day changes (Dec 24 2026)
 
 try:
@@ -977,8 +981,27 @@ RSS_SOURCES = [
 ]
 
 
-def _parse_rss_articles(url, source_name, days=7, dated=False):
+# ── THE NEWS WINDOW (Dec 28 2026) ───────────────────────────────────────────
+# The page is about this week. Its date limit never worked: an XML element with no children
+# counts as False, so the "or" lines below found no date in any story, and a story with no
+# date is kept. Old stories (a March 2012 report was one) were counted and shown.
+#
+# False: the page still counts as before. Once, after a scan, window_check() counts the same
+#        page with the limit on, and writes both sets of numbers to the log. The page does not
+#        change.
+# True:  the limit works. Google is asked for this week only, as the other trackers do, and
+#        recency_gate.filter_recent leaves out what is old.
+# Only dates are read. Summaries stay out, as before: Google's are HTML links, and short words
+# such as "war" would match inside the addresses.
+NEWS_WINDOW_LIVE = False
+NEWS_WINDOW_CHECK_KEY = 'israel:news_window:check:v1'
+
+
+def _parse_rss_articles(url, source_name, days=7, dated=None):
     """Fetch and parse RSS feed, returning articles within date window.
+
+    dated: True reads the dates and holds the stories to the window. None follows
+    NEWS_WINDOW_LIVE.
 
     v1.5.2 (May 29 2026 — cascaded from us_stability.py):
       - Chrome 130 + Client Hints fingerprint (defeats most bot detection)
@@ -987,6 +1010,9 @@ def _parse_rss_articles(url, source_name, days=7, dated=False):
       - {*} namespace wildcard XML parser (handles RSS 2.0, RSS 1.0/RDF, Atom uniformly)
     """
     articles = []
+    dated = NEWS_WINDOW_LIVE if dated is None else dated
+    if dated:
+        url = _ER.fresh_url(url, days)
     headers = {
         'User-Agent': (
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
@@ -1055,7 +1081,6 @@ def _parse_rss_articles(url, source_name, days=7, dated=False):
 
         # {*} wildcard namespace parser — handles RSS 2.0, RSS 1.0/RDF, Atom uniformly
         root = ET.fromstring(r.content)
-        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         all_items = (root.findall('.//{*}item') or
                      root.findall('.//{*}entry'))
         for item in all_items:
@@ -1069,19 +1094,9 @@ def _parse_rss_articles(url, source_name, days=7, dated=False):
             if title_el is None:
                 continue
             if dated:
-                # An XML element with no children counts as False, so the "or" lines above
-                # find no date and no summary. Callers that need the date ask for it here.
                 pub_el = next((x for x in (item.find('{*}pubDate'), item.find('{*}published'),
                                            item.find('{*}updated')) if x is not None), None)
             pub_str = pub_el.text if (pub_el is not None and pub_el.text) else ''
-            # Date filter
-            if pub_str:
-                try:
-                    pub_dt = parsedate_to_datetime(pub_str)
-                    if pub_dt < cutoff:
-                        continue
-                except Exception:
-                    pass
             # Link handling — Atom <link href="..."/> vs RSS <link>...</link>
             link_text = ''
             if link_el is not None:
@@ -1093,6 +1108,8 @@ def _parse_rss_articles(url, source_name, days=7, dated=False):
                 'source': source_name,
                 'description': (desc_el.text or '')[:200] if (desc_el is not None and desc_el.text) else ''
             })
+        if dated:
+            articles, _window = filter_recent(articles, days)
         # Diagnostic (May 29 2026 — cascaded from us_stability.py): log success/empty
         # so we can verify which feeds are populating cleanly after hardening.
         if articles:
@@ -1437,22 +1454,38 @@ def scan_financial_access(all_articles):
     }
 
 
-def scan_israel_conflict(days=7):
+# The Telegram messages of the last scan, by hours. window_check() reads them again instead of
+# asking Telegram a second time, and then lets them go.
+_TELEGRAM_HELD = {}
+
+
+def _telegram(hours, held=False):
+    if held:
+        return _TELEGRAM_HELD.get(hours) or []
+    messages = fetch_telegram_signals(hours_back=hours, include_extended=True)
+    if not NEWS_WINDOW_LIVE:
+        _TELEGRAM_HELD[hours] = messages
+    return messages
+
+
+def scan_israel_conflict(days=7, check=False):
     """
     Scan RSS feeds + Telegram for conflict, coalition, and hostage indicators.
     Returns scored conflict data + article list.
+    check=True: the same count with the news window on. It stores nothing.
     """
+    dated = True if check else None
     print("[Israel Conflict] Starting scan...")
     all_articles = []
 
     for url, name in RSS_SOURCES:
-        fetched = _parse_rss_articles(url, name, days=days)
+        fetched = _parse_rss_articles(url, name, days=days, dated=dated)
         all_articles.extend(fetched)
         print(f"[Israel Conflict] {name}: {len(fetched)} articles")
 
     if TELEGRAM_AVAILABLE:
         try:
-            telegram_msgs = fetch_telegram_signals(hours_back=days*24, include_extended=True)
+            telegram_msgs = _telegram(days * 24, held=check)
             if telegram_msgs:
                 for msg in telegram_msgs:
                     all_articles.append({
@@ -1546,11 +1579,8 @@ def scan_israel_conflict(days=7):
     #   1 hit -> 8 | 5 -> 34 | 10 -> 57 | 20 -> 81 | 40 -> 96
     elections_proximity_score = int(round(100 * (1 - (0.92 ** elections_hits))))
 
-    # Hostage/ceasefire status heuristic
-    ceasefire_active = hostage_hits > 0 and any(
-        'ceasefire' in a['title'].lower() or 'deal' in a['title'].lower()
-        for a in hostage_articles
-    )
+    # Dec 28 2026 -- the Gaza ceasefire is no longer read from these headlines, where any old
+    # "deal" kept it on. gaza_ceasefire.py answers it.
 
     print(f"[Israel Conflict] War:{war_hits} | Coalition:{coalition_hits} | Hostage:{hostage_hits} | Opposition:{bennett_hits} | Elections:{elections_hits}")
     print(f"[Israel Conflict] Conflict: {conflict_score}/100 | Coalition fragility: {coalition_score}/100 | Elections proximity: {elections_proximity_score}/100")
@@ -1558,7 +1588,7 @@ def scan_israel_conflict(days=7):
     # Slice 1: electoral cycle stage + decision freeze. Informational; the
     # rhetoric layer does the coupling.
     try:
-        election_cycle = _detect_election_state(all_articles)
+        election_cycle = _detect_election_state(all_articles, save=not check)
         print(f"[Israel Conflict] Election cycle: {election_cycle['state']} "
               f"({election_cycle['days_in_state']}d) freeze={election_cycle['decision_freeze']} "
               f"overrun={election_cycle['overrun']}")
@@ -1598,7 +1628,7 @@ def scan_israel_conflict(days=7):
         'opposition_mentions': bennett_hits,      # v2.1.0 — preferred new name
         'elections_mentions': elections_hits,     # v2.1.0
         'high_severity_count': high_severity,
-        'ceasefire_active': ceasefire_active,
+        'news_story_count': sum(1 for a in all_articles if 't.me/' not in str(a.get('url'))),
         'articles': {
             'war': war_articles[:10],
             'coalition': coalition_articles[:8],
@@ -1747,13 +1777,27 @@ MIN_DAYS_FORMED_BEFORE_REGRESSION = 14
 GOVERNMENT_FALL_MIN_OUTLETS = 3
 
 
+# Dec 28 2026 -- talk of a dissolution is not one. A bill is filed almost every week, and
+# background headlines name the last dissolution for months.
+_DISSOLUTION_TALK = re.compile(
+    r"\?|n't\b|\b(?:could|may|might|would|should|if|unless|threat\w*|calls?|urges?|vows?|seeks?|wants?|plans?|tries|bid|"
+    r"files?|filed|submits?|submitted|tables?|tabled|preliminary|first reading|fails?|failed|rejects?|rejected|withdraws?|withdrawn|"
+    r"delays?|delayed|postpon\w+|avoids?|averts?|last|previous|former|since|months? (?:ago|after)|202[0-5])\b"
+    r"|\u05d8\u05e8\u05d5\u05de\u05d9\u05ea|\u05e0\u05e4\u05dc\u05d4|\u05e0\u05d3\u05d7|\u05d0\u05d9\u05d5\u05dd|\u05de\u05d0\u05d9\u05d9\u05dd|\u05ea\u05d2\u05d9\u05e9|\u05d4\u05d2\u05d9\u05e9", re.I)
+
+
 def _headline_outlets(articles, state):
-    """How many different outlets carry this stage's words in the HEADLINE."""
+    """How many different outlets carry this stage's words in the HEADLINE.
+
+    Dec 28 2026: two counts, and the lower one holds. The first counts feeds, where one paper
+    in three searches is three. The second counts the papers that the headlines name."""
     trigs = [t.lower() for t in ELECTION_STATE_TRIGGERS.get(state, [])]
-    outlets = set()
+    outlets, papers = set(), set()
     for a in (articles or []):
-        if not any(t in (a.get('title') or '').lower() for t in trigs):
+        head = _ER.headline_of(a)
+        if not any(t in head.lower() for t in trigs) or (state == 'dissolution' and _DISSOLUTION_TALK.search(head)):
             continue
+        papers.add(_ER.outlet_of(a))
         host = re.sub(r'^www\.', '', (urlparse(a.get('url') or a.get('link') or '').netloc or '').lower())
         src = a.get('source')
         name = str((src.get('name') if isinstance(src, dict) else src) or '').strip().lower()
@@ -1763,7 +1807,7 @@ def _headline_outlets(articles, state):
             host = name
         if host:
             outlets.add(host)
-    return len(outlets)
+    return min(len(outlets), len(papers))
 # v2.4.3 (Oct 28 2026) -- RETROSPECTIVE DISSOLUTION. Post-election coverage is
 # full of "the Knesset dissolved in June, triggering this vote" and every Hebrew
 # explainer says פיזור הכנסת. Two such articles were enough to drag the machine
@@ -1827,12 +1871,13 @@ def _transition_allowed(prior_state, new_state, hits, prior_days_in_state,
     return False, 'backward move not permitted (%s -> %s)' % (prior_state, new_state)
 
 
-def _detect_election_state(articles):
+def _detect_election_state(articles, save=True):
     """Which stage of the electoral cycle, and how long has it been there?
 
     State is detected from published reporting, then PERSISTED -- because an
     election cycle is a state you remain in, not an event that recurs daily.
     A quiet news week during coalition talks does not mean formation ended.
+    save=False works out the answer and stores nothing.
     """
     def _blob(a):
         return ((a.get('title') or '') + ' ' + (a.get('description') or '')).lower()
@@ -2042,7 +2087,8 @@ def _detect_election_state(articles):
     anchored_election = prior.get('anchored_election')
     if state in ('voted', 'formation', 'formed'):
         anchored_election = ELECTION_RESULTS['election_date']
-    _redis_set(ELECTION_STATE_KEY,
+    if save:
+        _redis_set(ELECTION_STATE_KEY,
                {'state': state, 'since': since, 'detected': detected,
                 'hits': hits, 'updated': now.isoformat(),
                 'formed_at': formed_at, 'history': history,
@@ -2122,7 +2168,7 @@ def _detect_election_state(articles):
 # ACLED STRIKE TRACKER (with RSS fallback)
 # ========================================
 
-def fetch_acled_strikes():
+def fetch_acled_strikes(check=False):
     """
     Fetch recent strike/conflict events from ACLED API.
     Requires ACLED_API_KEY + ACLED_EMAIL env vars.
@@ -2172,11 +2218,11 @@ def fetch_acled_strikes():
     ]
     for q in strike_queries:
         url = f"https://news.google.com/rss/search?q={q.replace(' ', '+')}&hl=en&gl=US&ceid=US:en"
-        strike_articles.extend(_parse_rss_articles(url, 'Google News - Strikes', days=7))
+        strike_articles.extend(_parse_rss_articles(url, 'Google News - Strikes', days=7, dated=True if check else None))
 
     if TELEGRAM_AVAILABLE:
         try:
-            telegram_msgs = fetch_telegram_signals(hours_back=168, include_extended=True)
+            telegram_msgs = _telegram(168, held=check)
             if telegram_msgs:
                 for msg in telegram_msgs:
                     strike_articles.append({
@@ -2554,7 +2600,7 @@ def build_election_results(now=None):
     return out
 
 
-def scan_knesset_news():
+def scan_knesset_news(check=False):
     """Scan for Knesset/coalition/election news."""
     print("[Knesset] Scanning political news...")
     # v2.5.0 (Dec 23 2026) -- queries follow the Eisenkot government, not the
@@ -2568,11 +2614,11 @@ def scan_knesset_news():
     articles = []
     for q in knesset_queries:
         url = f"https://news.google.com/rss/search?q={q.replace(' ','+')}+Israel&hl=en&gl=US&ceid=US:en"
-        articles.extend(_parse_rss_articles(url, 'Google News - Politics', days=14))
+        articles.extend(_parse_rss_articles(url, 'Google News - Politics', days=14, dated=True if check else None))
 
     if TELEGRAM_AVAILABLE:
         try:
-            telegram_msgs = fetch_telegram_signals(hours_back=336, include_extended=True)
+            telegram_msgs = _telegram(336, held=check)
             if telegram_msgs:
                 for msg in telegram_msgs:
                     articles.append({
@@ -3044,6 +3090,81 @@ def read_central_bank_exit():
         return None
 
 
+_CEASEFIRE_HELD = {}
+
+
+def read_gaza_ceasefire():
+    """The Gaza ceasefire line. One search, and the record stands when it fails."""
+    prior = None
+    try:
+        prior = (_redis_get(gaza_ceasefire.KEY) if _redis_available() else None) or _CEASEFIRE_HELD.get('change')
+        stories = _parse_rss_articles(gaza_ceasefire.SEARCH, 'Gaza ceasefire', days=7, dated=True)
+        change = gaza_ceasefire.read(stories, prior)
+        if change and change != prior and _redis_available():
+            _redis_set(gaza_ceasefire.KEY, change, ex=400 * 24 * 3600)
+        _CEASEFIRE_HELD['change'] = change
+        card = gaza_ceasefire.card(change)
+        print('[Israel] Gaza ceasefire: %s (%d stories read)' % (card['state'], len(stories)))
+        return card
+    except Exception as e:
+        print('[Israel] Gaza ceasefire: the record stands (%s)' % str(e)[:120])
+        return gaza_ceasefire.card(None)
+
+
+def _window_numbers(conflict, knesset, strikes, stability):
+    cycle = conflict.get('election_cycle') or {}
+    return {
+        'news stories read': conflict.get('news_story_count'),
+        'strike events': strikes.get('event_count'),
+        'high-severity events': conflict.get('high_severity_count'),
+        'war stories': conflict.get('war_article_count'),
+        'coalition stories': conflict.get('coalition_article_count'),
+        'hostage-deal stories': conflict.get('hostage_article_count'),
+        'opposition mentions': conflict.get('opposition_mentions'),
+        'election mentions': conflict.get('elections_mentions'),
+        'election signals': knesset.get('election_signal_count'),
+        'dissolved-Knesset stories': (cycle.get('evidence_hits') or {}).get('dissolution', 0),
+        'conflict score': conflict.get('conflict_score'),
+        'coalition score': conflict.get('coalition_score'),
+        'elections proximity': conflict.get('elections_proximity_score'),
+        'government stage': cycle.get('state'),
+        'stability score': stability.get('score'),
+    }
+
+
+def window_check(before, economic, tase, ceasefire_active):
+    """Count the page again with the news window on, and log both sets of numbers.
+    The page, its cache, its history and the election record are not touched."""
+    try:
+        conflict = scan_israel_conflict(days=7, check=True)
+        conflict['ceasefire_active'] = ceasefire_active
+        knesset, strikes = scan_knesset_news(check=True), fetch_acled_strikes(check=True)
+        if not conflict.get('news_story_count'):
+            print('[Israel] 7-day limit check: no news came back, so it runs again after the next scan')
+            return
+        after = _window_numbers(conflict, knesset, strikes,
+                                calculate_israel_stability(economic, tase, conflict, knesset, strikes))
+        for name in before:
+            print('[Israel] 7-day limit check: %s: %s now, %s with the limit' % (name, before[name], after[name]))
+        heads = [a['title'][:120] for a in conflict['articles']['elections'][:3] + conflict['articles']['hostage'][:3]
+                 + (strikes.get('articles') or [])[:4]]
+        for h in heads:
+            print('[Israel] 7-day limit check: would show: %s' % h)
+        _redis_set(NEWS_WINDOW_CHECK_KEY, {'at': datetime.now(timezone.utc).isoformat(), 'now': before,
+                                           'with_limit': after, 'would_show': heads}, ex=60 * 24 * 3600)
+    except Exception as e:
+        print('[Israel] 7-day limit check failed (the page is not affected): %s' % str(e)[:120])
+    finally:
+        _TELEGRAM_HELD.clear()
+
+
+def _start_window_check(before, economic, tase, ceasefire_active):
+    if NEWS_WINDOW_LIVE or not _redis_available() or _redis_get(NEWS_WINDOW_CHECK_KEY):
+        _TELEGRAM_HELD.clear()
+        return
+    threading.Thread(target=window_check, args=(before, economic, tase, ceasefire_active), daemon=True).start()
+
+
 def scan_israel_stability():
     """Main Israel stability endpoint — runs all modules and returns full payload."""
     try:
@@ -3069,6 +3190,8 @@ def scan_israel_stability():
         strikes   = fetch_acled_strikes()
         leadership = build_leadership_status(conflict, knesset)
         bank_exit = read_central_bank_exit()    # its stories stay out of every score
+        ceasefire = read_gaza_ceasefire()
+        conflict['ceasefire_active'] = ceasefire['active']
         stability = calculate_israel_stability(economic, tase, conflict, knesset, strikes)
 
         # Build canonical Financial Pulse Card payload (3 tiles + market_status)
@@ -3124,7 +3247,8 @@ def scan_israel_stability():
                 'coalition_articles': conflict.get('articles', {}).get('coalition', [])[:5],
                 'hostage_articles': conflict.get('articles', {}).get('hostage', [])[:5],
                 'bennett_articles': conflict.get('articles', {}).get('bennett', [])[:4],     # legacy, kept for backward compat
-                'ceasefire_active': conflict.get('ceasefire_active', False),
+                'ceasefire_active': ceasefire['active'],
+                'gaza_ceasefire': ceasefire,          # Dec 28 2026 -- its own source (gaza_ceasefire.py)
                 'high_severity_count': conflict.get('high_severity_count', 0),
                 'bennett_mentions': conflict.get('bennett_mentions', 0)                       # legacy, kept for backward compat
             },
@@ -3166,6 +3290,7 @@ def scan_israel_stability():
         if not tase_ok:
             print("[Israel] ⚠️ TASE unavailable — cache TTL set to 30min for retry")
 
+        _start_window_check(_window_numbers(conflict, knesset, strikes, stability), economic, tase, ceasefire['active'])
         return jsonify(payload)
 
     except Exception as e:
