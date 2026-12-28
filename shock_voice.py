@@ -1,5 +1,8 @@
 """
 shock_voice.py -- Asifah Analytics -- ME backend
+v1.1.3 -- 28 December 2026: after the third live read. An act that another report denies does not open the text.
+                             The first sentence rests on two outlets that tell one event. "US hits Cuba with
+                             sanctions" is no strike. The name of a saved search is no outlet
 v1.1.2 -- 28 December 2026: after the second live read. "December 25 and 26" is two dates, not the number 26. A
                              later event needs two outlets that name its place, and it is not the same offensive that
                              the days of the jump already told. When two outlets tell the act and only one the place,
@@ -64,7 +67,7 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.1.2'
+__version__ = '1.1.3'
 PROMPT_VERSION = 'shock-v4'          # part of the fingerprint: a new prompt rewrites once
 
 MODEL = os.environ.get('SHOCK_VOICE_MODEL', 'claude-haiku-5-5')
@@ -110,8 +113,8 @@ def outlet_words(name):
     if len(short) <= 3:
         return short.upper()
     if n == n.lower() and '.' not in n:
-        return ' '.join(w if i and len(w) <= 3 else w[:1].upper() + w[1:] for i, w in enumerate(n.split()))
-    return n
+        n = ' '.join(w if i and len(w) <= 3 else w[:1].upper() + w[1:] for i, w in enumerate(n.split()))
+    return re.sub(r'(?i)^(?:cnn|bbc|rfi|afp|nbc|cbs|abc)\b', lambda m: m.group(0).upper(), n)
 
 
 def is_state(name):
@@ -157,6 +160,8 @@ def reports(item, payload, records=(), saved=()):
 
     def add(title, outlet, link, when):
         k = _fold(title)[:80]
+        if re.search(r'\s\u2014\s', str(outlet or '')):       # 'Ravid \u2014 Hezbollah Lebanon' is the name of a saved search
+            return
         if title and outlet and when and when >= start and (k not in found or not found[k].get('link')):
             found[k] = {'title': title[:170], 'outlet': outlet_words(outlet), 'link': link or '', 'date': when.isoformat(timespec='seconds')}
 
@@ -251,12 +256,12 @@ THE ORDER (MINTO): what happened comes first, then why it matters. Another line,
 WHAT HAPPENED
 - "reports_then" are news headlines from the days of the jump and the two days before it. "what" states the main event or crisis that they tell, with its date.
 - "explained" is true when at least two different outlets in "reports_then" report the same event or the same crisis. A threat of force, a warship off the coast or a warning of war is a crisis, also when each headline tells another part of it. You do not have to prove that it made people read: "explained" only says that two outlets tell of the same trouble in those days. Reactions to a threat (a protest note, an offer to mediate) count as reports of the threat. With fewer than two outlets, it is false. Reports with "state_media": true do not count.
-- "what" is a list of one or two sentences, 40 words at most together. Each has "text" and "ids", the reports behind that sentence. Each sentence needs reports from two different outlets. If only one outlet tells it, the sentence names that outlet: "Naharnet reports that ...".
+- "what" is a list of one or two sentences, 40 words at most together. Each has "text" and "ids", the reports behind that sentence. The first sentence tells one event, and two different outlets in its "ids" report that same event. Never join separate events or comments in one sentence. A plea, an opinion or a risk that somebody names is not an event. Each sentence needs reports from two different outlets. If only one outlet tells it, the sentence names that outlet: "Naharnet reports that ...". An outlet reports, it does not accuse: say who accuses whom, or leave it out.
 - Lead with the act or the threat itself, not with a reaction to it (a condemnation, an offer to mediate, a comment). If the reports show a threat only through the reactions, say who threatens whom first, and then date the reaction.
 - When "explained" is false, never guess. If one report from those days tells an event that could be news far outside the country (an attack, a death, an arrest, a disaster, a vote), "what" holds one sentence that says so and names the outlet: "One outlet, Garowe Online, reported on December 25 that ...". A routine visit, a meeting or an agreement is no such event. Otherwise "what" is an empty list.
 
 DATES
-- "reports_since" came after the jump. They can never be part of "what". If two or more outlets tell a later act that changes the situation (a strike, a town that fell, a coup, a truce, many deaths), "since" gives the biggest one in one full sentence with its date: "Israel struck Beirut on December 28." The page opens with this sentence, so it names the actor, the act and the place. "since_ids" lists the reports. An accusation, a statement or a handover is no such act. Nor is an offensive, a siege or fighting that "reports_then" already tell: it was under way before, so put it in "what". Every report in "since_ids" tells the act itself and names its place. Without such an act, or when "explained" is false, "since", "since_ids" and "before" are empty.
+- "reports_since" came after the jump. They can never be part of "what". If two or more outlets tell a later act that changes the situation (a strike, a town that fell, a coup, a truce, many deaths), "since" gives the biggest one in one full sentence with its date: "Israel struck Beirut on December 28." The page opens with this sentence, so it names the actor, the act and the place. "since_ids" lists the reports. An accusation, a statement or a handover is no such act. Nor is an offensive, a siege or fighting that "reports_then" already tell: it was under way before, so put it in "what". Every report in "since_ids" tells the act itself and names its place. An act that another report denies ("the army said it conducted no strikes") is no such act either, and "since" never tells of a dispute. Without such an act, or when "explained" is false, "since", "since_ids" and "before" are empty.
 - "before" is needed only with "since". It is a phrase of two to eight words that names what "what" tells, and it ends the sentence "Readers had begun to look up Cuba two days before, after ...": "US threats of military action". It never names the later act, and it has no date.
 - Use a date only when a report carries it.
 
@@ -457,6 +462,17 @@ _DID_STRIKE = re.compile(r"^(?:On [A-Z][a-z]+ \d{1,2}, )?((?:[Tt]he )?[A-Z][\w.]
                          r"(?:struck|hit|attacked|bombed|(?:launched|carried out|conducted)(?: \w+){0,3} (?:air ?)?(?:strikes?|attacks?|raids?))\b")
 
 
+_NO_ATTACK = re.compile(r"\b(?:sanction\w*|sancion\w*|tariffs?|arancel\w*|tarifas?|visas?|embargo|travel ban|lawsuits?|fines?|strik\w+ (?:\w+ ){0,3}(?:deals?|agreements?|accords?|pacts?))\b")
+_DENIED = re.compile(r"\b(?:den(?:y|ies|ied)|did not|didn t|does not|conducted no|no strikes?|not (?:an? )?(?:\w+ )?(?:strike|attack)|niegan?|desmiente\w*|dement\w*|refut\w*)\b")
+_DISPUTE = re.compile(r"(?i)\b(?:although|though|denie[sd]|denying|disputed|unconfirmed|not confirm\w*|not all reports|conducted no|did not)\b")
+_OUTLET_ACTS = re.compile(r'(?i)\baccording to\b[^,.]*, which\b')
+
+
+def _denied(kind, days, facts):
+    """The outlets that report a denial of such an act on those days."""
+    return _outlets([r for r in facts['reports_since'] if r['day'] in days and _FAMILY[kind].search(_fold(r['headline'])) and _DENIED.search(_fold(r['headline']))])
+
+
 def _who(words):
     """The pattern that finds this country as an actor in a headline, or None when the words name no country."""
     t = _fold(words)
@@ -485,10 +501,23 @@ def _tell(since, facts):
     rows = []
     for r in facts['reports_since']:
         t = _fold(r['headline'])
-        if r['day'] in days and not r.get('state_media') and _FAMILY[kind].search(t) and not _ONLY_SAID.search(t):
+        if r['day'] in days and not r.get('state_media') and _FAMILY[kind].search(t) and not _ONLY_SAID.search(t) and not (kind == 'strike' and _NO_ATTACK.search(t)):
             if kind != 'strike' or (actor.search(t) and target.search(t) and not _AT_SEA.search(t)):
                 rows.append(r)
+    if len(_outlets(rows)) <= 2 * len(_denied(kind, days, facts)):       # one denial: three outlets have to tell the act
+        return kind, []
     return kind, rows
+
+
+def _lost(facts):
+    """True when two outlets tell a new act on one day and nobody denies it: the text is then behind the news."""
+    for day in {r['day'] for r in facts['reports_since']}:
+        rows = [(r, _fold(r['headline'])) for r in facts['reports_since'] if r['day'] == day and _weight({'title': r['headline']}) == 2]
+        no = _outlets([r for r, t in rows if _DENIED.search(t)])
+        yes = _outlets([r for r, t in rows if not (_DENIED.search(t) or _ONLY_SAID.search(t) or _NO_ATTACK.search(t))])
+        if len(yes) >= 2 and len(yes) > 2 * len(no):
+            return True
+    return False
 
 
 def _plain_act(since, facts):
@@ -524,6 +553,11 @@ def _check_since(v, later, facts):
         raise Broken('"since" must be one sentence with the date of the act')
     if len(v['since'].split()) > 28:
         raise Broken('"since" is too long')
+    if _DISPUTE.search(v['since']):
+        raise Broken('"since" tells of an act that somebody denies or nobody confirms. Use an act that is certain, or leave "since" empty')
+    sure = [r for r in later if not _DENIED.search(_fold(r['headline']))]
+    if len(_outlets(sure)) < 2:
+        raise Broken('a report in "since_ids" denies the act in "since", and only one outlet tells it. Leave "since" empty')
     _check_dates(v['since'], later, 'since')
     _check_numbers(v['since'], ' '.join(r['headline'] for r in later), 'since')
     names = lambda place, rows: [r for r in rows if place in _fold(r['headline']).split()]
@@ -577,7 +611,11 @@ def check(obj, facts, last=False):
             raise Broken('"what", "why" and "clause" are needed when "explained" is true')
         if len(_outlets(then)) < 2:
             raise Broken('"explained" is true, but "what_ids" names fewer than two outlets that count')
+        if len(_outlets(parts[0][1])) < 2:
+            raise Broken('the first sentence of "what" needs one event that two different outlets report. Put that event first')
         for text, rows in parts:
+            if _names(text, rows) and _OUTLET_ACTS.search(text):
+                raise Broken('"%s..." says that an outlet does something. An outlet only reports' % text[:50])
             if len(_outlets(rows)) < 2 and not _names(text, rows):
                 raise Broken('"%s..." rests on fewer than two outlets, so it must name its outlet' % text[:50])
         for f, (told, most) in MOST.items():
@@ -610,7 +648,7 @@ def check(obj, facts, last=False):
                 _check_since(v, later, facts)
             else:                                         # the clause told the later event too
                 v['since'], v['clause'] = '', (_sentences(v['what']) or [''])[0].rstrip('.')
-                v['dropped'] = not isinstance(e, Known)
+                v['dropped'] = not isinstance(e, Known) and _lost(facts)
     if v['since']:
         if len(v['since'].split()) <= 19:
             v['clause'] = v['since'].rstrip('.')              # the lists open with the same event
@@ -794,6 +832,12 @@ def _newer(since):
     return {k: acts[-1][k] for k in ('title', 'outlet', 'link', 'date')} if acts else None
 
 
+def _against_rules(view):
+    """A saved text that tells of a disputed act, or in which an outlet accuses somebody. The other texts stay."""
+    v = view or {}
+    return bool(_DISPUTE.search(v.get('since') or '') or _OUTLET_ACTS.search(v.get('what') or ''))
+
+
 def _refresh_country(item, rget, rset, now, ask, records, log):
     c, day = item['country'], now.date().isoformat()
     slug = {'usa': 'us', 'united_kingdom': 'uk', 'ivory_coast': 'cote_d_ivoire', 'estonia': 'baltics', 'latvia': 'baltics', 'lithuania': 'baltics'}.get(c, c)
@@ -804,6 +848,8 @@ def _refresh_country(item, rget, rset, now, ask, records, log):
     rset(REPORTS_KEY % c, {'rows': (then + since)}, KEEP)        # the trackers forget after a few days; the flag stays seven
     rec = rget(VOICE_KEY % c) or {}
     fp = fingerprint(item, then, since, payload)
+    if _against_rules(rec.get('view')):
+        rec.pop('view')                      # a saved text that a newer rule bars: write it again, and do not show it until then
     if rec.get('fingerprint') == fp and _fits(rec, item):
         return 'reused'
     base = {'country': c, 'article': item['article'], 'first_day': item['first_day'], 'last_day': item['last_day'], 'fingerprint': fp,
