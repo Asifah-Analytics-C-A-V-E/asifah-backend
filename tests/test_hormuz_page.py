@@ -142,7 +142,7 @@ def test_ships_hit_row_and_gdelt_name():
     sig = HZ.read(arts, ships=SHIPS, now=NOW)
     assert sorted(a['outlet'] for a in sig['attacks']) == ['AzerNews', 'oklahomacitysun.com']
     row = card(arts, signal=sig)['reports'][0]
-    assert row['label'] == 'Ships hit' and row['more_outlets'] == 1
+    assert row['label'] == 'Ships hit, 2 outlets this week' and row['more_outlets'] == 0
 
 
 def test_outlet_names():
@@ -212,11 +212,21 @@ def test_other_scans_add_reports_and_change_nothing_else():
     assert P.add_reports(shared, 'qatar', NOW, store.get, put) == 0 and len(writes) == 2      # nothing new, nothing written
     after = store[P.REPORTS_KEY]
     assert (after['read_at'], after['attacks']) == (before['read_at'], before['attacks'])
-    assert [r['label'] for r in P.view(NOW, SHIPS, after, NONE)['reports']] == ['Ships hit', 'Traffic up']
+    assert [r['label'] for r in P.view(NOW, SHIPS, after, NONE)['reports']] == ['Ships hit, 2 outlets this week', 'Traffic up']
     # Before the first Iran scan, the card still says that the news is not read.
     alone = {}
     P.add_reports(shared, 'qatar', NOW, alone.get, lambda k, v, d: alone.update({k: v}))
     assert 'not read yet' in P.view(NOW, SHIPS, alone[P.REPORTS_KEY], NONE)['news_text']
+
+
+def test_outlets_are_never_credited_with_another_headline():
+    hit = [story('Tanker hit by drone in Strait of Hormuz', 'Local Site', 0), story('Iran says 4 oil tankers hit naval mines near Strait of Hormuz', 'Reuters', 2)]
+    counts = [story('Only 9 ships crossed the Strait of Hormuz on Friday, Lloyd’s List says', 'Lloyd’s List', 1), story('Just 5 vessels crossed Strait of Hormuz on Sunday, Kpler data shows', 'Bloomberg', 0)]
+    rec = {}
+    P.save_reports(hit + counts, HZ.read(hit, ships=SHIPS, now=NOW), NOW, get=lambda k: None, put=lambda k, v, d: rec.update(v))
+    rows = P.view(NOW, SHIPS, rec, NONE)['reports']
+    assert [(r['label'], r['outlet']) for r in rows if r['kind'] == 'attack'] == [('Ships hit, 2 outlets this week', 'Reuters'), ('Ships hit', 'Local Site')]
+    assert len([r for r in rows if r['kind'] == 'count']) == 2 and all(r['more_outlets'] == 0 for r in rows)
 
 
 def test_one_story_on_many_sites_counts_once():
