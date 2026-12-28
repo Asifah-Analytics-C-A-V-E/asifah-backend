@@ -1,6 +1,11 @@
 """
 humanitarian_convergence_detector.py
 Asifah Analytics -- ME Backend Module
+v1.16.2 -- December 28, 2026 (A CORRECTION IS LISTED)
+  Each saved summary lists, for 48 hours, the death and case figures that are
+  lower than in the summary before it (toll_corrections). Tolls are running
+  maximums, so a lower figure is a fixed misread. The regional summaries read
+  the list and redo their health line by code (health_line_refresh.py).
 v1.16.1 -- December 28, 2026 (THE REASON SAYS HOW MANY DIED)
   DR Congo's L4 reason read "7021 deaths, no new spread or leap in deaths for
   a week" while 321 people had died that week. The outbreak ladder's reasons
@@ -3746,6 +3751,14 @@ def register_humanitarian_convergence_routes(app, redis_client=None, json_module
         bluf['meta']['built_by'] = source            # 'warmer' or 'request'
         bluf['meta']['article_count'] = len(articles)
         bluf['meta']['cache_ttl_sec'] = BLUF_TTL_SEC
+        # v1.16.2 (Dec 28 2026) -- tolls are running maximums, so a figure lower
+        # than in the last saved summary is a correction. List it, so that the
+        # regional summaries redo their health line (health_line_refresh).
+        try:
+            import health_line_refresh
+            bluf['toll_corrections'] = health_line_refresh.corrections(_upstash_get(BLUF_CACHE_KEY), bluf)
+        except Exception as _ce:
+            print(f'[humanitarian_convergence] correction list skipped: {str(_ce)[:80]}')
         written = _upstash_setex(BLUF_CACHE_KEY, BLUF_TTL_SEC, bluf)
         return bluf, written, len(articles)
 
@@ -3931,6 +3944,6 @@ def register_humanitarian_convergence_routes(app, redis_client=None, json_module
 # ============================================================
 # MODULE METADATA
 # ============================================================
-__version__ = '1.16.1'
+__version__ = '1.16.2'
 __module_id__ = 'humanitarian_convergence_detector'
 print(f'[Humanitarian Convergence Detector] Module loaded -- v{__version__}')

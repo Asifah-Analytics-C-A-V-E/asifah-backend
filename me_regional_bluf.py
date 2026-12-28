@@ -1369,6 +1369,41 @@ def _humanitarian_subregion_map():
         return {}
 
 
+def _patch_humanitarian_rows(summary, new_corrections):
+    """Dec 28 2026 -- a corrected humanitarian figure (health_line_refresh):
+    redo ONLY the humanitarian rows of the corrected countries in the saved
+    summary, from the fresh humanitarian summary, by code. Their short text is
+    replaced in the prose too, where it stands word for word. The build time
+    stays, so the regular rebuild still comes on time."""
+    submap = _humanitarian_subregion_map()
+    def _cid(c):
+        c = _canon_country(c)
+        return submap.get(c, c)
+    cats = {'humanitarian_%s' % _cid(c.get('country')) for c in new_corrections}
+    fresh = {s['category']: s for s in _build_humanitarian_country_signals() if s.get('category') in cats}
+    if not fresh:
+        return None
+    swaps = {}
+    for key in ('signals', 'top_signals'):
+        rows = summary.get(key)
+        if not isinstance(rows, list):
+            continue
+        for i, s in enumerate(rows):
+            if isinstance(s, dict) and s.get('category') in fresh:
+                if s.get('short_text') and s.get('short_text') != fresh[s['category']]['short_text']:
+                    swaps[s['short_text']] = fresh[s['category']]['short_text']
+                rows[i] = fresh[s['category']]
+    if not swaps:
+        return None
+    for old, new in swaps.items():
+        if isinstance(summary.get('bluf'), str):
+            summary['bluf'] = summary['bluf'].replace(old, new)
+        for b in summary.get('bluf_v2') or []:
+            if isinstance(b, dict) and isinstance(b.get('text'), str):
+                b['text'] = b['text'].replace(old, new)
+    return summary
+
+
 def _report_convergence_audit(audit):
     """Say, every cycle, WHY each registry convergence did or did not fire.
 
@@ -2706,6 +2741,14 @@ def _start_timer():
             first = False
     _swr_threading.Thread(target=loop, daemon=True).start()
     print('[ME BLUF] background rebuild every %dh' % (BLUF_TIMER_SEC // 3600))
+    try:                                  # Dec 28 2026: a corrected humanitarian figure
+        import health_line_refresh
+        health_line_refresh.start('ME BLUF', read_hum=lambda: _redis_get(_HUM_CACHE_KEY),
+                                  read_summary=lambda: _redis_get(BLUF_CACHE_KEY),
+                                  patch=_patch_humanitarian_rows,
+                                  save=lambda summary: _redis_set(BLUF_CACHE_KEY, summary, ttl=BLUF_KEEP_TTL))
+    except ImportError:
+        pass
     try:                                  # Dec 28 2026: and after a scan that moved a level
         import summary_refresh
         summary_refresh.start('ME BLUF', lambda: _redis_get(BLUF_CACHE_KEY), _rebuild_in_background)
@@ -2940,6 +2983,9 @@ def _build_fresh_impl(force=False):
         'version':           BLUF_VERSION,  # Oct 28 2026: one constant (was a stale '2.2.0' literal)
         'region':            'middle_east',  # v2.0: GPI-readable
         'top_signals_count': len(top_signals_capped),
+        # Dec 28 2026: the corrections already in the rows this build read (health_line_refresh).
+        'health_corrections_seen': [c.get('id') for c in ((_redis_get(_HUM_CACHE_KEY) or {}).get('toll_corrections') or [])
+                                    if isinstance(c, dict)],
     }
 
     _bluf_ttl = BLUF_INCOMPLETE_TTL if (trackers_missing or trackers_stale) else BLUF_CACHE_TTL
