@@ -798,20 +798,8 @@ def start_watch():
     _running['watch'] = True
 
     def loop():
-        try:
-            from instance_lock import my_turn
-        except ImportError:
-            def my_turn(_job):
-                return True
-        time.sleep(12 * 60)                      # the first summaries after a restart come first
-        while True:
-            try:
-                if my_turn('regional_voice_watch'):      # one instance; a standby waits inside my_turn
-                    look()
-                    time.sleep(WATCH_SEC)
-            except Exception as e:
-                print('[Regional voice] look failed (non-fatal): %s' % str(e)[:160])
-                time.sleep(WATCH_SEC)
+        import loop_due                          # a restart does not start the wait again
+        loop_due.run('regional_voice_watch', look, WATCH_SEC, 12 * 60)      # the first summaries after a restart come first
     threading.Thread(target=loop, daemon=True, name='regional-voice-watch').start()
     print('[Regional voice] v%s: a look every %d minutes' % (__version__, WATCH_SEC // 60))
 

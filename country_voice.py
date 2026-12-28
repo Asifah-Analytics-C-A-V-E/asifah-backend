@@ -628,22 +628,15 @@ def latest(country):
 # ════════════════════════════════════════════════════════════════════════
 # BACKGROUND LOOP + FLASK
 # ════════════════════════════════════════════════════════════════════════
+def _look():
+    rep = refresh_all(allow_call=True, reason='organic')
+    print('[Country voice] %s' % ', '.join('%s:%s' % (k, (v or {}).get('status')) for k, v in rep.items()))
+
+
 def _loop():
-    time.sleep(LOOP_FIRST_DELAY)
-    try:
-        from instance_lock import my_turn
-    except Exception:
-        def my_turn(_job):
-            return True
-    while True:
-        try:
-            if my_turn('country_voice'):
-                rep = refresh_all(allow_call=True, reason='organic')
-                print('[Country voice] %s' % ', '.join('%s:%s' % (k, (v or {}).get('status'))
-                                                       for k, v in rep.items()))
-        except Exception as e:
-            print('[Country voice] loop error: %s' % str(e)[:160])
-        time.sleep(LOOP_INTERVAL_SEC)
+    """Dec 28 2026: a restart no longer starts the wait again (loop_due.py)."""
+    import loop_due
+    loop_due.run('country_voice', _look, LOOP_INTERVAL_SEC, LOOP_FIRST_DELAY)
 
 
 def register_country_voice_endpoints(app, start_background=True):
