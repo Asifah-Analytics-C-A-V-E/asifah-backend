@@ -664,6 +664,12 @@ def fetch_all_rss(feed_dict=None):
 
     print(f"[RSS] Total fetched: {len(all_articles)} articles from {len(feed_dict)} feeds")
     _RSS_MEMO[_memo_key] = (time.time(), _copy.deepcopy(all_articles))
+    if 'hormuz_strait' in feed_dict:                 # Dec 28 2026: the strait's card on the Iran page reads this search too
+        try:
+            import hormuz_page
+            hormuz_page.add_reports(all_articles, 'shared RSS')
+        except Exception as e:
+            print(f"[RSS] Hormuz reports skipped: {str(e)[:80]}")
     return all_articles
 
 

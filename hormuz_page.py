@@ -1,6 +1,6 @@
 """
 hormuz_page.py -- Asifah Analytics -- Middle East backend
-v1.0.0 -- 28 December 2026.
+v1.1.0 -- 28 December 2026 (reports also come from the other scans that already read about the strait).
 
 THE STRAIT OF HORMUZ CARD ON THE IRAN PAGE: ONE LIVE COUNT, AND WHAT THE NEWS SAYS.
 
@@ -44,7 +44,7 @@ import hormuz_signal as _hs
 import leader_voices as _lv
 import us_iran_state as _ui
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 DAYS = 7                 # a report is this week's news
 COUNT_DAYS = 21          # a monitor's count stays useful longer, and it shows its date
@@ -81,6 +81,7 @@ _LIMITS = [re.compile(x, re.I) for x in (
 _MONEY = re.compile(r"\b(?:brent|wti|barrels?|rates?|prices?|costs?|premiums?|insur\w*|freight|shares|stocks?|\$|€|earnings|profits?|tariffs?|crude exports?|exports?|production|output|demand|attacks?|incidents?|strikes?)\b|[$€]", re.I)
 _FLOW = r"(?:traffic|transits?|crossings?|passages?|shipping|flows?|throughput|(?:lng |oil |gas )?(?:tankers?|ships?|vessels?|carriers?))"
 _UP = re.compile(r"\b%s\b(?:\s+[\w'’]+){0,4}?\s+(?:rises?|rose|rising|recover\w*|resum\w*|picks? up|picked up|increas\w+|grows?|grew|climbs?|climbed|rebounds?|rebounded|returns?|returned|returning|creep\w* back|(?:keep|keeps|kept|carry|carried) (?:on )?(?:moving|sailing|crossing|on through|through)|(?:move|moved|pass|passed|cross|crossed) through|doubles?|doubled|sail\w* (?:again|freely)|normali[sz]\w*|(?:show\w*|see) ['‘“\"]?signs? of recovery|gains? pace|pick(?:s|ed)? up pace)\b" % _FLOW, re.I)
+_ENTER = re.compile(r"\b(?:brings?|sends?|moves?|sails?|gets?)\s+(?:[\w-]+\s+){0,3}(?:tankers?|ships?|vessels?|carriers?|cargo(?:es)?)\s+(?:back\s+)?(?:into|through)\s+(?:the\s+)?(?:strait of\s+)?hormuz\b", re.I)
 _DOWN = re.compile(r"\b%s\b(?:\s+[\w'’]+){0,5}?\s+(?:falls?|fell|falling|drops?|dropped|slumps?|slumped|plung\w+|plummet\w*|sinks to|stalls?|stalled|halts?|halted|stops?|stopped|slows?|slowed|shrinks?|dries up|dried up|collapses?|collapsed|subdued|paraly[sz]ed|declin\w+|dwindl\w+|(?:near[- ])?standstill|(?:multi-month|record|near-record|new) lows?|turn(?:s|ed)? back|nearly comes to a halt|grinds? to (?:a )?halt|(?:way|sharply|well) down|avoid\w*)\b" % _FLOW, re.I)
 _TRAF = r"(?:traffic|transits?|crossings?|passages?|shipping|flows?|throughput)"
 _PCT = r"\d{1,3}(?:\.\d+)?\s?(?:%|percent|per cent|pct\b)"
@@ -187,7 +188,7 @@ def classify(title):
             continue
         if _DOWN.search(p):
             return 'down', ''
-        if _UP.search(p) and not re.search(r"\bto (?:port|sea|base|home)\b|\bhome\b|\bcrews?\b", p, re.I):
+        if (_UP.search(p) or _ENTER.search(p)) and not re.search(r"\bto (?:port|sea|base|home)\b|\bhome\b|\bcrews?\b", p, re.I):
             return 'up', ''
     return '', ''
 
@@ -283,6 +284,28 @@ def save_reports(articles, signal=None, now=None, get=None, put=None):
            'attacks': (signal or {}).get('attacks') or [], 'attack_outlets': (signal or {}).get('attack_outlets') or 0}
     put(REPORTS_KEY, rec, COUNT_DAYS)
     return rec
+
+
+def add_reports(articles, who='', now=None, get=None, put=None):
+    """Other scans that already read about the strait call this with their own articles: the shared RSS list
+    (it has a search for the strait), Qatar, and the commodity tracker. No new search. It keeps the rest of the
+    record as the Iran scan left it, and it writes only when there is something new. It never raises."""
+    try:
+        now = now or datetime.now(timezone.utc)
+        new = read_reports(articles, now)
+        if not new:
+            return 0
+        rec = (get or _get)(REPORTS_KEY) or {}
+        old = rec.get('reports') or []
+        both = merge(old, new, now)
+        added = len(both) - len(merge(old, [], now))
+        if added > 0:
+            (put or _put)(REPORTS_KEY, dict(rec, reports=both), COUNT_DAYS)
+            print('[Hormuz page] %s: %d new report(s) about the strait' % (who or 'scan', added))
+        return added
+    except Exception as e:
+        print('[Hormuz page] %s: reports skipped: %s' % (who or 'scan', str(e)[:80]))
+        return 0
 
 
 # ── The count ────────────────────────────────────────────────────────────
@@ -402,7 +425,7 @@ def news(rec, c, now=None):
         shown.append(r)
     hit = rec.get('attacks') or []
     if (rec.get('attack_outlets') or 0) >= 2 and hit:
-        first = dict(sorted(hit, key=lambda r: not _ui.own_date(r.get('url'), datetime.fromisoformat(r['date'])))[0])
+        first = dict(hit[0])
         shown.append(dict(first, kind='attack', by='', url=_ui._sf._safe_url(first.get('url')), others=rec['attack_outlets'] - 1))
     order = {'open': 0, 'closed': 0, 'count': 1, 'limits': 2, 'attack': 2, 'down': 3, 'up': 3}
     picked, per, brands = [], {}, set()

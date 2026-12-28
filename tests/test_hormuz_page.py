@@ -193,6 +193,39 @@ def test_production_text_has_no_closed_strait():
     assert '%' not in I.get_iran_oil_production_status([], card([], {}))['status_detail']
 
 
+def test_related_news_is_not_a_social_post():
+    import iran_protests as I
+    post = {'title': 'Iran oil exports stopped', 'url': 'https://t.me/somechannel/1', 'source': {'name': 'Telegram @somechannel'}}
+    page = {'title': 'Iran oil exports stopped', 'url': 'https://example.com/a', 'source': {'name': 'Example Wire'}}
+    assert I.get_iran_oil_production_status([post], card([]))['news_link'] is None
+    assert I.get_iran_oil_production_status([post, page], card([]))['news_link'] == 'https://example.com/a'
+
+
+def test_other_scans_add_reports_and_change_nothing_else():
+    store, writes = {}, []
+    put = lambda k, v, d: (writes.append(k), store.update({k: v}))
+    hit = [story('Tanker hit by missile in Strait of Hormuz', 'Reuters'), story('Second tanker struck by drone near Hormuz', 'BBC')]
+    P.save_reports(hit, HZ.read(hit, ships=SHIPS, now=NOW), NOW, get=store.get, put=put)
+    before = dict(store[P.REPORTS_KEY])
+    shared = [google("Qatar's LNG ships are creeping back through Hormuz despite fresh attacks", 'Startup Fortune'), google('Weather in Doha', 'Gulf News')]
+    assert P.add_reports(shared, 'qatar', NOW, store.get, put) == 1
+    assert P.add_reports(shared, 'qatar', NOW, store.get, put) == 0 and len(writes) == 2      # nothing new, nothing written
+    after = store[P.REPORTS_KEY]
+    assert (after['read_at'], after['attacks']) == (before['read_at'], before['attacks'])
+    assert [r['label'] for r in P.view(NOW, SHIPS, after, NONE)['reports']] == ['Ships hit', 'Traffic up']
+    # Before the first Iran scan, the card still says that the news is not read.
+    alone = {}
+    P.add_reports(shared, 'qatar', NOW, alone.get, lambda k, v, d: alone.update({k: v}))
+    assert 'not read yet' in P.view(NOW, SHIPS, alone[P.REPORTS_KEY], NONE)['news_text']
+
+
+def test_one_story_on_many_sites_counts_once():
+    copied = 'Tanker hit by projectile in Strait of Hormuz, UKMTO reports crew safe'
+    arts = [story(copied, 'GDELT (eng)', 0, 'http://www.%s/news/279529383/tanker-hit' % s) for s in ('afghanistannews.net', 'oklahomacitysun.com', 'nigeriasun.com')]
+    got = HZ.attacks(arts + [story('Tanker struck by projectile in Hormuz, crew safe, says UKMTO', 'Reuters', 2)], NOW)
+    assert [a['outlet'] for a in got] == ['Reuters', 'afghanistannews.net']
+
+
 if __name__ == '__main__':
     fails = 0
     for name, fn in sorted((n, f) for n, f in globals().items() if n.startswith('test_')):

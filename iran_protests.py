@@ -914,6 +914,12 @@ def get_iran_oil_production_status(all_articles=None, hormuz=None):
         }
 
 
+def _news_page(url):
+    """The link when it goes to a news page. A post on Telegram, Reddit or X is not a news report."""
+    m = re.match(r"https?://([^/:?#]+)", str(url or ''))
+    return url if m and not hormuz_page._act._SOCIAL.search(m.group(1)) else None
+
+
 def scan_iran_oil_news(articles):
     """Scan articles for Iran oil export halts/shutdowns"""
     halt_keywords = [
@@ -925,6 +931,8 @@ def scan_iran_oil_news(articles):
     ]
     try:
         for article in articles:
+            if not _news_page(article.get('url')):
+                continue
             text = f"{article.get('title', '')} {article.get('description', '')}".lower()
             for keyword in halt_keywords:
                 if keyword in text:
@@ -2188,7 +2196,7 @@ def scan_iran_protests_handler(app):
                 oil["hormuz_status"] = _hormuz_card()
                 news_link = (oil.get("production_status") or {}).get("news_link")
                 oil["production_status"] = get_iran_oil_production_status(None, oil["hormuz_status"])
-                oil["production_status"]["news_link"] = news_link
+                oil["production_status"]["news_link"] = _news_page(news_link)
             except Exception as e:
                 print(f"[Iran] strait card not refreshed: {str(e)[:120]}")
 
