@@ -420,6 +420,58 @@ got = look(hot2)
 now_ = store[R.LATEST_KEY % 'wha']
 ok('one bad sentence, twice: it is taken out, and the text shows with a note in the record', got['status'] == 'written' and 'Russia will' not in now_['view']['read'] and any('took out' in x for x in now_['style_flags']), (got, now_))
 
+# ── 5b. the third check of the live texts (Dec 28, 2:00 PM ET) ───────────
+DENIAL = 'Lebanon: Hezbollah claims chemical reaction, not Israeli strike, led to factory fire in Beirut'
+KILLED = 'Middle East conflict, latest news. IDF: Senior Hezbollah figure targeted in Lebanon'
+own = [{'sources': [{'title': 'Israeli strike kills four in Tyre - Naharnet', 'source': 'GoogleNews-EN'}, {'title': 'Lebanon cabinet meets - L24', 'source': 'IDF+strikes+operation+2026'}]}]
+got = R._reports('lebanon', {'headline': DENIAL, 'outlet': 'news.webindia123.com'}, own,
+                 [(KILLED, 'Il Sole 24 ORE'), ('Israel Kills Hezbollah Chief and Hamas Commander in Strikes', 'IDF+strikes+operation+2026'),
+                  ('Kataib Hezbollah fires drones at Kuwait', 'Roya News English'), ('Two women killed in Riyadh', 'CNN')])
+ok('the report with the deaths comes first, then the act, and the denial last',
+   [r['headline'] for r in got] == [x.replace('Hezbollah', 'Hizballah') for x in ('Israeli strike kills four in Tyre', KILLED, 'Lebanon cabinet meets', DENIAL)], got)
+ok('a feed name or a search term is never the name of an outlet', [r['outlet'] for r in got] == ['Naharnet', 'Il Sole 24 ORE', 'L24', 'news.webindia123.com'], got)
+ok('a headline from a search term under another country gives no news to Lebanon', not any('Chief' in r['headline'] for r in got))
+got = R._reports('mozambique', {'headline': 'Attackers kill three people in the north, and take fifty away', 'outlet': 'First Paper'},
+                 [{'sources': [{'title': 'Nineteen people killed in the attack in the north, a bishop says', 'source': 'Second Paper'}]}])
+ok('the higher count of the dead comes first', got[0]['headline'].startswith('Nineteen'), got)
+for text, n_ in (('Attackers kill three people in the north, and take fifty away', 3), ('Iraq condemns U.S. strike that killed 3 Iranians and senior militia commander', 3), ('Two women killed in Riyadh', 2),
+                 ('50 abducted and 12 found dead in the north', 12), ('Strike kills at least 1,200', 1200), ('Dozens killed in market strike', 24), ('Israeli strike kills commander', 0), ('Landmine kills soldier, wounds three', 0)):
+    ok('the number of the dead, and not of others: ' + text[:40], R._tells(text) == (0, -n_), R._tells(text))
+ok('a claim of responsibility is no denial', R._tells('Islamic State claims responsibility for attack that killed nine') == (0, -9))
+
+ROWS = [{'id': i, 'country': n_, 'level': lv} for i, n_, lv in (('yemen', 'Yemen', 5), ('iraq', 'Iraq', 4), ('lebanon', 'Lebanon', 4), ('qatar', 'Qatar', 4), ('saudi_arabia', 'Saudi Arabia', 4),
+                                                              ('kuwait', 'Kuwait', 4), ('egypt', 'Egypt', 3), ('iran', 'Iran', 3), ('israel', 'Israel', 3), ('syria', 'Syria', 3))]
+at = lambda t: R._at_level(t, ROWS)
+for text, want in (('Qatar rose from L3 to L4 after it accused Iran of hitting a third LNG carrier.', [('qatar', 4)]),
+                   ('Israel struck targets in Lebanon, and Lebanon rose from L3 to L4.', [('lebanon', 4)]),
+                   ('Iran, Egypt, Syria and Israel are at L3.', [('israel', 3), ('syria', 3), ('egypt', 3), ('iran', 3)]),
+                   ('Iraq rose from L2 to L4, a coercion posture, and Kuwait is also at L4.', [('iraq', 4), ('kuwait', 4)]),
+                   ('Iran struck Kuwait and is at L3.', [('iran', 3)]),
+                   ('Lebanon, which Israel struck, is at L4.', [('lebanon', 4)])):
+    ok('the level belongs to its own country: ' + text[:44], sorted(at(text)) == sorted(want), at(text))
+LIVE = {'headline': 'A US strike in Iraq killed three Iranians and a senior militia commander',
+        'so_what': 'Baghdad condemned the strike. Iran backs these militias.',
+        'read': 'In Yemen, Houthi forces keep attacking Saudi Arabia. Yemen is at L5, active conflict. Saudi Arabia is at L4, a coercion posture. Qatar rose from L3 to L4 after it accused Iran '
+                'of hitting a third LNG carrier this month. Israel struck targets in Lebanon, and Lebanon rose from L3 to L4. Kuwait is also at L4 after four attacks in 30 days.', 'watch': []}
+SHEET = {'countries': [dict(c, topic='Houthi strikes on Saudi Arabia') if c['id'] == 'yemen' else c for c in ROWS]}
+full = R.complete(LIVE, SHEET)['read']
+ok('the live text again: Iran and Israel get their level', all((i, 3) in {x for one in V.sentences(full) for x in at(one)} for i in ('iran', 'israel', 'egypt', 'syria')), full)
+ok('... and Yemen is not told twice', 'the news is about' not in full and full.count('Yemen') == 2, full)
+ok('... and each country has its level once', all(sum(x[0] == c['id'] for one in V.sentences(full) for x in at(one)) == 1 for c in ROWS), full)
+
+iraq = {'countries': [{'id': 'iraq', 'country': 'Iraq', 'level': 4, 'what_happened': ['A US strike hit Iraq.'], 'since_then': ['One outlet reports injured people.', 'More than one outlet reports power cuts.'],
+                       'reports': [{'outlet': 'NBC News', 'headline': 'Iraq condemns U.S. strike that killed 3 Iranians'}]}]}
+base = {'headline': 'A US strike hit Iraq', 'so_what': 'Baghdad condemned the strike. Iraq depends on US dollars for its oil sales.',
+        'read': 'Iraq rose to L4, a coercion posture, after the strike.', 'watch': ['Whether a second strike hits Iraq']}
+hard = lambda **kw: R.check(dict(base, **kw), iraq)[1]
+ok('no text says "without Baghdad\'s approval"', any('no report does' in x for x in hard(headline='A US strike hit Iraq without Baghdad\u2019s approval')))
+ok('"more than one outlet" does not stand where the facts say one outlet', any('only one does' in x for x in hard(read='More than one outlet reports injured people in Iraq after the strike.')), hard(read='More than one outlet reports injured people in Iraq after the strike.'))
+two = json.loads(json.dumps(iraq)); two['countries'][0]['since_then'][0] = 'More than one outlet reports injured people.'
+ok('... and with them it may stand', not any('only one does' in x for x in R.check(dict(base, read='More than one outlet reports injured people in Iraq after the strike.'), two)[1]))
+ok('a sentence on what a group is not goes', 'It is not' not in R.check(dict(base, so_what=base['so_what'] + ' It is not Somalia\'s al-Shabaab.'), iraq)[0]['so_what'])
+b_ = {'theatre_summary': {'iraq': {'level': 4, 'display': 'Iraq', 'level_reason': {'level': 4, 'reason': 'A US strike hit Iraq without Baghdad\u2019s approval, and 2 outlets report it.', 'headline': 'Iraq condemns U.S. strike', 'outlet': 'NBC News'}}}}
+ok('... and the fact sheet does not give the phrase', R.pack('me', b_)[0]['countries'][0]['what_happened'] == ['A US strike hit Iraq.'], R.pack('me', b_)[0]['countries'][0])
+
 # ── 6. the month's budget ───────────────────────────────────────────────
 ledger = {}
 
