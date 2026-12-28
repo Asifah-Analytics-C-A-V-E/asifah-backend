@@ -305,6 +305,28 @@ def run(answers, store, items, when=now):
     return V.refresh(out, store.get, lambda k, v, t: store.__setitem__(k, v), when, ask)
 
 
+# ── the writer's own words of December 28, 18:57 and 19:00 UTC, which were refused ──
+ST = {'explained': True, 'why': "The strike on Hezbollah's chief of staff can raise the risk of wider fighting in Lebanon and tighten the pressure on the government.",
+      'since': '', 'before': '', 'clause': 'Israel killed a Hezbollah military commander near Beirut', 'since_ids': [],
+      'what': [{'text': "Israel said on December 26 that it struck Hezbollah's chief of staff south of Beirut.", 'ids': ['b3', 'b4']},
+               {'text': 'i24NEWS reports that Hezbollah confirmed on December 27 that its chief of staff was killed in the strike.', 'ids': ['b4']}]}
+check('a sentence may open with i24NEWS', len(V._sentences(V.check(ST, f_leb)['what'])), 2)
+unnamed = dict(ST, what=[ST['what'][0], {'text': 'Hezbollah confirmed on December 27 that the chief of staff was killed in the strike.', 'ids': ['b4']}])
+breaks('a second sentence on one outlet goes back once', 'must name its outlet', facts=f_leb, base=unnamed)
+check('on the last try it is left out, and the first one stays', V.check(unnamed, f_leb, True)['what'], "Israel said on December 26 that it struck Hizballah's chief of staff south of Beirut.")
+f_drc = sheet(DRC)[0]
+CONGO = {'explained': True, 'why': 'The advance on Uvira can cut off food markets and displace more civilians.', 'since': 'Israel struck Beirut on December 28.', 'before': '', 'clause': '', 'since_ids': [],
+         'what': [{'text': 'The FRN rebels took Sange in South Kivu and moved toward Uvira.', 'ids': ['b1', 'b2']}, {'text': "Uganda's military mission in Congo risks a clash with Rwanda.", 'ids': ['b3']}]}
+got = V.check(CONGO, f_drc, True)
+check('DR Congo: the advance stays, a stray event of another country and a lone second sentence go', (got['what'], got['since'], got['clause']),
+      ('The FRN rebels took Sange in South Kivu and moved toward Uvira.', '', 'The FRN rebels took Sange in South Kivu and moved toward Uvira'))
+try:
+    V.check(dict(ST, what=[ST['what'][1], ST['what'][0]]), f_leb, True)
+    got = 'passed'
+except V.Broken:
+    got = 'refused'
+check('a bad first sentence is still refused', got, 'refused')
+
 LEBANON = {'explained': True, 'what': [{'text': "Israel killed Hezbollah's chief of staff in a strike south of Beirut on December 26.", 'ids': ['b3', 'b4']}],
            'why': 'The strike raises the risk of a new war between Israel and Hezbollah.', 'since': '', 'since_ids': [],
            'clause': "Israel killed Hezbollah's chief of staff in a strike south of Beirut"}

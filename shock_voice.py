@@ -1,5 +1,7 @@
 """
 shock_voice.py -- Asifah Analytics -- ME backend
+v1.2.2 -- 28 December 2026: a bad second sentence no longer costs the reader the whole text. On the last try it is
+                             left out, and the first sentence stays. "i24NEWS" may open a sentence, and its 24 is a name
 v1.2.1 -- 28 December 2026: "why it matters" explains the event of the first sentence, and code checks it. The
                              short alert never pairs a headline with the reason of another event
 v1.2.0 -- 28 December 2026: the parts of a text go out one by one (happened, why, led_up), so that the world page
@@ -73,7 +75,7 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.2.1'
+__version__ = '1.2.2'
 PROMPT_VERSION = 'shock-v4'          # part of the fingerprint: a new prompt rewrites once
 
 MODEL = os.environ.get('SHOCK_VOICE_MODEL', 'claude-haiku-5-5')
@@ -358,7 +360,7 @@ class Broken(ValueError):
 
 
 def _sentences(t):
-    return [s for s in re.split(r'(?<=[.!])\s+(?=[A-Z"\u201c])', t) if s.strip()]
+    return [s for s in re.split(r'(?<=[.!])\s+(?=[A-Z"\u201c]|i24)', t) if s.strip()]      # i24NEWS opens a sentence in lower case
 
 
 def _clean(t):
@@ -626,6 +628,12 @@ def _first_and_rest(what, since):
     return (since, said) if since else ((said or [''])[0], said[1:])
 
 
+def _sound(text, rows):
+    """True when a sentence after the first can stand: two outlets or the name of its one outlet, short, in English, no forecast."""
+    return bool(rows) and (len(_outlets(rows)) >= 2 or _names(text, rows)) and not (_names(text, rows) and _OUTLET_ACTS.search(text)) and \
+        all(len(s.split()) <= 28 for s in _sentences(text)) and not any(rx.search(text) for rx in (_BANNED, _ID, _NONLATIN, _CAUSED, _FORECAST))
+
+
 def check(obj, facts, last=False):
     """The clean write-up, or Broken with the reason. On the last try code words a later act that two outlets tell.
     Only when they do not tell it, the act is left out: what happened in the days of the jump still stands."""
@@ -641,6 +649,12 @@ def check(obj, facts, last=False):
     v['since'] = re.sub(r'^Later, (\w)', lambda m: m.group(1).upper(), v['since'])
     known = {r['id']: r for r in facts['reports_then']}
     parts = [(_clean(x['text']), _cited(x.get('ids'), known, '"what"')) for x in said]
+    if last and v['explained'] and len(parts) > 1:                 # a bad second sentence does not cost the reader the first one
+        good = parts[:1] + [p for p in parts[1:] if _sound(*p)]
+        if len(good) < len(parts):
+            parts, v['what'] = good, fix_terms({'t': ' '.join(t for t, _ in good)})['t']
+    if last and v['explained'] and not v['clause'] and parts and len(parts[0][0].split()) <= MOST['clause'][1]:
+        v['clause'] = fix_terms({'t': parts[0][0]})['t'].rstrip('.')
     then = list({r['id']: r for _, rows in parts for r in rows}.values())
     later = _cited(obj.get('since_ids'), {r['id']: r for r in facts['reports_since']}, '"since"')
     context = ' '.join(facts['context'] + facts['ripples'])
@@ -714,7 +728,7 @@ def check(obj, facts, last=False):
     _check_dates(v['what'], then + jump, 'what')
     _check_dates(v['clause'], then + later + jump, 'clause')
     _check_dates(v['why'], then + later + jump, 'why')
-    heads = lambda rs: ' '.join(r['headline'] for r in rs)
+    heads = lambda rs: ' '.join('%s %s' % (r['headline'], r['outlet']) for r in rs)      # the 24 of 'i24NEWS' and 'France 24' is a name
     _check_numbers(v['what'], heads(then), 'what')
     _check_numbers(v['clause'], heads(then + later) + ' ' + context, 'clause')
     _check_numbers(v['why'], heads(then + later) + ' ' + context, 'why')
@@ -921,7 +935,7 @@ def _refresh_country(item, rget, rset, now, ask, records, log):
     if _against_rules(rec.get('view')):
         rec.pop('view')                      # a saved text that a newer rule bars: write it again, and do not show it until then
     old = rec.get('view') or {}
-    wrong = bool(old.get('explained') and not rec.get('why_seen') and not _why_fits(old['why'], *_first_and_rest(old['what'], old['since'])))
+    wrong = bool(old.get('explained') and rec.get('why_seen') != __version__ and not _why_fits(old['why'], *_first_and_rest(old['what'], old['since'])))
     if rec.get('fingerprint') == fp and _fits(rec, item) and not wrong:
         if rec.get('newer') != _newer(since):                     # the text stays, the newer report below it follows the news
             rset(VOICE_KEY % c, dict(rec, newer=_newer(since)), KEEP)
@@ -934,7 +948,7 @@ def _refresh_country(item, rget, rset, now, ask, records, log):
     facts = pack(item, payload, then, since, page=(rget('country_voice:%s:latest' % slug) or {}).get('view'))
     view, info = _write(SYSTEM, facts, SCHEMA, lambda o, last: check(o, facts, last), lambda: _room(rget, rset, '%s:%s' % (c, __version__), COUNTRY_CAP, day), ask)
     if view is None:
-        rec = dict(rec, last_error=info, last_error_at=base['generated_at'], **({'why_seen': True} if wrong and 'cap' not in info else {}))
+        rec = dict(rec, last_error=info, last_error_at=base['generated_at'], **({'why_seen': __version__} if wrong and 'cap' not in info else {}))
         if not (rec.get('view') or {}).get('explained') and len(_heard(then)) >= 3:
             rec.pop('view', None)            # an old "not clear" is wrong when the reports do tell something: the plain sentence is right
         rset(VOICE_KEY % c, rec, KEEP)
@@ -948,7 +962,7 @@ def _refresh_country(item, rget, rset, now, ask, records, log):
             src.append(by_id[i])
     src = [s for s in src if not s.get('since')][:3] + [s for s in src if s.get('since')][:2]
     src.sort(key=lambda s: s['date'])
-    rset(VOICE_KEY % c, dict(base, view=view, sources=src, newer=_newer(since), why_seen=True, model=MODEL, usage=info), KEEP)
+    rset(VOICE_KEY % c, dict(base, view=view, sources=src, newer=_newer(since), why_seen=__version__, model=MODEL, usage=info), KEEP)
     log.append(info['usd'])
     return 'written, $%.5f' % info['usd']
 
