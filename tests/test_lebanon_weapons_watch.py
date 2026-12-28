@@ -76,6 +76,9 @@ for head, claim, who in (('Hezbollah MP: shoe factory chemicals caused Beirut bl
                          ('Trump says Beirut blast was at Hezbollah arms depot', 'depot', 'foreign'), ('US president says Beirut blast was at Hezbollah arms depot', 'depot', 'foreign'),
                          ('US official says Hezbollah arms depot exploded in Beirut', 'depot', 'foreign'), ('Syrian army says Hezbollah arms depot exploded in Beirut', 'depot', 'foreign'),
                          ('الرئيس الأميركي يعلن أن انفجار الضاحية وقع في مخزن أسلحة', 'depot', 'foreign'),
+                         ('Lebanese foreign minister says Beirut blast was at Hezbollah arms depot', 'depot', 'government'), ("Lebanon's foreign minister says weapons depot caused Beirut blast", 'depot', 'government'),
+                         ('وزير الخارجية اللبناني: مخزن أسلحة سبب انفجار الضاحية', 'depot', 'government'), ('US says Beirut blast was at Hezbollah arms depot', 'depot', 'foreign'),
+                         ('US-backed Lebanese government says weapons depot caused Beirut blast', 'depot', 'government'), ('UN envoy says weapons depot caused Beirut blast', 'depot', 'foreign'),
                          ('Iranian foreign minister says plot to assassinate Lebanese officials foiled', 'plot', 'foreign'),
                          ('MP Adib Abdel Massih says explosives were stored in Beirut suburb building that blew up', 'depot', 'lawmaker')):
     got = (W.read(head) or {'by': {}})['by'].get(claim)
