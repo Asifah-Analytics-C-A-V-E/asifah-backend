@@ -208,7 +208,8 @@ def read_stage(articles, prior, now, announced):
             since = datetime.fromisoformat(prior['since'])
             rows = {o: r for o, r in rows.items() if r[0] > since}
         if len(rows) >= OUTLETS_NEEDED:
-            when, a = max(rows.values(), key=lambda r: r[0])
+            # The newest report, and an English one when there is one: readers of the page read English.
+            when, a = max(rows.values(), key=lambda r: (_ER.headline_of(r[1]).isascii(), r[0]))
             tail = str(a['title']).rsplit(' - ', 1)
             return {'stage': stage, 'since': now.isoformat(), 'outlets': len(rows),
                     'headline': _ER.headline_of(a)[:200], 'outlet': tail[1].strip() if len(tail) == 2 else '',

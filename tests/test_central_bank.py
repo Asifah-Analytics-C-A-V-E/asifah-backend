@@ -99,7 +99,9 @@ check('one outlet', C.build('israel', [named_he], None, NOW)[1]['stage'] == 'lea
 check('one outlet, two names', C.build('israel', [named_he, named_en], None, NOW)[1]['stage'] == 'leaving')
 card, st = C.build('israel', [named_he, other], None, NOW)
 check('two outlets', st['stage'] == 'named' and '2 news outlets' in card['topline'], st)
-check('latest shows an English outlet name', card['latest']['outlet'] == 'Calcalist', card['latest'])
+check('latest prefers an English headline', card['latest']['outlet'] == 'Globes', card['latest'])
+he2 = story("הממשלה אישרה את מינוי דנה לוי לנגידת בנק ישראל - TheMarker", NOW - timedelta(hours=2))
+check('latest shows an English outlet name', C.build('israel', [named_he, he2], None, NOW)[0]['latest']['outlet'] == 'Calcalist')
 check('no guess of a name', 'Dana' not in card['topline'] + card['facts'])
 check('undated or old stories do not count', C.build('israel', [dict(named_he, published=''), dict(other, published='Mon, 01 Dec 2025 10:00:00 GMT')], None, NOW)[1]['stage'] == 'leaving')
 
