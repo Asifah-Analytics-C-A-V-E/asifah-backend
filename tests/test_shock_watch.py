@@ -137,7 +137,7 @@ W.time.sleep = lambda s: None
 W.WATCHLIST = {'cuba': [('en.wikipedia', 'Cuba')], 'peru': [('en.wikipedia', 'Peru')]}
 S._lines = lambda ids: line
 S.build.__defaults__ = (None, S._lines, None)
-S.press_trial = lambda now=None, read=None, jumped=(): {'read': 1, 'flagged': {}, 'public_flags': list(jumped)}
+S.press_trial = lambda now=None, read=None, jumped=(), also=None: {'read': 1, 'flagged': {}, 'public_flags': list(jumped)}
 
 
 def fake(project, title, start, end):
