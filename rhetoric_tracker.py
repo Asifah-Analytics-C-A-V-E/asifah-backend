@@ -4432,6 +4432,10 @@ def run_rhetoric_scan(days=3):
             if _told:                          # the page's level line names it first
                 _why['sentence'] = _why['sentence'].replace(_why.get('first') or '\0', (_why.get('first') or '') + ' ' + _told, 1)
                 _why['headline'], _why['outlet'] = _killed['item'].get('title', ''), _killed['item'].get('outlet', '')
+            if l5_rule.get('on') and l5_rule.get('event') == 'official_killed' and theatre_level == _L5.LEVEL:
+                _top = (l5_rule.get('reports') or [{}])[0]          # the regional summary tells the same event as the page
+                result['level_act'] = {'by': 'act_watch', 'at': _L5.LEVEL, 'say': ' '.join(x for x in (l5_rule['reason'], l5_rule.get('official_watch')) if x),
+                                       'item': {'title': _top.get('title') or '', 'url': _top.get('url') or '', 'outlet': _top.get('source') or ''}, 'killed': 'official', 'last': '', 'outlets': l5_rule.get('outlets') or []}
         except Exception as _sa_err:
             print(f"[Lebanon Rhetoric] strike event not saved: {str(_sa_err)[:80]}")
         result['level_explainer'] = dict(_old, level=theatre_level, sentence=_why['sentence'],

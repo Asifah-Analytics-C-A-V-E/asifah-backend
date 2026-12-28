@@ -85,6 +85,8 @@ T.store.clear()
 r = scan(QUIET + QASSEM)
 says = r['level_explainer']['sentence']
 check("Hizballah's leader is killed: L5, by name", level(r) == 5 and 'Hizballah\u2019s leader, Naim Qassem, was killed.' in says, says)
+act = r.get('level_act') or {}
+check('... the regional summary gets the same sentence, at the same level', act.get('at') == 5 and act['say'].startswith('Hizballah\u2019s leader, Naim Qassem, was killed.') and 'An Israeli strike killed Hizballah\u2019s leader' not in says + act['say'], act)
 check('... and the page says what to watch', 'Watch what his death sets off' in says and 'the Houthis in Yemen' in r['interpretation']['so_what']['watch_list'][0], says)
 RT._write_crosstheater_signal(r)
 check('... and the lines to Israel and Iran are lit, with the event', all(T.store.get('spoke:%s:lebanon' % h, {}).get('level') == 5 and 'Naim Qassem' in T.store['spoke:%s:lebanon' % h]['plain'] for h in ('israel', 'iran')), [k for k in T.store if 'spoke' in k])
@@ -99,6 +101,10 @@ r = scan(QUIET + [art('Israel says it killed Hezbollah leader Naim Qassem in Bei
 check("only Israel's word, on two outlets: not L5, and the page says so", level(r) < 5 and 'No outlet reports it as a fact yet' in r['l5_rule']['official_note'], (level(r), r['l5_rule']['official_note']))
 r = scan(QUIET + QASSEM[:1])
 check('one outlet: it waits for a second', level(r) < 5 and r['l5_rule']['official_note'], (level(r), r['l5_rule']['official_note']))
+r = scan(QUIET + [google(QASSEM[0]), art('Hezbollah confirms leader Naim Qassem killed in Israeli strike on Beirut', 'i24NEWS', 1)])
+says = r['level_explainer']['sentence'] + (r.get('level_act') or {}).get('say', '')
+check('two outlets, one with only Google\'s date: L4 for the strike, no sentence that he was killed, and the page says what is missing',
+      level(r) == 4 and 'leader' not in says and 'Google News gives the date' in r['l5_rule']['official_note'], (level(r), says, r['l5_rule']['official_note']))
 CHIEF = [art('Israeli air strike near Beirut kills Hezbollah military chief', 'Morning Star', 3), art('Hezbollah confirms chief of staff killed in Israeli strike south of Beirut', 'i24NEWS', 40),
          art('Israeli Strike Reportedly Kills Hezbollah Chief At His Mistress\u2019s Home', 'i24NEWS', 24)]
 r = scan(QUIET + CHIEF)

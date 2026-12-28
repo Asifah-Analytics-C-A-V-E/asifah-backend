@@ -1,6 +1,6 @@
 """
 lebanon_strike_act.py -- Asifah Analytics -- Middle East backend
-v1.0.0 -- 28 December 2026
+v1.0.1 -- 28 December 2026
 
 THE STRIKE BEHIND LEBANON'S L4, SAVED AS AN EVENT.
 
@@ -31,7 +31,7 @@ import re
 
 import act_watch as W
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'
 LEVEL = 4
 
 _HEZ = r"(?:hezbollah|hizballah|hizbullah|hezballah|hizbollah)"
@@ -103,10 +103,12 @@ def place_of(title):
 
 
 def killing(articles, redis_get, redis_set, now=None):
-    """The strike that killed a senior Hizballah figure, with its report, or None. The highest rank that two newsrooms report."""
+    """The strike that killed a senior Hizballah figure, with its report, or None. The highest rank that two newsrooms report.
+    The head of Hizballah is not told here: lebanon_officials_rule.py has the level (L5) and the sentence for him,
+    and says what is missing when the reports are not enough yet. One event, one sentence."""
     got = W.watch('lebanon', [{'id': r, 'says': (lambda h, r=r: 'yes' if rank_killed(h) == r else '')} for r, _ in RANKS],
                   articles, redis_get, redis_set, now=now)
-    return next((e for e in got if e['on']), None)
+    return next((e for e in got if e['on'] and e['id'] != 'leader'), None)
 
 
 def killing_line(event):
