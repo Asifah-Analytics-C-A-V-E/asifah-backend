@@ -35,6 +35,10 @@ TOLLS = [
     ('Death toll from earthquake rises to 1,200', (1200, 0)),
     ('Kenya confirms ninth Ebola case', (0, 9)),
     ('Uganda: first Ebola case dies', (0, 1)),
+    # suspected cases are not confirmed cases
+    ('Congo reports 14,032 confirmed Ebola cases and 16,879 suspected cases', (0, 14032)),
+    ('Cholera: 1,200 suspected cases and 30 deaths in Kasai', (30, 1200)),
+    ('16,879 confirmed and suspected cases of Ebola in Congo', (0, 16879)),
 ]
 for text, want in TOLLS:
     check(text[:60], h._reported_toll(text), want)
@@ -79,6 +83,26 @@ hist4 = {'_meta': {'tracking_since': '2026-11-01'},
 s3 = {'category': 'health_emergency', 'country': 'y', 'reported_deaths': 12, 'reported_cases': 40, 'deaths_outlets': 1}
 h.apply_toll_trend([s3], hist4, now=now)
 check('small doubling stands', s3['reported_deaths'], 12)
+
+# The suspected-only reading says so.
+check('suspected flag', h._toll_detail('16,879 confirmed and suspected cases of Ebola in Congo')[2], True)
+check('confirmed flag', h._toll_detail('14,032 confirmed cases')[2], False)
+check('phrase', h._toll_phrase(30, 1200, True), '30 deaths, 1,200 suspected cases')
+
+# Stored cases that mixed suspected cases (16,879 on Dec 20) go to "not read"
+# once two outlets agree on a confirmed count, so the case trend is not stuck.
+hist5 = {'_meta': {'tracking_since': '2026-11-01'},
+         'countries': {'drc': {'first_seen': '2026-10-01', 'daily': [
+             day(20, 6700, 16879), day(26, 7021, 16879), day(27, 14000, 16879), day(28, 14000, 16879)]}}}
+s5 = {'category': 'health_emergency', 'country': 'drc', 'reported_deaths': 7000, 'reported_cases': 14000,
+      'deaths_outlets': 2, 'cases_outlets': 2, 'cases_basis': 'confirmed or as printed', 'level': 5,
+      'short_text': 'DR Congo: health emergency / outbreak — 7,000 deaths, 14,000 cases reported (ebola)'}
+h.apply_toll_trend([s5], hist5, now=datetime(2026, 12, 28, 18, tzinfo=timezone.utc))
+d5 = hist5['countries']['drc']['daily']
+check('deaths repaired', [e['deaths'] for e in d5], [6700, 7021, 7021, 7021])
+check('cases repaired', [e['cases'] for e in d5], [0, 0, 0, 14000])
+check('no growth line', '▲' in s5['short_text'], False)
+check('level kept', s5['level'], 5)
 
 for f in fails:
     print('FAIL', f)

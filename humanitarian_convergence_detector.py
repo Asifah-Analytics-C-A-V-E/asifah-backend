@@ -1100,13 +1100,22 @@ _DEATH_RX = [
                r'\s+(?:people\s+|patients\s+|of\s+them\s+)?(?:have\s+|had\s+)?died\b', re.I),
 ]
 _CASE_RX = [
-    re.compile(_NUM + r'\s+(?:confirmed\s+|reported\s+|suspected\s+|probable\s+|new\s+)?'
+    re.compile(_NUM + r'\s+(?:confirmed\s+|reported\s+|new\s+)?'
                r'(?:ebola\s+|marburg\s+|cholera\s+|mpox\s+|plague\s+)?cases\b', re.I),   # v1.11.0
     re.compile(r'cases\s+(?:rise|rose|climb|reach|pass|top|surpass|exceed|hit)\w*\s+'
                r'(?:to\s+)?(?:over\s+|more than\s+)?' + _NUM, re.I),
     # v1.16.0 -- "14,000 infected", "14,032 confirmed infections".
-    re.compile(_NUM + r'\s+(?:people\s+)?(?:confirmed\s+|reported\s+|suspected\s+)?'
+    re.compile(_NUM + r'\s+(?:people\s+)?(?:confirmed\s+|reported\s+)?'
                r'(?:infected|infections)\b', re.I),
+]
+# v1.16.0 -- suspected and probable cases are counted apart. A confirmed count
+# and a "confirmed plus suspected" count are different numbers; the card shows
+# the confirmed (or plain) figure, and a suspected figure only when no article
+# gives any other (cholera is often reported only as suspected cases).
+_SUSPECT_CASE_RX = [
+    re.compile(_NUM + r'\s+(?:new\s+)?(?:(?:suspected|probable)(?:\s+(?:and|or)\s+(?:confirmed|suspected|probable))?|confirmed\s+(?:and|or|plus)\s+(?:suspected|probable))\s+'
+               r'(?:ebola\s+|marburg\s+|cholera\s+|mpox\s+|plague\s+)?cases\b', re.I),
+    re.compile(_NUM + r'\s+(?:cases|infections)\s*\(?\s*(?:including|incl\.?)\s+(?:suspected|probable)', re.I),
 ]
 
 
@@ -1136,6 +1145,14 @@ _ORDINAL_DEATH_RX = re.compile(
 
 def _reported_toll(text):
     """(deaths, cases) printed in `text`, as the largest figure found; 0 if none."""
+    d, c, _ = _toll_detail(text)
+    return d, c
+
+
+def _toll_detail(text):
+    """(deaths, cases, cases_are_suspected). v1.16.0: the third value is True
+    when no confirmed or plain case figure was printed and `cases` counts
+    suspected or probable cases."""
     def _ordinal(rx, table=_ORDINALS):
         best = 0
         for m in rx.finditer(text or ''):
@@ -1160,20 +1177,27 @@ def _reported_toll(text):
                  _ordinal(_CARDINAL_DEATH_RX, _CARDINALS))
     cases = max(_best(_CASE_RX), _ordinal(_ORDINAL_CASE_RX),
                 _ordinal(_CARDINAL_CASE_RX, _CARDINALS))
+    # v1.16.0 -- a figure that counts suspected cases is not a confirmed count.
+    _sus = _best(_SUSPECT_CASE_RX)
+    if _sus and cases == _sus:
+        cases = 0
+    suspected = bool(_sus and not cases)
+    if suspected:
+        cases = _sus
     # v1.16.0 -- the dead are among the cases. A text whose death figure is as
     # high as its case figure has read one number twice; drop the death figure
     # (missing, never wrong). Small counts can be equal ("first case dies").
     if cases >= 20 and deaths >= cases:
         deaths = 0
-    return deaths, cases
+    return deaths, cases, suspected
 
 
-def _toll_phrase(deaths, cases):
+def _toll_phrase(deaths, cases, suspected=False):
     bits = []
     if deaths:
         bits.append(f'{deaths:,} death{"" if deaths == 1 else "s"}')
     if cases:
-        bits.append(f'{cases:,} case{"" if cases == 1 else "s"}')
+        bits.append(f'{cases:,} {"suspected " if suspected else ""}case{"" if cases == 1 else "s"}')
     return ', '.join(bits)
 
 
@@ -1941,7 +1965,7 @@ def detect_humanitarian_signals(articles):
                         if _m and _m.start() < _first_african and _m.start() < 40:
                             for _d1 in _dz:
                                 _imports.setdefault(_d1, set()).add(_dest)
-                _d, _c = _reported_toll(text)
+                _d, _c, _c_sus = _toll_detail(text)
                 if (_d or _c) and _retrospective_period(text):
                     # v1.14.0 -- a study of past deaths is not this week's toll.
                     _retro.setdefault(_parent_country(country), {
@@ -1969,8 +1993,17 @@ def detect_humanitarian_signals(articles):
                         _by[source] = max(_by.get(source, 0), _d)
                     if _d > t['deaths']:
                         t.update({'deaths': _d, 'title': title, 'url': url, 'source': source})
-                    if _c > t['cases']:
-                        t.update({'cases': _c, 'cases_title': title, 'cases_source': source})
+                    if _c_sus:
+                        # v1.16.0 -- suspected cases kept apart; shown only when
+                        # no article gives a confirmed or plain case count.
+                        if _c > t.get('cases_suspected', 0):
+                            t.update({'cases_suspected': _c, 'sus_title': title, 'sus_source': source})
+                    else:
+                        if _c:
+                            _cb = t.setdefault('cases_by_source', {})
+                            _cb[source] = max(_cb.get(source, 0), _c)
+                        if _c > t['cases']:
+                            t.update({'cases': _c, 'cases_title': title, 'cases_source': source})
                 if _d >= HEALTH_DEATHS_HIGH:
                     severity = SEVERITY_HIGH
 
@@ -2074,6 +2107,10 @@ def detect_humanitarian_signals(articles):
     # GPI's casualty tiebreak and a human reader both see magnitude first.
     for d in detected:
         t = _toll.get((d['country'], d['category']))
+        if t and not t['cases'] and t.get('cases_suspected'):
+            # v1.16.0 -- no confirmed or plain count: show the suspected one, named so.
+            t.update({'cases': t['cases_suspected'], 'cases_title': t.get('sus_title'),
+                      'cases_source': t.get('sus_source'), 'cases_are_suspected': True})
         if not t or not (t['deaths'] or t['cases']):
             continue
         # v1.16.0 -- the dead are among the cases. When one article's death
@@ -2087,6 +2124,9 @@ def detect_humanitarian_signals(articles):
         # How many outlets print the death figure (within 5%): a sudden doubling
         # is held back until a second one does (apply_toll_trend).
         d['deaths_outlets'] = sum(1 for v in _by.values() if t['deaths'] and v >= 0.95 * t['deaths'])
+        _cb = t.get('cases_by_source') or {}
+        d['cases_outlets'] = sum(1 for v in _cb.values() if t['cases'] and v >= 0.95 * t['cases'])
+        d['cases_basis'] = 'suspected' if t.get('cases_are_suspected') else 'confirmed or as printed'
         d['toll_source'] = {'title': (t.get('title') or '')[:160], 'url': t.get('url', ''),
                             'source': t.get('source', ''),
                             'cases_title': (t.get('cases_title') or '')[:160],
@@ -2096,7 +2136,7 @@ def detect_humanitarian_signals(articles):
         _kw = ', '.join(d.get('matched_keywords', [])[:2])
         d['short_text'] = (
             f"{cat_cfg['icon']} {d['country_label']}: {cat_cfg['label'].lower()} — "
-            f"{_toll_phrase(t['deaths'], t['cases'])} reported"
+            f"{_toll_phrase(t['deaths'], t['cases'], t.get('cases_are_suspected'))} reported"
             f"{f' ({_kw})' if _kw else ''}"
         )[:150]
         d['long_text'] = (
@@ -2105,7 +2145,7 @@ def detect_humanitarian_signals(articles):
             + (f"{t['deaths']:,} deaths per \"{(t.get('title') or '')[:100]}\" "
                f"({t.get('source') or 'source unknown'})" if t['deaths'] else '')
             + ('; ' if t['deaths'] and t['cases'] else '')
-            + (f"{t['cases']:,} cases per \"{(t.get('cases_title') or '')[:100]}\" "
+            + (f"{t['cases']:,} {'suspected ' if t.get('cases_are_suspected') else ''}cases per \"{(t.get('cases_title') or '')[:100]}\" "
                f"({t.get('cases_source') or 'source unknown'})" if t['cases'] else '')
             + ". Figures as printed in coverage, not an official count."
         )
@@ -3265,13 +3305,23 @@ def apply_toll_trend(signals, history, now=None):
                     s[k] = s[k].replace(f'{d:,} death', f'{held:,} death').replace(
                         f'({d} deaths)', f'({held} deaths)')
             s['reported_deaths'] = d = held
+        # v1.16.0 -- stored case counts from before suspected cases were kept
+        # apart can mix confirmed and suspected. When two outlets now agree on
+        # a confirmed count, an older stored day more than 10% above it is
+        # treated as not read (0), never as a decline.
+        if c and int(s.get('cases_outlets') or 0) >= 2 and s.get('cases_basis') != 'suspected':
+            for e in daily:
+                if 'v' not in e and int(e.get('cases') or 0) > c * 1.1:
+                    e['cases'] = 0
+                    rec['repaired'] = today
         last = daily[-1] if daily else {'deaths': 0, 'cases': 0}
         if daily and daily[-1].get('date') == today:
             daily[-1]['deaths'] = max(daily[-1]['deaths'], d)
             daily[-1]['cases'] = max(daily[-1]['cases'], c)
+            daily[-1]['v'] = 16
         elif d or c or daily:
             daily.append({'date': today, 'deaths': max(d, last.get('deaths', 0)),
-                          'cases': max(c, last.get('cases', 0))})
+                          'cases': max(c, last.get('cases', 0)), 'v': 16})
         if confirmed and daily and daily[-1]['deaths'] == d and _sudden_jump(d, held):
             daily[-1]['deaths_confirmed'] = True
         del daily[:-(TREND_LOOKBACK_DAYS + 2)]
