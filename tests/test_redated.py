@@ -126,6 +126,21 @@ def syria_checks():
     check('no red_line_breached top signal', any(s.get('category') == 'red_line_breached' for s in sig), False)
 
 
+# ── Manila Standard copies on Google News (Dec 28 2026) ──
+# Google News put Dec 28 2026 dates on Manila Standard stories from July 2024 to December 2026.
+MS_GN = {'title': "China Coast Guard fires water cannon, 'sideswipes' Philippine vessel - Manila Standard",
+         'source': {'name': 'Manila Standard'}, 'published': TODAY, 'url': 'https://news.google.com/rss/articles/CBMi1'}
+check('Manila Standard through Google News is left out', is_redated(MS_GN), True)
+check('Manila Standard from its own site is kept',
+      is_redated(dict(MS_GN, url='https://manilastandard.net/news/314827092/china-coast-guard-ship-fires-water-cannon.html')), False)
+check('another outlet that names Manila Standard in its headline is kept',
+      is_redated({'title': 'Manila Standard reports a water cannon attack - Inquirer.net', 'source': {'name': 'Inquirer.net'},
+                  'published': TODAY, 'url': 'https://news.google.com/rss/articles/CBMi2'}), False)
+check('a Philippine outlet on Google News is kept',
+      is_redated({'title': 'China Coast Guard fires water cannon at BRP Teresa Magbanua - GMA News', 'source': {'name': 'GMA News'},
+                  'published': TODAY, 'url': 'https://news.google.com/rss/articles/CBMi3'}), False)
+
+
 if SI is not None:
     syria_checks()
 
