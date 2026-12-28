@@ -135,6 +135,197 @@ s = Server(db, looks)
 run_until(t0 + 3600, s)
 check('the look is done again after the claim ends, once', len(looks) == 1 and L.CLAIM_TTL <= looks[0][0] - t0 <= L.CLAIM_TTL + 120, [t - t0 for t, _ in looks])
 
+print('A server that stops in the middle of a look: the real claim, renewal and give-back')
+
+
+class Claims:
+    """Redis for the claims, on the test clock: SET NX EX, and the two scripts that compare the token first."""
+    def __init__(self):
+        self.kv, self.up = {}, True
+
+    def get(self, k):
+        v = self.kv.get(k)
+        return v[0] if v and v[1] > clock['t'] else None
+
+    def __call__(self, p, timeout=5):
+        if not self.up:
+            raise RuntimeError('down')
+        if p[0] == 'SET':
+            assert p[3] == 'NX' and p[4] == 'EX'
+            if self.get(p[1]):
+                return None
+            self.kv[p[1]] = (p[2], clock['t'] + p[5])
+            return 'OK'
+        assert p[0] == 'EVAL' and p[1] in (L._RENEW_LUA, L._GIVE_BACK_LUA) and p[2] == 1, p
+        if self.get(p[3]) != p[4]:
+            return 0
+        if p[1] == L._RENEW_LUA:
+            self.kv[p[3]] = (p[4], clock['t'] + p[5])
+        else:
+            del self.kv[p[3]]
+        return 1
+
+
+class Dead(BaseException):
+    pass
+
+
+class Desk(Server):
+    """A server whose look takes `takes` seconds. It can stop in the middle: 'clean' (the exit function runs) or 'crash'.
+    The other servers go on in the meantime. `paid` holds each text that was paid for."""
+    others, dies_after, how, renews = (), None, None, True
+
+    def begin(self, others=(), dies_after=None, how=None, renews=True):
+        self.others, self.dies_after, self.how, self.renews = others, dies_after, how, renews
+        return self
+
+    def work(self):
+        t0, before = clock['t'], set(L._held)
+        self.token = next(iter(before - {getattr(o, 'token', None) for o in self.others}), None)
+        self.looks.append((t0, self.name, 'start'))
+        while clock['t'] < t0 + self.takes:
+            clock['t'] += 10
+            if self.dies_after is not None and clock['t'] - t0 >= self.dies_after:
+                self.wake = float('inf')
+                if self.how == 'clean':
+                    L._give_back(self.token)
+                raise Dead()
+            if self.renews and (clock['t'] - t0) % L.BEAT == 0:
+                L._renew(self.token)
+            for o in self.others:
+                if o.wake <= clock['t']:
+                    o.tick()
+        self.looks.append((clock['t'], self.name, 'done'))
+
+    def tick(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                self.due, nap = L.step('job', self.work, self.every, self.due, self.db.get, self.db.set, self.leads)
+                self.wake = clock['t'] + max(1, nap)
+            except Dead:
+                pass
+
+
+def setting():
+    db, looks, t0 = fresh()
+    L._cmd, L._held = Claims(), {}
+    L._stopping.clear()
+    db.set('loop_due:job', {'due': t0}, 1)
+    return db, looks, t0
+
+
+def done(looks):
+    return [(t, n) for t, n, what in looks if what == 'done']
+
+
+def overlap(looks):
+    """True when a second look starts while the first still runs."""
+    running = set()
+    for t, n, what in sorted(looks, key=lambda x: x[0]):
+        if what == 'start':
+            if running:
+                return True
+            running.add(n)
+        else:
+            running.discard(n)
+    return False
+
+
+real_cmd, real_held = L._cmd, L._held
+db, looks, t0 = setting()                               # 1. a normal deploy: the old server stops 20 seconds into its look
+new = Desk(db, looks, every=1800, first=60, name='new')
+old = Desk(db, looks, every=1800, first=60, name='old').begin((new,), 20, 'clean')
+old.wake, new.wake = t0 + 150, t0 + 160
+run_until(t0 + 1700, old, new)
+check('a normal deploy: the new server does the look within a minute or two, once', len(done(looks)) == 1 and done(looks)[0][1] == 'new' and looks[1][0] - looks[0][0] <= 100, looks)
+
+db, looks, t0 = setting()                               # 2. two deploys in a row
+c = Desk(db, looks, every=1800, first=60, name='C')
+b = Desk(db, looks, every=1800, first=60, name='B').begin((c,), 30, 'clean')
+a = Desk(db, looks, every=1800, first=60, name='A').begin((b, c), 20, 'clean')
+a.wake, b.wake, c.wake = t0 + 150, t0 + 155, t0 + 400
+run_until(t0 + 1700, a, b, c)
+check('two deploys in a row: the third server does the look, once', [n for _, n in done(looks)] == ['C'] and looks[-2][0] - t0 <= 500, looks)
+
+db, looks, t0 = setting()                               # 3. a crash: no exit function runs
+new = Desk(db, looks, every=1800, first=60, name='new')
+old = Desk(db, looks, every=1800, first=60, name='old').begin((new,), 50, 'crash')
+old.wake, new.wake = t0 + 150, t0 + 160
+run_until(t0 + 1700, old, new)
+check('a crash: the claim ends by itself, and the look comes within four minutes, once', len(done(looks)) == 1 and 60 < looks[1][0] - looks[0][0] <= 240, looks)
+
+db, looks, t0 = setting()                               # 4. a late give-back
+slot = 'loop_due:job:claim:%d' % int(t0)
+mine = L._claim('job', int(t0))
+clock['t'] += L.CLAIM_TTL + 1                           # the old server hung, and its claim ended
+theirs = L._claim('job', int(t0))
+check('after a dead claim another server gets the look', bool(mine and theirs) and mine != theirs)
+check('a late renewal by the old server is refused', L._renew(mine) is False and L._cmd.get(slot) == theirs)
+check('a late give-back does not end the claim of the new server', L._give_back(mine) is False and L._cmd.get(slot) == theirs)
+check('so a third server still gets nothing', L._claim('job', int(t0)) is None)
+check('the new server can give back its own', L._give_back(theirs) is True and L._cmd.get(slot) is None)
+
+db, looks, t0 = setting()                               # 5. a long look: the claim is renewed
+b = Desk(db, looks, every=1800, first=60, name='B')
+a = Desk(db, looks, every=1800, first=60, name='A', takes=1000).begin((b,))
+a.wake, b.wake = t0 + 150, t0 + 160
+run_until(t0 + 1700, a, b)
+check('a look of 16 minutes: a second server that thinks it leads does not write the same text', done(looks) and [n for _, n, w in looks if w == 'start'] == ['A'], looks)
+
+db, looks, t0 = setting()                               # 6. the claim of a look that is done
+b = Desk(db, looks, every=1800, first=60, name='B')
+a = Desk(db, looks, every=1800, first=60, name='A').begin((b,))
+run_until(t0 + 1500, a, b)
+check('two servers that both think they lead: one look, never two at a time', len(done(looks)) == 1 and not overlap(looks), looks)
+
+db, looks, t0 = setting()                               # 7. the look was done between the reading of the time and the claim
+reads = []
+
+
+def rget(k):
+    reads.append(k)
+    return {'due': t0} if len(reads) == 1 else {'due': t0 + 1800}
+
+
+got = L.step('job', lambda: looks.append('x'), 1800, t0, rget, db.set, lambda j: True)
+check('the look is already done when the claim comes: it is not paid again', looks == [] and got[0] == t0 + 1800, (looks, got))
+
+db, looks, t0 = setting()                               # 8. the exit function
+tok = L._claim('job', int(t0))
+with contextlib.redirect_stdout(io.StringIO()):
+    L._on_exit()
+check('a shutdown gives the claim back', L._cmd.kv == {} and L._held == {})
+check('and a server that stops makes no new claim', L._claim('job', int(t0)) is None)
+L._stopping.clear()
+
+
+def cut():
+    L._stopping.set()
+    raise RuntimeError('cannot schedule new futures after shutdown')
+
+
+with contextlib.redirect_stdout(io.StringIO()):
+    L.step('job', cut, 1800, t0, db.get, db.set, lambda j: True)
+check('a look that a shutdown cut short is not saved as done', db.get('loop_due:job') == {'due': t0}, db.kv)
+L._stopping.clear()
+
+db, looks, t0 = setting()                               # 9. Redis is down
+L._cmd.up = False
+check('no Redis: the look is done, as before', L._claim('job', 1) is True and L._held == {})
+L._cmd.up = True
+tok = L._claim('job', 1)
+L._cmd.up = False
+check('a give-back without Redis fails quietly', L._give_back(tok) is False)
+L._cmd, L._held = real_cmd, real_held
+import atexit
+import subprocess
+code = ("import sys, threading, time; sys.path.insert(0, %r); import loop_due as L; seen = []\n"
+        "L._cmd = lambda p, timeout=5: (print(p[0], 'back' if p[1] == L._GIVE_BACK_LUA else '', flush=True), 'OK' if p[0] == 'SET' else 1)[1]\n"
+        "threading.Thread(target=lambda: L.step('job', lambda: time.sleep(30), 9, 1.0, lambda k: None, lambda *a: print('SAVED', flush=True), lambda j: True), daemon=True).start()\n"
+        "time.sleep(0.5); sys.exit(0)") % os.path.dirname(L.__file__)
+out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=60).stdout.split()
+check('a real process that stops in the middle of a look gives its claim back', out[:3] == ['SET', 'EVAL', 'back'] and 'SAVED' not in out, out)
+
 print('Without Redis, and with errors')
 db, looks, t0 = fresh(); db.up = False
 s = Server(db, looks)

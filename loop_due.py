@@ -1,6 +1,6 @@
 """
 loop_due.py -- Asifah Analytics -- a writer's loop that keeps its place through a restart
-v1.0.0 -- 28 December 2026
+v1.1.0 -- 28 December 2026
 
 THE PROBLEM
   Each writer's loop slept first (country_voice.py: 15 minutes) and looked after that. A restart
@@ -18,24 +18,41 @@ WHAT IT DOES
 ONE WRITER
   Only the leader looks (instance_lock.py). Before it looks, it claims that one planned look in Redis
   (SET NX). A second server that takes over in the same minute finds the claim, or a next look that is
-  still to come, and waits. A claim ends after CLAIM_TTL, so a look that a restart stopped is done again.
+  still to come, and waits.
+
+A SERVER THAT STOPS IN THE MIDDLE OF A LOOK (v1.1.0)
+  Render stops the old server about two minutes after the new one is live. On December 28 the old one
+  claimed the look of the regional texts 20 to 30 seconds before it stopped, twice in 20 minutes, and
+  each claim then blocked the new server for 15 minutes.
+  * A claim is now short (CLAIM_TTL) and carries a token of its own. The server that works renews it
+    every BEAT seconds. When a server dies, its claim ends within CLAIM_TTL.
+  * A server that shuts down gives the claim back at once, makes no new one, and does not save the
+    look as done.
+  * A server gives back or renews only its own claim: Redis compares the token and acts in one step.
+  * After the claim, the server reads the saved time again. If another server did the look in the
+    meantime, it does not look. So one planned look is not paid twice.
 
 It decides WHEN a loop looks. It changes no daily limit, no budget and no rule on what is written.
 Without Redis each loop runs on its own clock, as before.
 """
+import atexit
 import os
+import threading
 import time
+import uuid
 
 try:
     import requests
 except ImportError:
     requests = None
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 FLOOR = 150                  # seconds: the least wait after a restart
-CLAIM_TTL = 900              # a look that did not finish in this time may be done again
-STANDBY = 300                # another server leads: ask again after this
+CLAIM_TTL = 120              # a claim that nobody renews ends after this: its server is dead
+BEAT = 30                    # the server that works renews its claim this often
+MAX_HOLD = 1800              # a look that hangs is not renewed for ever
+STANDBY = 120                # another server leads: ask again after this (no Redis call)
 KEEP = 7 * 24 * 3600
 KEY = 'loop_due:%s'
 CLAIM_KEY = 'loop_due:%s:claim:%d'
@@ -43,18 +60,90 @@ CLAIM_KEY = 'loop_due:%s:claim:%d'
 _now, _sleep = time.time, time.sleep         # the tests replace these
 
 
-def _claim(job, slot):
-    """True when this server may do the look that was planned for `slot`. Without Redis: True, as before."""
+_RENEW_LUA = ("if redis.call('get', KEYS[1]) == ARGV[1] then "
+              "return redis.call('expire', KEYS[1], ARGV[2]) else return 0 end")
+_GIVE_BACK_LUA = ("if redis.call('get', KEYS[1]) == ARGV[1] then "
+                  "return redis.call('del', KEYS[1]) else return 0 end")
+_held = {}                   # token -> claim key: the looks that this process does now
+_stopping = threading.Event()
+
+
+def _cmd(payload, timeout=5):
+    """One Redis command. Raises when Redis cannot be reached or refuses it."""
     url = os.environ.get('UPSTASH_REDIS_URL') or os.environ.get('UPSTASH_REDIS_REST_URL')
     token = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('UPSTASH_REDIS_REST_TOKEN')
     if not (url and token and requests):
-        return True
+        raise RuntimeError('no Redis')
+    r = requests.post(url, headers={'Authorization': 'Bearer %s' % token}, timeout=timeout, json=[str(p) for p in payload])
+    if r.status_code != 200:
+        raise RuntimeError('Redis: %s' % r.status_code)
+    return r.json().get('result')
+
+
+def _ending():
+    """True from the moment this process begins to stop. The main thread ends before the exit functions run."""
+    return _stopping.is_set() or not threading.main_thread().is_alive()
+
+
+def _claim(job, slot):
+    """A token when this server may do the look that was planned for `slot`, else None. Without Redis: True, as before."""
+    if _ending():
+        return None
+    key, token = CLAIM_KEY % (job, slot), uuid.uuid4().hex
     try:
-        r = requests.post(url, headers={'Authorization': 'Bearer %s' % token}, timeout=5,
-                          json=['SET', CLAIM_KEY % (job, slot), str(os.getpid()), 'NX', 'EX', str(CLAIM_TTL)])
-        return r.json().get('result') == 'OK' if r.status_code == 200 else True
+        got = _cmd(['SET', key, token, 'NX', 'EX', CLAIM_TTL]) == 'OK'
     except Exception:
         return True
+    if not got:
+        return None
+    _held[token] = key
+    return token
+
+
+def _renew(token):
+    """Keep the claim alive. False when it is not ours any more."""
+    key = _held.get(token)
+    return bool(key) and int(_cmd(['EVAL', _RENEW_LUA, 1, key, token, CLAIM_TTL]) or 0) == 1
+
+
+def _give_back(token):
+    """End our claim now, so that another server can do the look. It never ends the claim of another server."""
+    key = _held.pop(token, None)
+    if not key:
+        return False
+    try:
+        return int(_cmd(['EVAL', _GIVE_BACK_LUA, 1, key, token], timeout=3) or 0) == 1
+    except Exception:
+        return False                             # the claim ends by itself, within CLAIM_TTL
+
+
+def _keep_alive(job, token):
+    """Renew the claim in a thread while the look runs. Returns the event that ends the thread."""
+    done = threading.Event()
+
+    def beat():
+        for _ in range(int(MAX_HOLD / BEAT)):
+            if done.wait(BEAT):
+                return
+            try:
+                if not _renew(token):
+                    print('[Loop] %s: the claim is not ours any more' % job)
+                    return
+            except Exception:
+                pass                             # one lost beat: the claim lives for three more
+    threading.Thread(target=beat, daemon=True, name='loop-due-claim').start()
+    return done
+
+
+def _on_exit():
+    """The server stops: no new claim, and the open ones go back."""
+    _stopping.set()
+    for token in list(_held):
+        if _give_back(token):
+            print('[Loop] a look was stopped by a shutdown: its claim is given back')
+
+
+atexit.register(_on_exit)
 
 
 def _store():
@@ -87,14 +176,26 @@ def step(job, work, every, due, rget, rset, leads, claim=None):
     due = saved or due
     if due - now > 1:                                   # the look is done, or it is not time yet
         return due, min(due - now, every)
-    if not (claim or _claim)(job, int(due)):            # another server does this look now
+    token = (claim or _claim)(job, int(due))
+    if not token:                                       # another server does this look now
         return due, 60
+    moved = _due(job, rget)
+    if moved and moved - _now() > 1:                    # another server did it just before our claim
+        _held.pop(token, None)
+        return moved, min(moved - _now(), every)
+    alive = _keep_alive(job, token) if token in _held else None
     try:
         work()
     except Exception as e:
         print('[Loop] %s: look failed (non-fatal): %s: %s' % (job, type(e).__name__, str(e)[:160]))
+    finally:
+        if alive:
+            alive.set()
+    if _ending():                                       # a look that a shutdown cut short is not done: the next server does it
+        return due, 60
     due = _now() + every
     rset(KEY % job, {'due': due, 'last': _now()}, KEEP)
+    _held.pop(token, None)                              # the look is done and its next time is saved: the claim ends by itself
     return due, every
 
 
