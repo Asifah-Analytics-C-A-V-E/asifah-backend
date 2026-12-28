@@ -307,5 +307,165 @@ class Levels(unittest.TestCase):
         self.assertTrue(H.names_israel(level([art('Israel intercepts drone launched from Iraq', 'A'), art('Drones launched from Iraq hit Eilat in Israel', 'B')])[1]))
 
 
+class Approval(unittest.TestCase):
+    """Whose approval a headline means. Invented headlines, except the two that say that Iraq condemned the strike."""
+    NO = [
+        "US strike in Iraq without Baghdad's approval kills three",
+        'US airstrike in Iraq came without Baghdad’s approval, officials say',
+        'US strike in Iraq was carried out without Iraqi approval',
+        'US strike in Dhi Qar came without prior Iraqi approval',
+        "US strike in southern Iraq lacked Baghdad's consent",
+        'US strike in Iraq had no Iraqi government approval, official says',
+        'US airstrike hit southern Iraq without the approval of Baghdad, officials say',
+        'US airstrike in Iraq carried out without the consent of the Iraqi government',
+        'US struck Iraq without informing Baghdad, officials say',
+        'US did not inform Baghdad before strike in Iraq',
+        'US airstrike in Iraq was not coordinated with Baghdad',
+        'Iraq says it did not approve US strike',
+        'Baghdad never authorized US airstrike in Dhi Qar',
+        "US drone strike in Iraq without Zaidi's permission kills four",
+        "US airstrike in Iraq without Iraq's prior consent",
+        "Turkish airstrike hits Duhok in Iraq without Baghdad's consent",
+        'US strike kills four in Iraq without approval',
+        'US airstrike in Iraq without coordination with Baghdad',
+        "Israeli strike hits Iraq without Iraqi government's permission",
+        'ضربة أميركية في ذي قار بالعراق دون موافقة بغداد',
+        'قصف أميركي في العراق من دون علم الحكومة',
+        'Iraq condemns U.S. strike that killed 3 Iranians and senior militia commander',
+        'Iraq condemns US strike carried out without congressional approval',
+        'US strike in Iraq had no approval from Baghdad, officials say',
+        'Baghdad was not informed of US strike in Dhi Qar',
+        'Iraq was not consulted before US airstrike, PM says',
+        'US airstrike in Iraq, not coordinated with Baghdad, kills four',
+        "Turkey bombs PKK in northern Iraq without Baghdad's approval",
+    ]
+    UNSAID = [
+        'US strike in Iraq without congressional approval kills three',
+        'US strike in Iraq without Congress approval kills three',
+        "US strike in Iraq without Congress' approval kills three",
+        "US strike in Iraq without Congress's approval draws fire",
+        'US strike in Iraq came without the approval of Congress',
+        'US airstrike in Iraq without approval from Congress',
+        'US airstrike in Iraq without UN approval kills four',
+        'US airstrike in Iraq without U.N. approval kills four',
+        'US airstrike in Iraq without the consent of the UN Security Council',
+        'US strike in Iraq without Senate approval kills three',
+        'US strike in Iraq without approval by the Senate',
+        'Democrats say US strike in Iraq came without approval',
+        'US strike in Iraq without authorization, Congress members say',
+        'US airstrike in Iraq without war powers authorization, lawmakers say',
+        'US airstrike in Iraq without NATO coordination',
+        "US strike in Iraq came without Iran's permission to retaliate",
+        "US strike in Iraq without parliament's approval, critics say",
+        'ضربة أميركية في العراق دون موافقة الكونغرس',
+        'ضربة أميركية في العراق بدون موافقة مجلس الأمن',
+        'US strike on vehicle kills four in southern Iraq',
+    ]
+    YES = [
+        "US strike in Iraq with Baghdad's approval kills three",
+        "US airstrike in Iraq had Iraq's approval, officials say",
+        'US strike in Iraq had Iraqi approval but not without congressional approval row',
+        'US airstrike in Iraq with the consent of Baghdad',
+        'US and Iraq jointly strike militants in Anbar',
+    ]
+    OTHER = [
+        "Iran-backed militia strikes US base in Iraq without Baghdad's approval",
+        'Kataib Hezbollah attacks US embassy in Baghdad without Iraqi government approval',
+        "US jets cross Iraqi airspace to strike Iran without Baghdad's permission",
+        "US will not strike Iraq without Baghdad's approval",
+        "No US strike in Iraq without Baghdad's approval, Pentagon says",
+        "US could strike Iraq without Baghdad's approval, official warns",
+        "US strike on ISIS in Iraq came without Baghdad's approval",
+        'العراق: لا ضربات دون موافقة بغداد',
+    ]
+
+    def two(self, title):
+        return level([art(title, 'A', 1), art(title, 'B', 1)])
+
+    def test_baghdads_no(self):
+        for t in self.NO:
+            self.assertEqual((H.classify(t), H._refused(t), self.two(t)[0]), ('strike', True, 4), t)
+        self.assertEqual(level([art(self.NO[0], 'A', 1)])[0], 2)          # one outlet is not enough
+
+    def test_the_approval_of_congress_or_the_un_is_another_matter(self):
+        for t in self.UNSAID:
+            self.assertEqual((H.classify(t), H._refused(t), self.two(t)[0]), ('strike', False, 3), t)
+
+    def test_baghdads_yes(self):
+        for t in self.YES:
+            self.assertNotEqual(H.classify(t), 'strike', t)
+            self.assertFalse(H._refused(t), t)
+
+    def test_no_strike_on_iraq_by_a_foreign_state(self):
+        for t in self.OTHER:
+            self.assertFalse(H.classify(t) == 'strike' and H._refused(t), t)
+            self.assertLess(self.two(t)[0], 4, t)
+
+    NO_TARGET = [
+        'US strikes militia in Iraq without informing Baghdad',
+        'US strikes Kataib Hezbollah in Iraq without informing Baghdad',
+        "US airstrike hits Iran-backed militia in Iraq without Baghdad's approval",
+        "US drone strike kills Kataib Hezbollah commander in Iraq without Baghdad's consent",
+        'US bombs PMF base in Iraq without Iraqi approval',
+        "US strike on militia headquarters in Anbar came without Baghdad's approval",
+        "US airstrikes target Iraqi militias without Baghdad's knowledge",
+        'Israel strikes Kataib Hezbollah in Iraq without informing Baghdad',
+        "Iraq condemns Israel's strike on militia in northern Iraq",
+        "Kataib Hezbollah commander killed in US strike carried out without Baghdad's approval",
+        'Militia fighters killed as US strikes Iraq without consent of Baghdad',
+        "US strikes militia targets in Iraq without Baghdad's approval, PM says",
+        "Militia base hit in US airstrike on Iraq without Baghdad's permission",
+        'ضربة أميركية في العراق دون موافقة الكونغرس أو بغداد',
+        'US strikes PMF in Iraq, Baghdad was not informed',
+        'غارة أميركية تستهدف كتائب حزب الله في العراق دون موافقة بغداد',
+        "US strike on Iraq without Senate authorization or Baghdad's consent",
+        'US strike in Iraq without congressional approval or Iraqi consent',
+        'US strikes militia in Iraq without approval from Congress or Baghdad',
+        'US airstrike in Iraq came without the consent of Congress or the Iraqi government',
+        'US strikes Iraq without telling Congress or Baghdad',
+        "US airstrike in Iraq without Baghdad's or Congress's approval",
+        "US airstrike in Iraq had neither Congress's approval nor Baghdad's consent",
+        "US airstrike in Iraq without UN mandate and without Baghdad's approval",
+    ]
+    UNSAID_TARGET = [
+        "Kataib Hezbollah fires at US forces after US strike, without Baghdad's approval",
+        "Iraqi militia says US struck its base without Baghdad's approval",
+        "Kataib Hezbollah says US airstrike in Iraq came without Baghdad's approval",
+        "US struck Iraq without Baghdad's approval, militia says",
+        'US strikes militia in Iraq without congressional approval',
+        'US strikes Kataib Hezbollah in Iraq without Senate or UN approval',
+        'US airstrike hits militia in Iraq, killing three',
+    ]
+    YES_LIST = [
+        "US strikes militia in Iraq with Baghdad's approval",
+        "US strike in Iraq without congressional approval but with Baghdad's consent",
+        "US strike in Iraq had Baghdad's consent but came without Senate approval",
+        "US strike in Iraq without Senate authorization had Baghdad's approval",
+    ]
+    MILITIA_ATTACKS = [
+        "Iran-backed militia strikes US base in Iraq without Baghdad's approval",
+        'Kataib Hezbollah attacks US embassy in Baghdad without Iraqi government approval',
+        "Iraqi militias attacked US troops without Baghdad's approval, PM says",
+        "Militia rockets hit US base in Iraq without Baghdad's knowledge",
+        'Kataib Hezbollah drone strikes US consulate in Erbil without informing Baghdad',
+        "PMF launches strike on US troops in Iraq without Baghdad's approval",
+        'كتائب حزب الله تستهدف قاعدة أميركية في العراق دون موافقة بغداد',
+    ]
+
+    def test_a_militia_as_the_target_and_two_approvals_in_one_list(self):
+        for t in self.NO_TARGET:
+            self.assertEqual((H.classify(t), H._refused(t), self.two(t)[0]), ('strike', True, 4), t)
+        for t in self.UNSAID_TARGET:
+            self.assertEqual((H.classify(t), H._refused(t)), ('strike', False), t)
+        for t in self.YES_LIST:
+            self.assertNotEqual(H.classify(t), 'strike', t)
+        for t in self.MILITIA_ATTACKS:
+            self.assertFalse(H.classify(t) == 'strike' or H._refused(t), t)
+
+    def test_the_sentence_uses_the_same_words(self):
+        info = level([art("US strike in Iraq without Baghdad's approval kills three", 'A', 1), art('Iraq was not consulted before US airstrike, PM says', 'B', 1)])[1]
+        self.assertEqual(info['events'][0]['say'], 'a foreign strike hit Iraq on December 26 without Baghdad\u2019s approval')
+
+
 if __name__ == '__main__':
     unittest.main()
