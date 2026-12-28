@@ -6,7 +6,7 @@ ONE MONTHLY BUDGET FOR ALL AI WRITERS, SO THAT BIG NEWS ALWAYS HAS ROOM.
 
 The writers (gpi_voice, regional_voice, tracker_voice, country_voice,
 shock_voice) each have daily limits. If every one of them reached its limit on
-every day, a month would cost about $34. The site's budget is $20. Before this
+every day, a month would cost about $41. The site's budget is $20. Before this
 file, nothing stopped that except the Console's own cap, and that cap would also
 have stopped the write-up that a reader needs most.
 

@@ -63,7 +63,7 @@ SAMPLES = {
                'watch': ['Whether the rebels in eastern DR Congo take Uvira', 'Whether the RSF militia enters Blue Nile state in Sudan', 'Whether attackers strike Ouagadougou again']},
     'asia': {'headline': 'China announces a sea operation near Taiwan, and Pakistan launches airstrikes in Afghanistan',
              'so_what': 'Taiwan makes most of the world’s advanced chips, so a blockade there would hit nearly every economy. It could also pull in the US and Japan. In Afghanistan, the Taliban say they struck back, so two neighbours now attack each other across one border.',
-             'read': 'The US opposes the Chinese operation east of Taiwan, Focus Taiwan reports. Taiwan rose from L3 to L4, a coercion posture, and China is at the same level. France 24 reports that the Pakistani airstrikes killed several people. Pakistan and Afghanistan are at L4 too. In the Philippines, Sara Duterte, who was vice president, was convicted in her impeachment trial. The Philippines rose from L2 to L3, a confrontation posture. Six countries are at L2 or lower.',
+             'read': 'The US opposes the Chinese operation east of Taiwan, Focus Taiwan reports. Taiwan rose from L3 to L4, a coercion posture, and China is at the same level. France 24 reports that the Pakistani airstrikes killed several people. Pakistan and Afghanistan are at L4 too. Chinese ships also used a water cannon on a Philippine ship. The Philippines rose from L2 to L3, a confrontation posture. Six countries are at L2 or lower.',
              'watch': ['Whether China sends more ships to the sea east of Taiwan', 'Whether Pakistan and the Taliban strike each other again', 'Whether the US and Japan answer the operation near Taiwan together']},
     'europe': {'headline': 'Investigators say that a likely Russian attack drone hit Poland',
                'so_what': 'Poland is the main route for aid to Ukraine, and Russian drones and sabotage aim to wear down its support. Each object that crosses into a NATO country also tests how the alliance treats its airspace. A weaker answer in Poland would reach Ukraine first.',
@@ -71,7 +71,7 @@ SAMPLES = {
                'watch': ['Whether Poland and NATO agree on an answer to the drone', 'Whether Russia fires the missiles that Ukraine expects', 'Whether another object crosses into Finland or Romania']},
     'me': {'headline': 'Drones from Iraq and missiles from Iran target Kuwait, the fourth attack in 30 days',
            'so_what': 'In Kuwait, daily life and flights go on under a steady threat. Kuwait can claim self-defense, and the US must add air defenses or hit back. Kuwait sends all of its oil through the Strait of Hormuz, so buyers of its fuel in Europe also depend on what happens next.',
-           'read': 'Kuwait rose from L3 to L4, a coercion posture. In Saudi Arabia, CNN and the BBC report that a Houthi missile killed two women in the Riyadh region. Saudi Arabia is also at L4. Yemen, the base of the Houthis, is at L5, an active conflict posture. In Iraq, a US strike killed three Iranians and a militia commander, NBC News reports, and Baghdad did not approve it. Qatar accuses Iran of an attack on a gas tanker, the third this month. Libya, Oman and the UAE are quiet.',
+           'read': 'Kuwait is at L4, a coercion posture. In Saudi Arabia, CNN and the BBC report that a Houthi missile killed two women in the Riyadh region. Saudi Arabia is also at L4. Yemen, the base of the Houthis, is at L5, an active conflict posture. In Iraq, a US strike killed three Iranians and a militia commander, NBC News reports, and Baghdad did not approve it. Qatar accuses Iran of an attack on a gas tanker, the third this month. Libya, Oman and the UAE are quiet.',
            'watch': ['Whether Kuwait or the US answers the attacks with force', 'Whether Houthi missiles hit Saudi cities again', 'Whether another gas tanker is hit on its way from Qatar']},
 }
 for region, view in SAMPLES.items():
@@ -105,7 +105,7 @@ ok('refused: a list of countries by level', 'by level' in broken({'read': 'Argen
 for region in F.THEATRES:
     V._rget = lambda k, b=F.bluf(region): b if k.endswith('regional_bluf') else None
     names = ' '.join(V._name(t) for t in F.THEN[region])
-    rec = {'generated_at': '2026-12-28T08:00:00+00:00', 'levels_at_write': F.levels_then(region),
+    rec = {'generated_at': '2026-12-28T08:00:00+00:00', 'needs_short_read': True, 'levels_at_write': F.levels_then(region),
            'view': {'headline': names, 'so_what': 'x', 'read': 'y', 'watch': []}}
     out = V.current_region(region, rec)['view']
     text = ' '.join([out['headline'], out['so_what'], out['read']])
@@ -114,7 +114,7 @@ for region in F.THEATRES:
 V._rget = lambda k: F.bluf('wha') if k.endswith('regional_bluf') else None
 ok('Western Hemisphere: "%s"' % V.current_region('wha', dict(rec, levels_at_write=F.levels_then('wha'), view={'headline': 'Cuba', 'so_what': 'x', 'read': 'y'}))['view']['headline'],
    V.current_region('wha', dict(rec, levels_at_write=F.levels_then('wha'), view={'headline': 'Cuba', 'so_what': 'x', 'read': 'y'}))['view']['headline'] == 'Two or more outlets report a US strike on Cuba')
-same = dict(rec, levels_at_write={k: x['level'] for k, x in F.THEATRES['wha'].items()}, view={'headline': 'Old story in Cuba', 'so_what': 'x', 'read': 'y'})
+same = dict(rec, needs_short_read=False, levels_at_write={k: x['level'] for k, x in F.THEATRES['wha'].items()}, view={'headline': 'Old story in Cuba', 'so_what': 'x', 'read': 'y'})
 ok('no level moved: the stored text stays', V.current_region('wha', dict(same))['view']['headline'] == 'Old story in Cuba')
 ok('... unless its rewrite had to wait: then the short read shows', 'US strike' in V.current_region('wha', dict(same, needs_short_read=True))['view']['headline'])
 
@@ -187,6 +187,13 @@ for lv in (4, 5, 4, 5, 4):
 R.check = real_check
 ok('at most three write-ups a day for changes in one region', done == ['reused', 'written', 'written', 'written', 'daily_cap_reached'], done)
 ok('... and then the page shows the short read, not the old text', R.latest('wha')['label'] == V.LABEL)
+hot['theatre_summary']['colombia']['level'] = 4
+answers[:] = [SAMPLES['wha']]
+R.check = lambda obj, facts: (obj, [], [])
+ok('... but one more stays free for a country that rises to L4', look(hot)['status'] == 'written')
+hot['theatre_summary']['brazil']['level'] = 4
+ok('... and only one', look(hot)['status'] == 'daily_cap_reached')
+R.check = real_check
 
 # ── 6. the month's budget ───────────────────────────────────────────────
 ledger = {}
@@ -214,7 +221,7 @@ ok('ahead of the line: the world page waits, a regional page and an event do not
 
 # Every writer asks for all it may, every day of a 31-day month (cost a call: the highest in the logs).
 ledger.clear()
-ASK = [('gpi', 0.071, 6, False), ('tracker', 0.057, 4, False), ('country', 0.001, 44, False), ('shock', 0.0007, 28, False),
+ASK = [('gpi', 0.097, 5, False), ('gpi', 0.097, 1, True), ('tracker', 0.057, 4, False), ('country', 0.001, 44, False), ('shock', 0.0007, 28, False),
        ('regional', 0.013, R.PAGE_TOTAL_CAP * 2, False), ('regional', 0.013, R.EVENT_TOTAL_CAP * 2, True)]
 free = sum(usd * times for _, usd, times, _e in ASK) * 31
 refused_events = 0

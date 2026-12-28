@@ -44,7 +44,8 @@ THEATRES = {
         'taiwan': c(4, 'China announced an operation at sea near Taiwan this week. China warned or criticized Taiwan this week. This does not change the level.', "U.S. opposes China's maritime operations east of Taiwan", 'Focus Taiwan Cross-Strait'),
         'pakistan': c(4, 'Pakistan launched airstrikes in Afghanistan this week.', 'Pakistani air strikes kill several in Afghanistan as cross-border fighting escalates', 'France 24'),
         'afghanistan': c(4, 'Pakistan launched airstrikes in Afghanistan this week. The Taliban say they struck back.', 'Pakistan and the Taliban exchange airstrikes for second time this month', "FDD's Long War Journal"),
-        'philippines': c(3, 'Sara Duterte, who was vice president, was convicted in her impeachment trial.', 'What Sara Duterte’s Impeachment Conviction Means for the Future of Philippine Politics', 'Time Magazine'),
+        # The reason as the Asia server gives it from its pull request of Dec 28 (level_reasons.py 1.1.1).
+        'philippines': c(3, 'Chinese ships used a water cannon on a Philippine ship this week.', 'US, China trade barbs over water cannon attack on PCG', 'Manila Standard'),
         'japan': c(2, 'China and Japan traded protests, warnings or trade curbs this week. China warned or criticized Japan this week. This does not change the level.'),
         'vietnam': c(2, 'This week’s reports together set the level. No single event stands out.'),
         'dprk': c(2, 'North Korea used its state media to warn or accuse others this week.'),
@@ -128,7 +129,7 @@ NOTES = {
 }
 # Levels when the text on the page was written, where they are known.
 THEN = {'wha': {'cuba': 3, 'argentina': 2, 'honduras': 2}, 'africa': {'somalia': 4}, 'europe': {'romania': 2},
-        'asia': {'philippines': 2, 'india': 2}, 'me': {'kuwait': 3}}
+        'asia': {'philippines': 2, 'india': 2}, 'me': {}}
 
 
 def bluf(region):

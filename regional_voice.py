@@ -33,8 +33,9 @@ WHY v2 (the owner's ruling of Dec 28: this standard is always the default)
 
 COST (Sonnet 5.5, about 1.3 cents a write-up)
   * A page view never makes a call, and ?force=true never does.
-  * Event writes: 3 a region and 8 in all a day. Only one of a region's three may
-    be for a new main event without a level move.
+  * Event writes: 3 a region and 8 in all a day, and one more a region (two in all)
+    that only a rise to L4 or higher may use. Only one a region may be for a new
+    main event without a level move.
   * A move between L2 and L3 must stand in two looks (30 minutes) first: small
     moves often go back.
   * voice_budget.py holds all writers together under the month's budget.
@@ -88,8 +89,8 @@ REGION_EXTRA = {
     'asia': set(), 'europe': set(), 'wha': set(), 'africa': set(),
 }
 
-EVENT_REGION_CAP = int(os.environ.get('REGION_VOICE_EVENT_CAP', '3'))        # a region a day
-EVENT_TOTAL_CAP  = int(os.environ.get('REGION_VOICE_EVENT_TOTAL_CAP', '8'))   # all regions a day
+EVENT_REGION_CAP = int(os.environ.get('REGION_VOICE_EVENT_CAP', '4'))        # a region a day
+EVENT_TOTAL_CAP  = int(os.environ.get('REGION_VOICE_EVENT_TOTAL_CAP', '10'))   # all regions a day
 STORY_CAP        = 1                                                         # of those, for a new main event only
 STORY_AGE_SEC    = 4 * 3600
 PAGE_AGE_SEC     = 20 * 3600                                                 # other changes: about once a day
@@ -549,11 +550,12 @@ def decide(latest, meta, now):
     return 'wait', ''
 
 
-def _caps(kind, region, day):
-    """[(counter, its cap)] for one more write-up of this kind."""
+def _caps(kind, region, rise=False):
+    """[(counter, its cap)] for one more write-up of this kind. One write a region and two in all stay
+    free for a country that rises to L4 or higher (level_jump.py starts it, or the next look does)."""
     if kind == 'page':
         return [('page', PAGE_TOTAL_CAP)]
-    out = [('%s:event' % region, EVENT_REGION_CAP), ('event', EVENT_TOTAL_CAP)]
+    out = [('%s:event' % region, EVENT_REGION_CAP - (not rise)), ('event', EVENT_TOTAL_CAP - (0 if rise else 2))]
     return out + ([('%s:story' % region, STORY_CAP)] if kind == 'story' else [])
 
 
@@ -615,7 +617,8 @@ def _write_region(region, facts, meta, allow_call, reason):
     if reason != 'manual' and latest.get('broken_fingerprint') == fp and now - (latest.get('last_attempt_epoch') or 0) < 6 * 3600:
         return {'status': 'broken_text', 'error': latest.get('last_error')}
     day = _today()
-    counts = [(k, _count(CALLS_KEY % (k, day)), cap) for k, cap in _caps(kind, region, day)]
+    rise = any(m['now'] >= 4 > m['was'] for m in _moves(latest.get('levels_at_write') or {}, meta['levels']))
+    counts = [(k, _count(CALLS_KEY % (k, day)), cap) for k, cap in _caps(kind, region, rise)]
     full = next((k for k, n, cap in counts if n >= cap), None)
     if full:
         _short_read(region, latest, kind != 'page')
