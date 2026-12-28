@@ -1,5 +1,6 @@
 """
 Asifah Analytics -- SHOCK WATCH  (ME backend, all countries)
+v1.1.0  (Dec 28 2026)  shock_voice.py writes what happened; a headline says whether it is newer than the jump
 v1.0.0  (Dec 27 2026)
 
 WHY THIS EXISTS
@@ -30,7 +31,8 @@ WHAT A FLAG DOES
 COST
   $0. Check 1 uses the reader counts that wikipedia_attention.py already
   downloads. The headline and check 2 use what the trackers already saved.
-  No new news search, no scan, no AI call.
+  No new news search, no scan. The prose is the one AI call: shock_voice.py
+  writes it only when the facts change, under its own daily caps.
 
 ROUTES
   /api/shock-watch           the active flags, for the pages
@@ -42,7 +44,7 @@ import re
 import statistics
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 JUMP_RATIO = 2.5
 MIN_READERS = 1000        # below this a day's count means little
@@ -142,6 +144,9 @@ def build(countries, through_day=None, lines=_lines, now=None):
         h = line.get('headline')
         if h and h.get('title'):
             item['headline'] = {k: h[k] for k in ('title', 'outlet', 'link', 'date') if h.get(k)}
+            # Dec 28 2026: news from after the jump must not read as its cause
+            if str(h.get('date') or '')[:10] > j['last_day']:
+                item['headline']['after_jump'] = True
         active.append(item)
     active.sort(key=lambda x: -x['ratio'])
     return {'version': __version__, 'active': active, 'watched': len(countries or {}), 'through_day': through_day,
@@ -232,6 +237,12 @@ def press_trial(now=None, read=None, jumped=()):
 def refresh(wiki_payload, rget, rset):
     """Called by wikipedia_attention.py after each of its reads."""
     out = build(wiki_payload.get('countries'), wiki_payload.get('through_day'))
+    try:
+        import shock_voice
+        rset(LATEST_KEY, shock_voice.attach(out, rget), 14 * 3600)      # the flags first, with the texts that are saved
+        shock_voice.refresh(out, rget, rset)
+    except Exception as e:
+        print('[Shock Watch] prose skipped: %s' % str(e)[:150])
     rset(LATEST_KEY, out, 14 * 3600)
     print('[Shock Watch] %d flag(s) of %d watched: %s' % (len(out['active']), out['watched'],
           ', '.join('%s %.1fx' % (a['country'], a['ratio']) for a in out['active']) or 'none'))
