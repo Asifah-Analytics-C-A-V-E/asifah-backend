@@ -104,7 +104,11 @@ LEADERS = {     # key: (first names, family name, the family name alone is enoug
 }
 _TITLE = (r"(?:(?:the|lebanon(?:['’]s)?|lebanese|former|ex|ex-lebanese|one-time|veteran|druze|christian|sunni|maronite|opposition|psp|progressive|socialist|party|forces|lf|kataeb(?:['’]s)?|phalang\w+|marada(?:['’]s)?|fpm|founder|president|general|gen\.?|army|commander|presidential|candidate|hopeful|future|movement|" + _HEZ +
           r"(?:['’]s)?|leader|chief|head|boss|politician|figure|mp|secretary[- ]general|prime|minister|premier|pm|dr\.?|sheikh)[\s-]+)*")
-_APART = r"(?:,\s*(?:the\s+)?(?:lebanon['’]s\s+|lebanese\s+)?(?:former|ex)[- ](?:lebanese\s+)?(?:prime minister|premier|pm|(?:[\w-]+\s+){0,3}leader),|,\s*(?:the\s+)?(?:lebanon['’]s\s+|lebanese\s+)?(?:former|ex)[- ](?:lebanese\s+)?president,|,\s*(?:the\s+)?(?:leader|head|chief|founder|president)\s+of\s[^,;:]{3,50},|,\s*who\s[^,;:]{3,60},)?"
+# What a comma sets apart after a name: ", former president of Lebanon,", ", the leader of Marada,", ", who led the PSP,".
+_POST_WAS = (r"(?:the\s+)?(?:lebanon['’]s\s+|lebanese\s+)?(?:former|ex|one-time)[- ](?:lebanese\s+)?(?:prime minister|premier|pm|president|head of (?:state|government)|(?:[\w-]+\s+){0,3}(?:leader|chief|head))"
+             r"(?:\s+(?:of|and)\s[^,;:()–—]{3,50}?)?")
+_APART = (r"(?:,\s*" + _POST_WAS + r"(?:,|(?=\s*$))|\s+[–—-]\s+" + _POST_WAS + r"\s+[–—-](?=\s)|\s*\(" + _POST_WAS + r"\)"
+          r"|,\s*(?:the\s+)?(?:leader|head|chief|founder|president)\s+of\s[^,;:]{3,50}(?:,|$)|,\s*who\s[^,;:]{3,60},)?")
 # "Michel Sleiman Khoury" is somebody else. "Michel Sleiman Killed in Blast" is a headline in capitals.
 _NOT_MORE = (r"(?!\s+(?-i:(?!(?:Kill|Dead|Dies|Died|Assassin|Murder|Slain|Shot|Surviv|Escap|Wound|Injur|Unhurt|Unharmed|Safe|Target|Attack|Gunned|Narrowly|Reported|Among|After|And|As|Is|Was|Has|In|By|Convoy|Motorcade|Car|Hurt|Hit|Ambush|Blown|Stabbed|Eliminat|Says|To|From|At|On|With|Of|For)[a-z]*\b)[A-Z][a-z]+\b))")
 _LEAD = r"(?:leader|chief|head|president)"
@@ -144,7 +148,7 @@ def _tag(head):
         elif key == 'qassem':
             full += r"|(?<![\w'’])" + _TITLE + _HEZ + r"(?:['’]s)?\s+(?:leader|chief|head|boss|secretary[- ]general)\s+(?:sheikh\s+)?" + family + r"\b(?!\s+[A-Z][a-z]+(?<!Killed)(?<!Dead))"
         elif key == 'lahoud':    # his son, a former member of parliament, has the same name
-            full = r"(?<![\w'’])" + _TITLE + r"president\s+(?:[eé]mile?\s+)?lah+oud\b(?!\s+jr)" + _APART + r"|(?<![\w'’])[eé]mile? lah+oud,\s*(?:the\s+)?(?:lebanon['’]s\s+|lebanese\s+)?(?:former|ex)[- ](?:lebanese\s+)?president\b,?"
+            full = r"(?<![\w'’])" + _TITLE + r"president\s+(?:[eé]mile?\s+)?lah+oud\b(?!\s+jr)" + _APART + r"|(?<![\w'’])[eé]mile? lah+oud,\s*(?:the\s+)?(?:lebanon['’]s\s+|lebanese\s+)?(?:former|ex)[- ](?:lebanese\s+)?president\b(?:\s+of\s+(?:the\s+)?(?:lebanon|(?:lebanese\s+)?republic)\b)?,?"
         elif key in ('agemayel', 'sleiman', 'maoun'):     # "President Aoun" alone is the president today
             full += r"|(?<![\w'’])" + _TITLE + r"(?:former|ex)[- ](?:lebanese )?president\s+(?:general\s+)?" + family + r"\b" + _NOT_MORE
         elif key == 'gemayel':
