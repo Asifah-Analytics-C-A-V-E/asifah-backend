@@ -71,6 +71,18 @@ check('a hole in the history says nothing', S.judge([0] * 40 + [5000], days(41))
 two = S.judge([2000] * 36 + [8000, 2000, 2000, 6000, 2000], days(41))
 check('two jumps: the bigger one is told, both days are kept', (two['ratio'], two['first_day'], two['last_day']),
       (4.0, '2026-12-22', '2026-12-25'))
+# ── how long a jump is new (the purple alert) ──
+hours = lambda j: (datetime.fromisoformat(S.alert_until(j)) - datetime(2026, 12, 27, tzinfo=timezone.utc)).total_seconds() / 3600 if S.alert_until(j) else None
+one = S.judge([2000] * 40 + [9000], days(41))
+check('a jump yesterday: new for 48 hours after that day ends', (one['new_day'], hours(one)), ('2026-12-26', 48))
+check('the next scans do not start the 48 hours again', [S.judge([2000] * (40 - k) + [9000] + [2000 + 10 * k] * k, days(41))['new_day'] for k in range(3)],
+      ['2026-12-26', '2026-12-25', '2026-12-24'])
+check('high readers for days are one jump', S.judge([2000] * 37 + [9000, 9500, 11000, 9000], days(41))['new_day'], '2026-12-23')
+check('twice the readers of the days before: a new event', S.judge([2000] * 37 + [6000, 5500, 5200, 16000], days(41))['new_day'], '2026-12-26')
+long_one = S.judge([2000] * 31 + [9000] * 10, days(41))
+check('a jump older than the seven days that still goes on is not new', (long_one.get('new_day'), S.alert_until(long_one)), (None, None))
+gap = S.judge([2000] * 32 + [9000] + [2000] * 5 + [9000, 2000, 2000], days(41))
+check('the same number again after some quiet days: not new', gap.get('new_day'), None)
 check('only English articles raise a flag', S.of_country([{'project': 'fa.wikipedia', 'title': 'x', 'shock': two}]), None)
 check('no articles', S.of_country([]), None)
 
@@ -90,6 +102,7 @@ check('one flag, two watched', (len(out['active']), out['watched']), (1, 2))
 check('the text', a['text'], 'Sudden attention: on December 26, 3.8 times as many people as usual read about Cuba on Wikipedia. '
       'It shows that the world is looking, not that something bad happened. It does not change the level.')
 check('the headline comes along, without its role', sorted(a['headline']), ['date', 'link', 'outlet', 'title'])
+check('the page gets the end of the 48 hours', a['alert_until'], '2026-12-29T00:00:00+00:00')
 check('level and region', (a['level'], a['region'], a['pages']), (3, 'wha', ['cuba']))
 check('no headline, no error', 'headline' in S.build({'cuba': {'shock': jump}}, lines=lambda ids: {})['active'][0], False)
 check('another article is named in quotes', 'read about "Suez Canal" on' in S.sentence('Egypt', dict(jump, article='Suez Canal')))

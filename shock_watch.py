@@ -1,5 +1,6 @@
 """
 Asifah Analytics -- SHOCK WATCH  (ME backend, all countries)
+v1.2.0  (Dec 28 2026)  alert_until: how long a new jump may show as the purple alert above the summary
 v1.1.0  (Dec 28 2026)  shock_voice.py writes what happened; a headline says whether it is newer than the jump
 v1.0.0  (Dec 27 2026)
 
@@ -18,6 +19,15 @@ CHECK 1, THE PUBLIC (shown on the pages)
   blackout 2025): nine showed on the first day, Chile's blackout did not. The
   127 ordinary days before them gave no false flag.
   The flag stays seven days after the last jump and then fades by itself.
+
+TWO FORMS ON THE PAGES (Dec 28 2026)
+  The purple alert, above the summary: the jump is under 48 hours old, and two
+  outlets report the event behind it (shock_voice.py: "explained"). The quiet
+  line, below the summary: every other flag. The page decides from two fields,
+  alert_until and prose. Reader counts are for whole days (UTC), so the 48 hours
+  start when the day of the jump ends. They come from the counts themselves, so
+  a new scan or a restart never starts them again. Only a new jump does: a day
+  with twice the readers of every jump in the seven days before it.
 
 CHECK 2, THE PRESS (measured, never shown)
   Three or more outlets on one new, grave story. It is faster, but in war
@@ -44,11 +54,13 @@ import re
 import statistics
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 JUMP_RATIO = 2.5
 MIN_READERS = 1000        # below this a day's count means little
 SHOW_DAYS = 7
+ALERT_HOURS = 48          # a new jump may stand above the summary this long
+NEW_JUMP = 2.0            # inside a running flag, a day this many times bigger is a new jump
 USUAL_FROM, USUAL_TO = 31, 7      # the usual: 30 to 7 days before the day that is judged
 LATEST_KEY = 'shock:watch'
 TRIAL_KEY = 'shock:press:day:%s'
@@ -69,20 +81,27 @@ def judge(series, days):
     """The newest jump in the last SHOW_DAYS days, or None.
 
     series: daily readers, oldest first; days: 'YYYYMMDD' for each."""
-    hit = None
+    hit, jumps = None, {}                       # jumps: {place in the series: readers}
     n = len(series)
-    for i in range(max(0, n - SHOW_DAYS), n):
+    for i in range(max(0, n - 2 * SHOW_DAYS), n):       # the week before counts too: it says which jump is new
         before = series[max(0, i - USUAL_FROM + 1):max(0, i - USUAL_TO + 1)]
         if len(before) < 14:
             continue
         usual = statistics.median(before)
         if usual <= 0 or series[i] < MIN_READERS or series[i] < JUMP_RATIO * usual:
             continue
+        earlier = [v for k, v in jumps.items() if k >= i - SHOW_DAYS]
+        jumps[i] = series[i]
+        new = not earlier or series[i] >= NEW_JUMP * max(earlier)
+        if i < n - SHOW_DAYS:
+            continue
         ratio = series[i] / float(usual)
         day = '%s-%s-%s' % (days[i][:4], days[i][4:6], days[i][6:8])
         if hit is None:
             hit = {'first_day': day, 'ratio': 0.0}
         hit['last_day'] = day
+        if new:
+            hit['new_day'] = day
         if ratio > hit['ratio']:
             hit.update(ratio=round(ratio, 1), peak_day=day, readers=int(series[i]), usual=int(round(usual)))
     return hit
@@ -113,6 +132,14 @@ def sentence(name, jump):
             % (_day_words(jump['peak_day']), ('%.1f' % jump['ratio']).rstrip('0').rstrip('.'), what))
 
 
+def alert_until(jump):
+    """The moment when this jump stops being new, or None (a jump that only goes on is not new)."""
+    if not jump.get('new_day'):
+        return None
+    ends = datetime.strptime(jump['new_day'], '%Y-%m-%d').replace(tzinfo=timezone.utc) + timedelta(days=1)
+    return (ends + timedelta(hours=ALERT_HOURS)).isoformat()
+
+
 # ── Building the list ───────────────────────────────────────────────────
 def _ids():
     from attention_layer import REGION_OF, label
@@ -141,6 +168,7 @@ def build(countries, through_day=None, lines=_lines, now=None):
         item = {'country': c, 'name': name, 'region': region_of.get(c), 'pages': PAGES.get(c, [c]),
                 'level': line.get('level'), 'text': sentence(name, j)}
         item.update(j)
+        item['alert_until'] = alert_until(j)
         h = line.get('headline')
         if h and h.get('title'):
             item['headline'] = {k: h[k] for k in ('title', 'outlet', 'link', 'date') if h.get(k)}
