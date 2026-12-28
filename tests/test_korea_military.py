@@ -53,6 +53,17 @@ NOT_SOUTH = [
     'Japan launches new Aegis destroyer',
 ]
 
+# Dec 28 2026: the leader's name alone is not military activity.
+LEADER = [
+    ("North Korea\u2019s Kim Jong Un opens ski resort as daughter hits slopes", False),
+    ('Kim Jong Un visits new hospital in Pyongyang', False),
+    ('North Korean leader Kim calls for further expansion of nuclear forces in 2027', True),
+    ('North Korea\u2019s Kim Vows to Keep Expanding Nuclear Arsenal', True),
+    ('Kim Jong Un inspects new warship', True),
+]
+for t, want in LEADER:
+    check('leader: ' + t[:60], 'north_korea' in actors(t), want)
+
 for t in NORTH:
     check('counts for North Korea: ' + t[:60], 'north_korea' in actors(t), True)
 for t in SOUTH:
