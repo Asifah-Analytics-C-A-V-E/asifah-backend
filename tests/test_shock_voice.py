@@ -119,6 +119,17 @@ breaks('not the text that is on the page', 'already on the page', why='In Cuba, 
 breaks('later news carries its date', 'date of the act', since='The United States struck Cuba.')
 breaks('later news needs two outlets', 'two outlets', since_ids=['s1'])
 breaks('English only', 'English', why='\u041a\u0440\u0438\u0437\u0438\u0441 can grow.')
+# December 28, 11:12 AM: Cuba's text was refused for "the number 25". The log kept the reason and not the text, so this case is built from it.
+days = {'text': 'The United States threatened Cuba, and China protested between December 24 and 25.', 'ids': ['b1', 'b2']}
+check('the day of a report is no invented number', V.check(dict(GOOD, what=[days, two]), f)['what'].startswith('The United States threatened Cuba, and China'), True)
+breaks('a day that no report carries is still refused', 'number 22', what=[dict(days, text='The United States threatened Cuba between December 24 and 22.'), two])
+breaks('a wrong date is still refused', 'December 22', what=[dict(days, text='The United States threatened Cuba on December 22.'), two])
+# Lebanon, the same minute: "since" on one outlet, twice. The rest of the text was right.
+got = V.rescue(dict(GOOD, since_ids=['s1']), f)
+check('a later event on one outlet goes, and the text opens with the cause of the jump', (got['since'], got['what'].startswith('The United States threatened'), got['clause'].startswith('The United States threatened')), ('', True, True))
+check('an event that no outlet backs is never rescued', V.rescue(dict(GOOD, what=[{'text': 'Yahoo reports a threat.', 'ids': ['b1']}]), f), None)
+check('... nor a claim that it made people read', V.rescue(dict(GOOD, what=[{'text': 'The threats drove the surge in readers.', 'ids': ['b1', 'b2']}]), f), None)
+check('"the U.S. Navy" is one sentence', V.check(dict(GOOD, since='The U.S. Navy struck Cuba on December 28.'), f)['since'], 'The US Navy struck Cuba on December 28.')
 f_som = sheet(SOM)[0]
 none = {'explained': False, 'what': [], 'why': '', 'since': '', 'since_ids': [], 'clause': ''}
 lead = dict(none, what=[{'text': 'One outlet, Dawan Africa, reported on December 23 that UN experts say Al-Shabaab took part in attacks in Baidoa.', 'ids': ['b1']}])
@@ -206,6 +217,12 @@ out = run({'Cuba': [bad, GOOD]}, fresh, [CUBA])
 check('a broken text goes back once, with the reason', (len(calls), 'made people read' in calls[1][1], 'prose' in out['active'][0]), (2, True, True))
 calls.clear()
 fresh = {'rhetoric:cuba:latest': P['cuba']}
+out = run({'Cuba': bad}, fresh, [CUBA])
+said = out['active'][0]['prose']['said']
+check('only "why" is broken, twice: the rest shows', (len(calls), 'surge' in said, said.startswith('The United States struck military targets in Cuba on December 28.')), (2, False, True))
+calls.clear()
+fresh = {'rhetoric:cuba:latest': P['cuba']}
+bad = dict(GOOD, what=[{'text': 'The United States killed 40 people in Cuba.', 'ids': ['b1', 'b2']}])
 out = run({'Cuba': bad}, fresh, [CUBA])
 check('broken twice: the fixed sentence stays', (len(calls), 'prose' in out['active'][0], out['active'][0]['text']), (2, False, 'fixed sentence'))
 run({'Cuba': bad}, fresh, [CUBA])

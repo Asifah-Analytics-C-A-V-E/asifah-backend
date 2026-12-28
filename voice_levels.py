@@ -1,5 +1,6 @@
 """
 voice_levels.py -- Asifah Analytics -- ME backend
+v1.3.1 -- 28 December 2026: the description of a red line is never told as news; countries past the limit get their own level
 v1.3.0 -- 28 December 2026: the event is named once in full, then with a short name, and no phrase stands three times in a paragraph
 v1.2.0 -- 28 December 2026: every sentence of the short read names its event or its place (EVERY SENTENCE IS CLEAR, below)
 v1.1.0 -- 28 December 2026: the short read says what happened, not only the levels
@@ -46,7 +47,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-__version__ = '1.3.0'
+__version__ = '1.3.1'
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 BLUF_KEY = 'rhetoric:%s:regional_bluf'
@@ -332,8 +333,10 @@ def matters(bluf, th, most=2):
     for x in rows:
         w = x.get('what_it_means') if isinstance(x.get('what_it_means'), dict) else {}
         for text in (x.get('meaning'), w.get('global'), w.get('region')):
+            if 'Record:' in str(text or ''):
+                continue                         # "A Houthi missile hits a Saudi city (not only intercepted). Record: ..." describes a red line. It is not news
             for one in sentences(re.sub(r'\s--\s', ', ', str(text or ''))):
-                if one not in out and clear([one]) == [one] and not _POINTS_BACK.match(one) and 5 <= len(one.split()) <= 32 and not re.search(r'\bL\d\b|;|Record:', one) and not ORDERS_RX.search(one):
+                if one not in out and clear([one]) == [one] and not _POINTS_BACK.match(one) and 5 <= len(one.split()) <= 32 and not re.search(r'\bL\d\b|[;()]', one) and not ORDERS_RX.search(one):
                     out.append(one)
     return out[:most]
 
@@ -386,7 +389,7 @@ def _about(th, topic):
     return re.sub(r"^(?:%s)[\u2019']s?\s" % name, 'its ', topic)
 
 
-def _rest(levels, reasons, done, limit=8, region='', told=None):
+def _rest(levels, reasons, done, limit=10, region='', told=None):
     """The next countries at L3 or higher: what happened there, and then one sentence with the level for all of
     them. Never a bare list of levels. told: the event of the headline. A country that is at its level for the
     same event does not tell it again."""
@@ -419,8 +422,9 @@ def _rest(levels, reasons, done, limit=8, region='', told=None):
         for i, (th, topic) in enumerate(topics):
             acts.append('In %s, %s about %s.' % (_name(th), 'the news is' if not i else 'it is', topic))
         out += acts + ([_posture(same, level) + '.'] if same else []) + own
-    if left:
-        out.append('%s %s also at L3 or higher.' % (_cap(_join(sorted(_name(t) for t in left))), 'is' if len(left) == 1 else 'are'))
+    for level in sorted({levels[t] for t in left}, reverse=True):
+        ids = sorted(t for t in left if levels[t] == level)
+        out.append('%s %s also at L%d.' % (_cap(_join([_name(t) for t in ids])), 'is' if len(ids) == 1 and ids[0] != 'baltics' else 'are', level))
     n = sum(1 for t in levels if levels[t] <= 2 and t not in done)
     if n:
         where = ' that Asifah follows in %s' % REGION_WORDS[region] if region in REGION_WORDS else ''
