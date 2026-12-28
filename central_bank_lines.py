@@ -64,7 +64,7 @@ _TALK = re.compile(
     r"rejected|refuses?|refused|blocks?|blocked|halts?|court|judge|ruling|lawsuit|sues?|rules|former|ex|late|predecessor|"
     r"protesters?|fears?|risks?|bets?|odds|why|how|what|when|who|anniversary|opinion|analysis|explainer|report due|"
     r"recommends?|recommendation|hearing|proposes?|proposal|discuss\w*|talks|years? (?:ago|after|since)|19\d\d|200\d|201\d|202[0-5])\b"
-    r"|(?<![\u0621-\u064a])(?:\u0644\u0627|\u0644\u0645|\u0644\u0646|\u0647\u0644|\u0642\u062f|\u0633\u0627\u0628\u0642|\u0627\u0644\u0633\u0627\u0628\u0642|\u0627\u0644\u0623\u0633\u0628\u0642|\u064a\u0646\u0641\u064a|\u0646\u0641\u0649|\u064a\u0637\u0627\u0644\u0628|\u062a\u0637\u0627\u0644\u0628|\u0645\u0637\u0627\u0644\u0628|\u0645\u0637\u0627\u0644\u0628\u0629|\u062f\u0639\u0648\u0627\u062a|\u0627\u062d\u062a\u0645\u0627\u0644|\u0631\u0641\u0636|\u064a\u0631\u0641\u0636|\u0634\u0627\u0626\u0639\u0627\u062a|\u0645\u0633\u062a\u0634\u0627\u0631|\u0646\u0627\u0626\u0628)(?![\u0621-\u064a])", re.I)
+    r"|(?<![\u0621-\u064a])(?:\u0644\u0627|\u0644\u0645|\u0644\u0646|\u0647\u0644|\u0642\u062f|\u0633\u0627\u0628\u0642|\u0627\u0644\u0633\u0627\u0628\u0642|\u0627\u0644\u0623\u0633\u0628\u0642|\u064a\u0646\u0641\u064a|\u0646\u0641\u0649|\u064a\u0637\u0627\u0644\u0628|\u062a\u0637\u0627\u0644\u0628|\u0645\u0637\u0627\u0644\u0628|\u0645\u0637\u0627\u0644\u0628\u0629|\u062f\u0639\u0648\u0627\u062a|\u0627\u062d\u062a\u0645\u0627\u0644|\u0631\u0641\u0636|\u064a\u0631\u0641\u0636|\u0634\u0627\u0626\u0639\u0627\u062a|\u0645\u0633\u062a\u0634\u0627\u0631|\u0646\u0627\u0626\u0628|\u0646\u0641\u064a|\u062a\u0646\u0641\u064a|\u064a\u0646\u0641\u0648\u0646|\u0645\u0631\u0641\u0648\u0636\u0629|\u0645\u0631\u0641\u0648\u0636|\u0631\u0641\u0636\u062a|\u062a\u0631\u0641\u0636|\u0634\u0627\u0626\u0639\u0629|\u0625\u0634\u0627\u0639\u0629|\u0625\u0634\u0627\u0639\u0627\u062a|\u063a\u064a\u0631|\u0645\u062d\u062a\u0645\u0644\u0629|\u0645\u062d\u062a\u0645\u0644|\u0642\u064a\u062f|\u0637\u0627\u0648\u0644\u0629|\u0645\u0637\u0631\u0648\u062d\u0629|\u0645\u0637\u0644\u0628|\u0630\u0643\u0631\u0649|\u062f\u0639\u0648\u0629|\u064a\u062f\u0639\u0648|\u062a\u062f\u0639\u0648)(?![\u0621-\u064a])", re.I)
 
 _GAP = r"(?:\s+(?!(?:says|said|as|after|and|while|over|who|that|but|on|in|at|for|to|of|with|about|sees|tells|hails|praises|meets)\b)[\w'.\u00c0-\u024f-]+){0,3}?"
 # Said of the person: "resigns", "was fired", "ousted by", "removed from office". Not "Warsh
@@ -97,7 +97,11 @@ def _left_ar(job, names):
     who = r"(?:%s|%s)" % (job, names)
     pre = r"(?<![\u0621-\u064a])\u0648?"
     gap = r"(?:\s+[^\s.,:\u061b\u061f]+){0,3}?\s+"
+    # The noun forms, "resignation of" and "dismissal of", count only at the start of a headline or
+    # after an "urgent" tag. After a demand, a call or a refusal the noun is not at the start.
+    start = r"^[^\w]*(?:\u0639\u0627\u062c\u0644[^\w]*)?"
     return [re.compile(x) for x in (
+        start + r"(?:[\u0627\u0625]\u0633\u062a\u0642\u0627\u0644\u0629|[\u0627\u0625]\u0642\u0627\u0644\u0629)\s+" + who + r"(?![\u0621-\u064a])",
         pre + r"(?:\u0627\u0633\u062a\u0642\u0627\u0644|\u0623\u0642\u064a\u0644|\u0623\u064f\u0642\u064a\u0644)\s+" + who,                       # resigned / was dismissed
         who + r"(?:\s+[^\s.,:\u061b\u061f]+){0,2}?\s+(?:\u064a\u0633\u062a\u0642\u064a\u0644|\u064a\u0642\u062f\u0645 \u0627\u0633\u062a\u0642\u0627\u0644\u062a\u0647|\u0642\u062f\u0645 \u0627\u0633\u062a\u0642\u0627\u0644\u062a\u0647|\u0627\u0633\u062a\u0642\u0627\u0644)(?![\u0621-\u064a])",
         pre + r"(?:\u0623\u0642\u0627\u0644|\u0623\u0642\u0627\u0644\u062a|\u064a\u0642\u064a\u0644|\u062a\u0642\u064a\u0644|\u0623\u0639\u0641\u0649|\u0623\u0639\u0641\u062a)" + gap + who,      # dismissed
@@ -110,6 +114,19 @@ _JOB_LB = r"(?:leban(?:on's|ese|on)\s+central bank\s+(?:governor|chief|head)|(?:
 _JOB_US = r"(?:(?:fed(?:eral reserve)?)\s+chair(?:man|woman)?)"
 _AR_LY = r"(?:\u0645\u062d\u0627\u0641\u0638\s+(?:\u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627|\u0627\u0644\u0645\u0635\u0631\u0641 \u0627\u0644\u0645\u0631\u0643\u0632\u064a|\u0627\u0644\u0645\u0631\u0643\u0632\u064a \u0627\u0644\u0644\u064a\u0628\u064a))"
 _AR_LB = r"(?:\u062d\u0627\u0643\u0645\s+(?:\u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646|\u0627\u0644\u0645\u0635\u0631\u0641 \u0627\u0644\u0645\u0631\u0643\u0632\u064a|\u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646 \u0627\u0644\u0645\u0631\u0643\u0632\u064a))"
+
+# The US deals with Libya's bank again. "Ends" and "lifts" count only when the thing that ends is
+# the suspension; "resumes" and "restores" only when the thing that returns is the dealings.
+# "Fed ends dollar dealings" and "Fed resumes suspension" are the opposite news.
+_US = r"(?=.*\blibya)(?:.*\b)?(?:fed|federal reserve|us|u\.s\.|treasury|washington)\b[^.;:]{0,40}?\b"
+_STOP = r"(?:suspensions?|freeze|ban|embargo|restrictions?|curbs?|hold)"
+_DEAL = r"(?:dealings?|transfers?|transactions?|access|accounts?|shipments?|payments?|clearing|services)"
+_WORDS = r"(?:\s+(?!(?:and|as|after|over|while|amid|then|but|%s)\b)[\w'$-]+){0,%d}?\s+"
+_FED_BACK = [re.compile(x, re.I) for x in (
+    _US + r"(?:ends|ended|lifts|lifted|removes|removed|drops|dropped|cancels|cancelled|reverses|reversed|eases|eased)" + _WORDS % (_STOP + r"|dealings?|transfers?|transactions?", 6) + _STOP + r"\b",
+    _US + r"(?:resumes|resumed|restores|restored|reinstates|reinstated|unfreezes|unfroze|reopens|reopened)" + _WORDS % (_STOP, 7) + _DEAL + r"\b(?!\s+(?:%s))" % _STOP,
+    r"\blibya\w*\b[^.;:]{0,60}?\b(?:regains|regained)" + _WORDS % (_STOP, 4) + r"(?:access|dealings?|transfers?|dollars?)\b(?!\s+(?:%s))" % _STOP,
+)]
 
 LINES = {
     'libya': {
@@ -162,8 +179,7 @@ LINES = {
             {'id': 'head_left', 'say': "%d news outlets report that the governor of Libya's central bank has left the post.",
              'rx': _left(r"(?:fawzi\s+)?abu\s?khazz?am", _JOB_LY) + _left_ar(_AR_LY, r"(?:\u0641\u0648\u0632\u064a\s+)?(?:\u0623\u0628\u0648 \u062e\u0632\u0627\u0645|\u0628\u0648\u062e\u0632\u0627\u0645)")},
             {'id': 'fed_back', 'say': "%d news outlets report that the US has restored dollar dealings with Libya's central bank.",
-             'rx': [re.compile(r"\b(?:fed|federal reserve|us|u\.s\.|treasury|washington)\b[^.;:]{0,60}?\b(?:resumes?|resumed|restores?|restored|lifts?|lifted|ends|ended|unfreezes|unfroze|reinstates?|reinstated)\b[^.;:]{0,60}?\b(?:suspension|freeze|dealings|transactions|transfers|access|accounts?|dollar)\b[^.;:]{0,60}?\blibya", re.I),
-                    re.compile(r"\blibya[^.;:]{0,60}?\b(?:regains|regained)\b[^.;:]{0,40}?\b(?:fed|federal reserve|dollar)\b", re.I)]},
+             'only': re.compile(r"central bank|\bcbl\b|\bdollars?\b|\bfed\b|federal reserve", re.I), 'rx': _FED_BACK},
         ],
         'note': "Information only. This does not change Libya's level.",
     },
@@ -287,6 +303,8 @@ def change_of(country, title):
         t = t.replace(old, new)
     t = ' '.join(t.split())
     t = re.sub(r"\b(?:since|in|on|of|from|last) May\b|\bMay \d+", ' ', t)      # the month, not "may"
+    # "Lifts block" is news, "court blocks" is not: read the noun as "freeze".
+    t = re.sub(r"\b(lifts|lifted|ends|ended)\s+((?:[\w'-]+\s+){0,2}?)(?:block|halt)\b", r"\1 \2freeze", t, flags=re.I)
     if not t or _TALK.search(t):
         return None
     for c in LINES[country]['changes']:

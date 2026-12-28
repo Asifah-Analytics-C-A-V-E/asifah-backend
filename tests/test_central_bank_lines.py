@@ -22,15 +22,20 @@ YES = {
                       "Eastern parliament dismisses central bank of Libya governor", "Fawzi Abu Khazam steps down",
                       "Libya parliament accepts resignation of central bank governor Abu Khazam", "Abu Khazam removed from post",
                       "\u0627\u0633\u062a\u0642\u0627\u0644\u0629 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627"[:0] + "\u0627\u0633\u062a\u0642\u0627\u0644 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627 \u0627\u0644\u0645\u0631\u0643\u0632\u064a",
-                      "\u0645\u062c\u0644\u0633 \u0627\u0644\u0646\u0648\u0627\u0628 \u064a\u0642\u064a\u0644 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627"],
+                      "\u0645\u062c\u0644\u0633 \u0627\u0644\u0646\u0648\u0627\u0628 \u064a\u0642\u064a\u0644 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627",
+                      "\u0625\u0642\u0627\u0644\u0629 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627 \u0627\u0644\u0645\u0631\u0643\u0632\u064a", "\u0639\u0627\u062c\u0644 | \u0625\u0642\u0627\u0644\u0629 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627 \u0627\u0644\u0645\u0631\u0643\u0632\u064a", "#\u0639\u0627\u062c\u0644: \u0627\u0633\u062a\u0642\u0627\u0644\u0629 \u0645\u062d\u0627\u0641\u0638 \u0627\u0644\u0645\u0635\u0631\u0641 \u0627\u0644\u0645\u0631\u0643\u0632\u064a"],
         'fed_back': ["US Fed resumes transactions with Libya's central bank", "Fed lifts suspension on Libya central bank dollar access",
-                     "Washington restores dollar access for Libya's central bank"],
+                     "Washington restores dollar access for Libya's central bank",
+                     "Fed ends suspension of dollar dealings with Libya central bank", "US lifts ban on dollar transfers to Libya's central bank",
+                     "Fed lifts block on Libya central bank", "US unfreezes Libya central bank accounts", "Libya's central bank regains access to dollars",
+                     "Federal Reserve resumes dollar transfers to Libya", "US ends freeze on Libya's central bank"],
     },
     'lebanon': {
         'head_left': ["Lebanon's central bank governor Karim Souaid resigns", "Souaid quits as Banque du Liban governor",
                       "Cabinet dismisses BDL governor Karim Souaid", "Lebanon fires central bank governor Souaid",
                       "\u0627\u0633\u062a\u0642\u0627\u0644 \u062d\u0627\u0643\u0645 \u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646 \u0643\u0631\u064a\u0645 \u0633\u0639\u064a\u062f",
-                      "\u0627\u0644\u062d\u0643\u0648\u0645\u0629 \u062a\u0642\u064a\u0644 \u062d\u0627\u0643\u0645 \u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646"],
+                      "\u0627\u0644\u062d\u0643\u0648\u0645\u0629 \u062a\u0642\u064a\u0644 \u062d\u0627\u0643\u0645 \u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646",
+                      "\u0627\u0633\u062a\u0642\u0627\u0644\u0629 \u062d\u0627\u0643\u0645 \u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646 \u0643\u0631\u064a\u0645 \u0633\u0639\u064a\u062f", "\u0639\u0627\u062c\u0644: \u0627\u0633\u062a\u0642\u0627\u0644\u0629 \u062d\u0627\u0643\u0645 \u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646", "\u0625\u0642\u0627\u0644\u0629 \u062d\u0627\u0643\u0645 \u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646 \u0643\u0631\u064a\u0645 \u0633\u0639\u064a\u062f"],
         'gap_law': ["Lebanon's parliament passes financial gap law", "Lebanese lawmakers approve gap law to repay depositors",
                     "Parliament adopts the financial gap law"],
     },
@@ -42,7 +47,18 @@ YES = {
     },
 }
 NO = {
-    'libya': ["Libya's eastern parliament approves central bank governor's resignation, urges talks",
+    'libya': ["Fed ends dollar dealings with Libya central bank", "Fed resumes suspension of Libya central bank dealings",
+              "US ends Libya bank's dollar access", "Fed restores freeze on Libya central bank", "Fed restores freeze on transfers to Libya",
+              "Fed ends dollar transfers and restores freeze on Libya", "US reinstates Libya bank account freeze",
+              "Treasury resumes ban on Libya central bank transactions", "Washington cancels dollar shipments to Libya",
+              "Fed keeps Libya suspension", "US lifts travel ban on Libya", "US restores embassy access in Libya", "US eases restrictions on Libya oil firm", "US reinstates curbs on dollar access for Libya",
+              "\u062f\u0639\u0648\u0627\u062a \u0644\u0625\u0642\u0627\u0644\u0629 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627 \u0627\u0644\u0645\u0631\u0643\u0632\u064a",
+              "\u0631\u0641\u0636 \u0627\u0633\u062a\u0642\u0627\u0644\u0629 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627",
+              "\u0639\u0627\u062c\u0644: \u0646\u0641\u064a \u0627\u0633\u062a\u0642\u0627\u0644\u0629 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627",
+              "\u0625\u0642\u0627\u0644\u0629 \u0646\u0627\u0626\u0628 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627",
+              "\u0627\u0633\u062a\u0642\u0627\u0644\u0629 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627 \u0645\u0631\u0641\u0648\u0636\u0629",
+              "\u0647\u0644 \u0625\u0642\u0627\u0644\u0629 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627 \u0642\u0627\u0646\u0648\u0646\u064a\u0629",
+              "Libya's eastern parliament approves central bank governor's resignation, urges talks",
               "UN envoy warns on Libya central bank governor row", "Libya's central bank governor denies resignation reports",
               "Libya's central bank suspends letters of credit", "Fed suspends transactions with Libya's central bank",
               "Libya's central bank governor suspends official over fraud", "US could restore dollar access to Libya's central bank",
@@ -51,7 +67,8 @@ NO = {
               "Libya central bank governor's aide arrested", "Libya's Issa replaced as central bank governor two months ago",
               "\u0645\u0637\u0627\u0644\u0628 \u0628\u0625\u0642\u0627\u0644\u0629 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627",
               "\u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627 \u064a\u0646\u0641\u064a \u0627\u0633\u062a\u0642\u0627\u0644\u062a\u0647"],
-    'lebanon': ["Hezbollah supporters block Lebanon's central bank as protests expand", "Hezbollah calls for Souaid to resign",
+    'lebanon': ["\u062d\u0632\u0628 \u0627\u0644\u0644\u0647 \u064a\u0637\u0627\u0644\u0628 \u0628\u0625\u0642\u0627\u0644\u0629 \u062d\u0627\u0643\u0645 \u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646", "\u0646\u0641\u064a \u0627\u0633\u062a\u0642\u0627\u0644\u0629 \u062d\u0627\u0643\u0645 \u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646", "\u0634\u0627\u0626\u0639\u0627\u062a \u0627\u0633\u062a\u0642\u0627\u0644\u0629 \u062d\u0627\u0643\u0645 \u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646", "\u0627\u0633\u062a\u0642\u0627\u0644\u0629 \u062d\u0627\u0643\u0645 \u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646 \u0627\u0644\u0633\u0627\u0628\u0642 \u0631\u064a\u0627\u0636 \u0633\u0644\u0627\u0645\u0629", "\u0627\u0633\u062a\u0642\u0627\u0644\u0629 \u062d\u0627\u0643\u0645 \u0645\u0635\u0631\u0641 \u0644\u0628\u0646\u0627\u0646 \u063a\u064a\u0631 \u0645\u0637\u0631\u0648\u062d\u0629",
+                "Hezbollah supporters block Lebanon's central bank as protests expand", "Hezbollah calls for Souaid to resign",
                 "Souaid refuses to resign", "Former Lebanon central bank governor Salameh arrested", "Ex-governor Riad Salameh released",
                 "Souaid suspends exchange licenses", "Cabinet approves draft financial gap law", "Parliament committee approves gap law",
                 "Parliament could pass gap law in January", "Lebanon parliament approves 2027 budget",
@@ -95,6 +112,9 @@ kept = L.read_news('united_states', [], two, NOW + timedelta(days=30))
 check('a change stays when the headlines fade', 'head_left' in kept['changes'])
 old = dict(two, changes={'head_left': dict(two['changes']['head_left'], date='2026-12-20')})
 check('a change from before the review goes', not L.read_news('united_states', [], old, NOW)['changes'] and not L.build('united_states', old, NOW)['changes'])
+ar = "\u0625\u0642\u0627\u0644\u0629 \u0645\u062d\u0627\u0641\u0638 \u0645\u0635\u0631\u0641 \u0644\u064a\u0628\u064a\u0627 \u0627\u0644\u0645\u0631\u0643\u0632\u064a"
+before = [dict(story(ar, o), published='Thu, 22 Oct 2026 12:00:00 GMT') for o in ('Al Wasat', 'Reuters')]
+check('the October resignation stays out', not L.read_news('libya', before, None, datetime(2026, 10, 23, tzinfo=timezone.utc))['changes'])
 check('old and undated stories are out', not L.read_news('united_states', [story(h, 'Reuters', 20), dict(story(h, 'BBC'), published='')], None, NOW)['news'])
 
 # Headlines: newest first, three outlets, English before Arabic, on the bank only, safe links only.
