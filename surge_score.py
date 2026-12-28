@@ -1,5 +1,7 @@
 """
 Asifah Analytics -- SURGE SCORECARD  (ME backend, all countries)
+v1.0.1  (Dec 28 2026)  after the first live pass: a late copy of a report does not give an event a later day; the
+        total of a long outbreak is no event; "not known" where the news of those days was not saved
 v1.0.0  (Dec 28 2026)
 
 THE QUESTION
@@ -61,8 +63,9 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'
 RECORD_VERSION = 1
+RULES = 2                             # raise it when kind_of() changes: saved events that no longer pass are taken out
 MONTH_KEY = 'shock:score:month:%s'
 START = '2026-12'                     # the first month with a record
 FOLLOW_DAYS = 7
@@ -108,7 +111,8 @@ _KIND = (
     ('leader', re.compile(r"(?i)\b%s\b(?:'s)?(?:[\s,]+[\w.\u00c0-\u017f'-]+){0,4}?[\s,]+(?:has |have |is |was |been |ha |sido |a été )*%s\b" % (_LEADER, _GONE))),
 )
 _DISASTER = re.compile(r"(?i)\b(earthquake|quake|terremoto|sismo|séisme|flood|inundaci|inondation|landslide|mudslide|cyclone|hurricane|typhoon|tornado|tsunami|volcan|wildfire|"
-                       r"explosion|explosión|blast|fire|incendi|collapse|derrumbe|dam |crash|capsiz|shipwreck|sinks|sank|sinking|derail|stampede|outbreak|epidemic|cholera|ebola)")
+                       r"explosion|explosión|blast|fire|incendi|collapse|derrumbe|dam |crash|capsiz|shipwreck|sinks|sank|sinking|derail|stampede)")
+_OUTBREAK = re.compile(r"(?i)\b(?:declares?|declared|confirms?|confirmed)\b.{0,40}\b(?:outbreak|epidemic|public health emergency)\b")
 _DEAD = re.compile(r"(?i)\b(?:kill\w*|dead|deaths?|dies?|died|death toll|muert\w+|morts?|mort[oa]s?|victims|fatalities)\b")
 _MANY = re.compile(r"(?i)\b(?:dozens|scores|hundreds|thousands|decenas|cientos|dizaines|centaines|dezenas|centenas)\b")
 MANY_DEAD = 10
@@ -123,7 +127,7 @@ _UNSURE = re.compile(r"(?i)\b(?:fears?|risks? of|plot(?:s|ted)?|alleged|rumou?rs
                      r"years? (?:ago|after|since|on)|calls? (?:for|on)|urges?|demands?|threat\w*|warn\w*|vows?|plans? to|to avoid|must|illegitimate|allegations?|history|film|review|opinion|blogs?|trial|sentenc\w+|jailed|court|recall\w*|"
                      r"drills?|exercises?|former|ex-|opposition|candidate|match|cup|league|shares?|stocks?|market cap)\b")
 _REACTION = re.compile(r"(?i)\b(?:condemn\w*|denounc\w*|deplor\w*|assails?|slams?|rebuk\w*|mourn\w*|celebrat\w*|cheers?|stocks|oil prices|aplaud\w*|respald\w*|funerals?|offers? condolences|condolences|reacts?|claims? (?:responsibility|attacks?|drone|\w+day)|commends?|tras el ataque|"
-                       r"reserves? right|sharp rebuke|condena\w*|repudia\w*|condamn\w*|dénonc\w*|lament\w*|what we know|latest news|need to know|this month|says? it did|convinc\w+)\b|تدين|يدين|تخاطب|شكوى")
+                       r"reserves? right|sharp rebuke|condena\w*|repudia\w*|condamn\w*|dénonc\w*|lament\w*|what we know|fallout|latest news|need to know|this month|says? it did|convinc\w+)\b|تدين|يدين|تخاطب|شكوى")
 # Attacks that confirmed_act.is_act does not know, because it looks for the attack that holds a level: a strike that names only
 # its target ("Israel strikes south of Beirut", "U.S. strikes Havana"), and the same in Spanish, Portuguese and French.
 _MAYBE = re.compile(r"(?i)\b(?:could|would|might|may|if|unless|fears?|risks?|riesgo|risque|possible|posible|possível|eventual|potential|scenarios?|rumou?rs?|rumores|threat\w*|amenaz\w*|ameaç\w*|menac\w*|"
@@ -193,6 +197,8 @@ def kind_of(title, rid):
     m = _DISASTER.search(t)
     if m and _DEAD.search(t) and (_MANY.search(t) or max(ca._numbers(t) or [0]) >= MANY_DEAD) and not ca._TOTAL.search(t):
         return 'disaster', m.group(1).lower()[:5]
+    if _OUTBREAK.search(t):
+        return 'disaster', 'outbre'
     m = _CLOSURE.search(t)
     if m and not _OPEN_AGAIN.search(t):
         gate = (m.group(1) or m.group(2)).lower()
@@ -221,6 +227,13 @@ def _one_attack(a, b):
     if a['late'] and b['late']:
         return a['marks']['kinds'] == b['marks']['kinds']
     return b['when'] - a['when'] <= timedelta(days=1) and bool(a['by'] & b['by'])
+
+
+def _alike(a, b, rid):
+    """True when two saved events tell of one attack: any headline of one against any headline of the other."""
+    import confirmed_act as ca
+    first, second = ([_marks(t, rid) for t in [e['title']] + list(e.get('more') or ())] for e in (a, b))
+    return any(ca._same(x, y) for x in first for y in second)
 
 
 def find_events(articles, rid, now):
@@ -275,7 +288,10 @@ def find_events(articles, rid, now):
             if first and any(e['kind'] == r['kind'] and 0 <= _gap(e['day'], day) <= KNOWN_DAYS for e in out):
                 continue
             used.update(group)
-            e = {'day': day, 'kind': r['kind'], 'title': r['title'][:170], 'outlet': r['outlet'][:50], 'outlets': len(brands)}
+            e = {'day': day, 'kind': r['kind'], 'title': r['title'][:170], 'outlet': r['outlet'][:50], 'outlets': len(brands), 'rules': RULES}
+            more = [rows[j]['title'][:170] for j in group[1:] if rows[j]['brand'] != r['brand']][:2]
+            if more and r['marks'] is not None:
+                e['more'] = more                       # so that a late copy of any of them is known again
             if r['link'].startswith('http') and len(r['link']) <= 900:
                 e['link'] = r['link']
             if first:
@@ -329,8 +345,9 @@ def told(rows, events, first_day):
     return 'threat' if len(_heard(then)) >= 2 else 'nothing'
 
 
-def followed(surge, events, today):
-    """What came in the seven days after the first day. Same-day events are kept apart: the readers may have reacted to them."""
+def followed(surge, events, today, seen_from=None):
+    """What came in the seven days after the first day. Same-day events are kept apart: the readers may have reacted to them.
+    seen_from: the first day whose news was read. An empty week before it is "not known"."""
     first = surge['first_day']
     mine = [e for e in events if e['kind'] != 'level' or e.get('counted')]
     after = [e for e in mine if 0 < _gap(first, e['day']) <= FOLLOW_DAYS]
@@ -342,7 +359,8 @@ def followed(surge, events, today):
            'level': next((view(e) for e in after if e['kind'] == 'level'), None),
            'same_day': sorted({e['kind'] for e in mine if e['day'] == first})}
     hit = [k for k in ('event', 'level', 'other') if out[k]]
-    out['result'] = hit[0] if hit else ('nothing followed' if out['finished'] else 'still open')
+    blind = seen_from is not None and _plus(first, 1) < seen_from
+    out['result'] = hit[0] if hit else 'not known' if blind else 'nothing followed' if out['finished'] else 'still open'
     return out
 
 
@@ -391,6 +409,11 @@ class Book:
             for box in ('surges', 'events', 'days'):
                 rec.setdefault(box, {})
             self.rec[m] = rec
+            for rid in list(rec['events']):            # an event that a newer rule bars
+                rec['events'][rid] = [e for e in rec['events'][rid] if e['kind'] not in NAMED or e.get('rules', 1) >= RULES
+                                      or ((kind_of(e['title'], rid) or ('',))[0] == e['kind'] and (e.get('from_reactions') or not _REACTION.search(e['title'])))]
+                if not rec['events'][rid]:
+                    del rec['events'][rid]
         self.found, self.read = {}, set()
 
     def day_is_due(self):
@@ -416,18 +439,20 @@ class Book:
         box = self.month(e['day'])
         if box is None:
             return
-        near = [x for x in self.events(rid) if x['kind'] == e['kind'] and abs(_gap(x['day'], e['day'])) <= (3 if e['kind'] != 'attack' else 0)]
-        if near:
-            if e.get('outlets', 0) > near[0].get('outlets', 0):
-                near[0]['outlets'] = e['outlets']
-            return
-        # the first report of a known attack left the saved list: its later reports are no new attack
+        mine = [x for x in self.events(rid) if x['kind'] == e['kind']]
         if e['kind'] == 'attack':
-            import confirmed_act as ca
-            mine = _marks(e['title'], rid)
-            if any(x['kind'] == 'attack' and 0 < _gap(x['day'], e['day']) <= SAME_EVENT_DAYS + 1 and ca._same(_marks(x['title'], rid), mine) for x in self.events(rid)):
-                return
-        if e.get('from_reactions') and any(x['kind'] == e['kind'] and 0 <= _gap(x['day'], e['day']) <= KNOWN_DAYS for x in self.events(rid)):
+            known = next((x for x in mine if abs(_gap(x['day'], e['day'])) <= SAME_EVENT_DAYS + 1 and _alike(x, e, rid)), None)
+            if known and e['day'] < known['day'] and e['day'][:7] == known['day'][:7]:       # the saved day came from a late copy
+                known.update({k: e[k] for k in ('day', 'title', 'outlet', 'link', 'more') if k in e})
+                twins = [x for x in mine if x is not known and x['day'] == e['day']]
+                box['events'][rid] = [x for x in box['events'][rid] if not any(x is t for t in twins)]
+        else:
+            known = next((x for x in mine if abs(_gap(x['day'], e['day'])) <= 3), None)
+        known = known or next((x for x in mine if x['day'] == e['day']), None)
+        if known:
+            known['outlets'] = max(known.get('outlets', 0), e.get('outlets', 0))
+            return
+        if e.get('from_reactions') and any(0 <= _gap(x['day'], e['day']) <= KNOWN_DAYS for x in mine):
             return
         box['events'].setdefault(rid, []).append(dict(e, **({'backfilled': True} if backfilled else {})))
 
@@ -451,7 +476,7 @@ class Book:
         self.rec[self.today[:7]]['days'][self.today] = {'read': len(self.read), 'missing': sorted(set(g.COUNTRIES) - self.read)}
 
     def add_surges(self, countries, reports_of, days):
-        """The surges of this read. reports_of(country, surge) -> (saved reports, events in them)."""
+        """The surges of this read, and what came before and after the open ones. reports_of(country, surge) -> (saved reports, events in them)."""
         import gpi_countries as g
         new = []
         for c, r in (countries or {}).items():
@@ -468,23 +493,30 @@ class Book:
                 box = self.month(s['first_day'])
                 if box is None or _gap(s['first_day'], self.today) > 3 * FOLLOW_DAYS:
                     continue
-                rows, events = reports_of(c, s)
                 line = ((days.get(s['first_day']) or {}).get('countries') or {}).get(rid) or {}
-                s = dict(s, country=c, record=rid, scored=rid in g.COUNTRIES, seen_day=self.today,
-                         told_before=told(rows, self.events(rid) + events, s['first_day']))
+                s = dict(s, country=c, record=rid, scored=rid in g.COUNTRIES, seen_day=self.today, told_before='not saved')
                 if 'level' in line and not (days.get(s['first_day']) or {}).get('recovered'):
                     s['level'] = line['level']
-                heads = [x for x in rows if str(x['date'])[:10] <= s['first_day']][-3:]
-                if heads:
-                    s['reports'] = [{k: x[k] for k in ('title', 'outlet', 'date') if x.get(k)} for x in heads]
                 if _gap(s['first_day'], self.today) > 2:            # the counts are one day late: older ones were not seen in time
                     s['backfilled'] = True
                 box['surges']['%s:%s' % (c, s['first_day'])] = s
                 new.append(c)
+        live = [d for m in self.months for d in self.rec[m]['days']]
+        seen_from = _plus(min(live), -LOOK_BACK) if live else self.today
+        rank = ('not saved', 'nothing', 'threat', 'act')
         for m in self.months:
             for s in self.rec[m]['surges'].values():
-                if s['scored'] and not (s.get('followed') or {}).get('finished'):
-                    s['followed'] = followed(s, self.events(s['record']), self.today)
+                if not s['scored']:
+                    continue
+                if not (s.get('followed') or {}).get('finished'):     # an open week: the saved news may know more than on the first day
+                    rows, events = reports_of(s['country'], s)
+                    for e in events:
+                        self._add(s['record'], e, e['day'] < seen_from)
+                    s['told_before'] = max(s['told_before'], told(rows, self.events(s['record']), s['first_day']), key=rank.index)
+                    heads = [x for x in rows if str(x['date'])[:10] <= s['first_day']][-3:]
+                    if heads and not s.get('reports'):
+                        s['reports'] = [{k: x[k] for k in ('title', 'outlet', 'date') if x.get(k)} for x in heads]
+                s['followed'] = followed(s, self.events(s['record']), self.today, seen_from)
         return new
 
     def save(self):
@@ -523,8 +555,8 @@ def run(countries, rget, flagged=None, book=None, read_day=None, closing=False):
             return [], []
         payload = rget('rhetoric:%s:latest' % rid if meta['tracker'] else g.CARD_KEYS[meta['region']] % rid) or {}
         item = {'country': c, 'article': s['article'], 'first_day': s['first_day'], 'last_day': s['last_day']}
-        return (v.reports(item, payload, list(days.values()), (rget(v.REPORTS_KEY % c) or {}).get('rows') or ()),
-                find_events(g._articles(payload), rid, book.now))
+        rows = v.reports(item, payload, list(days.values()), (rget(v.REPORTS_KEY % c) or {}).get('rows') or ())
+        return rows, find_events(g._articles(payload) + rows, rid, book.now)       # the tracker forgets the first reports; the saved ones stay
     book.add_surges(countries, reports_of, days)
     book.save()
     return book

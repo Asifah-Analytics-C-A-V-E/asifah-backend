@@ -50,6 +50,8 @@ KINDS = [
     ('lebanon', 'Iran says no talks with US unless sanctions lifted, naval blockade ended', None),
     ('israel', 'Photos: Israel protests leave 31 officers hurt, 100 arrested as Eisenkot convenes cabinet', 'protest'),
     ('drc', 'At least 115 people killed in DR Congo after days of flooding in Kinshasa', 'disaster'),
+    ('drc', 'Ebola deaths top 7,000 in DR Congo as violence hinders response', None),
+    ('drc', 'DR Congo declares new Ebola outbreak in Kasai', 'disaster'),
     ('drc', 'Two people killed in DR Congo floods', None),
     ('niger', 'Russia helps foil Niger coup', None),
     ('niger', 'Soldiers seize power in Niger, dissolve parliament', 'coup'),
