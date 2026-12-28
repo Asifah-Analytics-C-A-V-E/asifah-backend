@@ -107,8 +107,8 @@ view = V.check(GOOD, f)
 check('a good write-up passes', view['explained'])
 two = GOOD['what'][1]
 breaks('the later strike cannot be what happened', 'not in the list', what=[{'text': 'The United States struck Cuba on December 28.', 'ids': ['s1', 's2']}])
-breaks('one outlet must be named', 'must name its outlet', what=[{'text': 'China demanded on December 25 that the threats stop.', 'ids': ['b2']}, two])
-check('one outlet that is named passes', V.check(dict(GOOD, what=[{'text': 'Peri\u00f3dico Cubano reports that China demanded an end to the threats.', 'ids': ['b2']}, two]), f)['explained'])
+breaks('one outlet must be named', 'must name its outlet', what=[two, {'text': 'China demanded on December 25 that the threats stop.', 'ids': ['b2']}])
+check('one outlet that is named passes', V.check(dict(GOOD, what=[two, {'text': 'Peri\u00f3dico Cubano reports that China demanded an end to the threats.', 'ids': ['b2']}]), f)['explained'])
 breaks('one outlet alone does not explain', 'fewer than two outlets', what=[{'text': 'Yahoo reports a threat.', 'ids': ['b1']}])
 breaks('no claim that an event made people read', 'made people read', why='The threats drove the surge in readers.')
 breaks('no forecast', 'forecast', why='The conflict will spread to Florida.')
@@ -176,7 +176,7 @@ check('a place that two outlets name passes', act('Lebanon', 'Israeli forces str
 for who in ('The Rwandan army', 'Turkish jets', 'French forces', 'Russia', 'Saudi Arabia', 'The Houthis'):
     check('no actor is read as a place: %s' % who, V._places('%s attacked targets in Uvira on December 28.' % who, f_uv), ['uvira'])
 got = act('Cuba', 'The United States struck a military site near Havana on December 28.', ('CNN', 'US hits base near Havana, Cuba'), ('BBC', 'US could strike Cuba within days'))
-check('one outlet and a threat: the strike is left out and marked', got[1:3], ('', True))
+check('one outlet and a threat: the strike is left out', got[1:3], ('', False))
 got = act('Cuba', 'The United States struck a tanker near Havana on December 28.', ('CNN', 'US strikes tanker near Havana, Cuba'), ('BBC', 'US strikes tanker off Cuba'))
 check('a ship at sea is not "struck Cuba"', got[1:3], ('', True))
 got = act('Niger', 'Soldiers seized power in Niamey on December 28.', ('RFI', 'Niger: coup in Niamey'), ('Reuters', 'Niger army announces coup'))
@@ -194,6 +194,27 @@ out = V.attach({'active': [dict(new)]}, lambda k: rec)['active'][0]
 check('it goes with the text, and the purple alert waits', (out['prose']['newer']['title'], out['alert_until']), ('US strikes Havana', None))
 out = V.attach({'active': [out]}, lambda k: dict(rec, view=dict(rec['view'], dropped=False)))['active'][0]
 check('the alert comes back with the next good text', out['alert_until'], '2026-12-30T00:00:00+00:00')
+
+# ── the third live texts, December 28 ──
+DEN = [('Hindustan Times', "Fresh Israeli strikes reported in Beirut day after Hezbollah commander's killing"), ('Naharnet', "Israeli army says did not conduct 'any strikes overnight' in Beirut")]
+got = act('Lebanon', 'Israel struck Beirut on December 28.', *DEN)
+check('a denial is no second outlet, and the news of the jump may still open the alert', ('denies the act' in got[0], got[1:3]), (True, ('', False)))
+got = act('Lebanon', 'Fresh Israeli strikes were reported in Beirut on December 28, though the Israeli army said it conducted no strikes overnight.', *DEN)
+check('a dispute does not open the text', ('somebody denies' in got[0], got[1]), (True, ''))
+check('one denial does not hide what many tell', act('Cuba', 'The United States struck a military site near Havana on December 28.', *HAV, ('AP', 'US denies that strikes hit a hospital in Cuba'))[1], 'The United States struck Cuba on December 28.')
+for head in ('US hits Cuba with new sanctions', 'US hits Cuba with new tariffs', 'US strikes deal with Cuba on migrants'):
+    got = act('Cuba', 'The United States struck a military site near Havana on December 28.', ('CNN', 'US hits base near Havana, Cuba'), ('BBC', head))
+    check('no strike: %s' % head, got[1:3], ('', False))
+breaks('the first sentence needs one event on two outlets', 'one event that two different outlets', f_uv, dict(UV, since='', since_ids=[], before=''),
+       what=[{'text': 'SOS M\u00e9dias Burundi reports that Sange fell to the FRN rebels.', 'ids': ['b1']}, {'text': 'The FRN rebels advanced on Uvira on December 21.', 'ids': ['b2', 'b3']}])
+breaks('an outlet does not accuse', 'An outlet only reports', f_uv, dict(UV, since='', since_ids=[], before=''),
+       what=[UV['what'][0], {'text': 'The FRN took Sange, according to SOS M\u00e9dias Burundi, which accuses Burundi of support.', 'ids': ['b1']}])
+ravid = dict(P['cuba'], top_articles=P['cuba']['top_articles'] + [{'title': 'US warship seen off Cuba', 'outlet': 'Ravid \u2014 Cuba', 'published': '2026-12-26T09:00:00+00:00', 'url': 'https://example.org/r'}])
+check('the name of a saved search is no outlet', any('Ravid' in r['outlet'] for r in V.reports(CUBA, ravid)), False)
+check('a saved text that a new rule bars is written again, a good one is not', [V._against_rules({'since': x, 'what': y}) for x, y in (
+    ('Strikes were reported in Beirut, though the army said it conducted no strikes.', ''), ('', 'The FRN took Sange, according to SOS M\u00e9dias Burundi, which accuses Burundi.'),
+    ('The United States struck Cuba on December 28.', 'China demanded an end to the threats.'))], [True, True, False])
+check('CNN keeps its capitals', V.outlet_words('cnn brasil'), 'CNN Brasil')
 
 # ── the first live texts, December 28 ──
 breaks('Cuba "not clear" goes back: outlets tell of US threats', 'tell of a threat or an act', f, none)
@@ -264,6 +285,11 @@ check('a new big event on a later day gets a new text', both[0] != both[1])
 calls.clear()
 run({}, store, every, now.replace(hour=20))
 check('nothing changed: no call', calls, [])
+kept = copy.deepcopy(store)
+kept[V.VOICE_KEY % 'cuba']['view']['since'] = 'Strikes were reported in Cuba on December 28, though the army denied them.'
+out = run({'Cuba': none}, kept, [CUBA])
+check('a barred text is asked for again, and is not shown when no better one comes', (len(calls), 'prose' in out['active'][0]), (2, False))
+calls.clear()
 later = copy.deepcopy(P['cuba'])
 later['top_articles'].append({'title': 'Rusia condena el ataque de EEUU a Cuba', 'outlet': 'EFE', 'published': '2026-12-28T15:00:00+00:00', 'url': 'https://example.org/z'})
 store['rhetoric:cuba:latest'] = later
