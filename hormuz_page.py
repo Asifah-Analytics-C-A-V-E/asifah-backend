@@ -1,6 +1,6 @@
 """
 hormuz_page.py -- Asifah Analytics -- Middle East backend
-v1.1.0 -- 28 December 2026 (reports also come from the other scans that already read about the strait).
+v1.1.1 -- 28 December 2026 ("and N more outlets" only for the same claim).
 
 THE STRAIT OF HORMUZ CARD ON THE IRAN PAGE: ONE LIVE COUNT, AND WHAT THE NEWS SAYS.
 
@@ -44,7 +44,7 @@ import hormuz_signal as _hs
 import leader_voices as _lv
 import us_iran_state as _ui
 
-__version__ = '1.1.0'
+__version__ = '1.1.1'
 
 DAYS = 7                 # a report is this week's news
 COUNT_DAYS = 21          # a monitor's count stays useful longer, and it shows its date
@@ -425,18 +425,25 @@ def news(rec, c, now=None):
         shown.append(r)
     hit = rec.get('attacks') or []
     if (rec.get('attack_outlets') or 0) >= 2 and hit:
-        first = dict(hit[0])
-        shown.append(dict(first, kind='attack', by='', url=_ui._sf._safe_url(first.get('url')), others=rec['attack_outlets'] - 1))
+        # The best-known outlet's report, and the newest one if it is another. The outlets report several attacks, not
+        # one, so the row gives the week's total in its label and never as "and N more outlets" for one headline.
+        newest = max(hit, key=lambda r: r['date'])
+        rows = [hit[0]] + ([newest] if newest['date'][:10] > hit[0]['date'][:10] else [])
+        for i, r in enumerate(rows):
+            shown.append(dict(r, kind='attack', by='', url=_ui._sf._safe_url(r.get('url')), first=i == 0,
+                              label='%s, %d outlets this week' % (LABEL['attack'], rec['attack_outlets']) if i == 0 else LABEL['attack']))
     order = {'open': 0, 'closed': 0, 'count': 1, 'limits': 2, 'attack': 2, 'down': 3, 'up': 3}
     picked, per, brands = [], {}, set()
-    for r in sorted(shown, key=lambda r: (order[r['kind']], not r.get('own', True), -_at(r).timestamp())):
+    for r in sorted(shown, key=lambda r: (order[r['kind']], not r.get('first', True), not r.get('own', True), -_at(r).timestamp())):
         b = (r['kind'], _act._brand(r['outlet']))
         if per.get(r['kind'], 0) >= 2 or b in brands or len(picked) >= SHOWN:
             continue
         per[r['kind']] = per.get(r['kind'], 0) + 1
         brands.add(b)
-        picked.append({'kind': r['kind'], 'label': LABEL[r['kind']], 'headline': r['headline'], 'outlet': r['outlet'], 'url': r.get('url') or '',
-                       'date': r['date'], 'day': _day(_at(r).date().isoformat()), 'more_outlets': r.get('others', len(groups.get((r['kind'], r['by']), [1])) - 1)})
+        picked.append({'kind': r['kind'], 'label': r.get('label') or LABEL[r['kind']], 'headline': r['headline'], 'outlet': r['outlet'], 'url': r.get('url') or '',
+                       'date': r['date'], 'day': _day(_at(r).date().isoformat()), 
+                       # Only "open" and "closed" are one claim that many outlets can share.
+                       'more_outlets': len(groups.get((r['kind'], r['by']), [1])) - 1 if r['kind'] in ('open', 'closed') else 0})
     return ' '.join(said), picked, True
 
 
