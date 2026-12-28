@@ -1,6 +1,8 @@
 """
 lead_story.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 backends)
-v1.0.0 -- 27 December 2026
+v1.0.1 -- 28 December 2026
+  v1.0.1  A fact-check of a video or a photo is a last resort too. On December 28 Sudan
+          quoted one (CNN Arabic) because its headline has the word "attacks".
 
 WHICH HEADLINE EXPLAINS A LEVEL.
 
@@ -13,7 +15,8 @@ ties, Russia a Telegram post about a Christmas tree and Sudan a Facebook video.
 THE RULE
   1. Never quote a social post, a date, a tracker's own label or a ceremony. If
      nothing else is there, quote nothing: the line then says "the reporting in this
-     scan". An opinion piece, a question or a story older than a week is a last resort.
+     scan". An opinion piece, a question, a fact-check or a story older than a week
+     is a last resort.
   2. A story that the tracker itself names (top_signals, top_headlines, evidence)
      comes first, as before. When it names a crossed red line, the report behind that
      line is quoted, not the name of the line.
@@ -29,7 +32,7 @@ level_gate._best_headline() calls pick(). On an error, level_gate uses its old r
 import re
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'
 
 FRESH_DAYS = 7
 NAMED = ('top_signals', 'top_headlines', 'evidence')
@@ -47,6 +50,9 @@ _CEREMONY = re.compile(
 _ACCIDENT = re.compile(r"(?i)\b(?:accidents?|earthquakes?|quakes?|floods?|flooding|landslides?|storms?|wildfires?|crash(?:es|ed)? kills?|traged(?:y|ia|ie)|sismos?|terremotos?|inundacion\w*|"
                        r"accidentes?|séisme|inondations?|vuelco)\b|زلزال|فيضان|землетрясен|наводнен")
 _OPINION = re.compile(r"(?i)^(?:why|how|what)\b|[?؟]$|^¿|/(?:opinions?|editorials?|op-ed|blogs?)/|^(?:opinion|editorial|op-ed|analysis|explainer|viewpoint|commentary)\b\s*[:|–—-]|\s[:|–—-]\s*(?:opinion|analysis|op-ed|editorial|explainer|fact check)$")
+
+_FACT_CHECK = re.compile(r"(?i)/(?:fact-?check\w*|verificat?\w*|desinformaci[oó]n|factuel)/|\bfact[- ]?check\w*|\bdebunk\w*|\b(?:old|fake|doctored|ai[- ]generated) (?:videos?|photos?|images?|footage|clips?)\b|"
+                         r"\b(?:es|é) fals[oa]\b|\bfato ou fake\b|\binfox\b|(?:^|\s)(?:حقيقة|ما حقيقة|ما صحة) (?:ال)?(?:فيديو|مقطع|صور|خبر)|(?:فيديو|مقطع|صورة) (?:قديم|مفبرك|مضلل)")
 
 _L, _R = r"(?<![\w'’-])", r"(?![\w])"
 _ACT = re.compile(
@@ -126,7 +132,7 @@ def fit(item, now=None):
     if social(item) or (_CEREMONY.search(head) and not _ACT.search(head)):
         return 0
     age = _age(item, now or datetime.now(timezone.utc))
-    if _OPINION.search(url) or _OPINION.search(head) or _OPINION.search(title) or (age is not None and age > FRESH_DAYS):
+    if _OPINION.search(url) or _OPINION.search(head) or _OPINION.search(title) or _FACT_CHECK.search(url) or _FACT_CHECK.search(title) or (age is not None and age > FRESH_DAYS):
         return 1
     return 2
 
