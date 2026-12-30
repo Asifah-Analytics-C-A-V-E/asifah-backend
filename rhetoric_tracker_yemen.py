@@ -34,6 +34,7 @@ except Exception:
 from datetime import datetime, timezone, timedelta
 from flask import jsonify, request
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+from strike_denials import without_denied_attack   # "the Houthis deny a missile attack" is not an attack
 import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 
 # ── v2.1: Signal interpreter (so_what, red_lines, historical_matches) ──
@@ -1107,6 +1108,17 @@ YEMEN_HEADLINE_ANCHORS = [
 ]
 
 
+def _strike_words(vec, text, head):
+    """(text, head) for one vector. Dec 30 2026: "the Houthis deny that they hit Taiz with a ballistic
+    missile" read as a Houthi strike at L5. A statement that denies an attack is not read for the strike and
+    the ground vectors (strike_denials.py). What else the headline reports stays."""
+    if vec not in ('direct_strike', 'ground'):
+        return text, head
+    body = text[len(head):] if text.startswith(head) else text      # the headline and the body are two statements
+    said = without_denied_attack(head)
+    return said + ' ' + without_denied_attack(body), said
+
+
 def _yemen_hit(kw, level, text, head, head_yemen):
     """Does trigger phrase `kw` at `level` fire on this story? Below L3, as
     before. L3+: the headline must name Yemen or the Houthis (head_yemen), and
@@ -1207,6 +1219,7 @@ def classify_articles(articles):
         # Arabia with the strike and left the Houthis at L0.
         lv = {'maritime': 0, 'direct_strike': 0, 'somaliland': 0, 'ceasefire': 0, 'ground': 0}
         hit = {}
+        words = {v: _strike_words(v, text, head) for v in lv}
         for level in range(5, 0, -1):
             for vec, trig in (('maritime', MARITIME_TRIGGERS),
                               ('direct_strike', DIRECT_STRIKE_TRIGGERS),
@@ -1216,7 +1229,7 @@ def classify_articles(articles):
                 if lv[vec]:
                     continue
                 for kw in trig.get(level, []):
-                    if _yemen_hit(kw, level, text, head, head_yemen):
+                    if _yemen_hit(kw, level, *words[vec], head_yemen):
                         lv[vec] = level
                         hit[vec] = kw
                         break
@@ -1803,12 +1816,13 @@ def _corroborate_and_split(articles):
         hv = _y_is_houthi_voice(outlet, title)
         for vname, triggers in (('maritime', MARITIME_TRIGGERS), ('direct_strike', DIRECT_STRIKE_TRIGGERS),
                                 ('ground', GROUND_TRIGGERS), ('somaliland', SOMALILAND_TRIGGERS)):
+            said, said_head = _strike_words(vname, text, head)
             for lv in range(5, 0, -1):
-                if any(_yemen_hit(kw, lv, text, head, head_yemen) for kw in triggers.get(lv, [])) or (vname == 'ground' and lv == 5 and head in taken):
+                if any(_yemen_hit(kw, lv, said, said_head, head_yemen) for kw in triggers.get(lv, [])) or (vname == 'ground' and lv == 5 and head in taken):
                     vec[vname].setdefault(lv, {}).setdefault(outlet, (title[:140], hv))
                     if vname == 'direct_strike':
                         for tname, trx in _Y_TARGETS.items():
-                            if trx.search(text):
+                            if trx.search(said):
                                 by_target[tname].setdefault(lv, {}).setdefault(outlet, (title[:140], hv))
                     break
         # inbound: actor BEFORE Houthi/Yemen term in the headline, never de-escalation
@@ -1824,7 +1838,7 @@ def _corroborate_and_split(articles):
                     if _PM.is_mission(tl):
                         continue
                     lv = 3
-                elif _Y_KINETIC.search(tl) and not _Y_THREAT.search(tl):
+                elif _Y_KINETIC.search(without_denied_attack(tl)) and not _Y_THREAT.search(tl):
                     lv = 4
                 elif _Y_THREAT.search(tl):
                     lv = 2
