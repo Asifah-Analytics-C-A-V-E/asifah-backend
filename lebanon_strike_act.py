@@ -119,9 +119,10 @@ def killing_line(event):
 
 def newsroom(items):
     """The report to name for the week's strikes: the newest from a newsroom that a reader can open and read, never a denial."""
-    import strike_denials
+    import strike_denials, strike_place
     good = [i for i in items if i.get('title') and not re.search(r'telegram|t\.me|bsky|bluesky|reddit|twitter', '%s %s' % (i.get('outlet'), i.get('url')), re.I)
-            and not re.search(r'[\u0590-\u06ff]', i['title']) and not strike_denials.denies_strike(i['title'])]
+            and not re.search(r'[\u0590-\u06ff]', i['title']) and not strike_denials.denies_strike(i['title'])
+            and not strike_place.elsewhere_only(i['title'])]
     return good[0] if good else None
 
 

@@ -1,0 +1,45 @@
+# away = no strike in Lebanon. leb = a strike in Lebanon, or not for this check to reject.
+away | Protests in Beirut intensify and Israeli strikes kill 3 in Gaza, and other Mideast news
+away | Beirut protests grow; Israeli strikes kill 5 in Gaza
+away | Israeli strikes on Gaza draw protests in Beirut
+away | Israeli strikes kill 12 in Gaza as Hezbollah buries military chief in Beirut
+away | Israeli airstrike hits Gaza hospital, Lebanon condemns attack
+away | Israel strikes Damascus suburb, Lebanon closes border crossing
+away | Israeli drone strike kills two in West Bank; Lebanon cabinet meets
+away | Hezbollah's Qassem in Beirut condemns Israeli strikes in Gaza
+away | Israeli raids kill 4 in Rafah while Beirut airport resumes flights
+away | Israel bombs Khan Younis, Lebanese army deploys in Tyre
+away | Israeli strikes on Iran shake markets in Lebanon
+away | غارات إسرائيلية على غزة وتظاهرات في بيروت
+away | مقتل 5 في غارة إسرائيلية على خان يونس فيما تستمر الاحتجاجات في بيروت
+away | הפגנות בביירות, תקיפה ישראלית בעזה
+leb | Israeli strikes kill 3 in Gaza and 2 in south Lebanon
+leb | Israel strikes Gaza and Lebanon
+leb | Israeli strikes hit Gaza, southern Lebanon and Syria
+leb | Israeli strikes hit southern Lebanon and Gaza
+leb | Israel strikes Beirut for first time since Gaza ceasefire
+leb | Despite Gaza ceasefire, Israel strikes Beirut suburbs
+leb | Israel bombs Gaza, hits Hezbollah targets in Lebanon
+leb | Israel hits Hezbollah, Hamas targets in Lebanon and Gaza
+leb | Israeli strike in Beirut kills Hamas official from Gaza
+leb | Israel kills Hezbollah commander in Beirut as Gaza truce talks resume
+leb | Israeli strike kills Hezbollah chief; protests in Gaza
+leb | Iran condemns Israeli strike on Beirut
+leb | Israeli strike near Beirut kills Iran-backed Hezbollah's chief
+leb | Israel strikes Gaza; Lebanon says drone strike wounds two in Nabatieh
+leb | Israel strikes bus carrying 'Hezbollah weapons' near Tripoli
+leb | Israeli strikes hit Aley and Bekaa districts, kill Hezbollah military chief; road blockades disrupt Beirut airport
+leb | Fresh Israeli strikes reported in Beirut day after Hezbollah commander's killing
+leb | Israel strikes weapons convoy from Syria in Lebanon's Bekaa
+leb | Israeli strike on Syria-Lebanon border crossing
+leb | Israeli strikes test truce in Gaza, kill 4 in south Lebanon
+leb | غارات إسرائيلية على غزة وجنوب لبنان
+leb | غارة إسرائيلية على الضاحية الجنوبية لبيروت بعد هدنة غزة
+leb | غارة إسرائيلية تستهدف باصا في طرابلس
+leb | תקיפות צה"ל בעזה ובדרום לבנון
+leb | תקיפה בביירות, הפגנות בעזה
+leb | Protests in Beirut as Israel strikes Tyre
+leb | Hezbollah attacks Israel in support of Gaza
+away | Israel pounds Gaza, West Bank as Beirut mourns Hezbollah chief
+away | Lebanon's Aoun denounces Israeli strikes on Syria
+away | Israeli strike kills two in Syria's Quneitra near Lebanon border

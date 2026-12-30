@@ -55,10 +55,17 @@ THE PAGE SAYS WHICH CASE IT IS
   Every text gives the cause when the reports give it, and says so when they do not.
 
 HOW IT COMES DOWN
-  Two outlets report that either airport works again (or that the fighting ended). Only reports
-  newer than that count from then on. Otherwise the reports age out after 7 days.
-  A late report that names the start of the closure that ended ("suspends flights Sunday
-  morning") is about that closure. The page then says that flights have resumed.
+  Two outlets report that either airport works again (or that the fighting ended), or one outlet
+  reports that Beirut airport or civil aviation says so. Only reports newer than that count
+  from then on. Otherwise the reports age out after 7 days.
+  v2.2.0 (Dec 28 2026): stories of a closure go on after it ends, and Google gives some of them
+  a new date. So a report from after the reopening counts only when it is about a new closure:
+  it names a later day or says "again", or it has the outlet's own link and date and says "today"
+  or gives another cause. Reports printed after the first of these can support it. Plain reports
+  count from 12 hours after the last news of the reopening, when two outlets have them within
+  12 hours of each other, with their own links and dates. The tracker keeps the news of a reopening for 14 days, longer than the
+  closure reports, so that an old closure cannot come back when the reopening ages out.
+  The page then says on which day flights resumed.
 
 read(headline, ...) and state(week_evidence, now) use no network. The clock only words the watch lines.
 """
@@ -67,7 +74,7 @@ from datetime import datetime, timedelta, timezone
 
 from us_iran_state import own_date
 
-__version__ = '2.1.0'
+__version__ = '2.2.0'
 
 LEVEL = 5
 AIRPORT, AIRPORT_OPEN, ARMED, ARMED_OVER = 'l5:airport_stopped', 'l5:airport_open', 'l5:armed_vs_army', 'l5:fighting_over'
@@ -174,9 +181,10 @@ _YEAR = _rx(r"\b(?:19|20)\d\d\b")
 
 _OPEN = _rx(
     r"\bairport\b[^.]{0,40}\b(?:reopen(?:s|ed|ing)?|re-open\w*|resum(?:es|ed|ing)?\s+(?:all\s+|its\s+|normal\s+)*(?:flights|operations|work|activity|service)|back (?:to normal|in service|open)|operat\w+ normally|normal operations|(?:remains?|is|stays?) open)\b"
+    r"|\bairport(?:\s+(?:has|have|now|fully|partially|gradually|flights?|operations?|services?|traffic)){0,3}\s+resum(?:e|es|ed)\b"
     r"|\bflights?\b[^.]{0,40}\b(?:resum(?:e|es|ed|ing)|restart\w*|back to normal|operating normally|on schedule)\b|\b(?:resumption|resuming) of (?:all )?flights\b|\breopen(?:s|ing|ed)? (?:of )?(?:the )?(?:[\w'’-]+\s+){0,4}airport\b"
     r"|a[ée]roport\b[^.]{0,40}\b(?:rouvre|rouvert|fonctionne normalement)|\breprise des vols|\bvols reprennent"
-    r"|(?:ي|ت)?ستأنف\s+(?:جميع\s+)?(?:ال)?(?:رحلات|حركة|ملاحة|عمل|نشاط)\S*|استأنف\S*\s+(?:ال)?(?:رحلات|حركة|ملاحة|عمل|نشاط)|(?:استئناف|عودة)\s+(?:جميع\s+|كل\s+)?(?:ال)?(?:رحلات|حركة|ملاحة|الملاحة)|إعادة\s+(?:فتح|تشغيل)\s+(?:ال)?مطار|(?:ال)?مطار(?:\s+\S+){0,4}?\s+(?:يعمل|تعمل|مفتوح)|حركة\s+(?:الملاحة|الطيران|المطار)(?:\s+\S+){0,4}?\s+(?:طبيعي|طبيعية|عادية)"
+    r"|(?:ي|ت)?ستأنف\s+(?:جميع\s+)?(?:ال)?(?:رحلات|حركة|ملاحة|عمل|نشاط)\S*|استأنف\S*\s+(?:ال)?(?:رحلات|حركة|ملاحة|عمل|نشاط)|(?:استئناف|عودة)\s+(?:جميع\s+|كل\s+)?(?:ال)?(?:رحل(?:ات|اته)|حركة|ملاحة|الملاحة|عمل(?:ه|يات|ياته)?|نشاطه?)(?!\w)|إعادة\s+(?:فتح|تشغيل)\s+(?:ال)?مطار|(?:ال)?مطار(?:\s+\S+){0,4}?\s+(?:يعمل|تعمل|مفتوح)|حركة\s+(?:الملاحة|الطيران|المطار)(?:\s+\S+){0,4}?\s+(?:طبيعي|طبيعية|عادية)"
     r"|(?:שדה|נמל)\s+התעופה(?:\s+\S+){0,3}?\s+(?:נפתח|חזר|פועל כרגיל)|הטיסות\s+(?:חודשו|חזרו)|חידוש\s+הטיסות")
 
 # ── A closure that is announced for a later day ─────────────────────────
@@ -283,9 +291,10 @@ _ROAD_BLOCKED = _rx(   # read after the airport road became the word ROAD
     r"|\bROAD\b[^.]{0,30}(?:block\w*|closed|cut\b|shut\b|blockad\w*|bloqu\w*|coup\w*|ferm\w*|مقطوع|مغلق|مقفل|נחסמ|חסומ)|\bblock\w*\s+(?:the\s+)?(?:\w+\s+){0,3}airport\b|\bairport\s+(?:(?:remains?|is|stays?|still)\s+)+blocked\b")
 _CLEARED = _rx(r"\b(?:re-?open\w*|unblock\w*|clear(?:s|ed|ing)?|lift\w*|end(?:s|ed)?|rouv\w*|lève\w*)\b|فتح|נפתח")
 _LIFTED = _rx(   # "Hezbollah supporters suspend airport blockade": the blockade is over
-    r"\b(?:suspend(?:s|ed)?|end(?:s|ed)?|lift(?:s|ed)?|call(?:s|ed)? off|halt(?:s|ed)?|remov(?:e|es|ed))\b[^.]{0,45}\b(?:sit-?in|blockade|roadblocks?|protests?)\b"
+    r"\b(?:suspend(?:s|ed)?|paus(?:e|es|ed)|end(?:s|ed)?|lift(?:s|ed)?|call(?:s|ed)? off|halt(?:s|ed)?|remov(?:e|es|ed))\b[^.]{0,45}\b(?:sit-?in|blockade|roadblocks?|protests?)\b"
     r"|\b(?:sit-?in|blockade|protests?)\b[^.]{0,30}\b(?:suspended|ended|lifted|called off|ends|over|to an end)\b|\bsuspension of (?:the )?(?:protests?|sit-?in|blockade)\b"
     r"|(?:تعليق|إنهاء|انتهاء|فض|رفع|يعلق|علق|ينهي)\s+(?:ال)?(?:اعتصام|احتجاج|تحرك)\S*")
+_AFTER_IT = _rx(r"^[^:]{0,40}" + _LIFTED.pattern.split('|(?:تعليق')[0].split(r'|\b(?:sit-?in|blockade|protests?)\b')[0] + r"[^.]{0,30}\b(?:after|following|as)\b[^.]*\b(?:airport|flights)\b")
 # "Karam: close Beirut airport immediately" is a demand, not news of a closure.
 _CALL = _rx(r"(?:^\W*|[:\"«“‘]\s*)(?:(?:close|shut(?:\s+down)?|suspend|stop|fermez)\s+(?:down\s+|the\s+|all\s+|flights\s+(?:at|from)\s+|l['’])*(?:[\w'’-]+\s+){0,4}(?:airport|a[ée]roport)\b"
             r"|(?:أغلقوا|اغلقوا|أقفلوا|اقفلوا|أوقفوا|اوقفوا|סגרו)\s)")
@@ -362,8 +371,11 @@ def classify(headline, summary='', year=None, outlet='', when=None):
                                                             or LOCAL_OUTLET.search(str(outlet or ''))))
         if _OTHER_AIRPORT.search(t) and not re.search(r'beirut|hariri|beyrouth|بيروت|الحريري|ביירות', t, re.I):
             has_airport = False
-        if has_airport and _OPEN.search(t) and not re.search(r"\b(?:will|when|until|not|no|to (?:reopen|resume)|set to|expected|due to reopen)\b|حتى|لن", t, re.I):
+        if has_airport and _OPEN.search(t) and not re.search(r"\b(?:will|when|until|not|no|to (?:reopen|resume)|set to|expected|due to reopen)\b|(?<!\w)(?:حتى|لن)(?!\w)", t, re.I):
             return AIRPORT_OPEN, '', {}
+        if _AFTER_IT.search(s):        # "Hezbollah suspends sit-in after Beirut airport halts flights": the stop came first
+            road = road or (ROAD_OPEN, '', {})
+            continue
         # Without the word airport, only "all flights to and from Beirut". "All flights from
         # Dubai to Beirut cancelled" is one route.
         state_stops = not _AIRLINE.search(t) and not _OTHER_AIRPORT.search(t) and _STATE_STOPS.search(t)
@@ -397,7 +409,7 @@ def classify(headline, summary='', year=None, outlet='', when=None):
         if _FIGHT_OVER.search(s) and re.search(_HEZ + r"|\blebanese army\b|حزب الله|חיזבאללה|חזבאללה", s, re.I) \
                 and not _ARMED_ELSEWHERE.search(s) and not _NOT_NOW.search(s):
             return ARMED_OVER, '', {}
-        if _ROAD_BLOCKED.search(t) and not _CLEARED.search(t) and not _NOT_NOW.search(t) \
+        if _ROAD_BLOCKED.search(t) and not _CLEARED.search(t) and not _LIFTED.search(s) and not _NOT_NOW.search(t) \
                 and (_BEIRUT.search(s + ' ' + summary[:400]) or LOCAL_OUTLET.search(str(outlet or ''))) and not _OTHER_AIRPORT.search(t):
             road = AIRPORT_ROAD, 'protest', dict({'how': _how(s)}, **({'partial': True} if _PART_ONLY.search(t) else {}))
         elif not road and not called_for and not re.search(r'\buntil\b|حتى', s, re.I) and not _NOT_NOW.search(t) and not _OTHER_AIRPORT.search(t) \
@@ -541,15 +553,29 @@ def _before_start(item, starts):
     return not running and any(at < _digits(s) for s in starts)
 
 
+def _day_named(headline, when):
+    """Midnight in Beirut (as UTC) of the weekday that the headline names, today or in the six
+    days before: "suspends Sunday flights", printed or re-dated on Monday, is Sunday. Else None."""
+    midnight = (when.astimezone(timezone.utc) + BEIRUT_WINTER).replace(hour=0, minute=0, second=0, microsecond=0) - BEIRUT_WINTER
+    for n, rx in enumerate(_DAYS):
+        m = rx.search(headline)
+        if m and not _SINCE.search(headline[:m.start()]):
+            return midnight - timedelta(days=((when.astimezone(timezone.utc) + BEIRUT_WINTER).weekday() - n) % 7)
+    return None
+
+
 def _names_start(headline, when):
-    """The start (UTC ISO) of a closure of that same day, when the headline names its
-    hours or says "morning": "suspends flights Sunday morning", printed on Sunday. Else ''."""
-    hours = _hours_named(headline)
-    if not when or not (hours or re.search(r"\bmorning\b|\bmatin\b|صباح|בוקר", headline, re.I)):
+    """The start (UTC ISO) of a closure of that same day or an earlier one, when the headline
+    names its hours or says "morning": "suspends flights Sunday morning", printed on Sunday.
+    A day before the report starts the closure too ("Sunday flights", printed on Monday). Else ''."""
+    if not when:
         return ''
     when = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
-    midnight = (when.astimezone(timezone.utc) + BEIRUT_WINTER).replace(hour=0, minute=0, second=0, microsecond=0) - BEIRUT_WINTER
-    return (midnight + timedelta(hours=hours[0] if hours else 6)).isoformat()
+    hours, day = _hours_named(headline), _day_named(headline, when)
+    today = (when.astimezone(timezone.utc) + BEIRUT_WINTER).replace(hour=0, minute=0, second=0, microsecond=0) - BEIRUT_WINTER
+    if not (hours or re.search(r"\bmorning\b|\bmatin\b|صباح|בוקר", headline, re.I)):
+        return day.isoformat() if day and day < today else ''
+    return ((day or today) + timedelta(hours=hours[0] if hours else 6)).isoformat()
 
 
 def says_now(headline):
@@ -620,6 +646,44 @@ def _after(reports, over):
         return reports, ''
     cut = sorted((_when(i) for i in over.values()), reverse=True)[1]
     return {o: i for o, i in reports.items() if _when(i) > cut}, cut
+
+
+# "Beirut airport says flights have resumed", "civil aviation announces ...": the airport itself says it.
+_ITSELF = _rx(r"\b(?:airport|civil aviation)(?:\s+(?:authority|authorities|directorate|management|administration|chief|head|director|officials?)){0,2}(?:\s*:|\s+(?:says?|said|announce[sd]?|confirm(?:s|ed)?|declare[sd]?)\b)"
+              r"|,\s*(?:airport|civil aviation)(?:\s+(?:authority|authorities|directorate|management|administration|chief|head|director|officials?))*\s+(?:says?|announces?|confirms?)\b"
+              r"|(?:مطار(?:\s+رفيق\s+الحريري)?(?:\s+الدولي)?(?:\s+(?:في\s+)?بيروت)?|الطيران\s+المدني|إدارة\s+المطار)\s*(?::|(?:ي|ت)?علن(?:ت)?(?!\w)|أعلن(?:ت)?(?!\w)|(?:ي|ت)ؤكد(?!\w))"
+              r"|(?:أعلن(?:ت)?|(?:ي|ت)علن)\s+(?:(?:المديرية\s+العامة\s+لل|هيئة\s+ال|رئيس\s+|إدارة\s+)?(?:طيران\s+المدني|مطار))")
+
+
+def _reopened(opened):
+    """The time after which Beirut airport counts as open again, or '': two outlets report that
+    flights resumed, or one outlet, with its own link and date, reports that the airport or
+    civil aviation says so. Reports with the outlets' own dates go before Google's dates."""
+    own = {o: i for o, i in opened.items() if _own(i)}
+    cuts = [_when(i) for o, i in own.items() if not _telegram(o, i) and _ITSELF.search(str(i.get('title') or ''))]
+    told = own if _confirmed(own) else opened
+    return max(cuts + ([_after({}, told)[1]] if _confirmed(told) else []), default='')
+
+
+# The report itself says that this is another closure, not the one that ended.
+_AGAIN = _rx(r"\b(?:again|once more|second (?:time|day|closure)|third (?:time|day|closure)|re-?clos\w+|new (?:closure|protests?|blockade|sit-?in|shutdown)|days? after (?:it )?reopening|re-?suspends?)\b"
+             r"|(?<!\w)(?:مجدد\S*|مرة (?:أخرى|ثانية|جديدة)|من جديد|ثاني(?:ة)?)(?!\w)|שוב|\bà nouveau\b|\bde nouveau\b")
+QUIET_HOURS = 12
+
+
+def _is_new(item, resumed, causes):
+    """True when a closure report from after the reopening is about a closure after it. Dec 28 2026:
+    stories of the Dec 27 closure were still printed, or given a new date by Google, a day after flights resumed."""
+    began, title = _began(item), str(item.get('title') or '')
+    at = datetime.strptime(_when(item), '%Y%m%d%H%M%S').replace(tzinfo=timezone.utc)
+    if began:
+        return _digits(began) > resumed and (_own(item) or _day_named(title, at) is not None)
+    if _AGAIN.search(title):
+        return True
+    named = _day_named(title, at)      # "suspends flights Monday", printed on Monday, and flights resumed on Sunday
+    if named and _day(named.isoformat()) > _day(_iso(resumed)):
+        return True
+    return _own(item) and bool(says_now(title) or (causes and item.get('cause') and item['cause'] not in causes))
 
 
 def _iso(digits):
@@ -702,11 +766,12 @@ def _plan_line(plan, verb='will stop'):
 
 
 def _began(item):
-    """The start that a stop report names. Reports kept before v1.4.0 have no 'began'."""
-    if 'began' in item or not item.get('pub'):
+    """The start that a stop report names. Its headline is read again, because versions before
+    2.2.0 took the day of the report, also when the headline named an earlier day."""
+    if not item.get('pub'):
         return item.get('began') or ''
-    at = _when(item)
-    return _names_start(str(item.get('title') or ''), datetime.strptime(at, '%Y%m%d%H%M%S'))
+    at = datetime.strptime(_when(item), '%Y%m%d%H%M%S')
+    return _names_start(str(item.get('title') or ''), at) or item.get('began') or ''
 
 
 _WELL_KNOWN = _rx(r"reuters|\bap\b|associated press|\bafp\b|\bbbc\b|\bcnn\b|jazeera|الجزيرة|anadolu|الأناضول|naharnet|orient|gulf ?news|the national|times of israel|arab news|france ?24|sky ?news|سكاي نيوز|"
@@ -723,13 +788,14 @@ def _two_names(reports):
     return ' and '.join(names[:2])
 
 
-def _resumed_line(plans, opened, resumed):
-    """'Flights have resumed at Beirut airport ...', with the outlets that report it."""
-    over = [p for p in plans.values() if _digits(p['starts'][0]) <= resumed]
-    day = datetime.fromisoformat(over[-1]['starts'][0]) + BEIRUT_WINTER if over else None
-    after = ' after the closure on %s %d' % (day.strftime('%A, %B'), day.day) if day else ''
-    since = _digits(over[-1]['starts'][0]) if over else _digits((datetime.fromisoformat(_iso(resumed)) - timedelta(hours=12)).isoformat())
-    return 'Flights have resumed at Beirut airport%s. %s report this.' % (after, _two_names({o: i for o, i in opened.items() if _when(i) >= since}))
+def _resumed_line(opened, resumed, started):
+    """'Flights at Beirut airport resumed on Sunday, December 27.', and who reports it. The day is
+    that of the first report after the closure started: later ones only repeat it."""
+    since = max((x for x in started if x <= resumed), default='') or _digits((datetime.fromisoformat(_iso(resumed)) - timedelta(days=2)).isoformat())
+    told = {o: i for o, i in opened.items() if _when(i) >= since}
+    day = datetime.fromisoformat(_iso(min(_when(i) for i in told.values()))) + BEIRUT_WINTER
+    names = _two_names(told)
+    return 'Flights at Beirut airport resumed on %s %d. %s report%s this.' % (day.strftime('%A, %B'), day.day, names, '' if ' and ' in names else 's that the airport says')
 
 
 def _rows(reports, most=6):
@@ -774,13 +840,29 @@ def state(week_ev, now=None):
     week_ev = week_ev or {}
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     out = {'on': False, 'level': 0, 'event': '', 'short': '', 'reason': '', 'cause': '', 'comes_down': '', 'outlets': [], 'reports': [],
-           'waiting': '', 'waiting_reports': [], 'other_cause': '', 'airport_note': '', 'l4_line': '', 'beirut': 'open', 'qlayaat': 'open', 'version': __version__}
+           'waiting': '', 'waiting_reports': [], 'other_cause': '', 'airport_note': '', 'l4_line': '', 'resumed_line': '', 'beirut': 'open', 'qlayaat': 'open', 'version': __version__}
     day_ago = _digits((now - timedelta(days=1)).isoformat())
     told_stopped, opened = _reports(week_ev, AIRPORT), _reports(week_ev, AIRPORT_OPEN)
-    stopped, resumed = _after(told_stopped, opened)
-    # Printed after flights resumed, but about the closure that ended: "suspends flights Sunday morning".
+    # An older closure never wins over a newer reopening. Of the reports printed after flights
+    # resumed, only those about a new closure count.
+    stopped, resumed = told_stopped, _reopened(opened)
+    last_open = max([_when(i) for i in opened.values()], default='')
     if resumed:
-        stopped = {o: i for o, i in stopped.items() if not (_began(i) and _digits(_began(i)) <= resumed)}
+        causes = {i.get('cause') for i in told_stopped.values() if _when(i) <= resumed and i.get('cause')}
+        late = {o: i for o, i in told_stopped.items() if _when(i) > resumed}
+        stopped = {o: i for o, i in late.items() if _is_new(i, resumed, causes)}
+        # Plain reports ("Beirut airport closed") count from 12 hours after the last news of the
+        # reopening, and only from two outlets with their own links and dates.
+        quiet = _digits((datetime.fromisoformat(_iso(last_open)) + timedelta(hours=QUIET_HOURS)).isoformat())
+        plain = {o: i for o, i in late.items() if _own(i) and not _began(i) and _when(i) >= quiet}
+        if plain:                      # two that tell of one event stand within hours of each other
+            near = _digits((datetime.fromisoformat(_iso(max(_when(i) for i in plain.values()))) - timedelta(hours=QUIET_HOURS)).isoformat())
+            plain = {o: i for o, i in plain.items() if _when(i) >= near}
+        if not stopped and _confirmed(plain):
+            stopped = plain
+        if stopped:                    # one report of a new closure: those printed after it, that name no other day, support it
+            first = min(_when(i) for i in stopped.values())
+            stopped.update({o: i for o, i in late.items() if _when(i) >= first and not _began(i)})
     plans, undated = _plans(week_ev)
     # Reports from before an announced closure starts are about the announcement.
     starts = sorted(s for plan in plans.values() for s in plan['starts'])
@@ -808,7 +890,10 @@ def state(week_ev, now=None):
     armed, _ = _after(_reports(week_ev, ARMED), _reports(week_ev, ARMED_OVER))
     # Blocked roads count for a day, and only from reports after the road or the airport opened again.
     roads = {o: i for o, i in _reports(week_ev, AIRPORT_ROAD).items() if _when(i) >= day_ago}
-    roads, _ = _after(roads, opened)
+    if resumed:
+        late = {o: i for o, i in roads.items() if _when(i) > resumed}
+        first = min([_when(i) for i in late.values() if _own(i) or _AGAIN.search(str(i.get('title') or ''))], default='')
+        roads = {o: i for o, i in late.items() if first and _when(i) >= first}
     roads, _ = _after(roads, _reports(week_ev, ROAD_OPEN))
     how = _who(roads.values())
     blocked = ('Protesters who back Hizballah block the roads to Beirut airport.' if 'hizballah' in how
@@ -860,6 +945,9 @@ def state(week_ev, now=None):
         out['waiting_reports'] = _rows(_sorted(armed))
     # 4. A closure of Beirut that is announced.
     ahead = [plans[d] for d in sorted(plans) if _digits(plans[d]['starts'][0]) > _digits(now.isoformat())]
+    if resumed:                        # "closes tomorrow", re-dated by Google, is about the closure that ended
+        ahead = [p for p in ahead if any(_own(i) or any(rx.search(str(i.get('title') or '')) for rx in _DAYS) for i in p['items'])]
+        undated = [i for i in undated if _when(i) > resumed and _own(i)]
     undated = [i for i in undated if _when(i) >= day_ago]
     if undated:                        # announced, and no report gives the day
         ahead.append({'starts': [], 'hours': None, 'items': undated})
@@ -873,11 +961,11 @@ def state(week_ev, now=None):
         out['airport_note'] = _plan_line(ahead[0]) + ' That does not set this level.'
     begun = [p for p in plans.values() if _main_cause(p['items']) not in _NOT_OURS and datetime.fromisoformat(p['starts'][0]) <= now
              < (datetime.fromisoformat(p['hours'][1]) if p['hours'] else datetime.fromisoformat(p['starts'][0]) + timedelta(days=1))]
-    if begun and not stopped and not out['waiting'] and not out['other_cause'] and not _confirmed(opened):
+    if begun and not stopped and not out['waiting'] and not out['other_cause'] and not resumed:
         out['airport_note'] = (_plan_line(begun[0], 'was due to stop') + ' No two outlets report yet that flights have stopped. ' + out['airport_note']).strip()
     # 5. Flights are back: say so.
-    if resumed >= day_ago and (len(told_stopped) > len(stopped) or any(_digits(p['starts'][0]) <= resumed for p in plans.values())):
-        line = _resumed_line({d: p for d, p in plans.items() if _day(p['starts'][0]) == _day(_iso(resumed))}, opened, resumed)
+    if resumed and last_open >= day_ago and (len(told_stopped) > len(stopped) or any(_digits(p['starts'][0]) <= resumed for p in plans.values())):
+        line = out['resumed_line'] = _resumed_line(opened, resumed, [_digits(x) for x in starts + [_began(i) for i in told_stopped.values()] if x])
         if out['waiting']:
             out['waiting'] = line + ' ' + out['waiting']
         else:

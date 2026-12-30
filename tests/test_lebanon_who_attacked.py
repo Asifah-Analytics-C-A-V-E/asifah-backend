@@ -165,7 +165,7 @@ check('two outlets report the stop, Qlayaat works: L4', not got['on'] and got['l
 got = L5.state(week(*ahead, *stop, *back, *roads, late), NOW)
 check('flights are back and a late story repeats the announcement: no L5, nothing waits', not got['on'] and not got['waiting'])
 check('... and the page says that flights resumed', got['airport_note'] ==
-      'Flights have resumed at Beirut airport after the closure on Sunday, December 27. SANA and dpa report this.')
+      'Flights at Beirut airport resumed on Sunday, December 27. SANA and dpa report this.')
 old = week(*ahead, *stop, *back, late)
 for by in old[L5.AIRPORT]['5'].values():
     by.pop('began', None)
@@ -177,12 +177,12 @@ new = (('Naharnet', '27T13:00', 'Beirut airport suspends all flights again as pr
 later = datetime(2026, 12, 27, 14, 0, tzinfo=timezone.utc)
 got = L5.state(week(*ahead, *back, new[0]), later)
 check('one new report after that waits, and the line says flights had resumed',
-      not got['level'] and got['airport_note'].startswith('Flights have resumed') and 'A second outlet is needed.' in got['airport_note'])
+      not got['level'] and got['airport_note'].startswith('Flights at Beirut airport resumed on Sunday, December 27.') and 'A second outlet is needed.' in got['airport_note'])
 check('two new reports of a new stop: L4', L5.state(week(*ahead, *back, *new), later)['level'] == 4)
-note = L5.state(week(*ahead, *stop, *back, ('LBCI', '27T12:00', 'Protesters block Beirut airport road'),
+note = L5.state(week(*ahead, *stop, *back, ('LBCI', '27T12:00', 'Protesters block Beirut airport road again'),
                      ('MTV', '27T12:10', 'Beirut airport road blocked by protesters')), later)['airport_note']
 check('roads blocked again after that are named, after the news that flights resumed',
-      note.startswith('Flights have resumed') and 'Protesters block the roads to Beirut airport.' in note)
+      note.startswith('Flights at Beirut airport resumed on Sunday, December 27.') and 'Protesters block the roads to Beirut airport.' in note)
 got = L5.state(week(*ahead, *stop, *back), datetime(2026, 12, 29, 0, 0, tzinfo=timezone.utc))
 check('the note leaves after a day', not got['airport_note'] and not got['waiting'])
 
