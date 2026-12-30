@@ -43,8 +43,9 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import lebanon_l5_rule as _L5
+import strike_place as _PLACE
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 DAYS = 7
 STORE_KEY = 'rhetoric:lebanon:weapons_watch:week'
@@ -70,7 +71,7 @@ _LEBANON = _rx(r"\b(?:lebanon|lebanese|liban|libanais\w*|hezbollah|hizballah|hiz
 _LEBANESE_OUTLET = _rx(r"naharnet|lbc|\bmtv\b|l['’]?orient|nna\b|an-?nahar|al-?modon|lebanon ?24|imlebanon|al-?jadeed|kataeb|al-?akhbar|al-?manar|the961|beirut ?24|lebanon debate|elnashra|sawt beirut|janoubia",
                        r"النهار|المدن|لبنان|الجديد|الكتائب|الأخبار|المنار|النشرة|بيروت|جنوبية")
 _AWAY = _rx(r"\b(?:syrian?|damascus|homs|aleppo|idlib|daraa|iraqi?|baghdad|gaza|yemen|sanaa|tehran|isfahan|pakistan|libyan?|kuwaiti?|bahrain|cyprus|argentin\w+|"
-            r"west bank|golan|haifa|tel aviv|northern israel|galilee)\b|سوريا|دمشق|حمص|حلب|العراق|بغداد|غزة|اليمن|طهران|باكستان|ليبيا|الكويت")
+            r"west bank|golan|haifa|tel aviv|northern israel|galilee|egypt|cairo|algeria|tunisia|morocco|sudan)\b|سوريا|دمشق|حمص|حلب|العراق|بغداد|غزة|اليمن|طهران|باكستان|ليبيا|الكويت|(?<![ء-ي])(?:في |ب)?مصر(?![ء-ي])|القاهرة|الجزائر|(?<![ء-ي])تونس|المغرب|السودان")
 
 
 def _area(head):
@@ -110,7 +111,8 @@ _ACCIDENT = _rx(r"\b(?:chemical reaction|thinner|short[ -]circuit|electrical|fac
 _STRIKE = _rx(r"\b(?:air ?)?(?:strikes?|raids?)\b|\bairstrikes?\b", r"غارة|غارات|قصف|استهداف|ضربة")
 _NOT_STRIKE = _rx(
     r"(?:\bnot|n['’]t)\s+(?:(?:conduct\w*|carr(?:y|ied) out|launch\w*|perform\w*|caused by|due to|from|the result of|a result of)\s+)?(?:[\w'’\"“‘]+\s+){0,3}?['\"‘“]?(?:any |an )?(?:israeli )?(?:air ?)?(?:strikes?|raids?|airstrikes?|attack)\b",
-    r"\bno\s+(?:israeli\s+)?(?:air ?)?(?:strikes?|raids?|airstrikes?)\b|\b(?:den(?:y|ies|ied)|rul(?:es|ed) out)\s+(?:[\w'’]+\s+){0,5}?(?:strik\w+|raids?|airstrikes?|attack\w*|involvement|responsibility|role|link)\b",
+    r"\bno\s+(?:israeli\s+)?(?:air ?)?(?:strikes?|raids?|airstrikes?)\b|\b(?:den(?:y|ies|ied)|rul(?:es|ed|ing) out)\s+(?:[\w'’]+\s+){0,5}?(?:strik\w+|raids?|airstrikes?|attack\w*|involvement|responsibility|role|link)\b",
+    r"(?<!\w)(?:و|ل)?(?:استبعاد|استبعد(?:ت|وا)?|(?:ي|ت)ستبعد(?:ون)?|مستبعد(?:ا|اً|ة)?)\s+(?:\S+\s+){0,3}?\S*(?:غارة|غارات|قصف|استهداف|ضربة)",      # ruled out
     r"\bisrael\s+(?:not|denies|did not|didn['’]t)\b|\bnot (?:behind|israel)\b",
     r"(?:ليس|ليست|لم [يت]كن|غير ناجم\S*|لا علاقة)\s+(?:\S+\s+){0,3}?\S*(?:غارة|غارات|قصف|استهداف|ضربة)|(?:ي|ت)?نف(?:ي|ى|ت)\s+(?:\S+\s+){0,5}?\S*(?:غارة|غارات|قصف|استهداف|ضربات|علاقت\S+|مسؤوليت\S+|هجوم)|لم (?:ن|ي|ت)(?:نفذ|شن|قصف|هاجم)|(?:استبعد|يستبعد)\s+(?:\S+\s+){0,3}?(?:غارة|غارات|قصف|استهداف)|لا (?:غارات|غارة|قصف)")
 
@@ -157,6 +159,9 @@ _ISRAEL_KILLS = _rx(r"\bisrael\w*\b[^.;]{0,50}\b(?:assassinat|kill|target)\w*|\b
 _EARLIER_STRIKE = _rx(r"\b(?:kill\w*|slain|dead|died|wounded|assassinat\w*|martyred|hit|targeted)\s+(?:\w+\s+){0,3}?(?:in|by|during)\s+(?:an?\s+|the\s+)?(?:\w+\s+){0,2}?(?:air ?)?(?:strikes?|raids?|airstrikes?)\b",
                       r"\b(?:(?:hours|days?|week)\s+after|after|following|since|in the wake of)\s+(?:an?\s+|the\s+)?(?:[\w'’]+\s+){0,2}?israel\w*\s+(?:\w+\s+)?(?:air ?)?(?:strikes?|raids?|airstrikes?|kill\w*|assassinat\w*)\b[^,;]*",
                       r"\b(?:mourns?|buries|funeral)\b[^,;]*", r"(?:بعد|عقب|إثر)\s+(?:\S+\s+){0,3}?(?:غارة|غارات|قصف|اغتيال)[^،,;:]*|(?:يشيع|تشييع|ينعى|تنعى)[^،,;:]*")
+# "The danger of the stores equals the terror of the raids": a comparison or a fear, not a raid.
+_LIKENED = _rx(r"\b(?:(?:sounded |felt |feels )?like|as (?:loud|bad|deadly) as|fears? of|feared|memor(?:y|ies) of|reminiscent of|mistaken for|thought (?:it was|to be))\s+(?:an?\s+|the\s+)?(?:\w+\s+){0,2}?(?:air ?)?(?:strikes?|raids?|airstrikes?)\b",
+               r"(?:رعب|شبح|خوف|هلع|كابوس|ذكرى|أجواء|صوت|يضاهي|تضاهي|(?:ي|ت)?شبه|أشبه)\s+(?:\S+\s+){0,2}?(?:ب)?(?:ال)?(?:غارات|غارة|قصف|ضربات)(?!\S*\s+(?:ال)?إسرائيل)")
 _DOUBT = _rx(r"\bfails? to convince\b|\bdoubts?\b|\bskeptic\w*|\bquestions? (?:over|about|grow|remain)\b|\bcontradict\w*", r"يشكك|تشكك|تشكيك|شكوك حول|علامات استفهام|لا تقنع|غير مقنع")
 _QUESTION = _rx(r"[?؟]\s*$|^\s*(?:was|is|did|could|who|why|how|what)\b|^\s*(?:هل|ماذا|لماذا|من يقف|ما الذي|كيف)\b")
 _RUMOR = _rx(r"\bunconfirmed\b|\brumou?rs?\b|\bspeculat\w+|\bpossib(?:le|ly|ility)\b|\bsuspicions?\b|\bmay have\b|\bmight have\b", r"غير مؤكد\S*|شائعات|تكهنات|فرضي(?:ة|ات)|احتمال\S*|شكوك")
@@ -286,7 +291,8 @@ def _read(headline, outlet, when):
     out = {'area': area, 'claims': [], 'blast': False,
            'question': bool(_QUESTION.search(head) or _DOUBT.search(head)), 'rumor': bool(_RUMOR.search(head))}
     not_strike = bool(_NOT_STRIKE.search(head))
-    now_head = _EARLIER_STRIKE.sub(' ', head) if _BLAST.search(head) else head
+    now_head = _LIKENED.sub(' ', _EARLIER_STRIKE.sub(' ', head)) if _BLAST.search(head) else head
+    now_head = _PLACE.without_elsewhere(now_head)          # "protests in Beirut, Israeli strikes in Gaza"
     israel = bool(_ISRAEL_ACTS.search(now_head)) and not not_strike
     if israel and area and _STRIKE.search(head) and _DENIED_LATER.search(head):      # "Sources: 3 Israeli strikes on Beirut, Israel denies"
         return dict(out, family='site', claims=['strike', 'not_strike'])
@@ -636,6 +642,28 @@ def _live(items):
     return _two(kept)
 
 
+def _event_rows(rows):
+    """The rows of one site without older stories that only share the place, and the time of the event.
+    On Dec 28 2026 one story of Dec 23 joined, and the card said "Dec 23 to Dec 28"."""
+    blasts = sorted((i for i in rows if i['read']['blast']), key=_when)
+    if not blasts:
+        return rows, min(_when(i) for i in rows)
+    while True:                         # a few reports, then a day of silence, then the event
+        cut = next((n for n in range(1, len(blasts)) if _when(blasts[n]) - _when(blasts[n - 1]) >= timedelta(hours=24)), 0)
+        if not cut or len(_rooms(blasts[:cut], False)) * 5 > len(_rooms(blasts[cut:], False)):
+            break
+        blasts = blasts[cut:]
+    # The event starts where a second newsroom reports it within six hours.
+    start = next((_when(i) for i in blasts if len(_rooms([b for b in blasts if timedelta(0) <= _when(b) - _when(i) <= timedelta(hours=6)], False)) >= 2), _when(blasts[0]))
+    return [i for i in rows if _when(i) >= start], start
+
+
+def _day_noon(when):
+    """Noon in Beirut on the day of the event. Every reader's own clock then shows that day."""
+    day = (when + _L5.BEIRUT_WINTER).replace(hour=12, minute=0, second=0, microsecond=0)
+    return day - _L5.BEIRUT_WINTER
+
+
 def state(kept, now=None):
     """What the page shows, or {'on': False}. `kept` is keep()'s list."""
     now = now or datetime.now(timezone.utc)
@@ -665,11 +693,13 @@ def state(kept, now=None):
         if not any(i['read']['family'] == 'site' for i in rows) or not _live(rows):
             continue
         # A strike report counts here only near the event: within a day of its first report.
-        first = min(i['pub'] for i in rows if i['read']['family'] == 'site')
-        rows = [i for i in rows if i['read']['family'] == 'site' or abs(_when(i) - datetime.fromisoformat(first)) <= timedelta(hours=18) and _when(i) >= datetime.fromisoformat(first) - timedelta(hours=6)]
+        site_rows, first = _event_rows([i for i in rows if i['read']['family'] == 'site'])
+        rows = [i for i in rows if i in site_rows or i['read']['family'] == 'strike' and -timedelta(hours=6) <= _when(i) - first <= timedelta(hours=18)]
+        if not _live(rows):
+            continue
         areas = [i['read']['area'] for i in rows if i['read']['area']]
         area = max(sorted(set(areas)), key=lambda a: (areas.count(a) + (100 if 'suburbs' in a and areas.count(a) >= 2 else 0))) if areas else ''
-        events.append((rows, dict(_site(rows, area, plotted, now), area=area)))
+        events.append((rows, dict(_site(rows, area, plotted, now), area=area, first_seen=first)))
     found = {}
     for i in items:
         if i['read']['family'] == 'found':
@@ -686,7 +716,11 @@ def state(kept, now=None):
         return {'on': False, 'level_effect': 'none', 'version': __version__}
     out = []
     for rows, ev in events:
-        ev.update(first_report=min(i['pub'] for i in rows), last_report=max(i['pub'] for i in rows), outlets=len(_rooms(rows)), reports=_rows(rows, 8))
+        # first_report is the day of the event in Beirut. The first reports of a blast after midnight
+        # there still have the date of the day before in UTC and in America.
+        first, last = ev.pop('first_seen', None) or min(_when(i) for i in rows), max(_when(i) for i in rows)
+        day = _day_noon(first)
+        ev.update(first_seen=first.isoformat(), last_seen=last.isoformat(), first_report=day.isoformat(), last_report=max(last, day).isoformat(), outlets=len(_rooms(rows)), reports=_rows(rows, 8))
         ev['background'] = [{k: b[k] for k in ('date', 'text', 'source', 'url')} for b in BACKGROUND
                             if ev['kind'] in b['for'] and now.date().isoformat() <= b['until']]
         out.append(ev)
