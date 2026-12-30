@@ -60,11 +60,14 @@ HOW IT COMES DOWN
   from then on. Otherwise the reports age out after 7 days.
   v2.2.0 (Dec 28 2026): stories of a closure go on after it ends, and Google gives some of them
   a new date. So a report from after the reopening counts only when it is about a new closure:
-  it names a later day or says "again", or it has the outlet's own link and date and says "today"
-  or gives another cause. Reports printed after the first of these can support it. Plain reports
-  count from 12 hours after the last news of the reopening, when two outlets have them within
-  12 hours of each other, with their own links and dates. The tracker keeps the news of a reopening for 14 days, longer than the
-  closure reports, so that an old closure cannot come back when the reopening ages out.
+  it names a later day or says "again", or it has the outlet's own link and date and says "today".
+  Reports printed after the first of these can support it. A cause that the ended closure did
+  not have (a strike, fog, a crash) counts from two outlets, also when Google gives the date.
+  Plain reports count from 12 hours after the last news of the reopening, when two outlets have
+  them within 12 hours of each other, with their own links and dates. When two outlets report a
+  closure and nothing tells whether it is new, the page says so and the level does not move.
+  The tracker keeps the news of a reopening for 14 days, longer than the closure reports, so
+  that an old closure cannot come back when the reopening ages out.
   The page then says on which day flights resumed.
 
 read(headline, ...) and state(week_evidence, now) use no network. The clock only words the watch lines.
@@ -671,7 +674,7 @@ _AGAIN = _rx(r"\b(?:again|once more|second (?:time|day|closure)|third (?:time|da
 QUIET_HOURS = 12
 
 
-def _is_new(item, resumed, causes):
+def _is_new(item, resumed):
     """True when a closure report from after the reopening is about a closure after it. Dec 28 2026:
     stories of the Dec 27 closure were still printed, or given a new date by Google, a day after flights resumed."""
     began, title = _began(item), str(item.get('title') or '')
@@ -683,7 +686,30 @@ def _is_new(item, resumed, causes):
     named = _day_named(title, at)      # "suspends flights Monday", printed on Monday, and flights resumed on Sunday
     if named and _day(named.isoformat()) > _day(_iso(resumed)):
         return True
-    return _own(item) and bool(says_now(title) or (causes and item.get('cause') and item['cause'] not in causes))
+    return _own(item) and says_now(title)
+
+
+# "Beirut airport suspends flights as Israeli strike kills Hezbollah chief" (Dec 27): the strike was elsewhere.
+_STRUCK_ELSEWHERE = _rx(r"\b(?:kill\w*|assassinat\w*|chief|commander|military leader)\b|اغتيال|مقتل|قائد")
+
+
+def _new_cause(item, causes):
+    """True when the report gives a cause that the closure that ended did not have: a strike, fog, a crash."""
+    cause = item.get('cause')
+    return bool(causes and cause and cause not in causes and not _began(item)
+                and not (cause == 'israeli_strike' and _STRUCK_ELSEWHERE.search(str(item.get('title') or ''))))
+
+
+def _near(reports, hours=QUIET_HOURS):
+    """The reports within `hours` of the newest one. Reports of one event stand close together."""
+    if not reports:
+        return {}
+    cut = _digits((datetime.fromisoformat(_iso(max(_when(i) for i in reports.values()))) - timedelta(hours=hours)).isoformat())
+    return {o: i for o, i in reports.items() if _when(i) >= cut}
+
+
+# "For six hours": a closure with a set length. Printed after the reopening, it is the old one.
+_FOR_HOURS = _rx(r"\b(?:for|after)\s+(?:\w+\s+)?(?:\d+|two|three|four|five|six|seven|eight|ten|twelve|several|a few)[ -]hours?\b|\b(?:six|\d+)-hour\b|لمدة\s+(?:\S+\s+)?ساعات|(?:ست|6)\s+ساعات")
 
 
 def _iso(digits):
@@ -840,29 +866,39 @@ def state(week_ev, now=None):
     week_ev = week_ev or {}
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     out = {'on': False, 'level': 0, 'event': '', 'short': '', 'reason': '', 'cause': '', 'comes_down': '', 'outlets': [], 'reports': [],
-           'waiting': '', 'waiting_reports': [], 'other_cause': '', 'airport_note': '', 'l4_line': '', 'resumed_line': '', 'beirut': 'open', 'qlayaat': 'open', 'version': __version__}
+           'waiting': '', 'waiting_reports': [], 'other_cause': '', 'airport_note': '', 'l4_line': '', 'resumed_line': '', 'unsure_line': '', 'beirut': 'open', 'qlayaat': 'open', 'version': __version__}
     day_ago = _digits((now - timedelta(days=1)).isoformat())
     told_stopped, opened = _reports(week_ev, AIRPORT), _reports(week_ev, AIRPORT_OPEN)
     # An older closure never wins over a newer reopening. Of the reports printed after flights
     # resumed, only those about a new closure count.
     stopped, resumed = told_stopped, _reopened(opened)
-    last_open = max([_when(i) for i in opened.values()], default='')
+    dated = [_when(i) for i in opened.values() if _own(i)]          # Google can give the reopening a new date too
+    last_open = max(dated or [_when(i) for i in opened.values()], default='')
     if resumed:
-        causes = {i.get('cause') for i in told_stopped.values() if _when(i) <= resumed and i.get('cause')}
+        ended = [i for i in list(told_stopped.values()) + list(_reports(week_ev, AIRPORT_PLANNED).values())
+                 if _when(i) <= resumed or _began(i) and _digits(_began(i)) <= resumed]
+        causes = {i['cause'] for i in ended if i.get('cause') and i['cause'][:2] != '20'}
         late = {o: i for o, i in told_stopped.items() if _when(i) > resumed}
-        stopped = {o: i for o, i in late.items() if _is_new(i, resumed, causes)}
+        stopped = {o: i for o, i in late.items() if _is_new(i, resumed)}
         # Plain reports ("Beirut airport closed") count from 12 hours after the last news of the
         # reopening, and only from two outlets with their own links and dates.
         quiet = _digits((datetime.fromisoformat(_iso(last_open)) + timedelta(hours=QUIET_HOURS)).isoformat())
         plain = {o: i for o, i in late.items() if _own(i) and not _began(i) and _when(i) >= quiet}
-        if plain:                      # two that tell of one event stand within hours of each other
-            near = _digits((datetime.fromisoformat(_iso(max(_when(i) for i in plain.values()))) - timedelta(hours=QUIET_HOURS)).isoformat())
-            plain = {o: i for o, i in plain.items() if _when(i) >= near}
-        if not stopped and _confirmed(plain):
-            stopped = plain
+        if not stopped and _confirmed(_near(plain)):
+            stopped = _near(plain)
         if stopped:                    # one report of a new closure: those printed after it, that name no other day, support it
             first = min(_when(i) for i in stopped.values())
             stopped.update({o: i for o, i in late.items() if _when(i) >= first and not _began(i)})
+        # Another cause than the closure that ended counts from two outlets, also when Google gives
+        # the date. The late stories of the old closure do not support it.
+        other_story = _near({o: i for o, i in late.items() if _new_cause(i, causes)})
+        stopped = other_story if _confirmed(other_story) else dict(stopped, **other_story)
+        # Two outlets report a closure, and nothing tells whether it is the old one: never silent.
+        unsure = _near({o: i for o, i in late.items() if _when(i) >= max(last_open, day_ago) and not _began(i) and not _FOR_HOURS.search(str(i.get('title') or ''))})
+        if not _confirmed(stopped) and _confirmed(unsure):
+            stopped = {}
+            out['unsure_line'] = ('%s report that Beirut airport stopped all flights. Flights had resumed after an earlier closure, '
+                                  'and this page cannot tell yet whether this is a new closure.' % _two_names(unsure))
     plans, undated = _plans(week_ev)
     # Reports from before an announced closure starts are about the announcement.
     starts = sorted(s for plan in plans.values() for s in plan['starts'])
@@ -970,6 +1006,17 @@ def state(week_ev, now=None):
             out['waiting'] = line + ' ' + out['waiting']
         else:
             out['airport_note'] = (line + ' ' + out['airport_note']).strip()
+    if out['unsure_line'] and not out['on'] and not b_reports:
+        if out['resumed_line']:        # the line before has just said that flights resumed
+            out['unsure_line'] = '%s report a stop of all flights after that. This page cannot tell yet whether this is a new closure.' % _two_names(unsure)
+        out['resumed_line'] = (out['resumed_line'] + ' ' + out['unsure_line']).strip()          # for the level line
+        if ql and not armed:           # Qlayaat is out, so this decides L5
+            out['waiting'] = '%s %s The level goes up to L5 when two outlets report a new closure.' % (ql_reason, out['resumed_line'])
+            out['waiting_reports'], out['airport_note'] = _rows(_sorted(unsure)), ''
+        elif out['waiting']:
+            out['waiting'] += ' ' + out['unsure_line']
+        else:
+            out['airport_note'] = (out['airport_note'] + ' ' + out['unsure_line']).strip()
     if ql and not b_reports and not out['airport_note'] and not out['waiting'] and not out['other_cause']:
         out['airport_note'] = ql_reason + ' Beirut airport works, so this does not change the level.'
     return out

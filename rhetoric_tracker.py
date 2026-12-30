@@ -4496,6 +4496,8 @@ def run_rhetoric_scan(days=3):
         theatre_info = ESCALATION_LEVELS.get(theatre_level, theatre_info)
         if l5_rule['other_cause'] and l5_rule['other_cause'] not in result['level_explainer']['sentence']:
             result['level_explainer']['sentence'] += ' ' + l5_rule['other_cause']      # an airport closed by a storm stays named
+        elif l5_rule.get('resumed_line') and theatre_level < 4 and l5_rule['resumed_line'] not in result['level_explainer']['sentence']:
+            result['level_explainer']['sentence'] += ' ' + l5_rule['resumed_line']     # and so does an airport that opened again
     except Exception as _wf_err:
         print(f"[War Floor] lebanon skipped: {str(_wf_err)[:80]}")
 

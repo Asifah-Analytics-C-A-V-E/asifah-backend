@@ -68,6 +68,8 @@ check('no news of a reopening: Beirut is out, L4', s['level'] == 4 and s['beirut
 s = at(STOPPED + OPENED)
 check('Dec 28: five closure stories do not win over the reopening', s['level'] == 0 and s['beirut'] == 'open' and not s['l4_line'], s)
 s = at(STOPPED + OPENED, '28T09:00')
+check('a quiet week at L3 keeps the line too', 'Flights at Beirut airport resumed on ' in scan([art('Lebanese cabinet meets on the budget in Baabda', 'Naharnet', 5), art('Hezbollah supporters block roads to Beirut airport, flights suspended at Beirut airport', 'Reuters', 30),
+      art('Flights resume at Beirut airport', 'Arab News', 8), art('Beirut airport reopens', 'SANA', 9)])['level_explainer']['sentence'])
 check('... and for a day the line gives the day of the reopening', s['resumed_line'].startswith('Flights at Beirut airport resumed on Sunday, December 27. ') and s['airport_note'] == s['resumed_line'], s)
 s = at(STOPPED + OPENED + QLAYAAT)
 check('... with Qlayaat out as well: no false L5', not s['on'] and s['level'] == 0, s)
@@ -91,6 +93,38 @@ s = at(STOPPED + OPENED + plain[:1], '30T12:00')
 check('... one such outlet says nothing', s['level'] == 0 and not s['airport_note'], s)
 s = at(OPENED + [('الشرق الأوسط', '29T10:00', False, 'مطار بيروت يعلّق الرحلات صباح الأحد إثر أطول اعتصام لمناصري «حزب الله»')], '30T21:00')
 check('Dec 30: the late Asharq Al-Awsat story of Sunday is not on the page any more', s['level'] == 0 and not s['airport_note'] and not s['waiting'], s)
+# A new closure is never missed, also when every link comes through Google (all written)
+PAIRS = {'strike': ('Israeli strike hits Beirut airport, flights suspended', 'Beirut airport closed after Israeli strike'),
+         'fog': ('Beirut airport suspends flights due to fog', 'Beirut airport closed by fog'),
+         'plain': ('Beirut airport suspends all flights', 'Beirut airport closed as protesters block roads')}
+for day, hour in (('28', 18), ('29', 9), ('30', 9)):
+    now = '%sT%02d:30' % (day, hour + 2)
+    ql = [('AP', '%sT%02d:10' % (day, hour), True, 'Qlayaat airport closed after Israeli strike'), ('Al Jazeera', '%sT%02d:20' % (day, hour), False, 'Rene Mouawad airport shuts down after Israeli strike')]
+    for own in (False, True):
+        for name, (one, two) in PAIRS.items():
+            new = [('Reuters', '%sT%02d:00' % (day, hour), own, one), ('BBC', '%sT%02d:30' % (day, hour), own, two)]
+            s, q = at(STOPPED + OPENED + new, now), at(STOPPED + OPENED + new + ql, now)
+            tag = 'Dec %s, %s, %s links' % (day, name, 'own' if own else 'Google')
+            if name == 'strike':
+                check(tag + ': L4', s['level'] == 4 and 'because of an Israeli strike' in s['l4_line'], s)
+                check(tag + ', Qlayaat out: L5 with an own link, else it waits for one', q['on'] if own else not q['on'] and "outlet's own link" in q['waiting'] and 'an Israeli strike' in q['waiting'], q)
+            elif name == 'fog':
+                check(tag + ': named, and no level', s['level'] == 0 and 'because of bad weather' in s['other_cause'], s)
+            elif own:       # more than 12 hours after the last news of the reopening
+                check(tag + ': L4, and L5 with Qlayaat out', s['level'] == 4 and q['on'], (s, q))
+            else:
+                check(tag + ': no level, and the page says that it cannot tell', s['level'] == 0 and 'BBC' in s['airport_note'] and 'cannot tell yet whether this is a new closure' in s['airport_note'], s)
+                check(tag + ', Qlayaat out: no L5 yet, and the L5 watch says it', not q['on'] and 'cannot tell yet' in q['waiting'] and q['waiting'].startswith('Qlayaat airport') and 'goes up to L5 when' in q['waiting'], q)
+s = at(STOPPED + OPENED + [('Reuters', '29T09:00', False, PAIRS['strike'][1])], '29T11:30')
+check('one outlet through Google reports a strike on the airport: named, waits for a second', s['level'] == 0 and 'Reuters reports this' in s['airport_note'] and 'A second outlet is needed.' in s['airport_note'], s)
+DEC27 = [('Metro', '28T18:00', False, 'Beirut airport suspends flights as Israeli strike kills Hezbollah chief'), ('Express', '28T18:30', False, 'Flights suspended at Beirut airport after Israeli strike kills Hezbollah commander')]
+s = at(STOPPED + OPENED + DEC27, '28T20:06')
+check('late stories of the strike that killed the military chief are no strike on the airport', s['level'] == 0 and s['beirut'] == 'open', s)
+check('... and no L5 with Qlayaat out', not at(STOPPED + OPENED + DEC27 + QLAYAAT, '28T20:06')['on'])
+r = scan([art('Lebanese cabinet meets on the budget in Baabda', 'Naharnet', 5)] + [art(h, o, t) for o, t, h in (('Arab News', 40, 'Flights resume at Beirut airport'), ('SANA', 41, 'Beirut airport reopens'))]
+         + [dict(art(h, o, 1), url=GOOGLE) for o, h in zip(('Reuters', 'BBC'), PAIRS['plain'])])
+check('the whole scan: the level line and the page say it too', 'cannot tell yet' in r['level_explainer']['sentence'] and any('cannot tell yet' in k for k in r['interpretation']['so_what']['key_indicators']), (r['level_explainer']['sentence'], r['l5_rule']))
+
 kept = RT.merge_week_evidence({}, week(*STOPPED + OPENED), datetime(2027, 1, 4, 8, tzinfo=timezone.utc))
 check('Jan 4: the reopening is still kept when late closure stories are', L.AIRPORT in kept and len(kept.get(L.AIRPORT_OPEN, {}).get('4', {})) == 2 and L.state(kept, datetime(2027, 1, 4, 8, tzinfo=timezone.utc))['level'] == 0, kept)
 
