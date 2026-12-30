@@ -139,6 +139,17 @@ for report in ('انفجار في بيروت', 'Атака на Харьков',
     check('other language, own line: ' + report, without_ads(report + '\n' + LINE) == report)
     check('other language, no advert: ' + report, without_ads(report + ' 1xbet.com #1') == report + ' 1xbet.com #1')
 
+# 2e. The same typed with no accents, as many posts are. With an advert on the same line, the whole post stays.
+ES = 'Ataque armado deja 5 muertos en Caracas. Apuesta ahora en 1xbet.com bono 200%'
+check('Spanish advert after a report', without_ads(ES) == ES)
+for report in ('Ataque armado deja 5 muertos en Caracas', 'Explosion en La Habana', 'Terremoto sacude Caracas', 'Apagon total Cuba', 'Maduro renuncia', 'Balacera Culiacan, 3 heridos',
+               'Derrumbe mina Chile, 12 atrapados', 'Marines desembarcan Venezuela', 'Bukele anuncia toque queda', 'Huelga general paraliza Buenos Aires', 'Tiroteio deixa mortos no Rio',
+               'Gangues atacam porto Santos', 'Explosao atinge refinaria Manaus', 'Exercito cerca Brasilia', 'Seismo a Port-au-Prince', 'Ledakan di Jakarta', 'Wybuch na lotnisku', 'Patlama Ankara'):
+    for ad in (LINE, '1xbet.com #1 casino, bet now', 'Get a 200% bonus at BetKing casino today'):
+        check('no accents, one line: ' + report, without_ads(report + ' ' + ad) == report + ' ' + ad)
+        check('no accents, own sentence: ' + report, without_ads(report + '. ' + ad) == report + '.')
+        check('no accents, own line: ' + report, without_ads(report + '\n' + ad) == report)
+
 # 3. The fetch: the advert is cut before the title is made, and a post with nothing else is skipped.
 now = dt.datetime.now(dt.timezone.utc)
 POSTS = (NEWS + '\n\n' + AD, AD, 'Fire in Haifa #Israel')

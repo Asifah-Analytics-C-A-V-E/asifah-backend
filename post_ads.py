@@ -1,6 +1,6 @@
 """
 post_ads.py -- Asifah Analytics -- the same file on every server that reads Telegram
-v1.0.1 -- 30 December 2026
+v1.0.2 -- 30 December 2026
 
 TAKE THE ADVERT OUT OF A TELEGRAM POST
 
@@ -19,15 +19,17 @@ A lost emergency is worse than an advert that shows. So the rule is narrow:
   - A code alone is no advert: "code RED", "flight with code AVA204". It needs
     a sale beside it: "% off", a discount, a promo, a deposit.
   - A part with a word of news in it is never an advert.
-  - The words here are English. A part with a letter of another alphabet, or an
-    accented letter, is never an advert: the rule cannot read what it reports.
+  - An advert uses only advert words. With two or more other words in it, a part
+    is never an advert: "Explosion en La Habana Rainbet.com the #1 casino" stays
+    whole. So does a part with an accented letter or another alphabet. This keeps
+    reports in every language, not only in the ones this file lists words for.
   - A post with any word of news in it never comes back empty: it stays whole.
 Links to a source, hashtags and "follow @channel" lines stay.
 A post that holds nothing but an advert comes back empty: the caller skips it.
 """
 import re
 
-__version__ = '1.0.1'
+__version__ = '1.0.2'
 
 _SITE = re.compile(r"\b[\w-]*(?:bet|casino|slots|poker)[\w-]*\.(?:com|net|io|gg|org|co|bet|app|fun|vip)\b", re.I)
 _BETTING = re.compile(r"\b(?:casinos?|sportsbooks?|sports betting|betting (?:site|app|bonus|tips|odds)|online betting|bookmakers?|bookies|(?:online|top|best|crypto) slots|slots? games?|(?:online|crypto) poker|poker room|blackjack|jackpots?|free bets?|place your bets?|first bet)\b", re.I)
@@ -46,6 +48,20 @@ _NEWS = re.compile(
     r"|flights?|planes?|aircraft|airports?|airline|crash\w*|derail\w*|collision|ships?|vessels?|tankers?|ports?|border|schools?|students?|universit\w+"
     r"|minister|ministry|government|president|parliament|congress|senate|knesset|elections?|votes?|voters?|resign\w*|authorit\w+|official\w*|embass\w+|diplomat\w*|sanction\w*|treaty|talks|summit|nuclear"
     r"|workers?|unions?|unpaid|licen[cs]e\w*|tax(?:es)?|owners?|market share|oil|gas|inflation|tariffs?|hacked|hackers?|cyber\w*|breaking|reports?|reported|sources?)\b", re.I)
+# The words an advert is made of. A brand name is one word outside this list; two make it a report.
+_AD_WORDS = frozenset('''
+a an the and or of to in on at by for from with your you our we it is are be this that all no not non up off out get
+ad advert advertisement sponsored sponsor paid partner partnership promotion post
+bet bets betting casino casinos sportsbook sportsbooks sports sport slots slot poker blackjack roulette jackpot jackpots game games gaming live odds tips
+bookmaker bookmakers bookie bookies place first best top number one biggest largest leading trusted favorite favourite world worlds
+crypto bitcoin btc eth usdt wallet exchange trading kyc vpn hosting
+bonus bonuses free spin spins welcome sign signup join register play deposit deposits claim win wins winning big huge more extra new now today here instant fast
+withdrawal withdrawals payout payouts cashback reward rewards vip offer offers deal deals sale apply
+code codes promo discount coupon voucher referral use save order purchase checkout shipping subscribe subscription month months year years day
+app site online link bio click visit try only just until using enter every match matches lucky money cash real anonymous
+'''.split())
+_WORD = re.compile(r"https?://\S+|@\w+|#\w+|\b[\w-]+(?:\.[a-z]\w*)+\S*|[^\W\d_]+(?:['\u2019][^\W\d_]+)?|\w+")
+_CODE_NAME = re.compile(r"\bcode:?\s+\w+", re.I)
 _EMOJI = '\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF'
 # One part: up to a line end, up to the end of a sentence, or up to the next emoji after a space.
 _PART = re.compile(r"[^\n]+?(?:(?<=[.!?\u2026\u061F])(?=\s)|(?=\s[%s])|(?=\n)|$)" % _EMOJI)
@@ -56,6 +72,9 @@ _TAIL = re.compile(r"^(?:\s|[%s\uFE0F\u200D]|[|\-\u2013\u2014\u2022.:,()]|@\w+|h
 def _is_ad(part):
     if any(c.isalpha() and not c.isascii() for c in part):
         return False                            # "Взрыв в Харькове", "Explosión en La Habana"
+    other = [w for w in _WORD.findall(_CODE_NAME.sub('code', part)) if w.isalpha() and w.lower() not in _AD_WORDS]
+    if len(other) >= 2 and not _MARK.search(part):
+        return False                            # "Explosion en La Habana", "Patlama Ankara"
     if _MARK.search(part):
         return True
     if _NEWS.search(part):
