@@ -32,7 +32,8 @@ def check(name, ok, note=''):
 
 def art(title, source, hours=2, desc=''):
     return {'title': title, 'description': desc or title, 'content': desc or title, 'source': source,
-            'url': 'https://%s.example/%d' % (source.lower().replace(' ', ''), abs(hash(title)) % 10 ** 8),
+            # seven digits: eight can look like a date (20220413), and the story then counts as old
+            'url': 'https://%s.example/%d' % (source.lower().replace(' ', ''), abs(hash(title)) % 10 ** 7),
             'publishedAt': (NOW - timedelta(hours=hours)).isoformat()}
 
 

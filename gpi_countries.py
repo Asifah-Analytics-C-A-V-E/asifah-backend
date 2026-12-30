@@ -1,6 +1,10 @@
 """
 Asifah Analytics -- DAILY COUNTRY RECORD  (Newsletter Slice 3)
-v1.5.0 -- 26 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+v1.6.0 -- 30 December 2026  |  ME backend (runs right after gpi_snapshot.py)
+  (v1.6.0: a rule explains only the moves it can make, a move that a rule made is
+  'rule', and a rise that a new rule read from a new event is 'news', with a note.)
+  (v1.5.1: a move that crosses a rule change on a score of 0 or 100 is 'unclear',
+   not 'the rule', because such a score can't show a move)
   (v1.5.0, after the first live day-to-day comparison: no Facebook posts, no
    Britannica pages, no tag pages, and Algiers in New Orleans is not Algeria. A
    one-step level move on the same score is called borderline, not news)
@@ -76,7 +80,7 @@ from datetime import datetime, timezone, timedelta
 import reading_notes
 import scoring_rules
 
-__version__ = '1.5.0'
+__version__ = '1.6.0'
 RECORD_VERSION = 1
 PICK_VERSION = 3             # raise it when the headline test changes: today's picks are then made again, past days stay
 
@@ -788,8 +792,10 @@ def _day_words(iso):
 
 def _cause(country, was, now_line, then_at=None, now_at=None):
     """('news'|'rule'|'unclear', rules, plain sentence) for a level that moved."""
-    rules = scoring_rules.changed_between(was.get('at') or then_at, now_line.get('at') or now_at, 'levels', country,
-                                          'up' if now_line['level'] > was['level'] else 'down')
+    start, end = was.get('at') or then_at, now_line.get('at') or now_at
+    up = now_line['level'] > was['level']
+    rules = scoring_rules.changed_between(start, end, 'levels', country, 'up' if up else 'down',
+                                          to=now_line['level'], raw=now_line.get('raw'))
     if not rules and ('word' in was) != ('word' in now_line):
         return 'scale', [], ('Not comparable: that day was saved on the tracker\'s old word scale (%s), and today\'s '
                              'level is on L0 to L6.' % (was.get('word') or now_line.get('word')))
@@ -805,13 +811,23 @@ def _cause(country, was, now_line, then_at=None, now_at=None):
     a, b = was.get('score'), now_line.get('score')
     moved = 'L%d to L%d' % (was['level'], now_line['level'])
     ids = [r['id'] for r in rules]
+    # Dec 30 2026: the US struck Cuba on Dec 28, and the rule that reads such a strike on
+    # the US page went live hours later. The strike is the news, not the rule.
+    events = [scoring_rules.event_read(i, start, end) for i in ids] if up else []
+    if events and all(events):
+        return 'news', ids, '%s is news: %s on %s. The scoring rule that reads it changed on %s.' % (
+            moved, events[0]['what'], _day_words(events[0]['at']), days)
+    if scoring_rules.made_by(ids, country, was['level'], now_line['level']):
+        return 'rule', ids, ('%s is the scoring rule that changed on %s, not news: the last scan before it read L%d and '
+                             'the first scan after it read L%d.' % (moved, days, was['level'], now_line['level']))
     # Before the shared rule a tracker showed its own reading, so the old level
     # compares with today's raw one.
     raw = now_line.get('raw', now_line['level'])
     if raw == was['level']:
         return 'rule', ids, '%s is the scoring rule that changed on %s, not news: the tracker itself still reads L%d.' % (
             moved, days, raw)
-    if a is not None and b is not None and abs(b - a) <= SAME_SCORE:
+    # A score of 0 or 100 can't show a move, so 'the same score' says nothing there.
+    if a is not None and b is not None and 0 < a < 100 and 0 < b < 100 and abs(b - a) <= SAME_SCORE:
         return 'rule', ids, ('%s is the scoring rule that changed on %s, not news: the score is about the same '
                              '(%g then, %g now).' % (moved, days, a, b))
     return 'unclear', ids, 'The scoring rules changed on %s, so %s may be partly the new rule.' % (days, moved)

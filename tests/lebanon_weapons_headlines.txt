@@ -48,3 +48,12 @@ plot | plot | Plot to assassinate Lebanon's prime minister foiled, army says
 - | | Lebanon's economy could explode without reform, minister says
 - | | Lebanese army deploys in Beirut after protests
 - | | الأهالي يمنعون دورية لليونيفيل من الدخول إلى بلدة جنوبية
+# v1.1.0, Dec 30 2026: headlines that the page listed under "It was an Israeli strike", and a house fire in Egypt
+site | | انفجارات حي ماضي: خطر المستودعات يضاهي رعب الغارات
+site | not_strike | انفجارات تهزّ الضاحية الجنوبية لبيروت واستبعاد القصف الإسرائيلي
+- | | Protests in Beirut intensify and Israeli strikes kill 3 in Gaza, and other Mideast news
+- | | في مصر... أنقذت أولادها من حريق داخل منزل العائلة وفارقت الحياة
+site | | Residents say blasts in Beirut suburb sounded like an Israeli airstrike
+site | | الجيش لا يستبعد قصفاً إسرائيلياً وراء انفجار الضاحية
+strike | strike | ثلاث غارات إسرائيلية على الضاحية الجنوبية
+strike | strike | انفجارات في الضاحية نتيجة غارات إسرائيلية

@@ -561,10 +561,6 @@ def _score_red_lines(scan_data):
                     return True
         return False
 
-    litani_signal = _scan_articles(
-        ['hezbollah_military', 'israel_lebanon'],
-        ['litani', 'south of litani', 'below litani', 'north of litani', 'litani river']
-    )
     resupply_signal = _scan_articles(
         ['iran_lebanon', 'syria_border', 'hezbollah_military'],
         ['weapons', 'arms', 'smuggling', 'resupply', 'transfer', 'corridor', 'shipment']
@@ -610,11 +606,14 @@ def _score_red_lines(scan_data):
             'trigger': hizb['why'][0].upper() + hizb['why'][1:] + f" (L{hizb['level']})",
         })
 
-    if litani_signal or ground_ops >= 3:
+    # Dec 27 2026: needs Hizballah's own men or weapons there (lebanon_war_rules.litani_state).
+    # The word "Litani" in an Israeli headline and Israeli ground operations no longer break it.
+    litani = scan_data.get('litani') or {}
+    if litani.get('act') or litani.get('near'):
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'litani_violation'),
-            'status':  'BREACHED' if (ground_ops >= 4 or litani_signal) else 'APPROACHING',
-            'trigger': f'Litani River language detected + ground ops L{ground_ops} -- core Israeli red line',
+            'status':  'BREACHED' if litani['act'] else 'APPROACHING',
+            'trigger': litani['why'],
         })
 
     if resupply_signal and iran_level >= 2:

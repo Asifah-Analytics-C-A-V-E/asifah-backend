@@ -124,6 +124,18 @@ with contextlib.redirect_stdout(io.StringIO()):
 check('a kept true report stays', RT.who_acted(real)['hizballah_attack']['outlets'] == 1)
 real['v:rockets']['4']['b'] = item('Hezbollah launches drones at Israeli base', 'hizballah_attack', 'AFP')
 check('two outlets lead the level line', 'Hizballah attacked Israel this week.' in RT.lebanon_reason(4, real)['sentence'])
+# Dec 30 2026: Al-Manar's site and its own Telegram channel counted as two outlets, so one
+# misread story broke the red line.
+one_room = {'v:rockets': {'4': dict(strikes, **{
+    'al-manar tv lebanon': item('Hezbollah fires rockets at Israel', 'hizballah_attack', 'Al-Manar TV Lebanon'),
+    'telegram @manarnewsen': item('Hezbollah fires rockets at Israel', 'hizballah_attack', 'Telegram @ManarNewsEN')})}}
+seen = RT.who_acted(one_room)
+check('one newsroom on two channels is one outlet, and both sources stay listed',
+      seen['hizballah_attack']['outlets'] == 1 and seen['hizballah_attack']['sources'] == ['al-manar tv lebanon', 'telegram @manarnewsen'])
+check('... so it does not lead the level line', 'Hizballah attacked Israel' not in RT.lebanon_reason(4, one_room)['sentence'])
+check('... and breaks no red line', not LSI._hizballah_acts({'who_acted': seen, 'actors': {}})['act'])
+one_room['v:rockets']['4']['ap'] = item('Hezbollah fires rockets at Israel', 'hizballah_attack', 'AP')
+check('... and a second newsroom does', RT.who_acted(one_room)['hizballah_attack']['outlets'] == 2)
 only = {'v:rockets': {'4': {'a': item('Hezbollah fires rockets at Israel', 'hizballah_attack', 'AP')}}}
 check('one outlet alone is named as one', 'One outlet reports a Hizballah attack on Israel this week. AP reported the attack.'
       in RT.lebanon_reason(4, only)['sentence'])
@@ -165,7 +177,7 @@ check('two outlets report the stop, Qlayaat works: L4', not got['on'] and got['l
 got = L5.state(week(*ahead, *stop, *back, *roads, late), NOW)
 check('flights are back and a late story repeats the announcement: no L5, nothing waits', not got['on'] and not got['waiting'])
 check('... and the page says that flights resumed', got['airport_note'] ==
-      'Flights have resumed at Beirut airport after the closure on Sunday, December 27. SANA and dpa report this.')
+      'Flights at Beirut airport resumed on Sunday, December 27. SANA and dpa report this.')
 old = week(*ahead, *stop, *back, late)
 for by in old[L5.AIRPORT]['5'].values():
     by.pop('began', None)
@@ -177,12 +189,12 @@ new = (('Naharnet', '27T13:00', 'Beirut airport suspends all flights again as pr
 later = datetime(2026, 12, 27, 14, 0, tzinfo=timezone.utc)
 got = L5.state(week(*ahead, *back, new[0]), later)
 check('one new report after that waits, and the line says flights had resumed',
-      not got['level'] and got['airport_note'].startswith('Flights have resumed') and 'A second outlet is needed.' in got['airport_note'])
+      not got['level'] and got['airport_note'].startswith('Flights at Beirut airport resumed on Sunday, December 27.') and 'A second outlet is needed.' in got['airport_note'])
 check('two new reports of a new stop: L4', L5.state(week(*ahead, *back, *new), later)['level'] == 4)
-note = L5.state(week(*ahead, *stop, *back, ('LBCI', '27T12:00', 'Protesters block Beirut airport road'),
+note = L5.state(week(*ahead, *stop, *back, ('LBCI', '27T12:00', 'Protesters block Beirut airport road again'),
                      ('MTV', '27T12:10', 'Beirut airport road blocked by protesters')), later)['airport_note']
 check('roads blocked again after that are named, after the news that flights resumed',
-      note.startswith('Flights have resumed') and 'Protesters block the roads to Beirut airport.' in note)
+      note.startswith('Flights at Beirut airport resumed on Sunday, December 27.') and 'Protesters block the roads to Beirut airport.' in note)
 got = L5.state(week(*ahead, *stop, *back), datetime(2026, 12, 29, 0, 0, tzinfo=timezone.utc))
 check('the note leaves after a day', not got['airport_note'] and not got['waiting'])
 

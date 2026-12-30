@@ -1,6 +1,6 @@
 """
 scoring_rules.py -- Asifah Analytics -- the dated list of scoring-rule changes
-v1.3.0 -- 26 December 2026  |  ME backend (read by gpi_countries, gpi_delta)
+v1.5.0 -- 30 December 2026  |  ME backend (read by gpi_countries, gpi_delta)
 
 WHY THIS EXISTS
 When a scoring rule changes, levels move without anything happening in the
@@ -20,6 +20,16 @@ and one plain sentence. Never edit or remove an old line.
   countries  None means every country; otherwise the ones it touches
   moves      'down' or 'up' when the rule can only push a level that way
              (optional). A level that moved the other way was not the rule.
+  sets       the levels that the rule can end on (optional), such as [5] for a rule
+             that only brings L5. It can't explain a move to another level.
+  rests      True for a floor (optional). It explains a rise only when the level
+             shown is above the tracker's own reading.
+  moved      {country: [from, to]} (optional): every move that the rule itself made,
+             from the last scan before it and the first scan after it. {} means that it
+             moved none. A later move in a country not listed is news. Never on a
+             'rests' rule: a floor can also hold a level up weeks later.
+  event      {'at': time, 'what': words} (optional): one event that the rule was
+             written to read. A rise from before the event to after it is news.
   until      the end of the go-live window, when the exact time isn't known
              (optional). Without it the change is taken as live at 'at'.
              Once the real time is known, add the rule's id to _SEEN_LIVE at the
@@ -28,7 +38,7 @@ and one plain sentence. Never edit or remove an old line.
 
 from datetime import datetime, timezone
 
-__version__ = '1.3.0'
+__version__ = '1.5.0'
 
 RULES = [
     {'id': '2026-12-17a', 'at': '2026-12-17T14:54:00+00:00', 'scope': ['world'], 'countries': None,
@@ -221,10 +231,11 @@ RULES += [
 ]
 
 
-def changed_between(start, end, scope=None, country=None, direction=None):
+def changed_between(start, end, scope=None, country=None, direction=None, to=None, raw=None):
     """Rules that went live after `start` and up to `end`, oldest first.
     Narrow with scope ('levels', ...), country ('iran') and the direction a level
-    moved ('up' or 'down')."""
+    moved ('up' or 'down'). With `to`, the level it moved to, and `raw`, the
+    tracker's own reading that day, rules that can't have made the move are left out."""
     a, b = _when(start), _when(end)
     if a is None or b is None:
         return []
@@ -240,6 +251,12 @@ def changed_between(start, end, scope=None, country=None, direction=None):
         if country and rule['countries'] is not None and country not in rule['countries']:
             continue
         if direction and rule.get('moves', direction) != direction:
+            continue
+        if to is not None and rule.get('sets') and to not in rule['sets']:
+            continue
+        if to is not None and 'moved' in rule and country not in rule['moved']:
+            continue
+        if rule.get('rests') and to is not None and raw is not None and raw >= to:
             continue
         out.append({k: rule[k] for k in ('id', 'at', 'scope', 'countries', 'what')})
     return out
@@ -574,6 +591,201 @@ RULES += [
               'six. Kuwait also joins the oil producers on the commodity page. Both feed the pressure score, so the score can rise once with no new event.')},
 ]
 
+# Dec 30 2026: level rules that went live from Dec 26 to 28 with no line here. Each window was read from the Render
+# logs: it starts at the merge and ends before the first scan with the new code. None of them touches the landing cards.
+RULES += [
+    {'id': '2026-12-26la', 'at': '2026-12-26T20:50:00+00:00',
+     'until': '2026-12-26T21:05:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['lebanon'],
+     'moves': 'up', 'sets': [5],
+     'what': ('Lebanon goes to L5 when two outlets report that Beirut airport stopped all flights, or that armed Hizballah '
+              'members fight the Lebanese army.')},
+    {'id': '2026-12-27lb', 'at': '2026-12-27T20:39:00+00:00',
+     'until': '2026-12-27T20:42:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['lebanon'],
+     'sets': [4, 5],
+     'what': ('The airport rule needs both airports. Beirut airport blocked or stopped is L4. Lebanon goes to L5 when Qlayaat '
+              'airport can\'t operate either.')},
+    {'id': '2026-12-27lc', 'at': '2026-12-27T22:20:00+00:00',
+     'until': '2026-12-27T22:23:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['lebanon'],
+     'sets': [4, 5],
+     'what': ('Six more events bring Lebanon to L5 when two outlets report them: Israeli forces push into new ground, full war, '
+              '100 or more people killed in one day, Iranian forces that fire from Lebanon, Hizballah takes part of Beirut by '
+              'force, or the Syrian army fights inside Lebanon. L5 needs a report with the outlet\u2019s own date.')},
+    {'id': '2026-12-27oi', 'at': '2026-12-27T22:19:00+00:00',
+     'until': '2026-12-27T22:22:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['iran'],
+     'moves': 'up', 'sets': [5],
+     'what': 'Iran goes to L5 when two outlets report large US or Israeli operations on its soil.'},
+    {'id': '2026-12-27ou', 'at': '2026-12-27T22:20:00+00:00',
+     'until': '2026-12-27T22:22:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['us'],
+     'moves': 'up', 'sets': [4],
+     'what': 'The US goes to L4 while two outlets report large US or Israeli operations against Iran.'},
+    {'id': '2026-12-27cu', 'at': '2026-12-27T22:42:00+00:00',
+     'until': '2026-12-27T22:47:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['cuba'],
+     'sets': [3, 4], 'moved': {},
+     'what': ('Cuba\u2019s L4 needs an event that two outlets report: a US strike or landing, a disaster that spreads past '
+              'Cuba, a Russian or Iranian military move there, or an event that other countries already act on. A US strike '
+              'read L4 before this rule too.')},
+]
+
+# Dec 28 2026: the US page reads a US strike on Cuba. The strike came first, at about 07:00 UTC that day.
+RULES += [
+    {'id': '2026-12-28us', 'at': '2026-12-28T13:32:00+00:00',
+     'until': '2026-12-28T13:36:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['us'],
+     'moves': 'up', 'sets': [3, 4],
+     'event': {'at': '2026-12-28T07:00:00+00:00', 'what': 'the US struck Cuba'},
+     'what': ('While two or more outlets report a US strike on Cuba, the US is at L3. A second strike, or US troops on land in '
+              'Cuba, is L4. Before, only the tone of politics at home and large operations against Iran set the US level.')},
+    {'id': '2026-12-28cu', 'at': '2026-12-28T13:58:00+00:00',
+     'until': '2026-12-28T16:00:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['cuba'],
+     'moves': 'up', 'sets': [3], 'moved': {},
+     'what': ('Two newsrooms that report US strike planning, or tankers and bombers that move toward Cuba, bring Cuba to L3 at '
+              'most.')},
+]
+
+# Dec 28 2026: an accident is not an attack, and dead militants are not an attack on the country.
+RULES += [
+    {'id': '2026-12-28aa', 'at': '2026-12-28T16:44:00+00:00',
+     'until': '2026-12-28T16:47:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['mali', 'burkina_faso', 'car', 'cote_d_ivoire', 'drc', 'ghana', 'mozambique', 'niger',
+                   'rwanda'],
+     'moves': 'down', 'moved': {'mali': [4, 3]},
+     'what': ('A fire, a mine collapse, a shipwreck or a crash is an accident, unless the headline names attackers or a weapon. '
+              'Mali fell from L4 to L3 when this went live: its L4 came from a bus fire.')},
+    {'id': '2026-12-28ab', 'at': '2026-12-28T16:44:00+00:00',
+     'until': '2026-12-28T16:47:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['mali', 'burkina_faso', 'car', 'cote_d_ivoire', 'drc', 'ghana', 'mozambique', 'niger',
+                   'rwanda'],
+     'moves': 'up', 'sets': [3], 'moved': {},
+     'what': 'Vehicles or homes that fighters burn count as an attack at L3 when two outlets report it.'},
+    {'id': '2026-12-28ac', 'at': '2026-12-28T16:45:00+00:00',
+     'until': '2026-12-28T16:47:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['syria'],
+     'moves': 'down',
+     'what': ('A fire, a crash or a collapse in Syria is an accident, unless the headline names gunmen, a bomb, an attack or a '
+              'claim.')},
+    {'id': '2026-12-28ad', 'at': '2026-12-28T16:44:00+00:00',
+     'until': '2026-12-28T16:49:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['pakistan'],
+     'moved': {},
+     'what': ('A mine blast, a crash or a fire in Pakistan is not an attack. Gunmen who kill count as one. A claim by a Baloch '
+              'armed group stops at L3.')},
+    {'id': '2026-12-28ae', 'at': '2026-12-28T18:19:00+00:00',
+     'until': '2026-12-28T18:21:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['burkina_faso', 'mali', 'niger', 'drc', 'mozambique', 'afghanistan', 'philippines'],
+     'moves': 'down', 'moved': {},
+     'what': ('Militants whom the army killed do not count as an attack on the country. An attack that kills civilians or '
+              'soldiers still counts.')},
+    {'id': '2026-12-28af', 'at': '2026-12-28T18:19:00+00:00',
+     'until': '2026-12-28T18:21:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['pakistan'],
+     'moves': 'up', 'sets': [4], 'moved': {},
+     'what': 'An attack that kills ten or more people in north-west Pakistan is L4 when two outlets report it.'},
+]
+
+# Dec 28 2026: the site owner's rule for a country at war (war_floor.py). It rests at L3, and Russia follows Ukraine at L4.
+RULES += [
+    {'id': '2026-12-28wm', 'at': '2026-12-28T16:44:00+00:00',
+     'until': '2026-12-28T16:47:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['mali'],
+     'moves': 'up', 'sets': [3], 'rests': True,
+     'what': 'Mali rests at L3 while its war goes on. L2 needs a lasting peace and then 30 days with no confirmed attack.'},
+    {'id': '2026-12-28wa', 'at': '2026-12-28T18:09:00+00:00',
+     'until': '2026-12-28T18:11:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['burkina_faso', 'niger', 'drc', 'mozambique', 'somalia', 'pakistan', 'afghanistan'],
+     'moves': 'up', 'sets': [3], 'rests': True,
+     'what': ('These countries rest at L3 while their wars go on. L2 needs a lasting peace and then 30 days with no confirmed '
+              'attack.')},
+    {'id': '2026-12-28wb', 'at': '2026-12-28T18:12:00+00:00',
+     'until': '2026-12-28T18:16:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['yemen', 'saudi_arabia', 'israel', 'lebanon', 'iran'],
+     'moves': 'up', 'sets': [3], 'rests': True,
+     'what': ('These countries rest at L3 while their wars go on. L2 needs a lasting peace and then 30 days with no confirmed '
+              'attack.')},
+    {'id': '2026-12-28wr', 'at': '2026-12-28T18:08:00+00:00',
+     'until': '2026-12-28T18:10:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['russia'],
+     'moves': 'up', 'sets': [4], 'rests': True,
+     'what': 'Russia stays at L4 while its war on Ukraine goes on. It follows Ukraine\u2019s truce rule.'},
+    {'id': '2026-12-28wg', 'at': '2026-12-28T18:09:00+00:00',
+     'until': '2026-12-28T18:16:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['yemen', 'pakistan', 'afghanistan'],
+     'moves': 'up', 'sets': [4, 5],
+     'what': ('Two outlets that report a city in Yemen changed hands, or Pakistani ground forces inside Afghanistan, hold the '
+              'country at L4. L5 needs a second kind of support.')},
+    {'id': '2026-12-28wt', 'at': '2026-12-28T18:09:00+00:00',
+     'until': '2026-12-28T18:11:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['somalia'],
+     'moves': 'down', 'moved': {},
+     'what': 'An al-Shabaab attack is L4 when ten or more people are killed, and L3 below that.'},
+]
+
+# Dec 28 2026: talk is not an act, and old stories stay out.
+RULES += [
+    {'id': '2026-12-28so', 'at': '2026-12-28T19:44:00+00:00',
+     'until': '2026-12-28T19:47:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['somalia'],
+     'moves': 'down', 'moved': {'somalia': [4, 3]},
+     'what': ('Talk about Somaliland stops at L3 for Somalia. L4 needs an act that two outlets report as done, such as a new '
+              'recognition or a foreign base. Somalia fell from L4 to L3 when this went live.')},
+    {'id': '2026-12-28ph', 'at': '2026-12-28T19:25:00+00:00',
+     'until': '2026-12-28T19:27:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['philippines'],
+     'moves': 'down', 'moved': {'philippines': [3, 2]},
+     'what': ('Old Manila Standard stories that Google News gives a new date are left out. The Philippines fell from L3 to L2 '
+              'when this went live.')},
+    {'id': '2026-12-28ld', 'at': '2026-12-28T19:42:00+00:00',
+     'until': '2026-12-28T19:45:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['lebanon'],
+     'moves': 'down',
+     'what': 'A headline that denies a strike in Lebanon no longer counts as a report of a strike.'},
+    {'id': '2026-12-28co', 'at': '2026-12-28T19:48:00+00:00',
+     'until': '2026-12-28T19:50:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['colombia'],
+     'moves': 'down',
+     'what': 'A follow-up to an old attack on Colombia\u2019s president is not a new attack.'},
+]
+
+# Dec 28 2026: events that bring L4 or L5.
+RULES += [
+    {'id': '2026-12-28lo', 'at': '2026-12-28T19:48:00+00:00',
+     'until': '2026-12-28T20:19:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['lebanon'],
+     'moves': 'up', 'sets': [4, 5],
+     'what': ('Two outlets that report the killing of a senior official or a listed leader bring Lebanon to L5. A failed '
+              'attempt, or a plot that the state confirms, is L4.')},
+    {'id': '2026-12-28iq', 'at': '2026-12-28T19:44:00+00:00',
+     'until': '2026-12-28T19:48:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['iraq'],
+     'sets': [3, 4],
+     'what': ('A foreign strike in Iraq is read by Baghdad\u2019s approval alone. The approval of the US Congress or the UN no '
+              'longer counts as Baghdad\u2019s.')},
+    {'id': '2026-12-28s5', 'at': '2026-12-28T19:43:00+00:00',
+     'until': '2026-12-28T19:45:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['saudi_arabia'],
+     'moves': 'up', 'sets': [5],
+     'what': ('Saudi Arabia can reach L5 when two outlets report an event such as an Iranian attack with deaths or damage, most '
+              'oil exports stopped for more than a day, or 50 or more people killed in one attack.')},
+    {'id': '2026-12-28a5', 'at': '2026-12-28T19:25:00+00:00',
+     'until': '2026-12-28T19:27:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['afghanistan'],
+     'moves': 'up', 'sets': [5],
+     'what': ('Afghanistan can reach L5 when two outlets report that Pakistani forces took a city or a province, that the '
+              'Taliban lost Kabul, or that Taliban factions fight each other in Kabul or Kandahar.')},
+    {'id': '2026-12-28c5', 'at': '2026-12-28T19:45:00+00:00',
+     'until': '2026-12-28T19:47:00+00:00', 'scope': ['levels', 'wheels', 'world'],
+     'countries': ['colombia'],
+     'moves': 'up', 'sets': [4, 5],
+     'what': ('Colombia can reach L5 when two outlets report an event such as a second US strike without Bogot\u00e1\u2019s '
+              'approval, a war with Venezuela, armed groups that hold a departmental capital for three days, or a coup.')},
+]
+
 # Go-live times read from the deploy logs (Dec 26 2026). These rules were written
 # before their pull requests were merged, so their windows ran to January 2. Until
 # then no level move anywhere could have counted as news. All five backends were
@@ -599,8 +811,50 @@ _SEEN_LIVE = {
     ('2026-12-27T16:58:00+00:00', '2026-12-28T06:00:00+00:00'): '2026-12-27zc',
     # A confirmed attack holds the level: the Africa backend restarted at 21:53 UTC, Mali read L4 at 21:59 UTC.
     ('2026-12-26T21:52:00+00:00', '2026-12-26T22:10:00+00:00'): '2026-12-26zc',
+    # Read on Dec 28 from the deploy logs and the scan logs. Each window runs from the restart to the first scan after it.
+    # Qatar and Saudi Arabia: restart 19:23 UTC, first scans 19:32 and 19:37 UTC.
+    ('2026-12-26T19:23:00+00:00', '2026-12-26T19:45:00+00:00'): '2026-12-26z1',
+    # Moldova: the Europe backend restarted at 19:26 UTC, first scan 20:02 UTC.
+    ('2026-12-26T19:25:00+00:00', '2026-12-26T20:05:00+00:00'): '2026-12-26z2',
+    # Haiti and El Salvador: the Americas backend restarted at 20:44 UTC, first scans 20:54 and 20:55 UTC.
+    ('2026-12-26T20:43:00+00:00', '2026-12-26T21:00:00+00:00'): '2026-12-26zh',
+    # Syria: three changes, live at 21:01, 21:25 and 21:54 UTC, first scans 21:12, 21:45 and 22:07 UTC.
+    ('2026-12-26T20:59:00+00:00', '2026-12-26T21:15:00+00:00'): '2026-12-26z4',
+    ('2026-12-26T21:24:00+00:00', '2026-12-26T21:50:00+00:00'): '2026-12-26z5',
+    ('2026-12-26T21:53:00+00:00', '2026-12-26T22:10:00+00:00'): '2026-12-26z6',
+    # Brazil: the Americas backend restarted at 21:12 UTC, and again with fixes at 21:21 UTC, scan 21:36 UTC.
+    ('2026-12-26T21:11:00+00:00', '2026-12-26T21:40:00+00:00'): '2026-12-26zb',
+    # The silent armed-group lines: the Middle East and Asia backends restarted between 20:51 and 20:53 UTC.
+    ('2026-12-26T20:50:00+00:00', '2026-12-26T21:15:00+00:00'): '2026-12-26z3',
+    # Colombia's military card feeds a score that is read twice a day. Live at 21:49 UTC.
+    ('2026-12-26T21:48:00+00:00', '2026-12-27T06:00:00+00:00'): '2026-12-26zm',
+    # Nigeria's L2 and L5: the Africa backend restarted at 16:03 UTC, first scan 16:14 UTC.
+    ('2026-12-27T16:02:00+00:00', '2026-12-27T16:20:00+00:00'): '2026-12-27na',
+    # South Africa's ripple rule: the Africa backend restarted at 17:27 UTC, first scan 17:40 UTC.
+    ('2026-12-27T17:26:00+00:00', '2026-12-27T17:45:00+00:00'): '2026-12-27zd',
+    # Iraq: live at 18:27 UTC, corrected at 19:26 UTC, scan 19:43 UTC.
+    ('2026-12-27T18:26:00+00:00', '2026-12-27T19:45:00+00:00'): '2026-12-27ia 2026-12-27ib 2026-12-27ic 2026-12-27id',
+    # Kuwait: live at 18:34 UTC, corrected at 19:26 UTC. Its level is in the record saved at 19:38 UTC.
+    ('2026-12-27T18:33:00+00:00', '2026-12-27T19:45:00+00:00'): '2026-12-27ka 2026-12-27kb',
+    # Its military card feeds a score that is read twice a day.
+    ('2026-12-27T18:33:00+00:00', '2026-12-28T06:00:00+00:00'): '2026-12-27kc',
+    # A leader's exit: the five backends restarted between 18:29 and 18:30 UTC. The lines above say 04:00 UTC on Dec 28.
+    # With that time, a rise on Dec 28 in 16 countries, Russia, China and Iran among them, could not count as news.
+    ('2026-12-27T18:28:00+00:00', '2026-12-27T19:10:00+00:00'): '2026-12-27le 2026-12-27lf 2026-12-27lg 2026-12-27lh',
 }
 for (_start, _end), _ids in _SEEN_LIVE.items():
     for _rule in RULES:
         if _rule['id'] in _ids.split():
             _rule.update(at=_start, until=_end)
+
+
+def made_by(ids, country, was, now):
+    """True when one of these rules made this very move (its 'moved' field)."""
+    return any(r['id'] in ids and (r.get('moved') or {}).get(country) == [was, now] for r in RULES)
+
+
+def event_read(rule_id, start, end):
+    """The event that the rule was written to read, when it happened after `start` and up to `end`."""
+    a, b = _when(start), _when(end)
+    event = next((r.get('event') for r in RULES if r['id'] == rule_id), None)
+    return event if event and a and b and a < _when(event['at']) <= b else None

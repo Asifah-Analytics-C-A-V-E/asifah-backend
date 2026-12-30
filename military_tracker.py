@@ -5722,7 +5722,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.28.0'   # Dec 27 2026 (c): Kuwait -- words that real headlines use (they count only beside a Kuwaiti name; Kuwait's words about attacks elsewhere, ships at sea and 1990 stay out), feeds limited to 7 days, a floor for this winter's attacks. (3.27.0) Dec 27 2026 (b): South Africa actor (Africa theatre, tier 3): soldiers beside the police at home, naval drills, troops abroad. (3.26.0) Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.29.0'   # Dec 30 2026: North Korea -- one story counts once on both Koreas' cards, an act that two outlets report (nuclear test, attack, launch, border crossing) sets a level by itself (story_once.py), and a story that only names Kim counts when it also has a military word. (3.28.0) Dec 27 2026 (c): Kuwait -- words that real headlines use (they count only beside a Kuwaiti name; Kuwait's words about attacks elsewhere, ships at sea and 1990 stay out), feeds limited to 7 days, a floor for this winter's attacks. (3.27.0) Dec 27 2026 (b): South Africa actor (Africa theatre, tier 3): soldiers beside the police at home, naval drills, troops abroad. (3.26.0) Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -9528,7 +9528,7 @@ _FORCE_WORDS = _re.compile(
     r"insurgency|gunm[ae]n|missiles?|drones?|uavs?|rockets?|air ?strikes?|strikes?|struck|attack(?:s|ed|ing)?|"
     r"fighting|clash(?:es|ed)?|shell(?:s|ed|ing)|artillery|weapons?|arms|munitions?|offensive|ambush(?:ed)?|"
     r"bomb(?:s|ed|ing|ings)?|explosions?|blasts?|killed|kills?|raids?|warplanes?|jets?|air defen[cs]es?|"
-    r"warships?|navy|naval|sabotage|mobili[sz](?:e|ed|ation)|cease-?fire|truce)\b|"
+    r"warships?|navy|naval|nuclear|nukes?|warheads?|submarines?|sabotage|mobili[sz](?:e|ed|ation)|cease-?fire|truce)\b|"
     # Spanish (Dec 26 2026), for Colombia's armed groups
     r"\b(?:ej[eé]rcito|combates?|ataques?|atac(?:a|an|ó|aron)|atentados?|soldados?|militares|bombardeos?|explosivos|"
     r"hostigamientos?|enfrentamientos?|emboscadas?)\b|"
@@ -9542,6 +9542,8 @@ NEEDS_FORCE_WORD = {
     'afghanistan': ('taliban', 'islamic emirate', 'islamic emirate of afghanistan',
                     'طالبان', 'د افغانستان'),
     'colombia': COLOMBIA_GROUP_WORDS,
+    # Dec 28 2026: "Kim Jong Un opens ski resort" counted as military activity.
+    'north_korea': ('kim jong un', 'kim jong-un', 'north korean leader', 'n. korean leader', 'kim vows'),
 }
 
 # A headline about another navy's carrier is not an American one, whatever the
@@ -10829,6 +10831,18 @@ def build_direction_ledger(signals):
     }
 
 
+def _korea_act_keywords(actor_id, article):
+    """Dec 30 2026: a nuclear test, an attack, a launch or a border crossing reaches the Korea cards
+    even when the headline has none of the exact phrases (story_once.py)."""
+    if actor_id not in ('north_korea', 'south_korea'):
+        return ()
+    try:
+        from story_once import act_keywords
+        return act_keywords(actor_id, article)
+    except Exception:
+        return ()
+
+
 def analyze_article_military(article):
     """Analyze a single article for military deployment signals."""
     # v3.6 - clean BEFORE matching. Raw RSS description is HTML carrying the
@@ -10856,7 +10870,7 @@ def analyze_article_military(article):
     result['hotspot_location'] = hotspot
 
     for actor_id, actor_data in MILITARY_ACTORS.items():
-        for keyword in actor_data['keywords']:
+        for keyword in tuple(actor_data['keywords']) + _korea_act_keywords(actor_id, article):
             if actor_kw_match(actor_id, keyword, text, title):
                 result['actors'].add(actor_id)
                 actor_weight = actor_data['weight']
@@ -10998,7 +11012,10 @@ def _banner_support(signals):
     """banner_gate.support() over military signals; fails closed."""
     try:
         import banner_gate
-        return banner_gate.support(signals or [])
+        items = []
+        for s in signals or []:
+            items.extend(s.get('story_reports') or [s])     # a merged story still shows all its outlets
+        return banner_gate.support(items)
     except Exception as e:
         return {'on': False, 'outlets': [], 'official': False, 'fresh_count': 0,
                 'lead_title': '', 'lead_url': '', 'lead_outlet': '',
@@ -11212,12 +11229,24 @@ def _run_full_scan(days=7):
         if analysis['signals']:
             for signal in analysis['signals']:
                 signal['targets'] = list(analysis['targets'])
+                if signal['actor'] in ('north_korea', 'south_korea'):
+                    signal['full_title'] = article.get('title', '')   # story_once.py needs the outlet at its end
                 raw_signals.append(signal)
 
     _raw_signal_score = round(sum(float(s.get('weight') or 0) for s in raw_signals), 2)
 
     # LAYER 1: collapse distinct reports of the same event into one signal.
     all_signals, event_dedupe_stats = deduplicate_event_signals(raw_signals)
+
+    # Dec 30 2026: on the two Koreas' cards, many reports of one story count once (story_once.py).
+    try:
+        from story_once import count_once
+        all_signals, event_dedupe_stats['korea_stories'] = count_once(
+            all_signals, _parse_article_date, ALERT_THRESHOLDS['elevated']['min_score'],
+            ALERT_THRESHOLDS['high']['min_score'])
+        print(f"[Military Tracker] Korea stories: {event_dedupe_stats['korea_stories']}")
+    except Exception as e:
+        print(f"[Military Tracker] Korea stories not merged: {str(e)[:120]}")
 
     _deduped_signal_score = round(sum(float(s.get('weight') or 0) for s in all_signals), 2)
     event_dedupe_stats['raw_signal_score'] = _raw_signal_score

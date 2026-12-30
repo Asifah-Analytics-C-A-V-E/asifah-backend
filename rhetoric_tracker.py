@@ -1977,6 +1977,9 @@ def read_for_l5(article, scan_ev):
     # 100 killed in a day, Iranian or Syrian forces fighting in Lebanon, fighting in Beirut.
     for thread, _, _ in _WAR.read(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt):
         put_evidence(scan_ev, thread, _WAR.LEVEL, outlet, dict(_evidence_item(article, outlet), own=own))
+    line = _WAR.read_litani(head, (dt or datetime.now(timezone.utc)).year)      # a red line, not a level
+    if line:
+        put_evidence(scan_ev, line, 3, outlet, dict(_evidence_item(article, outlet), own=own))
     # Dec 28 2026: attacks on senior officials, foreign ambassadors and the UN's top people in Lebanon.
     for thread, who in _OFFICIAL.read(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt):
         put_evidence(scan_ev, thread, _OFFICIAL.LEVELS[thread], outlet, dict(_evidence_item(article, outlet), own=own, official=who))
@@ -2425,6 +2428,7 @@ import lebanon_weapons_watch as _ARMS   # hidden explosives inside Lebanon: a ca
 import lebanon_officials_rule as _OFFICIAL   # a senior official killed: L5. A failed attempt or a confirmed plot: L4
 import lebanon_war_rules as _WAR  # invasion, war, 100 killed in a day, Iran, Syria, Beirut
 import strike_denials as _DENIALS     # "not an Israeli strike" is not a strike
+import strike_place as _PLACE         # "protests in Beirut, Israeli strikes in Gaza" is no strike in Lebanon
 
 # Words that put a HEADLINE on Lebanon. Places are kept apart from people and
 # parties, because "Israel strikes Hezbollah in Syria" names Hizballah but is
@@ -2630,6 +2634,8 @@ _ISRAEL_ACTS_RX = re.compile(
     r"(?<!attacks )(?<!attacked )(?<!targets )(?<!targeted )(?<!shells )(?<!shelled )(?<!hits )(?<!strikes )"
     r"\b(?:israel(?:i|['\u2019]s)?|idf)\s+(?:(?!israel|idf|after|as|and|while|amid)\w+\s+){0,3}?(?:drone attacks?|attacks?|fires|fired|launches|launched)\b"
     r"|\bin\s+(?:an?\s+)?(?:suspected\s+)?israeli?\s+(?:drone\s+)?attacks?\b"
+    # Dec 30 2026: "the attack launched by the Israeli enemy" is Israel's attack.
+    r"|\b(?:launched|fired|carried out|conducted|committed)\s+by\s+(?:the\s+)?(?:israel\w*|idf|zionist)\b(?:\s+(?:enemy|army|forces|military|occupation))?"
     # Arabic puts the verb first. "Whom Israel targets" is one word plus Israel; "targeted
     # Israel" has Israel as the target only when rockets, drones or the like come first.
     r"|\S*ستهدف(?:ت)?(?:ه|ها|هم|هما)\s+(?:" + _ISR_AR + r")"
@@ -2684,6 +2690,31 @@ _HIZ_HITS_RX = re.compile(
     r"(?:פגע(?:ה|ו)?|פוגע(?:ת|ים|ות)?|נפל(?:ה|ו)?|נחת(?:ה|ו)?|התפוצ(?:ץ|צה|צו)|התרסק(?:ה|ו)?)\s+(?:" + _W + r"\s+){0,2}?" + _HE_ISR)
 
 
+def _struck_places(head, places):
+    """The places that were struck, for the level line. "Israeli strikes hit the Bekaa; road blockades
+    disrupt Beirut airport" is the Bekaa. The level itself is read as before."""
+    hit = ' ; '.join(_PLACE.in_lebanon(head))
+    return [key for key in places if any(k == key and w in hit and _ER.phrase_in(w, hit) for w, k in _PLACE_KEYS)] if hit else places
+
+
+def without_disputed_strikes(standing, card):
+    """The week's evidence for the level LINE, without first reports of a strike on Beirut that Israel
+    denied (the blasts of Dec 28 2026). The level is not read from this. When no other strike
+    or attack is left, nothing is taken out."""
+    nights = [_parse_pub_date(e.get('first_seen')) for e in (card or {}).get('events') or []
+              if 'Beirut' in str(e.get('area')) and any(c.get('claim') == 'not_strike' and 'Israel' in str(c.get('who')) for c in e.get('claims') or [])]
+
+    def disputed(item):
+        at = _parse_pub_date(item.get('pub'))
+        head = str(item.get('title') or '').lower()
+        told = _PLACE.in_lebanon(head)[:1]
+        return (item.get('kind') == 'israeli_strike' and at and any(n and timedelta(hours=-1) <= at - n <= timedelta(hours=18) for n in nights)
+                and bool(told) and _has_any(_BEIRUT_WORDS + ['dahye'], told[0]) and not re.search(r'kill|assassinat|اغتيال|مقتل', told[0]))
+    out = {th: {l: {o: i for o, i in by_o.items() if not disputed(i)} for l, by_o in by_l.items()} for th, by_l in (standing or {}).items()} if nights else standing
+    left = [i for by_l in (out or {}).values() for by_o in by_l.values() for i in by_o.values() if i.get('kind')]
+    return out if left else standing
+
+
 def kinetic_event(head, desc=''):
     """(level, kind, places) for a headline that reports a real strike or attack
     this week, or (0, None, []). `head` is the lower-cased headline without the
@@ -2695,6 +2726,7 @@ def kinetic_event(head, desc=''):
     # Dec 28 2026: "Israeli army says did not conduct 'any strikes overnight' in Beirut" is
     # not a strike. The part that denies one is not read (strike_denials.py).
     head, desc = _DENIALS.without_denied(head), _DENIALS.without_denied(desc)
+    head = _PLACE.without_elsewhere(head)      # Dec 30 2026: a strike in Gaza is not one in Lebanon
     if not head or _not_event(head):
         return 0, None, []
     places = []
@@ -2729,9 +2761,10 @@ def kinetic_event(head, desc=''):
             # v2.4.1 (Rachel, Dec 26): an IDF strike on Hizballah is L4. The
             # target may be named in the headline or only in the summary.
             on_hez = hez_targeted(head) or (bool(desc) and hez_targeted(desc) and not story_elsewhere(desc))
+            told = _struck_places(head, places)
             if 'beirut' in places or many or on_hez:
-                return 4, 'israeli_strike', places
-            return 3, 'israeli_strike', places
+                return 4, 'israeli_strike', told
+            return 3, 'israeli_strike', told
     return 0, None, []
 
 
@@ -2823,7 +2856,8 @@ def who_acted(week_ev, min_level=3):
                     row = out.setdefault(kind, {'level': 0, 'sources': set()})
                     row['level'] = max(row['level'], int(l))
                     row['sources'].add(outlet)
-    return {k: {'level': v['level'], 'outlets': len(v['sources']), 'sources': sorted(v['sources'])[:6]}
+    # Al-Manar's site and its Telegram channel are one outlet, not two.
+    return {k: {'level': v['level'], 'outlets': len({_L5._newsroom(o) for o in v['sources']}), 'sources': sorted(v['sources'])[:6]}
             for k, v in out.items()}
 
 
@@ -2832,12 +2866,14 @@ def merge_week_evidence(scan_ev, stored, now=None):
     'seen', 'title', 'url', 'kind'. Returns the merged map with stories older than
     7 days dropped. For the same outlet and level the newest report is kept."""
     now = now or datetime.now(timezone.utc)
-    cutoff = now - timedelta(days=WEEK_EVIDENCE_DAYS)
     out = {}
     for src in (stored or {}, scan_ev or {}):
         for thread, by_level in (src or {}).items():
             if not isinstance(by_level, dict):
                 continue
+            # Dec 30 2026: the news that an airport reopened is kept longer than the closure reports. Else
+            # the reopening ages out first, and a late or re-dated story of the closure closes the airport again.
+            cutoff = now - timedelta(days=WEEK_EVIDENCE_DAYS * (2 if thread in (_L5.AIRPORT_OPEN, _L5.QLAYAAT_OPEN) else 1))
             for lvl, by_outlet in by_level.items():
                 if not isinstance(by_outlet, dict):
                     continue
@@ -2860,15 +2896,20 @@ def week_sources(merged, thread):
     return out
 
 
+_THEIR_DEAD_RX = re.compile(r"\b(?:martyrdom of|condolences|mourns?|(?:killing|assassination|death) of)\b|استشهاد|تعزية|اغتيال")
+
+
 def _misread(item):
     """True for a kept report that today's rules do not read as the event it was kept for."""
     title = str(item.get('title') or '')
     head = title.lower()
     if item.get('kind') == 'israeli_strike' or 'strike' in str(item.get('kw') or ''):
         # Dec 28 2026: a headline that denies the strike, and reports no other one
-        return _DENIALS.denies_strike(head) and kinetic_event(head)[1] != 'israeli_strike'
+        # or whose strike is in Gaza, Syria or another place (strike_place.py)
+        return (_DENIALS.denies_strike(head) or _PLACE.elsewhere_only(head)) and kinetic_event(head)[1] != 'israeli_strike'
     return (item.get('kind') == 'hizballah_attack' and kinetic_event(head)[1] != 'hizballah_attack'
-            and len(title) < 160)                      # a cut title cannot be read again
+            and (len(title) < 160                      # a cut title cannot be read again
+                 or bool(_THEIR_DEAD_RX.search(head))))      # ... but this one tells of Hizballah's own dead
 
 
 def drop_misread_attacks(threads):
@@ -3020,6 +3061,7 @@ def score_vectors(text, skip_peacekeeping=False, head=None, elsewhere=False, un_
     head_leb = True if head is None else lebanon_headline(head)
     if head is not None:                   # Dec 28 2026: a strike that is denied is not a strike
         text, head = _DENIALS.without_denied(text), _DENIALS.without_denied(head)
+        text, head = _PLACE.without_elsewhere(text, head), _PLACE.without_elsewhere(head)
     _head = text if head is None else head
     results = {}
     for vector, triggers in [
@@ -3111,6 +3153,7 @@ def score_escalation(article, actor_id=None, skip_peacekeeping=False, rules=True
         head = _ER.headline_of(article).lower()
         head_leb, elsewhere, un_place = lebanon_headline(head), story_elsewhere(head), un_mission_place(text)
         text, head = _DENIALS.without_denied(text), _DENIALS.without_denied(head)      # Dec 28 2026
+        text, head = _PLACE.without_elsewhere(text, head), _PLACE.without_elsewhere(head)
     else:
         title   = (article.get('title') or '').lower()
         desc    = (article.get('description') or '').lower()
@@ -4246,6 +4289,12 @@ def run_rhetoric_scan(days=3):
     # See lebanon_l5_rule.py. Six more events bring L5 in the same way: lebanon_war_rules.py.
     # v2.7.0 (Dec 28 2026): a senior official killed is L5, a failed attempt or a confirmed plot is L4.
     l5_rule = _OFFICIAL.state(week_ev, _WAR.state(week_ev, _L5.state(week_ev)))
+    # An event that is on shows L5 in its own box too. The boxes read an older list of phrases,
+    # so "Ground operations" could show 1 while the level line said that Israel invades.
+    _boxes = {_WAR.BOXES.get('war:' + _e) for _e in l5_rule['war']}
+    ground_ops_level = _WAR.LEVEL if 'ground_ops' in _boxes else ground_ops_level
+    rockets_level = _WAR.LEVEL if 'rockets' in _boxes else rockets_level
+    crossborder_level = _WAR.LEVEL if 'crossborder' in _boxes else crossborder_level
     _drivers = {'ground operations': ground_ops_level, 'rockets': rockets_level,
                 'cross-border': crossborder_level, 'internal fracture': internal_fracture_level,
                 'actor rhetoric': max_actor_level, 'event inside Lebanon': l5_rule['level']}
@@ -4344,7 +4393,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.7.0',   # Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.7.1',   # Dec 30 2026: the box of an L5 event shows L5, and the Litani red line needs Hizballah's own men or weapons there | Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 
@@ -4359,6 +4408,8 @@ def run_rhetoric_scan(days=3):
     _final_threads = {'v:' + _vk: theatre_vectors[_vk + '_max'] for _vk in _vec_src}
     _final_threads.update({'a:' + _aid: _ar['max_escalation_level'] for _aid, _ar in actor_results.items()})
     _standing = corroborated_evidence(week_ev, _final_threads)
+    result['weapons_watch'] = read_weapons_watch(_fresh_list)      # Dec 28 2026: a card, no level
+    _standing = without_disputed_strikes(_standing, result['weapons_watch'])      # Dec 30 2026: for the text only
     _lead = lebanon_reason(theatre_level, _standing)
     level_evidence = []
     for _th, _by_l in _standing.items():
@@ -4379,10 +4430,10 @@ def run_rhetoric_scan(days=3):
                       if not (e['title'] in _seen_titles or _seen_titles.add(e['title']))][:8]
     result['level_evidence'] = level_evidence
     result['who_acted'] = who_acted(week_ev)     # read by the red line and the two-front test
+    result['litani'] = _WAR.litani_state(week_ev)        # read by the red line south of the Litani
     if level_evidence:
         result['top_headlines'] = level_evidence[:3]
     result['l5_rule'] = l5_rule
-    result['weapons_watch'] = read_weapons_watch(_fresh_list)      # Dec 28 2026: a card, no level
     result['week_evidence'] = {
         'rule': WEEK_EVIDENCE_RULE, 'days': WEEK_EVIDENCE_DAYS,
         'threads': {th: {l: sorted(o) for l, o in by_l.items()} for th, by_l in week_ev.items()},
@@ -4418,6 +4469,8 @@ def run_rhetoric_scan(days=3):
         elif l5_rule['l4_line']:           # Beirut airport is out, Qlayaat works: named with its cause
             _why['sentence'] = (_why['sentence'].replace(" Two or more outlets carry this week\u2019s reporting at this level.", '')
                                 + ' ' + l5_rule['l4_line'])
+        if l5_rule.get('resumed_line') and not l5_rule['on'] and not l5_rule['l4_line']:    # flights are back: said with the day
+            _why['sentence'] += ' ' + l5_rule['resumed_line']
         if l5_rule['official_line'] and not l5_rule['on'] and theatre_level == 4:
             _why['sentence'] = (_why['sentence'].replace(" Two or more outlets carry this week\u2019s reporting at this level.", '')
                                 + ' ' + l5_rule['official_line'])
@@ -4454,6 +4507,8 @@ def run_rhetoric_scan(days=3):
         theatre_info = ESCALATION_LEVELS.get(theatre_level, theatre_info)
         if l5_rule['other_cause'] and l5_rule['other_cause'] not in result['level_explainer']['sentence']:
             result['level_explainer']['sentence'] += ' ' + l5_rule['other_cause']      # an airport closed by a storm stays named
+        elif l5_rule.get('resumed_line') and theatre_level < 4 and l5_rule['resumed_line'] not in result['level_explainer']['sentence']:
+            result['level_explainer']['sentence'] += ' ' + l5_rule['resumed_line']     # and so does an airport that opened again
     except Exception as _wf_err:
         print(f"[War Floor] lebanon skipped: {str(_wf_err)[:80]}")
 

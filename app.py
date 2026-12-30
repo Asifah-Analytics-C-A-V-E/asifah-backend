@@ -82,6 +82,13 @@ try:
     search_health.install()
 except Exception as _sh_err:
     print('[Search Health] not installed: %s' % _sh_err)
+# Dec 30 2026: a large Redis value that has not changed is not downloaded again
+# (redis_saver.py). REDIS_SAVER=0 turns it off.
+try:
+    import redis_saver
+    redis_saver.install()
+except Exception as _rs_err:
+    print('[Redis saver] not installed: %s' % _rs_err)
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -2051,7 +2058,7 @@ GDELT_BASE_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 # Reddit User Agent
 # v3.2.0 (Sep 21 2026) — honest UA. The spoofed Chrome string that lived here
 # was the only disguise on the platform and the only UA Reddit refused.
-ME_BACKEND_VERSION = '3.9.7'   # Dec 26 2026 (b), Dec 27: headlines like "Jordan executes nine men" count as Jordan the country; 3.9.6 Dec 26 2026: Jordan's list holds the last 7 days only; 3.9.5 Dec 24 2026 (b): headline lists show news outlets only (saved reads too); 3.9.4 Dec 24 2026: Jordan the country, not the name; Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
+ME_BACKEND_VERSION = '3.9.8'   # Dec 28 2026: Jordan's own-press searches give real headlines; 3.9.7 Dec 26 2026 (b), Dec 27: headlines like "Jordan executes nine men" count as Jordan the country; 3.9.6 Dec 26 2026: Jordan's list holds the last 7 days only; 3.9.5 Dec 24 2026 (b): headline lists show news outlets only (saved reads too); 3.9.4 Dec 24 2026: Jordan the country, not the name; Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
 
 # v3.3.0 -- cross-instance job ownership (Render runs 2 instances of this
 # backend; background threads must not run twice). Optional import so the
@@ -3196,7 +3203,7 @@ def _jordan_headlines(scoring_result, articles, limit=15, days=7):
 
 
 import pressure_index  # Dec 23 2026: shared Pressure Index rules
-from headline_sources import is_social_item, news_items, news_only  # Dec 24 2026: headline lists show news outlets only
+from headline_sources import has_no_headline, is_social_item, news_items, news_only  # Dec 24 2026: headline lists show news outlets only
 
 
 def _soft_ceiling(points, knee=60.0, top=95.0, scale=40.0):
@@ -8260,8 +8267,11 @@ def fetch_jordan_news_rss():
         # -> Google News site: queries (same outlets, a working subset).
         # Dec 26 2026: when:7d. Without it Google returned the outlets' best-known
         # stories of all time, back to 2014, and only two of the 15 were current.
-        'Jordan Times': 'https://news.google.com/rss/search?q=site:jordantimes.com+when:7d&hl=en&gl=US&ceid=US:en',
-        'Roya News': 'https://news.google.com/rss/search?q=site:royanews.tv+when:7d&hl=en&gl=US&ceid=US:en',
+        # Dec 28 2026: Google lists the Jordan Times stories as "Untitled", so that
+        # search gave the page nothing. A search on the country takes its place, and
+        # Roya's is narrowed to its stories on Jordan. Still two searches a scan.
+        'Google News': 'https://news.google.com/rss/search?q=(Jordanian+OR+Amman)+when:7d&hl=en&gl=US&ceid=US:en',
+        'Roya News': 'https://news.google.com/rss/search?q=site:royanews.tv+(Jordan+OR+Jordanian+OR+Amman)+when:7d&hl=en&gl=US&ceid=US:en',
     }
     
     for source_name, feed_url in feeds.items():
@@ -8288,11 +8298,16 @@ def fetch_jordan_news_rss():
             
             items = root.findall('.//item')
             
-            for item in items[:15]:
+            # A story with no real headline says nothing to a reader or to the score,
+            # and it must not take a slot from one that has a headline.
+            items = [i for i in items if not has_no_headline({'title': i.findtext('title')})]
+            for item in items[:25 if source_name == 'Google News' else 15]:
                 title_elem = item.find('title')
                 link_elem = item.find('link')
                 pubDate_elem = item.find('pubDate')
                 description_elem = item.find('description')
+                outlet_elem = item.find('source')
+                outlet = (outlet_elem.text or '').strip() if outlet_elem is not None else ''
                 
                 if title_elem is not None and link_elem is not None:
                     pub_date = pubDate_elem.text if pubDate_elem is not None else datetime.now(timezone.utc).isoformat()
@@ -8303,12 +8318,12 @@ def fetch_jordan_news_rss():
                         'description': description,
                         'url': link_elem.text or '',
                         'publishedAt': pub_date,
-                        'source': {'name': source_name},
+                        'source': {'name': (outlet or source_name) if source_name == 'Google News' else source_name},
                         'content': description,
                         'language': 'en'
                     })
             
-            print(f"[{source_name}] ✓ Fetched {len([a for a in articles if a['source']['name'] == source_name])} articles")
+            print(f"[{source_name}] ✓ Fetched {len(articles) - _before} articles")
             _rss_record(feed_url, source_name, items=len(articles) - _before,
                         http_status=200, t0=_t0)
             
