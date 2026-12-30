@@ -2826,7 +2826,8 @@ def who_acted(week_ev, min_level=3):
                     row = out.setdefault(kind, {'level': 0, 'sources': set()})
                     row['level'] = max(row['level'], int(l))
                     row['sources'].add(outlet)
-    return {k: {'level': v['level'], 'outlets': len(v['sources']), 'sources': sorted(v['sources'])[:6]}
+    # Al-Manar's site and its Telegram channel are one outlet, not two.
+    return {k: {'level': v['level'], 'outlets': len({_L5._newsroom(o) for o in v['sources']}), 'sources': sorted(v['sources'])[:6]}
             for k, v in out.items()}
 
 

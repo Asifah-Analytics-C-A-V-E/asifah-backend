@@ -451,8 +451,21 @@ _SOUTH_OF = _rx(r"\b(?:south|below)\s+(?:of\s+)?(?:the\s+)?litani\b|\bsouth[- ]l
                 r"|(?<!\S)(?:جنوب|جنوبي)\s+(?:نهر\s+)?الليطاني")
 _ITS_FORCE = _rx(r"\b(?:fighters?|gunmen|(?<!\d )men|rifles|re-?arm(?:s|ed|ing)?|militants|operatives|members|units?|forces?|radwan|rockets?|launchers?|missiles?|drones?|weapons|arms|tunnels?|sites?|positions?|posts?|outposts?|bases?|depots?|caches?|bunkers?|infrastructure|presence|cells?)\b"
                  r"|مقاتل|مسلح|عناصر|صواريخ|منصات|منصة|أسلحة|سلاح|أنفاق|نفق|مواقع|موقع|مخزن|مخازن|بنى\s+تحتية")
-_GONE = _rx(r"\b(?:disarm\w*|clear(?:s|ed|ing|ance)?\s+(?:of|out|the|south)|cleared|free\s+of|empty\s+of|no\s+longer|left|leaves?|withdr\w*|pull(?:s|ed)?\s+(?:out|back)|hand(?:s|ed)\s+over|monopoly|complet\w*|demilitari\w*|ban(?:s|ned)?|must|phase|none|alone|press(?:es|ed|ing)?|urg(?:es|ed|ing)|calls?\s+(?:for|on)|demand\w*|talks|discuss\w*|debate\w*|issue|file|out\s+of|bur(?:y|ies|ied)|funerals?)\b"
+_GONE = _rx(r"\b(?:disarm\w*|clear(?:s|ed|ing|ance)?\s+(?:of|out|the|south)|cleared|free\s+of|empty\s+of|no\s+longer|left(?!\s+by\b)|leaves?|withdr\w*|pull(?:s|ed)?\s+(?:out|back)|hand(?:s|ed)\s+over|monopoly|complet\w*|demilitari\w*|ban(?:s|ned)?|must|phase|none|alone|press(?:es|ed|ing)?|urg(?:es|ed|ing)|calls?\s+(?:for|on)|demand\w*|talks|discuss\w*|debate\w*|issue|file|out\s+of|bur(?:y|ies|ied)|funerals?)\b"
             r"|نزع|خالي\S*|خلو|انسحب|انسحاب|سلم|تسليم|حصر|إنجاز")
+# Good news too: Hizballah takes its men or weapons away, or the Lebanese state takes over its
+# sites. "Army raids a weapons cache" is not here: weapons found there are news.
+_STATE = r"\b(?:army|laf|lebanese\s+(?:troops|soldiers|forces|military|state)|state|government|unifil|peacekeepers|leban(?:on|ese)|beirut)\b"
+_TAKES = r"(?:tak(?:es?|ing|en)|took|seiz(?:es?|ed|ing)|gain(?:s|ed)?|assum(?:es?|ed|ing)|regain(?:s|ed)?|extend(?:s|ed)?)\s+(?:\w+\s+){0,2}?(?:over|control)\b"
+_CLEARED = _rx(
+    r"\b(?:pull\w*|remov\w*|evacuat\w*|relocat\w*|redeploy\w*|mov(?:e[sd]?|ing)|shift\w*|transfer\w*)\s+(?:(?!fir|launch|shoot|after|as\b|amid|hit|over\b|to\b)[\w'’%-]+\s+){0,6}?"
+    r"(?:from|out)\s+(?:the\s+)?(?:(?:area|areas|region|zone|villages|positions|sites)\s+)?(?:south|below)\b"
+    r"|\bdismantl\w*"
+    r"|" + _HEZ + r"\s+(?:\w+\s+){0,3}?(?:evacuat\w*|vacat\w*|abandons?|surrender\w*|relinquish\w*|giv(?:es?|ing)\s+up|turn(?:s|ed)?\s+over|hands?\s+(?:the\s+)?(?:lebanese\s+)?army)\b"
+    r"|" + _STATE + r"(?:['’]s)?\s+(?:(?!" + _HEZ + r")[\w'’%-]+\s+){0,4}?(?:" + _TAKES + r"|controls\b|collect(?:s|ed|ing)?\b)"
+    r"|\b(?:taken\s+over|collected|under\s+(?:the\s+)?control)\s+(?:by|of)\s+(?:the\s+)?" + _STATE +
+    r"|تفكيك|(?<!\S)[يت]?فكك|سحب|إخلاء|(?<!\S)[يت]?خلي(?!\S)"
+    r"|(?:الجيش(?!\s+الإسرائيلي)|الدولة|اليونيفيل)\s+(?:\S+\s+){0,3}?(?:يسيطر|تسيطر|سيطر|سيطرت|يتولى|تولى|يبسط|بسط|يجمع|جمع)(?!\S)")
 
 
 def read_litani(headline, year=None):
@@ -461,7 +474,7 @@ def read_litani(headline, year=None):
     year = int(year or datetime.now(timezone.utc).year)
     if not _SOUTH_OF.search(head) or not re.search(_HEZ + r"|\bradwan\b|" + _AR_HEZ, head, re.I) or _OLD.search(head) or any(int(y) != year for y in _YEAR.findall(head)):
         return ''
-    if not _ITS_FORCE.search(head) or _GONE.search(head) or _NOT_NOW.search(head):
+    if not _ITS_FORCE.search(head) or _GONE.search(head) or _CLEARED.search(head) or _NOT_NOW.search(head):
         return ''
     who = _speaker(head)               # a strike on "a Hezbollah site" is Israel's word for its target
     strike = re.search(_ISR + r"[^.]{0,40}\b(?:strikes?|struck|hits?|bombs?|targets?|destroy\w*|raids?|kills?|killed|eliminat\w*)\b", head, re.I) or _STRUCK.search(head) and re.search(_AR_ISR.translate(_SAME), head)
