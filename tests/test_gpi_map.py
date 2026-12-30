@@ -54,8 +54,10 @@ assert sorted(odd) == ['saudi_arabia', 'yemen'] and odd['yemen']['why'] == ''
 print('ok  the map list')
 
 # ── v1.1.0: a country under pressure has a type (the live data of Dec 27 2026) ──
-def one(country, level, reason, signals=()):
+def one(country, level, reason, signals=(), stated=None):
     r = region({country: level}, list(signals))
+    if stated is not None:
+        r['theatre_summary'][country]['level_reason']['pressure_type'] = stated
     r['theatre_summary'][country]['level_reason']['reason'] = reason
     m = gpi_map.map_countries({'me': r}, g._infer_pressure_type, g._signals_of, g._is_deescalation)[country]
     assert m['level'] == level                                 # the country's level never moves
@@ -94,6 +96,18 @@ LIVE = [
 for country, level, reason, signals, want in LIVE:
     assert one(country, level, reason, signals) == want, (country, one(country, level, reason, signals))
 print('ok  a country at L2 or higher has the type its own data names, and no guess')
+
+# ── v1.2.0: a region can state the type (India, the live data of Dec 28 and 30 2026) ──
+ODDS = 'India and Pakistan were at odds this week.'
+assert one('india', 2, ODDS) == {}                                                 # the gap itself
+assert one('india', 2, ODDS, stated='diplomatic') == {'diplomatic': 2}
+assert one('india', 2, 'This week\u2019s reports together set the level. No single event stands out.', stated='diplomatic') == {'diplomatic': 2}
+assert one('india', 1, ODDS, stated='diplomatic') == {}                            # below L2 nothing is added
+assert one('india', 4, 'India and Pakistan exchanged fire. An attack killed ten.', stated='diplomatic') == {'kinetic': 4}
+assert one('india', 3, ODDS, [sig('india', 3, 5, 'economic')], stated='diplomatic') == {'economic': 3}
+for odd in ('', 'loud', 7, [], {}, True):
+    assert one('india', 2, ODDS, stated=odd) == {}, odd
+print('ok  a type that a region states is used, and an odd one is not')
 
 
 # ── the whole build, with and without the new list ──────────────────────
