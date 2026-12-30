@@ -1,6 +1,6 @@
 """
 redis_saver.py -- Asifah Analytics -- SHARED MODULE (the same file on all five backends)
-v1.0.0 -- 30 December 2026
+v1.1.0 -- 30 December 2026  (v1.0.0 the same day: the copies)
 
 A LARGE VALUE THAT HAS NOT CHANGED IS NOT DOWNLOADED AGAIN.
 
@@ -27,6 +27,26 @@ What it does
   * Once an hour it prints one line: commands, MB, MB saved, and which keys and
     files used the most.
 
+A FAILED READ IS NOT AN EMPTY RECORD (v1.1.0)
+  Many trackers do: history = read(KEY) or {}; add today; save(KEY, history).
+  When Redis refused the read, history was empty, and the save put one day in
+  the place of 90. Upstash slows a database that reached its budget, so this
+  can happen for hours.
+  * A read that failed (an error, a refusal, no answer) is remembered for its
+    key, in the thread that asked and in the process, until a read succeeds.
+  * A save of that key first asks Redis if the key exists. No answer: no save.
+    It does not exist: there is nothing to lose, so it is saved. It exists: the
+    save is refused with an error answer, as if Redis had refused it. The next
+    scan reads the record and adds to it.
+  * WHOLE names the values that one scan writes in full (the latest scan, a
+    page cache) and the locks and waiting times. They are saved as soon as
+    Redis answers, so a page does not wait half a day for its next scan.
+  * An unknown name counts as a record. When only another thread failed to
+    read it, that counts for an hour; for a name in RECORD it counts until a
+    read succeeds.
+  * In a pipeline only the save in question is left out; the rest is sent.
+  * Off switch: REDIS_GUARD=0.
+
 What it costs: a script is billed as two commands, a GET as one. So it asks only
 for large values. If the script fails, the normal GET runs at once.
 
@@ -44,7 +64,7 @@ import zlib
 from collections import OrderedDict
 from urllib.parse import unquote, urlsplit
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 BIG = 48 * 1024                 # bytes of an answer from which a copy is kept
 LIMIT = int(float(os.environ.get('REDIS_SAVER_MB', '16')) * 1024 * 1024)   # compressed copies, all together
@@ -59,12 +79,22 @@ SCRIPT = ("local v = redis.call('get', KEYS[1]) "
           "return v")
 SAME = [1]                      # a stored value is always a string, never a list
 
+READS = ('GET', 'MGET', 'LRANGE', 'HGETALL', 'HGET', 'GETRANGE')
+SAVES = ('SET', 'SETEX', 'PSETEX', 'GETSET')
+WHOLE = re.compile(r'latest$|latest:|cache|^threat[:_]|:threat:|regional_bluf$|sparkline_bundle$|weather_bundle$'
+                   r'|until|lock|lastrun|slot|throttl|claim|exhausted|scheduled_at|:status$|health$', re.I)
+RECORD = re.compile(r'histor|:hist|memory|baseline|snapshot|fingerprint|:day:|:month:|daily|previous|archive|settled'
+                    r'|[:_]state$|[:_]seen$|_ages$|onset|narrative|_motion$|level_jump|facts|evidence|floors|labeled'
+                    r'|cadence|lastgood|last_good', re.I)        # these win over WHOLE
+
 _now = time.time
 _lock = threading.Lock()
 _copies = OrderedDict()         # key -> {'sha', 'body' (compressed), 'at'}
 _held = [0]
 _errors = [0, 0.0]              # script errors in a row, no questions before this time
 _use = {'since': None}
+_failed = {}                    # key -> when a read failed; a good read removes it
+_mine = threading.local()       # the same, for this thread only
 _state = {'hosts': (), 'real': None}
 
 
@@ -220,6 +250,135 @@ def _call(session, real, method, url, args, kw):
     return r
 
 
+# -- a failed read is not an empty record ----------------------------------------
+NOT_SAVED = {'error': 'redis_saver: not saved, the last read of this key failed'}
+
+
+def _parts(method, url, kw):
+    """The commands with all their arguments: [[NAME, key, ...]]."""
+    path = urlsplit(url).path.strip('/')
+    if path in ('', 'pipeline', 'multi-exec'):
+        body = kw.get('json')
+        if body is None and kw.get('data') is not None:
+            body = json.loads(kw['data'])
+        if not isinstance(body, (list, tuple)) or not body:
+            return []
+        rows = [body] if not path else [c for c in body if isinstance(c, (list, tuple)) and c]
+        return [[str(c[0]).upper()] + [x if isinstance(x, str) else str(x) for x in c[1:]] for c in rows]
+    row = [unquote(p) for p in path.split('/')]
+    query = urlsplit(url).query.upper()
+    return [[row[0].upper()] + row[1:] + (['NX'] if 'NX' in re.split('[=&]', query) else [])]
+
+
+def _note(rows, bad):
+    """Remember which keys could not be read. bad(i) tells it for command i."""
+    mine = _mine.__dict__.setdefault('failed', {})
+    for i, c in enumerate(rows):
+        if c[0] not in READS:
+            continue
+        for key in (c[1:] if c[0] == 'MGET' else c[1:2]):
+            if bad(i):
+                mine[key] = _now()
+                _failed[key] = _now()
+            else:
+                mine.pop(key, None)
+                _failed.pop(key, None)
+
+
+def _whole(key):
+    return bool(WHOLE.search(key)) and not RECORD.search(key)
+
+
+def _doubt(key):
+    """True if the last read of this key failed: here, or (see the top) in another thread."""
+    if key in (_mine.__dict__.get('failed') or {}):
+        return True
+    at = _failed.get(key)
+    return at is not None and (bool(RECORD.search(key)) or _now() - at < 3600)
+
+
+def _refuse(session, real, url, kw, rows):
+    """The numbers of the saves that would put a new value over a record that nobody could read."""
+    out = []
+    for i, c in enumerate(rows):
+        if c[0] not in SAVES or len(c) < 2 or not _doubt(c[1]):
+            continue
+        if any(x.upper() == 'NX' for x in c[2:]) or 'NX' in [str(k).upper() for k in (kw.get('params') or {})]:
+            continue                            # NX never replaces a value
+        key, parts = c[1], urlsplit(url)
+        try:
+            r = real(session, 'POST', '%s://%s' % (parts.scheme, parts.netloc), json=['EXISTS', key],
+                     headers=kw.get('headers'), timeout=kw.get('timeout') or 8)
+            there = r.json().get('result') if r.status_code == 200 else None
+            _count([['EXISTS', key]], len(key) + 20, len(r.content))
+        except Exception:
+            there = None
+        if there == 0 or (there == 1 and _whole(key)):
+            (_mine.__dict__.get('failed') or {}).pop(key, None)
+            _failed.pop(key, None)
+            continue
+        print('[Redis saver] not saved: %s. Its last read failed%s, so this save could erase it.'
+              % (_family(key), '' if there == 1 else ' and Redis still does not answer'))
+        out.append(i)
+    return out
+
+
+def _refusal(url):
+    import requests
+    r = requests.models.Response()
+    r.status_code, r.reason, r.url, r.encoding = 503, 'Not saved', url, 'utf-8'
+    r.headers['Content-Type'] = 'application/json'
+    r._content = json.dumps(NOT_SAVED).encode()
+    r._content_consumed = True
+    return r
+
+
+def _guarded(session, real, method, url, args, kw):
+    try:
+        rows = _parts(method, url, kw)
+    except Exception:
+        rows = []
+    if any(c[0] in SAVES for c in rows) and (_failed or _mine.__dict__.get('failed')):
+        out = _refuse(session, real, url, kw, rows)
+        if out and len(out) == len(rows):
+            return _refusal(url)
+        if out:                                 # a pipeline: send the other commands
+            kw = {k: v for k, v in kw.items() if k != 'data'}
+            kw['json'] = [c for i, c in enumerate(rows) if i not in out]
+            r = _call(session, real, method, url, args, kw)
+            try:
+                d = r.json()
+                if isinstance(d, list):
+                    for i in out:
+                        d.insert(i, NOT_SAVED)
+                    r._content = json.dumps(d).encode()
+            except ValueError:
+                pass
+            return r
+    reads = any(c[0] in READS for c in rows)
+    try:
+        r = _call(session, real, method, url, args, kw)
+    except Exception:
+        if reads:
+            _note(rows, lambda i: True)
+        raise
+    if reads and not kw.get('stream'):
+        bad = lambda i: True
+        if r.status_code == 200:
+            bad = lambda i: False
+            if len(rows) > 1 or len(r.content) < 2000:      # an error answer is short; a pipeline has one answer each
+                try:
+                    d = r.json()
+                    if isinstance(d, list):
+                        bad = lambda i: i >= len(d) or not isinstance(d[i], dict) or 'result' not in d[i]
+                    elif 'result' not in d:
+                        bad = lambda i: True
+                except ValueError:
+                    bad = lambda i: True
+        _note(rows, bad)
+    return r
+
+
 # -- the hourly line -------------------------------------------------------------
 def _caller():
     f = sys._getframe(1)
@@ -298,7 +457,9 @@ def install():
     def saving_request(self, method, url, *args, **kw):
         if not _is_redis(url):
             return real(self, method, url, *args, **kw)
-        return _call(self, real, method, url, args, kw)
+        if os.environ.get('REDIS_GUARD', '1') == '0':
+            return _call(self, real, method, url, args, kw)
+        return _guarded(self, real, method, url, args, kw)
 
     requests.sessions.Session.request = saving_request
     print('[Redis saver] v%s: large values are read again only when they changed' % __version__)
