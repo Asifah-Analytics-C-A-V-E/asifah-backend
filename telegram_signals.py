@@ -123,6 +123,7 @@ except ImportError:
     TELETHON_AVAILABLE = False
     print("[Telegram] ⚠️ telethon not installed — public web-preview backup only")
 
+from post_ads import without_ads
 # v2.3.0 -- no-login backup reader (t.me/s/<handle>)
 try:
     from telegram_public import fetch_public_channels, public_reader_status
@@ -979,7 +980,10 @@ async def _async_fetch_messages(channels, hours_back=24, report=None):
                 channel_count = 0
                 for msg in history.messages:
                     if msg.date and msg.date.replace(tzinfo=timezone.utc) > since and msg.message:
-                        _clean = clean_obfuscation(msg.message)
+                        _clean = clean_obfuscation(without_ads(msg.message))
+                        if not _clean:          # nothing but an advert
+                            print(f"[Telegram] @{channel}: advert only, skipped: {msg.message[:120]!r}")
+                            continue
                         _rec = {
                             'title': _clean[:500],
                             'body': _clean,
@@ -1085,7 +1089,15 @@ def _fetch_with_backup(channels, hours_back, label):
             backup = fetch_public_channels(missing, hours_back=hours_back,
                                            meta_fn=get_channel_meta,
                                            clean_fn=clean_obfuscation, label=label)
-            messages.extend(backup)
+            for rec in backup:
+                body = without_ads(rec['body'])
+                if not body:                    # nothing but an advert
+                    print(f"[Telegram/{label}] @{rec['channel']}: advert only, skipped: {rec['body'][:120]!r}")
+                    continue
+                if body != rec['body']:
+                    rec.setdefault('title_raw', rec['title'])
+                    rec['title'], rec['body'] = body[:500], body
+                messages.append(rec)
         except Exception as e:
             print(f"[Telegram/{label}] backup reader error: {str(e)[:120]}")
     return _remember(messages)
