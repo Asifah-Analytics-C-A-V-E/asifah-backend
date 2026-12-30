@@ -1,6 +1,6 @@
 """
 Asifah Analytics -- WHAT THE GPI MAP KNOWS ABOUT EACH COUNTRY
-v1.1.0 -- 27 December 2026  |  ME backend (called once per GPI build)
+v1.2.0 -- 30 December 2026  |  ME backend (called once per GPI build)
 
 WHY THIS EXISTS
 The GPI map coloured a country only when one of its signals was in the GPI's
@@ -28,6 +28,12 @@ names, or else the type of its first signal that came with no number (a signal
 that states no type counts as kinetic, as everywhere in the GPI). With neither, it
 stays empty.
 
+v1.2.0: A REGION CAN STATE THE TYPE
+India's tracker sends no signals, and "India and Pakistan were at odds this week"
+names no type, so India at L2 counted zero. A region's reason may now carry
+'pressure_type'. It comes after a type that the sentence names, and before the
+signals with no number.
+
 WHAT IT DOES NOT DO
 It feeds the map and nothing else. No level, score, ranking, narrative or voice
 reads it. It makes no request and stores nothing of its own.
@@ -35,7 +41,9 @@ reads it. It makes no request and stores nothing of its own.
 
 import re
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
+
+TYPES = ('kinetic', 'economic', 'diplomatic', 'humanitarian', 'governance')
 
 REGIONS = ('africa', 'asia', 'europe', 'me', 'wha')
 NOT_COUNTRIES = {'global', 'regional', 'region', 'africa', 'asia', 'asia_pacific', 'europe', 'me',
@@ -81,7 +89,7 @@ def _type_named(reason):
 
 def map_countries(blufs, axis_of, signals_of, is_offramp):
     """{country: {'region', 'level', 'why', 'axes'}} for the map."""
-    out, unread = {}, {}      # unread: the type its reason names, then those of its signals with no number
+    out, unread = {}, {}      # unread: the type its reason names or states, then those of its signals with no number
     for region in REGIONS:
         bluf = (blufs or {}).get(region)
         if not isinstance(bluf, dict):
@@ -95,8 +103,9 @@ def map_countries(blufs, axis_of, signals_of, is_offramp):
             if level is None or level <= out.get(k, {}).get('level', -1):
                 continue
             why = line.get('level_reason')
+            stated = why.get('pressure_type') if isinstance(why, dict) else None
             why = str(why.get('reason') or '') if isinstance(why, dict) else ''
-            named = _type_named(why)
+            named = _type_named(why) or (stated if stated in TYPES else '')
             if len(why) > WHY_MAX:
                 why = why[:WHY_MAX].rsplit(' ', 1)[0] + '\u2026'
             out[k] = {'region': region, 'level': level, 'why': why, 'axes': {}}
