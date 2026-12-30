@@ -1977,6 +1977,9 @@ def read_for_l5(article, scan_ev):
     # 100 killed in a day, Iranian or Syrian forces fighting in Lebanon, fighting in Beirut.
     for thread, _, _ in _WAR.read(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt):
         put_evidence(scan_ev, thread, _WAR.LEVEL, outlet, dict(_evidence_item(article, outlet), own=own))
+    line = _WAR.read_litani(head, (dt or datetime.now(timezone.utc)).year)      # a red line, not a level
+    if line:
+        put_evidence(scan_ev, line, 3, outlet, dict(_evidence_item(article, outlet), own=own))
     # Dec 28 2026: attacks on senior officials, foreign ambassadors and the UN's top people in Lebanon.
     for thread, who in _OFFICIAL.read(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt):
         put_evidence(scan_ev, thread, _OFFICIAL.LEVELS[thread], outlet, dict(_evidence_item(article, outlet), own=own, official=who))
@@ -2853,7 +2856,8 @@ def who_acted(week_ev, min_level=3):
                     row = out.setdefault(kind, {'level': 0, 'sources': set()})
                     row['level'] = max(row['level'], int(l))
                     row['sources'].add(outlet)
-    return {k: {'level': v['level'], 'outlets': len(v['sources']), 'sources': sorted(v['sources'])[:6]}
+    # Al-Manar's site and its Telegram channel are one outlet, not two.
+    return {k: {'level': v['level'], 'outlets': len({_L5._newsroom(o) for o in v['sources']}), 'sources': sorted(v['sources'])[:6]}
             for k, v in out.items()}
 
 
@@ -4285,6 +4289,12 @@ def run_rhetoric_scan(days=3):
     # See lebanon_l5_rule.py. Six more events bring L5 in the same way: lebanon_war_rules.py.
     # v2.7.0 (Dec 28 2026): a senior official killed is L5, a failed attempt or a confirmed plot is L4.
     l5_rule = _OFFICIAL.state(week_ev, _WAR.state(week_ev, _L5.state(week_ev)))
+    # An event that is on shows L5 in its own box too. The boxes read an older list of phrases,
+    # so "Ground operations" could show 1 while the level line said that Israel invades.
+    _boxes = {_WAR.BOXES.get('war:' + _e) for _e in l5_rule['war']}
+    ground_ops_level = _WAR.LEVEL if 'ground_ops' in _boxes else ground_ops_level
+    rockets_level = _WAR.LEVEL if 'rockets' in _boxes else rockets_level
+    crossborder_level = _WAR.LEVEL if 'crossborder' in _boxes else crossborder_level
     _drivers = {'ground operations': ground_ops_level, 'rockets': rockets_level,
                 'cross-border': crossborder_level, 'internal fracture': internal_fracture_level,
                 'actor rhetoric': max_actor_level, 'event inside Lebanon': l5_rule['level']}
@@ -4383,7 +4393,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.7.0',   # Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.7.1',   # Dec 30 2026: the box of an L5 event shows L5, and the Litani red line needs Hizballah's own men or weapons there | Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 
@@ -4420,6 +4430,7 @@ def run_rhetoric_scan(days=3):
                       if not (e['title'] in _seen_titles or _seen_titles.add(e['title']))][:8]
     result['level_evidence'] = level_evidence
     result['who_acted'] = who_acted(week_ev)     # read by the red line and the two-front test
+    result['litani'] = _WAR.litani_state(week_ev)        # read by the red line south of the Litani
     if level_evidence:
         result['top_headlines'] = level_evidence[:3]
     result['l5_rule'] = l5_rule

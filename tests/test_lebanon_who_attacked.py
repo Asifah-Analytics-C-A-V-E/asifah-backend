@@ -124,6 +124,18 @@ with contextlib.redirect_stdout(io.StringIO()):
 check('a kept true report stays', RT.who_acted(real)['hizballah_attack']['outlets'] == 1)
 real['v:rockets']['4']['b'] = item('Hezbollah launches drones at Israeli base', 'hizballah_attack', 'AFP')
 check('two outlets lead the level line', 'Hizballah attacked Israel this week.' in RT.lebanon_reason(4, real)['sentence'])
+# Dec 30 2026: Al-Manar's site and its own Telegram channel counted as two outlets, so one
+# misread story broke the red line.
+one_room = {'v:rockets': {'4': dict(strikes, **{
+    'al-manar tv lebanon': item('Hezbollah fires rockets at Israel', 'hizballah_attack', 'Al-Manar TV Lebanon'),
+    'telegram @manarnewsen': item('Hezbollah fires rockets at Israel', 'hizballah_attack', 'Telegram @ManarNewsEN')})}}
+seen = RT.who_acted(one_room)
+check('one newsroom on two channels is one outlet, and both sources stay listed',
+      seen['hizballah_attack']['outlets'] == 1 and seen['hizballah_attack']['sources'] == ['al-manar tv lebanon', 'telegram @manarnewsen'])
+check('... so it does not lead the level line', 'Hizballah attacked Israel' not in RT.lebanon_reason(4, one_room)['sentence'])
+check('... and breaks no red line', not LSI._hizballah_acts({'who_acted': seen, 'actors': {}})['act'])
+one_room['v:rockets']['4']['ap'] = item('Hezbollah fires rockets at Israel', 'hizballah_attack', 'AP')
+check('... and a second newsroom does', RT.who_acted(one_room)['hizballah_attack']['outlets'] == 2)
 only = {'v:rockets': {'4': {'a': item('Hezbollah fires rockets at Israel', 'hizballah_attack', 'AP')}}}
 check('one outlet alone is named as one', 'One outlet reports a Hizballah attack on Israel this week. AP reported the attack.'
       in RT.lebanon_reason(4, only)['sentence'])
