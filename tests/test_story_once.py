@@ -133,11 +133,109 @@ NO = [
     'North Korea fired over 100 missiles this year',
     'North Korea\u2019s growing nuclear and missile arsenal, visualised',
 ]
+YES += [   # Dec 30 2026, from the review
+    'Seoul: North launches multiple ballistic missiles',
+    'North Korean ICBM flies over Japan',
+    'Kim oversees launch of new ICBM',
+]
 for t in YES:
     check('launch: ' + t[:64], launch(t), True)
 for t in NO:
     check('no launch: ' + t[:64], launch(t), False)
 check('South Korea test is South Korea\u2019s', launch('South Korea test-fires Hyunmoo missile as North Korea protests', 'south_korea'), True)
+
+# ── 3b. Other acts (made up): never merged with talk, and two outlets set a level ──
+def day(*titles):
+    return [(t, '2026-12-30T0%d:00:00+00:00' % (i + 1)) for i, t in enumerate(titles)]
+
+ACTS = [
+    ('nuclear test', 'nuclear_test', 'high', 'normal', day(
+        'North Korea conducts nuclear test, magnitude 5.8 quake detected - Reuters',
+        'North Korea nuclear test confirmed by Seoul - AP News', 'N. Korea carries out 7th nuclear test: JCS - Yonhap')),
+    ('shelling, one outlet reports deaths', 'attack', 'elevated', 'elevated', day(
+        'North Korea fires artillery shells near Yeonpyeong island - Reuters',
+        'N. Korea shells Yeonpyeong, two marines killed - Yonhap', 'South Korean troops return fire after North Korea shelling - AP News')),
+    ('shelling, two outlets report deaths', 'attack', 'high', 'high', day(
+        'N. Korea shells Yeonpyeong, two marines killed - Yonhap', 'Two dead as North Korea shells South Korean island of Yeonpyeong - BBC')),
+    ('soldiers over the border', 'crossing', 'elevated', 'elevated', day(
+        'North Korean soldiers cross DMZ, South fires warning shots - AFP', 'North Korean troops crossed border into the South, Seoul says - AP News')),
+    ('drone over Seoul', 'crossing', 'elevated', 'elevated', day(
+        'North Korean drone flies over Seoul - Yonhap', 'South Korea scrambles jets as North Korean drones enter its airspace - Reuters')),
+    ('attack on a ship', 'attack', 'elevated', 'elevated', day(
+        'North Korea torpedoes South Korean warship - Reuters', 'South Korean navy ship sunk by North Korea torpedo - BBC')),
+]
+for name, kind, north, south, items in ACTS:
+    raw, out, stats = scan(items + [(t, '2026-12-30T05:00:00+00:00') for t, _ in SPEECH])
+    print('   %s: north %s, south %s' % (name, score(out, 'north_korea'), score(out, 'south_korea')))
+    check(name + ': its own story', kind in stats['north_korea']['acts'], True)
+    check(name + ': North Korea', level(out, 'north_korea'), north)
+    if south != 'normal':
+        check(name + ': South Korea', level(out, 'south_korea'), south)
+    raw, out, stats = scan(items[:1])
+    check(name + ', one outlet: an act, below the line', (stats['north_korea']['acts'][:1] != [], level(out, 'north_korea')), (True, 'normal'))
+
+TALK = [
+    'North Korea prepares for nuclear test, Seoul says',
+    'US warns North Korea could conduct nuclear test within weeks',
+    'Satellite images show activity at North Korea nuclear test site',
+    'North Korea vows to shell South Korean islands',
+    'North Korea threatens to attack South Korean ships',
+    'Kim Jong Un orders troops to prepare to fire artillery at South Korea',
+    'North Korea condemns US attack on Cuba',
+    'North Korea condemns attack on ship in Strait of Hormuz',
+    'Kim Jong Un condemns US strike on Cuban warship',
+    'North Korea fires artillery in live-fire drill',
+    'South Korea marks anniversary of North Korea shelling of Yeonpyeong',
+    'North Korean defector crosses DMZ into South Korea',
+    'Former President Yoon on trial over drone flights to Pyongyang',
+    'North Korean troops killed in Kursk, Ukraine says',
+    'North Korea sends artillery shells to Russia',
+    'South Korean navy fires warning shots at Chinese fishing boats',
+    'Two new North Korean missile units will go on alert in January',
+    'North Korea conducts first test of nuclear-capable underwater drone',
+]
+for t in TALK:
+    for a in S.ACTORS:
+        check('talk (%s): %s' % (a[:5], t[:58]), S.act_kind({'actor': a, 'article_title': t, 'source': 'x'}), '')
+for t in ['Yemen: north fires missiles at the south, two killed', 'Hezbollah fires rockets as Israel attacks troops in the south',
+          'Sudan army shells the south as north attacks patrol', 'Iran attacks ship in Hormuz']:
+    check('not a Korea story: ' + t[:45], [S.act_keywords(a, {'title': t, 'source': {'name': 'x'}}) for a in S.ACTORS], [(), ()])
+MORE_TALK = [
+    'Kim Jong Un says nuclear test will come if US attacks',
+    'Trump orders US nuclear test after North Korea launch',
+    'Tensions over possible North Korea nuclear test',
+    'North Korea denies nuclear test',
+    'A look at the 2010 North Korea shelling of Yeonpyeong',
+    'North Korean hackers attack South Korean shipbuilder',
+    'Soldiers killed in South Korean helicopter crash near DMZ',
+    'North Korean soldiers killed in landmine blast near DMZ',
+    'What if North Korea attacks? South Korean marines on Yeonpyeong',
+    'Kim Jong Un inspects nuclear bomb plant',
+]
+for t in MORE_TALK:
+    for a in S.ACTORS:
+        check('talk (%s): %s' % (a[:5], t[:58]), S.act_kind({'actor': a, 'article_title': t, 'source': 'x'}), '')
+for t, kind in [
+    ("North Korea's first nuclear test since 2017 rattles markets", 'nuclear_test'),
+    ('World leaders condemn North Korea nuclear test', 'nuclear_test'),
+    ('North Korea detonates hydrogen bomb', 'nuclear_test'),
+    ('Two Koreas exchange fire at DMZ guard post', 'attack'),
+    ('North Korea sinks South Korean corvette, 46 sailors missing', 'attack'),
+    ('North Korea seizes South Korean fishing boat', 'attack'),
+    ('North Korea fires 2000 shells into buffer zone', 'attack'),
+    ('South Korea evacuates Yeonpyeong after North fires artillery', 'attack'),
+    ('South Korea shoots down North Korean drone', 'crossing'),
+    ('S. Korea fires warning shots as N. Korean boat crosses NLL', 'crossing'),
+    ('N. Korean soldiers briefly cross MDL, retreat after warning shots: JCS', 'crossing'),
+]:
+    check('act: ' + t[:60], S.act_kind({'actor': 'north_korea', 'article_title': t, 'source': 'x'}), kind)
+check('Seoul condemns the shelling: still an act', S.act_kind({'actor': 'north_korea', 'source': 'x',
+      'article_title': "Seoul condemns North Korea's shelling of Yeonpyeong"}), 'attack')
+check('a nuclear test is not a mark on South Korea\u2019s card', S.act_kind({'actor': 'south_korea', 'source': 'x',
+      'article_title': 'North Korea nuclear test confirmed by Seoul'}), '')
+raw, out, stats = scan(day('N. Korea shells Yeonpyeong - Yonhap', 'North Korea shells island - BBC')
+                       + [('North Korea shells Yeonpyeong for third day - AP News', '2027-01-01T03:00:00+00:00')])
+check('attacks two days apart are two stories', stats['north_korea']['acts'], ['attack', 'attack'])
 
 # ── 4. Different stories stay apart ──
 raw, out, stats = scan([
