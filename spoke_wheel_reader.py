@@ -137,6 +137,8 @@ import os
 import re
 import time
 import json
+import functools
+import threading
 import requests
 from datetime import datetime, timezone
 
@@ -839,9 +841,49 @@ def _redis_alive():
     return _redis_cmd(['PING'], timeout=5) is not None
 
 
+# Dec 30 2026 -- ONE PANEL READS EACH KEY ONCE. Every wheel used to read all
+# country fingerprints again, so one world panel of 17 wheels asked Redis more
+# than 3,000 times. Inside one panel call the raw answers are now kept, and the
+# roster comes in a few MGETs (one command each). Nothing is kept after the call.
+_once = threading.local()
+MGET_SIZE = 60
+
+
+def _one_read(fn):
+    @functools.wraps(fn)
+    def inner(*args, **kwargs):
+        if getattr(_once, 'memo', None) is not None:
+            return fn(*args, **kwargs)
+        _once.memo = {}
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _once.memo = None
+    return inner
+
+
+def _prefetch(keys):
+    """Read many keys in a few commands. A failed MGET leaves them to the single GETs."""
+    memo = getattr(_once, 'memo', None)
+    if memo is None:
+        return
+    want = sorted({k for k in keys if k not in memo})
+    for i in range(0, len(want), MGET_SIZE):
+        part = want[i:i + MGET_SIZE]
+        got = _redis_cmd(['MGET'] + part)
+        if isinstance(got, list) and len(got) == len(part):
+            memo.update(zip(part, got))
+
+
 def _redis_get_json(key):
     """GET + json.loads, tolerant of already-decoded values."""
-    raw = _redis_cmd(['GET', key], timeout=6)
+    memo = getattr(_once, 'memo', None)
+    if memo is not None and key in memo:
+        raw = memo[key]
+    else:
+        raw = _redis_cmd(['GET', key], timeout=6)
+        if memo is not None and raw is not None:
+            memo[key] = raw
     if raw is None:
         return None
     if isinstance(raw, (dict, list)):
@@ -859,6 +901,9 @@ def _scan_keys(pattern, max_pages=SCAN_MAX_PAGES):
     module is called during BLUF builds. The keyspace here is small, but the
     habit is cheap and the failure mode is not.
     """
+    memo = getattr(_once, 'memo', None)
+    if memo is not None and ('scan', pattern) in memo:
+        return list(memo[('scan', pattern)])
     keys, cursor, pages = [], '0', 0
     while pages < max_pages:
         res = _redis_cmd(['SCAN', cursor, 'MATCH', pattern, 'COUNT', str(SCAN_COUNT)])
@@ -870,6 +915,8 @@ def _scan_keys(pattern, max_pages=SCAN_MAX_PAGES):
             keys.extend(str(k) for k in batch)
         pages += 1
         if cursor == '0':
+            if memo is not None:
+                memo[('scan', pattern)] = sorted(set(keys))
             break
     return sorted(set(keys))
 
@@ -1332,7 +1379,9 @@ def discover_spokes():
             continue          # guards malformed keys like 'spoke:turkey:'
         found.setdefault(hub.lower(), set()).add(country.lower())
 
-    for key in _scan_keys('crosstheater:*:fingerprint'):
+    fingerprints = _scan_keys('crosstheater:*:fingerprint')
+    _prefetch(fingerprints)
+    for key in fingerprints:
         parts = key.split(':')
         if len(parts) != 3:
             continue
@@ -1347,6 +1396,7 @@ def discover_spokes():
     return found
 
 
+@_one_read
 def discover_hubs():
     """Every hub with at least one discoverable spoke, plus its spoke count."""
     spokes = discover_spokes()
@@ -1714,6 +1764,7 @@ def _spoke_signal(hub, country, fp, state):
     return ''
 
 
+@_one_read
 def read_wheel(hub, extra_spokes=None, freshness_hours=DEFAULT_FRESHNESS_HOURS,
                lit_threshold=DEFAULT_LIT_THRESHOLD, converge_at=2):
     """INBOUND read: one hub's whole rim.
@@ -1777,6 +1828,7 @@ def read_wheel(hub, extra_spokes=None, freshness_hours=DEFAULT_FRESHNESS_HOURS,
                            'from here.' % _display(hub))
             return out
 
+        _prefetch([k % c for c in roster for k in ('spoke:' + hub + ':%s', 'crosstheater:%s:fingerprint')])
         collective = _redis_get_json(COLLECTIVE_KEY) or {}
         for country in roster:
             fp, source = _resolve_spoke(hub, country, collective=collective)
@@ -1909,6 +1961,7 @@ def _dormant_note(wheel, hub):
             'is usually active can be worth asking why.' % (_display(hub), total, _display(hub)))
 
 
+@_one_read
 def read_emanating(countries, exclude_hubs=(), freshness_hours=DEFAULT_FRESHNESS_HOURS,
                    lit_threshold=DEFAULT_LIT_THRESHOLD, include_silent=False):
     """OUTBOUND read: which FOREIGN hubs are these countries feeding?
@@ -1926,7 +1979,9 @@ def read_emanating(countries, exclude_hubs=(), freshness_hours=DEFAULT_FRESHNESS
     out = []
     try:
         collective = _redis_get_json(COLLECTIVE_KEY) or {}
-        for hub, spokes in discover_spokes().items():
+        found = discover_spokes()
+        _prefetch(['spoke:%s:%s' % (h, c) for h, cs in found.items() if h not in exclude for c in cs & wanted])
+        for hub, spokes in found.items():
             if hub in exclude:
                 continue
             for country in sorted(spokes & wanted):
@@ -2060,6 +2115,7 @@ def _contested_spokes(wheels):
     return out
 
 
+@_one_read
 def build_convergence_panel(resident_hubs, local_countries=(), extra_spokes=None,
                             freshness_hours=DEFAULT_FRESHNESS_HOURS,
                             lit_threshold=DEFAULT_LIT_THRESHOLD, region=''):
