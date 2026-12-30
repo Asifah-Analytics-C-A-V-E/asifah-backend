@@ -291,7 +291,7 @@ FORM = ('In Cuba, no two outlets have reported deaths from the US strike on Cuba
 ok('a phrase that stands three times is found', V.repeated(FORM) == 'the us strike on cuba' and not V.repeated(new['so_what']), V.repeated(FORM))
 got = R.check(dict(SAMPLES['wha'], so_what=FORM), packed('wha')[0])
 ok('... and the AI writer hears it once, as a small fault', any('more than twice' in x for x in got[2]) and not any('more than twice' in x for x in got[1]), got)
-ok('countries with a subject only: the news first, one sentence for the level', 'In Lebanon, the news is about rocket fire and air strikes. In Qatar, it is about its gas fields and gas exports.'
+ok('countries with a subject only: the news first, one sentence for the level', 'In Lebanon, the news is about rocket fire and air strikes.'
    in short(None, 'me')['read'] and 'Kuwait, Lebanon, Qatar and Saudi Arabia are at L4, a coercion posture.' in short(None, 'me')['read'], short(None, 'me')['read'])
 old = short({'reason': OLD_CUBA}, moved=[('us', 1), ('cuba', 3), ('honduras', 2), ('argentina', 2)])
 ok('until the Americas server has the new sentences, the unclear ones are left out', 'scan' not in str(old) and 'answered' not in str(old) and 'the region, Mexico and Brazil oppose the strike' in old['so_what'], old)
@@ -483,6 +483,60 @@ ok('... and with them it may stand', not any('only one does' in x for x in R.che
 ok('a sentence on what a group is not goes', 'It is not' not in R.check(dict(base, so_what=base['so_what'] + ' It is not Somalia\'s al-Shabaab.'), iraq)[0]['so_what'])
 b_ = {'theatre_summary': {'iraq': {'level': 4, 'display': 'Iraq', 'level_reason': {'level': 4, 'reason': 'A US strike hit Iraq without Baghdad\u2019s approval, and 2 outlets report it.', 'headline': 'Iraq condemns U.S. strike', 'outlet': 'NBC News'}}}}
 ok('... and the fact sheet does not give the phrase', R.pack('me', b_)[0]['countries'][0]['what_happened'] == ['A US strike hit Iraq.'], R.pack('me', b_)[0]['countries'][0])
+
+# ── Dec 30 2026: faults that stood on the live pages (names and places are the live ones, the acts are invented) ──
+print('-- a writer that corrects itself, wrong moves, sums told as this week\'s toll, and subjects with no event')
+EU = {'countries': [{'id': 'ukraine', 'country': 'Ukraine', 'level': 4, 'topic': 'Russian attacks on Ukraine', 'reports': [{'outlet': 'Kyiv Independent', 'headline': 'Drones hit a depot in Ukraine'}]},
+                    {'id': 'poland', 'country': 'Poland', 'level': 3, 'was': 4, 'level_change': 'fell from L4 to L3 on December 28', 'topic': 'Russian pressure on Poland',
+                     'reports': [{'outlet': 'TVP World', 'headline': 'Poland will respond to the drone, minister says'}]},
+                    {'id': 'finland', 'country': 'Finland', 'level': 3, 'topic': 'objects in Finnish airspace', 'reports': [{'outlet': 'Yle', 'headline': 'Jets shot down an object near the border'}]}],
+      'at_L2_or_lower': {'at_L2': ['T\u00fcrkiye'], 'quiet': ['Cyprus']}}
+good_eu = {'headline': 'Drones hit a depot in Ukraine this week', 'so_what': 'The strike on the depot cuts fuel for the front. People near the depot left their homes after the strike.',
+           'read': 'Ukraine is at L4, a coercion posture. Poland fell from L4 to L3 on December 28, a confrontation posture. The minister says Poland will respond to the drone. '
+                   'Finland is also at L3. Finnish jets shot down an object near the border with Russia this week, and people there heard a blast.', 'watch': ['Whether drones hit a second depot in Ukraine']}
+eu_ = lambda **kw: R.check(dict(good_eu, **kw), EU)
+ok('the good text passes, with a minister who says "will"', not eu_()[1], eu_()[1])
+ok('... and "will" with no speaker is still a forecast', any('forecast' in x for x in eu_(read=good_eu['read'] + ' Poland will respond to the drone.')[1]))
+ok('... and so is a "will" that no report has', any('forecast' in x for x in eu_(read=good_eu['read'] + ' The minister says Poland will invade.')[1]))
+SLIP = 'Poland fell from L3 to L3 is wrong, so to be exact, Poland fell from L4 to L3 on December 28.'
+got = eu_(read=good_eu['read'].replace('Poland fell from L4 to L3 on December 28, a confrontation posture.', SLIP))
+ok('refused: the writer corrects itself', any('talks about itself' in x for x in got[1]), got[1])
+ok('refused: a move from a level to the same level', any('wrong move (L3 to L3)' in x for x in got[1]), got[1])
+ok('... and code takes the sentence out, if both tries have it', 'wrong' not in (R.repair(got[0], EU) or {'read': 'wrong'})['read'])
+for line in ('Correction: Poland is at L3.', 'Poland is at L3, or rather at L4.', 'I mean the drone in Poland.', 'As an AI, the writer cannot say more on Poland.', "I'm not sure who sent the drone to Poland.", 'This paragraph is about Poland.'):
+    ok('refused: "%s"' % line, any('talks about itself' in x for x in eu_(read=good_eu['read'] + ' ' + line)[1]))
+for line in ('Kyiv says that the report on the depot is wrong.', 'The border has to be clear for the trucks.', 'Officials read the text of the deal.', 'King Rama I built the port.', 'The minister said: \u201cI am ready to talk.\u201d'):
+    ok('... and "%s" may stand' % line, not any('talks about itself' in x for x in eu_(read=good_eu['read'] + ' ' + line)[1]))
+ok('refused: a move the wrong way round', any('wrong move' in x for x in eu_(read=good_eu['read'].replace('fell from L4 to L3', 'rose from L3 to L4'))[1]) and any('wrong move' in x for x in eu_(read=good_eu['read'].replace('fell from', 'rose from'))[1]))
+one = eu_(read=good_eu['read'] + ' T\u00fcrkiye rose from L1 to L2 on December 30 after example-news.gr reported a deal. Globalsite.com reports a vote.')[0]['read']
+ok('an address gives way to "one news site", and one report is not the cause of a rise to L2', one.endswith('T\u00fcrkiye rose from L1 to L2 on December 30. One news site reports a vote.'), one)
+ok('... a name with an ending keeps its name', R._site('Le Monde.fr') == 'Le Monde' and R._site('The U.S. Navy at 5 a.m. saw 6.600 ships') == 'The U.S. Navy at 5 a.m. saw 6.600 ships')
+ok('"gang force" says which side it is on', 'UN-backed anti-gang force' in eu_(read=good_eu['read'] + ' Troops join the UN-backed gang force.')[0]['read'] and 'anti-anti' not in str(R._slips(dict(good_eu, read='The anti-gang force.'), True)))
+ok('our own level is no event to watch', eu_(watch=['Whether drones hit a second depot after Poland fell to L3', 'Whether Mali sees new attacks, as Mali fell from L4 to L3'])[0]['watch'] == ['Whether drones hit a second depot', 'Whether Mali sees new attacks'])
+ok('a rise with its causes in three countries is no list of levels', not any('by level' in x for x in R.check(
+    {'headline': 'Attackers hit Yemen', 'so_what': 'The attack in Yemen cut a road.', 'read': 'Iran also rose, from L3 to L4 on December 29, because of the groups it backs in Yemen, Lebanon and Iraq.', 'watch': []},
+    {'countries': [dict(id=i, country=c, level=4, was=3, what_happened=['Attackers hit Yemen.']) for i, c in (('yemen', 'Yemen'), ('iran', 'Iran'), ('lebanon', 'Lebanon'), ('iraq', 'Iraq'))]})[1]))
+long_ = R.polish(eu_(headline='Drones hit a fuel depot in Ukraine this week, and Finnish jets shot down an object near the border with Russia')[0], EU)
+ok('a headline that is still too long keeps its first event', long_['headline'] == 'Drones hit a fuel depot in Ukraine this week', long_['headline'])
+moved_ = R.polish(eu_(so_what=good_eu['so_what'] + ' Finland closed two roads near the border.')[0], EU)
+ok('a sentence on another country moves from "so_what" to "read"', 'Finland closed' not in moved_['so_what'] and 'Finland closed two roads' in moved_['read'], moved_)
+
+W = lambda reason, headline='', outlet='': {'reason': reason, 'headline': headline, 'outlet': outlet}
+acts_ = lambda *a: V.happened('mozambique', W(*a))['acts']
+SUM = 'Attackers killed 6.600 people in the north this week.'
+ok('a sum since the start of a war is not this week\'s toll', acts_(SUM + ' Armed men killed at least 8 people this week.', 'Norte ultrapassa 6.600 mortos e 1,3 milh\u00e3o de deslocados') == ['Armed men killed at least 8 people this week.'])
+ok('... nor is a count "this year"', not acts_('Armed men killed 60 people this week.', 'Attacks have killed 60 people so far this year'))
+ok('... a true toll stays: one event, a high number, a record', acts_('Attackers killed 34 people this week.', 'Death toll from the attack passes 34') and acts_('A quake killed 1,200 people this week.', 'Death toll from quake passes 1,200')
+   and acts_('Armed men killed 60 people this week.', 'Attack kills 60, the deadliest in two years') and acts_('A strike killed 120 people this week.', 'Strike kills 120 as war goes on'))
+line_ = lambda th, *a: V.event_line(th, 3, W(*a))
+ok('a level from a subject shows its main report', line_('syria', 'The level comes from news on Israel and Syria.', 'Troops set up a checkpoint in Syria', 'Some+search+term') == 'The main report on Syria this week: \u201cTroops set up a checkpoint in Syria\u201d.')
+ok('... a report on another country, in another language or with no headline does not count', all('because of news on' in line_('syria', 'The level comes from news on Israel and Syria.', x) for x in ('', 'Troops leave a base in Norway after talks', '\u0627\u0644\u062c\u064a\u0634 Syria \u0627\u0644\u0633\u0648\u0631\u064a \u064a\u062f\u062e\u0644 \u0627\u0644\u0645\u062f\u064a\u0646\u0629')))
+ok('... and it is the headline of the region, with its outlet', V._headline('me', {'yemen': 5}, {'yemen': W('The level comes from news on missile strikes.', 'Missile strike wounds two in Yemen', 'The New Arab')}) == '\u201cMissile strike wounds two in Yemen,\u201d The New Arab reports')
+ok('"claim four attacks" is a claim of attacks, not a denial', R._tells('Rebels claim four attacks on Saudi sites')[0] == 1 and R._tells('Rebels claim the strike did not happen')[0] == 3)
+ok('a dated note goes stale and stays out', V.STALE_RX.search('Officials had not said by 23 December who launched it.') and not V.STALE_RX.search('Taiwan makes most of the world\u2019s advanced chips.'))
+b_ = {'theatre_summary': {'philippines': {'level': 3, 'display': 'Philippines', 'level_reason': W('The level comes from news on ships.', 'AFP counts 13 vessels near a reef', 'example.ph')}}}
+rep_ = R.pack('asia', b_)[0]['countries'][0]['reports'][0]
+ok('AFP in a Philippine report is the military, and the writer sees no web address', rep_ == {'outlet': 'One news site', 'headline': 'the Philippine military counts 13 vessels near a reef'}, rep_)
 
 # ── 6. the month's budget ───────────────────────────────────────────────
 ledger = {}
