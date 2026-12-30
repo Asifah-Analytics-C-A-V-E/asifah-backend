@@ -82,6 +82,13 @@ try:
     search_health.install()
 except Exception as _sh_err:
     print('[Search Health] not installed: %s' % _sh_err)
+# Dec 30 2026: a large Redis value that has not changed is not downloaded again
+# (redis_saver.py). REDIS_SAVER=0 turns it off.
+try:
+    import redis_saver
+    redis_saver.install()
+except Exception as _rs_err:
+    print('[Redis saver] not installed: %s' % _rs_err)
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
