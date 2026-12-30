@@ -20,10 +20,12 @@ COST GUARDRAILS (Rachel: credits cannot auto-reload; nothing may cost money by
 accident; ?force must never trigger a Claude call)
   1. REWRITE ONLY WHEN THE FACTS CHANGE. The fact sheet is fingerprinted
      (ages and timestamps excluded); the same facts reuse the stored write-up.
-  2. ?force=true NEVER calls Claude. A forced GPI rebuild reuses the last
-     write-up. Calls happen on organic rebuilds (12h cache expiry), or on a
-     manual refresh protected by VOICE_REFRESH_TOKEN.
-  3. DAILY CAP (VOICE_DAILY_CAP, default 6) and a 15-minute minimum gap.
+  2. ?force=true NEVER calls Claude, and since v1.8.0 a page view does not
+     either. Calls happen on the scheduled rebuild (every 6h), when a country
+     rises to L4 (level_jump.py), or on a manual refresh protected by
+     VOICE_REFRESH_TOKEN.
+  3. DAILY CAP (VOICE_DAILY_CAP, default 6) and a 15-minute minimum gap. The
+     scheduled updates stop at five: one stays free for a jump to L4.
   4. Thinking OFF, compact fact sheet: ~ $0.04-0.05 per write-up on Sonnet 5.5.
   5. Outer fence: the $20/month spend cap in the Claude Console.
   6. Any failure (no key, timeout, bad output) -> the last good write-up, or
@@ -101,10 +103,11 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '1.7.0'   # Dec 22 2026: (1.7.0) the writer gets the WHY, not just the headline -- signal context, story context, local/regional/global scales and links between new items; a so-what that only restates the headline is flagged. Dec 5 2026: (1.6.0) the So What follows the pyramid (Minto) as a discipline, not a template -- a governing thought and a named unasked question; armed-network pattern reads (precedent, competing readings, not_implied). Nov 21 2026: (1.5.1) markets rows carry asifah_vs_traders; Nov 5 2026: (1.5.0) attention layer as labelled context; (1.4.0) traders' odds as labelled context; (1.3.1) the writer sees its previous read (no same-headline days); (1.3.0) freshness block + status of every check + one retry; (1.2.0) what_it_means
+__version__ = '1.8.0'   # Dec 28 2026: (1.8.0) a country that rises to L4 gets a new text soon (level_jump.py); one text a day stays free for that. Dec 22 2026: (1.7.0) the writer gets the WHY, not just the headline -- signal context, story context, local/regional/global scales and links between new items; a so-what that only restates the headline is flagged. Dec 5 2026: (1.6.0) the So What follows the pyramid (Minto) as a discipline, not a template -- a governing thought and a named unasked question; armed-network pattern reads (precedent, competing readings, not_implied). Nov 21 2026: (1.5.1) markets rows carry asifah_vs_traders; Nov 5 2026: (1.5.0) attention layer as labelled context; (1.4.0) traders' odds as labelled context; (1.3.1) the writer sees its previous read (no same-headline days); (1.3.0) freshness block + status of every check + one retry; (1.2.0) what_it_means
 
 VOICE_MODEL       = os.environ.get('VOICE_MODEL', 'claude-sonnet-5-5')
 VOICE_DAILY_CAP   = int(os.environ.get('VOICE_DAILY_CAP', '6'))
+JUMP_RESERVE      = 1       # of the daily cap: routine updates stop here, a jump to L4 may use it
 VOICE_MIN_GAP_SEC = int(os.environ.get('VOICE_MIN_GAP_SEC', '900'))     # 15 min
 VOICE_MAX_TOKENS  = 4000
 VOICE_THINKING_OFF = os.environ.get('VOICE_THINKING_OFF', 'between_tools')
@@ -186,6 +189,9 @@ HONESTY
 - Read figures for WHEN and HOW they were counted. A report or study estimating past deaths (for example, deaths from smoke last month) is a retrospective estimate: say so ("a report estimates...in September"). Never present it as an event happening now, and never lead with it.
 - A continuing front marked "NOT CONFIRMED AS FIGHTING" is not a war. Leave it out of any list of conflicts. If it matters, describe it as what it is (a rhetoric surge, a flagged trigger) in a clause.
 - A keyword alert or a surge in rhetoric is never "active conflict" on its own. Call something active conflict only when the evidence reports actual fighting starting, resuming or continuing (strikes, clashes, ground operations).
+
+LEVEL JUMPS
+- "level_jumps" (when present) lists countries whose level rose to L4 or higher since the last text, with the report behind it. Say in the first two sentences of all_vectors which country rose and what was reported. Say what was reported, never what comes next. If that event is your lead already, one clause about the level is enough.
 
 TRADERS' ODDS
 - "markets_context" (when present) lists public prediction markets (Polymarket, Kalshi) that flagged something: the traders' odds now, how far they moved, any contract that settled, and Asifah's own level for that country. These are bets by traders, not evidence and not Asifah's assessment.
@@ -644,12 +650,14 @@ def style_flags(views):
     return out[:20]
 
 
-def _call_claude(facts, system=None, schema=None, validate=None, max_tokens=None):
+def _call_claude(facts, system=None, schema=None, validate=None, max_tokens=None, writer='gpi', earlier=None):
     """One Messages API call. Returns (writeup, usage) or raises.
 
     v1.1.0 -- the prompt, schema and validator are arguments (defaults: the
     GPI's), so regional_voice.py shares this call, its pricing log and its
-    thinking-off setting rather than keeping a second copy."""
+    thinking-off setting rather than keeping a second copy.
+    Dec 28 2026 -- `writer` names the caller in the monthly budget. `earlier` is
+    (the answer as an object, what is wrong with it): the writer gets one more try."""
     system = system or SYSTEM_PROMPT
     schema = schema or OUTPUT_SCHEMA
     validate = validate or _validate
@@ -658,6 +666,12 @@ def _call_claude(facts, system=None, schema=None, validate=None, max_tokens=None
     if not key:
         raise RuntimeError('ANTHROPIC_API_KEY not set')
     client = anthropic.Anthropic(api_key=key, timeout=VOICE_TIMEOUT_SEC, max_retries=1)
+    messages = [{'role': 'user', 'content': json.dumps(facts, separators=(',', ':'),
+                                                       ensure_ascii=False, default=str)}]
+    if earlier:
+        messages += [{'role': 'assistant', 'content': json.dumps(earlier[0], ensure_ascii=False)},
+                     {'role': 'user', 'content': 'This breaks these rules: %s. Write the whole object again '
+                                                 'and keep every rule.' % earlier[1]}]
     msg = client.messages.create(
         model=VOICE_MODEL,
         max_tokens=max_tokens or VOICE_MAX_TOKENS,
@@ -667,12 +681,9 @@ def _call_claude(facts, system=None, schema=None, validate=None, max_tokens=None
         thinking={'type': VOICE_THINKING_OFF},
         system=[{'type': 'text', 'text': system,
                  'cache_control': {'type': 'ephemeral'}}],
-        messages=[{'role': 'user', 'content': json.dumps(facts, separators=(',', ':'),
-                                                         ensure_ascii=False, default=str)}],
+        messages=messages,
         output_config={'format': {'type': 'json_schema', 'schema': schema}},
     )
-    text = ''.join(getattr(b, 'text', '') for b in msg.content if getattr(b, 'type', '') == 'text')
-    writeup = validate(json.loads(text))
     u = msg.usage
     usage = {'input_tokens': getattr(u, 'input_tokens', 0) or 0,
              'output_tokens': getattr(u, 'output_tokens', 0) or 0,
@@ -683,6 +694,13 @@ def _call_claude(facts, system=None, schema=None, validate=None, max_tokens=None
     usage['est_cost_usd'] = round((usage['input_tokens'] * pin + usage['output_tokens'] * pout
                                    + usage['cache_read_tokens'] * pin * 0.1
                                    + usage['cache_write_tokens'] * pin * 1.25) / 1e6, 4)
+    try:                                   # an answer that fails its check costs money too
+        import voice_budget
+        voice_budget.add(writer, usage['est_cost_usd'])
+    except ImportError:
+        pass
+    text = ''.join(getattr(b, 'text', '') for b in msg.content if getattr(b, 'type', '') == 'text')
+    writeup = validate(json.loads(text))
     return writeup, usage
 
 
@@ -712,7 +730,7 @@ def _record(status, fp=None, gpi_payload=None):
     return status
 
 
-def _schedule_retry(delay):
+def _schedule_retry(delay, reason='retry'):
     """One delayed retry against the CACHED GPI (organic paths only)."""
     if _retry['pending']:
         return
@@ -723,7 +741,7 @@ def _schedule_retry(delay):
         cached = _rget(GPI_CACHE_KEY)
         if isinstance(cached, dict):
             print('[GPI voice] retrying once after %ss' % int(delay))
-            refresh(cached, allow_call=True, reason='retry', _may_retry=False)
+            refresh(cached, allow_call=True, reason=reason, _may_retry=False)
     t = threading.Timer(max(60, delay), _go)
     t.daemon = True
     t.start()
@@ -737,8 +755,11 @@ def refresh(gpi_payload, allow_call=True, reason='organic', _may_retry=True):
     st = _refresh(gpi_payload, allow_call, reason)
     _record(st, st.get('fingerprint'), gpi_payload)
     if _may_retry and allow_call and reason != 'manual':
+        again = 'level_jump' if reason == 'level_jump' else 'retry'
         if st.get('status') == 'min_gap':
-            _schedule_retry(st.get('retry_after_sec', VOICE_MIN_GAP_SEC) + 30)
+            _schedule_retry(st.get('retry_after_sec', VOICE_MIN_GAP_SEC) + 30, again)
+        elif st.get('status') == 'already_running' and reason == 'level_jump':
+            _schedule_retry(VOICE_MIN_GAP_SEC + 30, again)
         elif st.get('status') == 'call_failed' and 'not set' not in (st.get('error') or ''):
             _schedule_retry(RETRY_FAILED_SEC)
     return st
@@ -773,7 +794,13 @@ def _refresh(gpi_payload, allow_call=True, reason='organic'):
     _fp = {'fingerprint': fp}
     latest = _rget(VOICE_KEY) or {}
 
-    if latest.get('fingerprint') == fp and latest.get('views'):
+    jumps = []                              # v1.8.0: countries that rose to L4 since the last text
+    try:
+        import level_jump
+        jumps = level_jump.untold(latest, rget=_rget)
+    except Exception as e:
+        print('[GPI voice] level jumps unread (non-fatal): %s' % str(e)[:120])
+    if latest.get('fingerprint') == fp and latest.get('views') and not (jumps and reason == 'level_jump'):
         return {'status': 'reused', 'fingerprint': fp}
     if not allow_call:
         return {'status': 'facts_changed_call_not_allowed', 'fingerprint': fp,
@@ -794,8 +821,15 @@ def _refresh(gpi_payload, allow_call=True, reason='organic'):
             return dict(_fp, status='min_gap', retry_after_sec=int(VOICE_MIN_GAP_SEC - (now - last)))
         calls_key = VOICE_CALLS_KEY + _today()
         calls = int((_rget(calls_key) or {}).get('n', 0))
-        if calls >= VOICE_DAILY_CAP:
-            return dict(_fp, status='daily_cap_reached', cap=VOICE_DAILY_CAP)
+        cap = VOICE_DAILY_CAP if reason in ('level_jump', 'manual') else VOICE_DAILY_CAP - JUMP_RESERVE
+        if calls >= cap:
+            return dict(_fp, status='daily_cap_reached', cap=cap)
+        try:                              # Dec 28 2026: one monthly budget for all writers
+            import voice_budget
+            if not voice_budget.allow('gpi', event=reason in ('level_jump', 'manual')):
+                return dict(_fp, status='month_budget_wait')
+        except ImportError:
+            pass
         _rset(calls_key, {'n': calls + 1}, 2 * 24 * 3600)
         latest['last_attempt_epoch'] = now
         _rset(VOICE_KEY, latest, VOICE_TTL)
@@ -818,8 +852,12 @@ def _refresh(gpi_payload, allow_call=True, reason='organic'):
             call_facts['markets_context'] = markets_ctx['items']
         if attn_ctx and attn_ctx.get('items'):
             call_facts['attention_context'] = attn_ctx['items']
+        if jumps:
+            call_facts['level_jumps'] = [{'country': j['country'], 'was': 'L%d' % j['was'], 'now': 'L%d' % j['now'],
+                                          'report_behind_it': j['headline'], 'outlet': j['outlet']} for j in jumps[:5]]
         writeup, usage = _call_claude(call_facts)
         rec = {
+            'jumps_told': level_jump.told(jumps) if jumps else [],
             'views': writeup,
             'fingerprint': fp,
             'generated_at': datetime.now(timezone.utc).isoformat(),
@@ -881,14 +919,20 @@ def latest():
         out['freshness'] = _vl.world_note(rec, out['freshness'])
     except ImportError:
         pass
+    try:                                    # Dec 28 2026: and when a country rose to L4 since
+        import level_jump
+        out['freshness'] = level_jump.note(rec, out['freshness'], status=(_rget(VOICE_STATUS_KEY) or {}).get('status'))
+    except ImportError:
+        pass
     return out
 
 
 _REASON = {
     'call_failed': 'the writing call failed',
     'daily_cap_reached': "today's cost cap for the writer was reached",
+    'month_budget_wait': "this month's writing budget has no room yet today",
     'min_gap': 'the writer ran very recently; a retry is scheduled',
-    'facts_changed_call_not_allowed': 'the last rebuild was a forced one, which never calls the writer (cost rule)',
+    'facts_changed_call_not_allowed': 'the last rebuild came from a page view or a forced refresh, which never calls the writer (cost rule)',
     'already_running': 'a rewrite was already in progress',
     'disabled_no_key': 'the writer is switched off (no API key)',
     'pack_failed': 'the signal sheet could not be built',

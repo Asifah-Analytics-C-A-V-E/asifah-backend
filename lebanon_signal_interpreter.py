@@ -2390,6 +2390,12 @@ def interpret_signals(scan_data):
             if berri_succ['state'] in ('health_watch', 'unconfirmed_report', 'reported'):
                 _ki.insert(0, 'BERRI SUCCESSION WATCH -- %s: %s' % (berri_succ['state'].replace('_', ' ').upper(),
                                                                     berri_succ['reading']))
+            # v1.6.8 (Dec 28 2026): hidden explosives inside Lebanon (lebanon_weapons_watch.py).
+            # It names who says what, and sets no level.
+            _arms = scan_data.get('weapons_watch') or {}
+            if _arms.get('on'):
+                _ki.insert(0, 'WEAPONS WATCH -- %s' % _arms['line'])
+                _wl.insert(0, _arms['watch'])
             _l5 = scan_data.get('l5_rule') or {}
             if _l5.get('on'):
                 _ki.insert(0, 'LEVEL 5 -- %s %s' % (_l5['reason'], _l5['comes_down']))
@@ -2398,6 +2404,12 @@ def interpret_signals(scan_data):
             elif _l5.get('other_cause') or _l5.get('airport_note'):
                 _air = _l5.get('other_cause') or _l5['airport_note']
                 _ki.insert(0, '%s AIRPORT -- %s' % ('QLAYAAT' if _air.startswith('Qlayaat') else 'BEIRUT', _air))
+            # v1.6.9 (Dec 28 2026): an attack on a senior official that is L4, or that waits for a second outlet.
+            _off = _l5.get('official_line') or _l5.get('official_note')
+            if _off and not (_l5.get('on') and _l5.get('event') == 'official_killed'):
+                _ki.insert(0, 'ATTACKS ON OFFICIALS -- %s' % _off)
+            if _l5.get('official_watch'):          # an attack on Hizballah's leader: what it can set off
+                _wl.insert(0, _l5['official_watch'])
             so_what['key_indicators'] = _ki
             so_what['watch_list'] = _wl
             # v1.6.5 (Dec 6 2026): when the INTERNAL front drives the read, the
@@ -2443,7 +2455,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.6.7',
+            'interpreter_version': '1.6.9',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 
@@ -2626,7 +2638,7 @@ def build_top_signals(scan_data):
             'color':      '#dc2626',
             'short_text': '🇱🇧 LEBANON: %s' % (l5.get('short') or l5.get('reason', '').rstrip('.')),
             'long_text':  ('%s Reported by %s. %s' % (l5.get('reason', ''), ', '.join((l5.get('outlets') or [])[:3]),
-                                                      l5.get('comes_down', '')))[:480],
+                                                      l5.get('official_watch') or l5.get('comes_down', '')))[:480],
         }]
 
     # ── v1.6.0: Rhetoric shift -> BLUF (new AND firm only) ──
@@ -2756,7 +2768,8 @@ def build_top_signals(scan_data):
                            f'L{kinetic_lvl}'),
             'long_text':  (f'{LEBANON_FLAG} LEBANON kinetic vector at L{kinetic_lvl} '
                            f'({_LEB_ESC_LABELS.get(kinetic_lvl, "")}). '
-                           + ('Israel struck targets in Lebanon this week. ' if israel_only else '') +
+                           + ((str((scan_data.get('level_act') or {}).get('say') or '') or 'Israel struck targets in Lebanon this week.') + ' '
+                              if israel_only else '') +
                            f'Strikes and rockets L{rockets_level}, ground L{ground_ops_lvl}, '
                            f'cross-border L{crossborder_lvl}.'),
         })

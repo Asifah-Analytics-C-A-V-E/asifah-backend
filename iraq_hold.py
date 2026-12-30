@@ -1,6 +1,8 @@
 """
 iraq_hold.py -- Asifah Analytics -- Middle East backend
 v1.1.0 -- 27 December 2026 (after the first live scan: no withdrawn reports, no fact-checks, better sources first)
+28 December 2026: "without Baghdad's approval" now counts as Baghdad's no, and "without congressional approval" does not.
+28 December 2026: words only. The sentence on a strike gives its date, and says what the reports say (see below).
 
 IRAQ'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
 
@@ -23,6 +25,8 @@ IRAQ'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
 A STRIKE AND BAGHDAD'S APPROVAL
   With approval it is support, and it does not count. Two outlets that report that Baghdad
   condemned it, or that it broke Iraq's sovereignty, mean no approval: L4. Until then: L3.
+  That is this file's rule, not a report. So the page says "and Baghdad condemned it", and
+  it says "without Baghdad's approval" only when two outlets say so themselves.
 
 HOW THE WORDS ARE READ
   * "Drone kills two" and "fires rockets at" are attacks. "Sends missiles to" is not.
@@ -140,10 +144,51 @@ _OLD = _rx(r"\b(?:anniversar\w+|years? (?:ago|after|since|on)|last (?:year|month
 _ISIS = _rx(r"\bisis\b|\bislamic state\b|\bisil\b|\bdaesh\b", r"داعش|تنظيم الدولة")
 _APPROVED = _rx(r"\bjoint(?:ly)?\b|\bin coordination with (?:iraq|baghdad)|\bat (?:iraq|baghdad)(?:['\u2019]s)? request|(?<!without )(?<!without the )\b(?:baghdad|iraq|zaidi)(?:['\u2019]s|i)? (?:government )?(?:approval|consent|permission)\b|\b(?:iraq|baghdad|zaidi) (?:approved|authori[sz]ed|agreed to|requested)\b|\bwith (?:the )?(?:approval|consent) of (?:iraq|baghdad)",
                 r"بالتنسيق مع (?:بغداد|العراق|الحكومة)|(?<!دون )(?<!بدون )بموافقة|عملية مشتركة|بطلب من (?:بغداد|الحكومة|العراق)")
-# Baghdad itself says no: the state is the one who condemns, or the headline says "sovereignty" or "without approval".
-_NO_APPROVAL = _rx(r"\bwithout (?:the )?(?:\w+ )?(?:approval|consent|permission|coordination)\b|\bwithout (?:informing|telling|notifying) (?:iraq|baghdad)\b|\b(?:violat\w+|breach\w*|infring\w+)\b[^.]{0,40}\bsovereignty\b|\bsovereignty (?:violation|breach)",
+# "Without Baghdad's approval". The approval of Congress, the UN or anyone else is another matter. When the headline
+# does not say whose approval it means, it is Baghdad's, unless the headline names one of the others.
+_BGD = r"(?:(?:the )?(?:government (?:of|in) )?(?:iraq|baghdad|zaidi|al-zaidi)(?:i (?:government|state|pm|prime minister|authorities))?)"
+_ANY = r"(?:the |any |its |prior |official |formal |explicit |clear |government |government['\u2019]s )"
+_BGDS = r"(?:(?:iraqi|(?:iraq|baghdad|zaidi|al-zaidi|pm|prime minister)['\u2019]?s?)['\u2019]? )"
+_YES = r"(?:approval|consent|permission|coordination|authori[sz]ation)"
+_LACKS = r"\b(?:without|lack(?:s|ed|ing)?|had no|has no|no)"
+_WITHOUT = _rx(_LACKS + r" (?:" + _ANY + r"|" + _BGDS + r"){0,4}" + _BGDS + r"(?:" + _ANY + r"){0,2}(?:" + _YES + r"|knowledge)\b",
+               _LACKS + r" " + _ANY + r"{0,3}" + _YES + r" (?:of|from|by|with) " + _BGD + r"\b",
+               r"\bwithout (?:first )?(?:informing|telling|notifying|consulting|asking) " + _BGD + r"\b",
+               r"\b(?:did not|didn['\u2019]t|never|failed to) (?:first )?(?:inform|tell|notify|consult|ask) " + _BGD + r"\b",
+               # Two approvals in one list: "without Senate authorization or Baghdad's consent".
+               r"\b(?:without (?:(?!with\b|but\b)[\w'\u2019.-]+ ){1,7}?(?:or|nor|and(?: without)?)|neither|nor) (?:" + _ANY + r"|" + _BGDS + r"){0,4}" + _BGDS + r"(?:" + _ANY + r"){0,2}(?:" + _YES + r"|knowledge)\b",
+               _LACKS + r" " + _ANY + r"{0,3}" + _BGDS + r"(?:or|nor|and) (?:[\w'\u2019.-]+ ){1,3}?" + _YES + r"\b",
+               _LACKS + r" " + _ANY + r"{0,3}" + _YES + r" (?:of|from|by|with) (?:[\w'\u2019.-]+ ){1,4}?(?:or|nor|and) " + _BGD + r"\b",
+               r"\b(?:without|did not|didn['\u2019]t|never|failed to) (?:first )?(?:inform|tell|notify|consult|ask)(?:ing)? (?:[\w'\u2019.-]+ ){1,4}?(?:or|nor|and) " + _BGD + r"\b",
+               r"\b" + _BGD + r"(?: says?| said)?(?: it| that it| he)? (?:did not|didn['\u2019]t|never|had not) (?:approved?|authori[sz]ed?|agreed? to|consent(?:ed)? to)\b",
+               r"\b" + _BGD + r" (?:was|were|is) (?:not|never) (?:informed|told|notified|consulted|asked)\b",
+               r"\bnot (?:coordinated|approved|authori[sz]ed) (?:with|by) " + _BGD + r"\b",
+               r"(?:دون|بدون) (?:موافقة|علم|تنسيق|إذن)(?: مسبقة?)?(?: من| مع)? ?(?:بغداد|العراق|الحكومة|السلطات العراقية|الزيدي|الدولة)",
+               r"(?:دون|بدون) (?:موافقة|علم|تنسيق|إذن) (?:\S+ ){1,4}?(?:أو |و)(?:بغداد|العراق|الحكومة العراقية)")
+_BARE = _rx(r"\bwithout " + _ANY + r"{0,3}" + _YES + r"\b(?! (?:of|from|by|with)\b)", r"(?:دون|بدون) (?:موافقة|علم|تنسيق|إذن)(?! (?:من |مع )?\S)")
+_OTHERS = _rx(r"\bcongress\w*\b|\bsenat\w+\b|\blawmakers?\b|\bdemocrats?\b|\brepublicans?\b|\bwar powers\b|\bun\b|\bu\.n\.|\bunited nations\b|\bsecurity council\b|\bnato\b|\bparliament\w*\b|\bknesset\b|\bcabinet\b", r"الكونغرس|الكونجرس|مجلس الأمن|مجلس الشيوخ|الأمم المتحدة|البرلمان|الناتو")
+
+# "No strike without Baghdad's approval" is a promise or a demand. A flight through Iraq's airspace is no strike on Iraq.
+_NOT_DONE = _rx(r"\b(?:no|not|never|won['\u2019]t|can['\u2019]t|cannot|must|should|shall|refus\w+ to) (?:\S+ ){0,4}?(?:air ?strikes?|strikes?|attacks?|bomb|hit|raids?|operations?)\b.*\bwithout\b|\bairspace\b|\boverfl(?:y|ew|ies|ights?)\b",
+                r"(?:لا|لن|يجب|ممنوع) .*(?:دون|بدون)|أجواء|المجال الجوي")
+
+
+def _no_yes(h):
+    """The headline says that Baghdad did not approve a strike, or that it was not asked or told."""
+    return not _NOT_DONE.search(h) and not _militia_attacks(h) and not _FACTION_SAYS.search(h) and bool(_WITHOUT.search(h) or (_BARE.search(h) and not _OTHERS.search(h)))
+
+
+def _approved(h):
+    """The headline says that Baghdad did approve. "Without prior Iraqi approval" does not."""
+    return bool(_APPROVED.search(_WITHOUT.sub(' ', h)))
+
+
+# Baghdad itself says no: the state is the one who condemns, or the headline says "sovereignty". See also _no_yes().
+_NO_APPROVAL = _rx(r"\b(?:violat\w+|breach\w*|infring\w+)\b[^.]{0,40}\bsovereignty\b|\bsovereignty (?:violation|breach)",
                    r"^(?:\W*)(?:iraq|iraqi (?:pm|leader|government|prime minister|president|foreign ministry|military|army)|baghdad|zaidi|al-zaidi)\b(?:\s+\S+){0,2}?\s+(?:condemns?|condemned|denounce[sd]?|slams?|protests?|summons|rejects?|warns? (?:the )?u\.?s|tells (?:the )?u\.?s)",
-                   r"انتهاك\w* (?:\S+ )?(?:ل?ل?سيادة|لسيادته|سيادة)|انتهاك\w* لل?سياد\w*|(?:دون|بدون|من دون) (?:موافقة|علم|تنسيق|إذن)|(?:العراق|بغداد|الحكومة العراقية|حكومة بغداد) (?:يدين|تدين|يستنكر|تستنكر|يندد|تندد)")
+                   r"انتهاك\w* (?:\S+ )?(?:ل?ل?سيادة|لسيادته|سيادة)|انتهاك\w* لل?سياد\w*|(?:العراق|بغداد|الحكومة العراقية|حكومة بغداد) (?:يدين|تدين|يستنكر|تستنكر|يندد|تندد)")
+_CONDEMNS = _rx(r"^(?:\W*)(?:iraq|iraqi (?:pm|leader|government|prime minister|president|foreign ministry|military|army)|baghdad|zaidi|al-zaidi)\b(?:\s+\S+){0,2}?\s+(?:condemns?|condemned|denounce[sd]?|slams?)",
+                r"(?:العراق|بغداد|الحكومة العراقية|حكومة بغداد) (?:يدين|تدين|يستنكر|تستنكر|يندد|تندد)")
 _CALM = _rx(r"\bstand(?:s|ing)? down\b|\bcalm\w*|\bde-?escalat\w+|\bwithdraws?\b|\b(?:truce|deal|agreement) (?:reached|signed)|\bagree[sd]? to disarm\b", r"تهدئة|انسحاب|اتفاق|وقف التصعيد")
 _SOCIAL = re.compile(r"(?:^|\W)(?:t\.me|telegram|reddit|youtube|x\.com|twitter|bsky|bluesky|facebook|instagram|snopes|politifact|misbar|full fact|fatabyyano)(?:\W|$)|مسبار|فتبينوا|^@|^r/", re.I)
 
@@ -158,28 +203,47 @@ LEVEL_OF = {'fighting': 5, 'takeover': 5, 'strike': 4, 'abroad': 3, 'militia': 4
 SAY = {
     'fighting': 'the state and the militias are fighting in several cities',
     'takeover': 'a militia overran the embassy or a state building',
-    'strike':   'a foreign strike hit Iraq without Baghdad\u2019s approval',
+    'strike':   'a foreign strike hit Iraq and Baghdad condemned it',
     'abroad':   'an attack was launched from Iraq on another country, with no confirmed damage or deaths',
     'militia':  'a militia attack killed people in Iraq',
     'clash':    'state and militia forces clashed, and people died',
     'threat':   'a militia threatened or attacked a named target',
     'standoff': 'the state and a militia are in a standoff',
 }
+_STRIKER = re.compile(r"\b(U\.?S\.?|American?|United States|Israeli?|Turkish|Iranian)(?:['\u2019]s)?(?: [a-z]+){0,2} (?:air ?strikes?|strikes?|bombs|bombing|drone|raid)\b")
+
+
+def with_striker(say, title):
+    """'a foreign strike hit Iraq ...' -> 'a US strike hit Iraq ...' when the report that the page quotes names who struck."""
+    m = _STRIKER.search(str(title or ''))
+    if not m:
+        return say
+    who = m.group(1).replace('.', '')
+    who = {'American': 'a US', 'America': 'a US', 'United States': 'a US', 'US': 'a US', 'Israel': 'an Israeli', 'Israeli': 'an Israeli', 'Iranian': 'an Iranian'}.get(who, 'a ' + who)
+    return say.replace('a foreign strike', who + ' strike', 1)
+
+
 # What each event can set off: in Iraq, in the region, and in the world.
 _OIL = 'Iraq is one of the largest oil producers in OPEC, and most of its oil leaves through the Gulf, so a wider fight can move world prices.'
 RIPPLE = {
     'fighting': 'In Iraq, the state could lose control of its cities. In the region, Iran, Turkey and the Gulf states would each back a side. ' + _OIL,
     'takeover': 'In Iraq, it would show that the state cannot protect its own capital. In the region, it would invite a direct answer from abroad. ' + _OIL,
     'strike':   'In Iraq, each strike puts the prime minister under pressure from both sides and gives the militias a reason to hit back. In the region, their answer can land in Kuwait, Jordan or Syria. ' + _OIL,
-    'abroad':   'In Iraq, the militias act over the head of the government. In the region, a neighbor becomes a target, and Baghdad must answer for it. ' + _OIL,
+    'abroad':   'In Iraq, the militias act over the head of the government. In the region, a neighbor becomes a target of groups that Baghdad does not fully control. ' + _OIL,
     'militia':  'In Iraq, it tests whether the state will act against armed groups that it also pays. In the region, it shows how far Iran\u2019s partners will go. ' + _OIL,
-    'clash':    'In Iraq, a clash can split the security forces, because many militias are part of them. In the region, Iran must choose between the government and the groups that it backs. ' + _OIL,
+    'clash':    'In Iraq, a clash can split the security forces, because many militias are part of them. In the region, Iran has ties to both sides: the government and the groups that it backs. ' + _OIL,
     'threat':   'In Iraq, a threat tests the government before any shot is fired. In the region, embassies, airlines and oil companies may pull people out. An attack would raise the level.',
     'standoff': 'In Iraq, the question is who controls the weapons: the state or the militias. In the region, Iran and the United States both watch which side gives way. A clash with deaths would raise the level.',
 }
 SAY_HARM = 'an attack launched from Iraq caused damage, injuries or deaths in another country'
 HARM_LEVEL = 4
 SAY_UNSAID = 'a foreign strike hit Iraq, and the reports do not say if Baghdad approved it'
+# What the reports of Baghdad's "no" say: `refused` in the record is one of these, or True (a record of Dec 27).
+SAY_NO = {'condemned': SAY['strike'], 'unapproved': 'a foreign strike hit Iraq without Baghdad\u2019s approval',
+          'objected': 'a foreign strike hit Iraq and Baghdad objected to it',
+          'sovereignty': 'a foreign strike hit Iraq, and reports call it a breach of its sovereignty'}
+NO_ORDER = ('unapproved', 'condemned', 'objected', 'sovereignty')       # the first that the reports support
+DATE_DAYS = 10             # a strike older than this at its newest report: the sentence leaves the date out
 STRIKE_UNSAID_LEVEL = 3
 
 
@@ -326,14 +390,40 @@ def _takes_state_site(h):
     return bool(_STATE_SITE.search(h[m.end():]) or (_BY_TAKER.search(m.group(0)) and _STATE_SITE.search(h[:m.start()])))
 
 
+# "Israel strikes a militia in Iraq": Israel is the attacker there, and not the country abroad that is hit.
+_ISRAEL_HITS = _rx(r"\bisrael(?:['\u2019]s)?(?=\s+(?:\w+\s+){0,2}?(?:air ?strikes?|strikes?|struck|bombs?|bombed|hits?|attacks?|raids?|kills?|targets?)\b)")
+_IN_IRAQ = _rx(r"\bin (?:\w+ ){0,2}?iraq\b")
+
+
 def _refused(h):
     """Baghdad condemned a strike, or a report says that it did not approve it."""
-    return bool(_NO_APPROVAL.search(h)) and not _ISIS.search(h) and not _NOT_STATE.search(_VERB.split(h)[0]) and not _ABROAD.search(h) \
+    says_no = _NO_APPROVAL.search(h) and not _NOT_STATE.search(_VERB.split(h)[0])       # a party or a militia is not Baghdad
+    return bool(says_no or _no_yes(h)) and not _ISIS.search(h) and not _ABROAD.search(_ISRAEL_HITS.sub(' ', h) if _IN_IRAQ.search(h) else h) \
         and bool(_STRIKE.search(h)) and bool(_FOREIGN.search(h) or _SOVEREIGN.search(h))
 
 
+def _no_of(rows):
+    """What the reports of Baghdad's "no" say, in their own words: a key of SAY_NO. "Without approval" needs two outlets."""
+    outlets = lambda says: len({r['outlet'].lower() for r in rows if says(r['title'])})
+    if outlets(_no_yes) >= 2:
+        return 'unapproved'
+    if outlets(_CONDEMNS.search):
+        return 'condemned'
+    return 'objected' if any(_VERB.search(r['title']) for r in rows) else 'sovereignty'
+
+
+def _first_day(rows, last, now):
+    """The day of the first report of the strike, or None when older reports may be out of the week that was read."""
+    first = last
+    for t in sorted((r['when'] for r in rows if r['when'] <= last), reverse=True):
+        if first - t > timedelta(days=SAME_EVENT_DAYS):
+            break
+        first = t
+    return first.isoformat() if now - first < timedelta(days=KEEP_DAYS - 1) else None
+
+
 def _is_strike(h):
-    if _ISIS.search(h) or _APPROVED.search(h) or _ABROAD_ONLY.search(h) or _AT_SEA.search(h) or _WORDS_ONLY.search(h):
+    if _ISIS.search(h) or _approved(h) or _ABROAD_ONLY.search(h) or _AT_SEA.search(h) or _WORDS_ONLY.search(h):
         return False
     return bool((_AIR.search(h) or _FIRE.search(h) or _HIT_BY_STATE.search(h)) and _FOREIGN.search(h) and _by_foreign(h) and not _DOWNED.search(h)) or _refused(h)
 
@@ -399,6 +489,19 @@ def _by_foreign(h):
     return bool(_BY_F.search(_SITE_OF_F.sub(' ', h)) or _HIT_BY_STATE.search(h))
 
 
+# In "US strikes a militia" and "militia fighters killed as the US strikes", the militia is the target.
+_M_HITS = re.compile(_M + _GAP + r"{0,3}?\s+(?:fires?|fired|attacks?|launch\w*|shells?|strikes?|hits|targets?|bombs?|rockets?|claims?)\b", re.I)
+_FACTION_SAYS = re.compile(r"(?:" + _M + r"|" + _NOT_STATE.pattern + r")(?:\s+(?!without\b)[^\s,;:]+){0,3}?(?:\s+(?:says?|said|claims?|claimed|insists?)\b|\s*:)", re.I)
+
+
+def _militia_attacks(h):
+    """A militia is the attacker, and not the target of a foreign strike."""
+    if not _by_militia(h) or not _by_foreign(h):
+        return _by_militia(h)
+    hits, foreign = _M_HITS.search(h), _BY_F.search(_SITE_OF_F.sub(' ', h)) or _HIT_BY_STATE.search(h)
+    return bool(hits) and hits.start() < foreign.start()
+
+
 def _militia_speaks(h):
     return bool(_SPEAKS.search(h) or re.search(r"\b(?:group|militia) (?:issues|threat)\w*", h, re.I))
 
@@ -448,7 +551,7 @@ def read(articles, now=None):
                     got['iran_hits'].append(dict(row, place=place, us=bool(_US_SITE.search(head))))
             if kind == 'strike' and _refused(head):
                 got['refused'].append(row)
-            elif _APPROVED.search(head) and _AIR.search(head) and _FOREIGN.search(head) and _IRAQ.search(head) and not _OLD.search(head) and not _MAYBE.search(head):
+            elif _approved(head) and _AIR.search(head) and _FOREIGN.search(head) and _IRAQ.search(head) and not _OLD.search(head) and not _MAYBE.search(head):
                 got['approved'].append(row)
         except Exception:
             continue
@@ -537,7 +640,13 @@ def _level(kind, row):
 def _say(kind, row):
     if kind == 'abroad':
         return (SAY_HARM if row.get('harm') else SAY[kind]).replace('another country', PLACE_NAMES.get(row.get('place'), 'another country'))
-    return SAY_UNSAID if kind == 'strike' and not row.get('refused') else SAY[kind]
+    if kind != 'strike':
+        return SAY[kind]
+    say = SAY_NO.get(row['refused'], SAY['strike']) if row.get('refused') else SAY_UNSAID
+    day, last = _ts(row.get('day')), _ts(row.get('last'))
+    if not day or not last or last - day > timedelta(days=DATE_DAYS):
+        return say
+    return say.replace('hit Iraq', 'hit Iraq on %s' % _day(day + timedelta(hours=3)), 1)       # the day in Iraq
 
 
 def state(articles, redis_get, redis_set, now=None, lanes=0):
@@ -566,10 +675,17 @@ def state(articles, redis_get, redis_set, now=None, lanes=0):
             row, hit = kept.get(k) if isinstance(kept.get(k), dict) else None, fresh[k]
             if row and (_ts(row.get('last')) is None or now - _ts(row['last']) > timedelta(days=KEEP_DAYS) or (k == 'strike' and approved and not refused)):
                 row = None
+            if row and k == 'strike':                # a record of Dec 27 holds True and no day
+                row = dict(row, refused=row['refused'] if row.get('refused') in NO_ORDER else 'condemned' if row.get('refused') else False, day=row.get('day', row.get('since')))
+            old = row or {}
             if hit:
                 when = max([hit['last']] + ([_ts(row['last'])] if row else []))
                 row = {'since': min([hit.get('first', hit['last']).isoformat()] + ([row['since']] if row and row.get('since') else [])), 'last': when.isoformat(), 'item': hit['item'], 'items': hit['items'], 'outlets': hit['outlets'],
-                       'refused': bool(k == 'strike' and (refused or (row or {}).get('refused'))), 'harm': backed[0]['harm'] if k == 'abroad' and backed else None, 'place': backed[0]['place'] if k == 'abroad' and backed else None}
+                       'refused': False, 'harm': backed[0]['harm'] if k == 'abroad' and backed else None, 'place': backed[0]['place'] if k == 'abroad' and backed else None}
+                if k == 'strike':                    # what Baghdad said, and the day: words for the page, not the level
+                    no = [x for x in (_no_of(got['refused']) if refused else None, old.get('refused')) if x]
+                    row.update(refused=min(no, key=NO_ORDER.index) if no else False,
+                               day=old.get('day') if old else _first_day(got['strike'], hit['last'], now))
             if row:
                 live[k] = row
         rows = sorted(live.items(), key=lambda kv: (-_level(*kv), -_ts(kv[1]['last']).timestamp()))

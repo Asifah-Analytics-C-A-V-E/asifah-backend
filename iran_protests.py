@@ -47,6 +47,7 @@ Replaces: iran_protests.py + Iran-specific code from app.py
 
 import requests
 import us_iran_state       # Dec 27 2026: does a US-Iran ceasefire hold? One answer for every page
+import hormuz_page          # Dec 28 2026: the strait's live ship count, and what the news says
 
 # Oct 18 2026: GDELT goes ONLY through the shared gateway (v2.4.x): one
 # platform-wide clock (1 request / 5.5s), a shared 15-min stand-down after
@@ -254,27 +255,7 @@ def _build_empty_skeleton():
         'cities': [],
         'num_cities_affected': 0,
         'oil_data': {
-            'hormuz_status': {
-                'success': True,
-                'status': 'unknown',
-                'emoji': '⚪',
-                'status_text': 'SCANNING...',
-                'status_detail': 'Scan in progress',
-                'traffic_level_pct': 0,
-                'insurance_status': 'Unknown',
-                'closure_signals': 0,
-                'restriction_signals': 0,
-                'suspended_carriers': [],
-                'key_facts': {
-                    'global_oil_share': '20% of world daily oil supply',
-                    'normal_daily_tankers': '~60-80 tankers/day',
-                    'current_estimate': 'Scanning...',
-                    'lng_impact': 'Scanning...',
-                },
-                'source_article': None,
-                'live_tracker_url': 'https://www.marinetraffic.com/en/ais/home/centerx:56.3/centery:26.5/zoom:9',
-                'last_updated': None
-            }
+            'hormuz_status': _hormuz_card()
         },
         'government': get_government_status(),
         'articles_en': [], 'articles_fa': [], 'articles_ar': [],
@@ -742,13 +723,6 @@ def get_iran_oil_reserves():
 # ============================================
 # STRAIT OF HORMUZ STATUS (v3.2.0)
 # ============================================
-# v3.3.0 -- the US naval blockade of IRANIAN PORTS is not an Iranian closure
-# of the strait; it is tracked separately (US_BLOCKADE_KEYWORDS).
-US_BLOCKADE_KEYWORDS = [
-    'blockade of iranian ports', 'naval blockade of iran', 'us naval blockade',
-    'us blockade of iran', 'blockade on iranian ports', 'blockade of iran\'s ports',
-    'enforcing the blockade', 'blockade enforcement', 'ending the us naval blockade',
-]
 HORMUZ_CLOSURE_KEYWORDS = [
     'strait of hormuz closed', 'hormuz closed', 'iran blockade of hormuz',
     'hormuz shut', 'hormuz standstill', 'hormuz halt',
@@ -802,6 +776,11 @@ HORMUZ_STATE_LADDER = ['open', 'restricted', 'severely_restricted',
 # leakage flows only; reopening is an active US-Iran negotiation point.
 HORMUZ_DEFAULT_STATE = 'closed_with_leakage'
 HORMUZ_STATE_KEY = 'hormuz_state'
+# Dec 28 2026: these percentages are an input to the stability score, and nothing
+# else. The page showed them as if they were counts ("30% of normal"), and they
+# were not. The page now shows the real ship count (hormuz_page.py). The score
+# keeps this input, so it does not move until somebody decides that it should.
+HORMUZ_SCORE_INPUT = {'closed': 10, 'closed_with_leakage': 15, 'severely_restricted': 30, 'restricted': 60, 'open': 100}
 
 
 def _hormuz_state_get():
@@ -842,63 +821,19 @@ def _hormuz_state_set(status, reason):
     return state
 
 
-SUSPENDED_CARRIERS = [
-    'Maersk', 'MSC', 'CMA CGM', 'Hapag-Lloyd', 'COSCO',
-    'Emirates SkyCargo', 'ONE', 'Evergreen'
-]
+def hormuz_score_input(all_articles=None):
+    """The strait's part of the stability score: a percentage from the old phrase count.
 
-
-def get_hormuz_status(all_articles=None):
-    """Determine Strait of Hormuz operational status from OSINT articles."""
-    articles = all_articles or []
-
-    closure_hits = 0
-    restricted_hits = 0
-    reopen_hits = 0
-    best_closure_article = None
-    best_restricted_article = None
-    suspended_carriers_found = []
-
-    for article in articles:
+    It is NOT a ship count, and no page shows it. Phrases about a closure raise the
+    stored state, two or more about a reopening lower it by one step, and no news
+    keeps it. The page's own number comes from hormuz_page.py."""
+    closure_hits = restricted_hits = reopen_hits = 0
+    for article in all_articles or []:
         text = f"{article.get('title', '')} {article.get('description', '')} {article.get('content', '')}".lower()
+        closure_hits += any(kw in text for kw in HORMUZ_CLOSURE_KEYWORDS)
+        restricted_hits += any(kw in text for kw in HORMUZ_RESTRICTED_KEYWORDS)
+        reopen_hits += any(kw in text for kw in HORMUZ_REOPENING_KEYWORDS)
 
-        # Check closure keywords
-        for kw in HORMUZ_CLOSURE_KEYWORDS:
-            if kw in text:
-                closure_hits += 1
-                if not best_closure_article:
-                    best_closure_article = {
-                        'title': article.get('title', ''),
-                        'url': article.get('url', ''),
-                        'source': article.get('source', {}).get('name', 'Unknown')
-                    }
-                break
-
-        # Check restricted keywords
-        for kw in HORMUZ_RESTRICTED_KEYWORDS:
-            if kw in text:
-                restricted_hits += 1
-                if not best_restricted_article:
-                    best_restricted_article = {
-                        'title': article.get('title', ''),
-                        'url': article.get('url', ''),
-                        'source': article.get('source', {}).get('name', 'Unknown')
-                    }
-                break
-
-        # Check reopening keywords (sticky-state step-down signals)
-        for kw in HORMUZ_REOPENING_KEYWORDS:
-            if kw in text:
-                reopen_hits += 1
-                break
-
-        # Check carrier suspensions
-        for carrier in SUSPENDED_CARRIERS:
-            if carrier.lower() in text and any(kw in text for kw in ['suspend', 'halt', 'pause', 'cancel', 'stop']):
-                if carrier not in suspended_carriers_found:
-                    suspended_carriers_found.append(carrier)
-
-    # ── What does THIS SCAN's article batch suggest? (None = silence) ──
     if closure_hits >= 3:
         scan_status = 'closed'
     elif closure_hits >= 1 or restricted_hits >= 5:
@@ -908,87 +843,43 @@ def get_hormuz_status(all_articles=None):
     else:
         scan_status = None
 
-    # ── Sticky-state merge (Jun 12 2026): closure ESCALATES the
-    #    persisted state, reopening keywords (2+) step it DOWN one
-    #    band, and silence PRESERVES it. Status is a state, not a
-    #    news cycle. ──
-    persisted = _hormuz_state_get()
-    current = persisted.get('status', HORMUZ_DEFAULT_STATE)
-
+    current = _hormuz_state_get().get('status', HORMUZ_DEFAULT_STATE)
     if scan_status and HORMUZ_STATE_RANK[scan_status] > HORMUZ_STATE_RANK.get(current, 0):
         current = scan_status
-        persisted = _hormuz_state_set(
-            current, f'{closure_hits} closure / {restricted_hits} restriction signals')
+        _hormuz_state_set(current, f'{closure_hits} closure / {restricted_hits} restriction signals')
     elif reopen_hits >= 2:
-        idx = max(0, HORMUZ_STATE_RANK.get(current, 0) - 1)
-        current = HORMUZ_STATE_LADDER[idx]
-        persisted = _hormuz_state_set(
-            current, f'{reopen_hits} reopening signals -- stepped down one band')
-    # else: silence -> persisted state untouched
+        current = HORMUZ_STATE_LADDER[max(0, HORMUZ_STATE_RANK.get(current, 0) - 1)]
+        _hormuz_state_set(current, f'{reopen_hits} reopening signals -- stepped down one band')
+    # else: no news keeps the stored state
 
-    status = current
-    _HORMUZ_PRESENTATION = {
-        'closed': ('🔴', 'EFFECTIVELY CLOSED',
-                   'Strait closed to commercial traffic. Insurance withdrawn.',
-                   10, 'P&I coverage withdrawn'),
-        'closed_with_leakage': ('🔴', 'CLOSED — LEAKAGE FLOWS ONLY',
-                   'Closed to normal commercial traffic; limited leakage flows transiting. Reopening is an active US-Iran negotiation point.',
-                   15, 'Withdrawn; case-by-case war-risk cover only'),
-        'severely_restricted': ('🔴', 'SEVERELY RESTRICTED',
-                   'Major traffic reduction across the strait.',
-                   30, 'War risk premiums surging'),
-        'restricted': ('🟡', 'RESTRICTED',
-                   'Elevated tensions; partial traffic.',
-                   60, 'Elevated premiums'),
-        'open': ('🟢', 'OPEN', 'Normal shipping operations',
-                 100, 'Normal'),
-    }
-    status_emoji, status_text, status_detail, traffic_level, insurance_status = _HORMUZ_PRESENTATION[status]
-    if scan_status is None and status != 'open':
-        status_detail += (f' (State persisted: no fresh closure or reopening '
-                          f'signals this scan -- {reopen_hits} reopening keywords detected.)')
+    pct = HORMUZ_SCORE_INPUT[current]
+    print(f"[Hormuz] Score input: {current} ({pct}) | closure {closure_hits}, restriction {restricted_hits}, reopening {reopen_hits}")
+    return pct
 
-    blockade_hits = sum(1 for a in articles
-                        if any(kw in f"{a.get('title', '')} {a.get('description', '')}".lower()
-                               for kw in US_BLOCKADE_KEYWORDS))
-    result = {
-        'success': True,
-        'us_blockade_reported': blockade_hits > 0,
-        'us_blockade_signals': blockade_hits,
-        'status': status,
-        'emoji': status_emoji,
-        'status_text': status_text,
-        'status_detail': status_detail,
-        'traffic_level_pct': traffic_level,
-        'insurance_status': insurance_status,
-        'closure_signals': closure_hits,
-        'restriction_signals': restricted_hits,
-        'reopening_signals': reopen_hits,
-        'scan_signal': scan_status or 'silent',
-        'persisted_state': persisted,
-        'state_basis': 'sticky state machine -- closure escalates, reopening steps down, silence preserves',
-        'suspended_carriers': suspended_carriers_found if suspended_carriers_found else SUSPENDED_CARRIERS if closure_hits >= 3 else [],
-        'key_facts': {
-            'global_oil_share': '20% of world daily oil supply',
-            'normal_daily_tankers': '~60-80 tankers/day',
-            'current_estimate': f'~{max(1, int(70 * traffic_level / 100))} tankers/day' if traffic_level < 100 else '~60-80 tankers/day',
-            'lng_impact': 'Significant LNG disruption (Qatar exports)',
-        },
-        'source_article': best_closure_article or best_restricted_article,
-        'live_tracker_url': 'https://www.marinetraffic.com/en/ais/home/centerx:56.3/centery:26.5/zoom:9',
-        'last_updated': datetime.now(timezone.utc).isoformat()
-    }
 
-    print(f"[Hormuz] Status: {status_text} | Closure signals: {closure_hits} | "
-          f"Restriction signals: {restricted_hits} | Traffic: ~{traffic_level}%")
+def _hormuz_card():
+    """The strait's card, read when the page asks for it. A fault here never breaks the page."""
+    try:
+        return hormuz_page.view()
+    except Exception as e:
+        print(f"[Hormuz] card not built: {str(e)[:120]}")
+        return {'success': False, 'status': 'no_count', 'emoji': '⚪', 'status_text': 'NO SHIP COUNT NOW',
+                'status_detail': 'The ship count did not load. This card shows no number until it does.',
+                'traffic_level_pct': None, 'count': {'state': 'missing', 'counted_to': None},
+                'news_text': 'The news about the strait is not read yet. It loads with the next scan.', 'news_read': False, 'reports': [],
+                'insurance_status': '', 'key_facts': {'current_estimate': 'no ship count now'}}
 
-    return result
-  
+
 # ============================================
 # OIL PRODUCTION STATUS
 # ============================================
-def get_iran_oil_production_status(all_articles=None):
-    """Track Iran's oil production/export status"""
+def get_iran_oil_production_status(all_articles=None, hormuz=None):
+    """Iran's oil output: the last OPEC figure on file, with its date.
+
+    Dec 28 2026: this said "EXPORTS HALTED -- STRAIT CLOSED" and "~30% of normal
+    traffic". Both came from a word, not from a count. No free source counts Iran's
+    exports each day, so the card says what it has: a dated output figure, and the
+    live ship count for the strait that most of this oil must use."""
     try:
         latest_production = {
             "barrels_per_day": 3187000,
@@ -996,68 +887,37 @@ def get_iran_oil_production_status(all_articles=None):
             "source": "OPEC Monthly Oil Market Report",
             "source_url": "https://www.opec.org/opec_web/en/publications/338.htm"
         }
-        baseline_production = 2000000
-        halt_news = scan_iran_oil_news(all_articles or [])
         bpd = latest_production["barrels_per_day"]
-
-        # Jun 12 2026: export status DERIVES from the Hormuz sticky state --
-        # one source of truth, no second keyword detector to decay.
-        # Hormuz closed => exports cannot read "Normal operations".
-        hormuz_state = _hormuz_state_get().get('status', 'open')
-
-        if hormuz_state in ('closed', 'closed_with_leakage'):
-            status, status_emoji = "throttled", "🔴"
-            status_text = "EXPORTS THROTTLED"
-            status_detail = (f"Nameplate ~{round(bpd/1000000, 2)}M bpd; effective exports "
-                             f"constrained to leakage flows by Hormuz closure and Kharg "
-                             f"Island damage. Export capacity is a central US-Iran "
-                             f"negotiation lever.")
-            news_link = halt_news["url"] if halt_news.get("halt_detected") else None
-        elif halt_news["halt_detected"]:
-            status, status_emoji = "halted", "🔴"
-            status_text = "EXPORT HALT REPORTED"
-            status_detail = halt_news["summary"]
-            news_link = halt_news["url"]
-        elif bpd >= baseline_production:
-            status, status_emoji = "exporting", "🟢"
-            status_text = "EXPORTING OIL"
-            status_detail = f"{round(bpd/1000000, 2)}M bpd (Normal operations)"
-            news_link = None
-        elif bpd >= 1000000:
-            status, status_emoji = "reduced", "🟡"
-            status_text = "REDUCED EXPORTS"
-            status_detail = f"{round(bpd/1000000, 2)}M bpd (Sanctions impact)"
-            news_link = None
-        else:
-            status, status_emoji = "minimal", "🔴"
-            status_text = "MINIMAL EXPORTS"
-            status_detail = f"{round(bpd/1000000, 2)}M bpd (Heavy sanctions)"
-            news_link = None
-
+        count = (hormuz or _hormuz_card()).get('count') or {}
+        low = count.get('state') == 'fresh' and count.get('share_pct', 100) < 50
+        detail = "This is the last OPEC figure that we hold, dated December 2025. It shows output, not exports, and it is not a live number."
+        if low:
+            detail += (f" Most of Iran's oil goes out through the Strait of Hormuz. In the week to {hormuz_page._day(count['counted_to'])}, "
+                       f"the ship count there was {count['share_pct']}% of normal.")
+        news = scan_iran_oil_news(all_articles or [])
         return {
-            "success": True, "status": status, "emoji": status_emoji,
-            "status_text": status_text, "status_detail": status_detail,
+            "success": True, "status": "dated_output", "emoji": "🔴" if low else "⚪",
+            "status_text": f"OUTPUT: {round(bpd / 1000000, 2)} MILLION BARRELS A DAY (DEC 2025)",
+            "status_detail": detail,
             "production_bpd": bpd, "production_date": latest_production["date"],
             "production_source": latest_production["source"],
             "production_source_url": latest_production["source_url"],
-            "news_link": news_link, "last_updated": datetime.now().isoformat(),
-            "kharg_island": {
-                "status": "STRUCK",
-                "status_color": "red",
-                "emoji": "🔴",
-                "note": "Kharg Island handles ~90% of Iran's crude oil exports",
-                "status_detail": "Kharg Island oil terminal struck March 14, 2026; export capacity severely degraded",
-                "coords": [29.2397, 50.3247],
-                "live_tracker_url": "https://www.marinetraffic.com/en/ais/home/centerx:50.3/centery:29.2/zoom:11"
-            }
+            "news_link": news["url"] if news.get("halt_detected") else None,
+            "last_updated": datetime.now().isoformat(),
         }
     except Exception as e:
         print(f"[Oil Production Status Error]: {e}")
         return {
             "success": False, "status": "unknown", "emoji": "⚪",
-            "status_text": "STATUS UNKNOWN",
-            "status_detail": "Error fetching production data", "error": str(e)
+            "status_text": "NO OUTPUT FIGURE NOW",
+            "status_detail": "The output figure did not load.", "error": str(e)
         }
+
+
+def _news_page(url):
+    """The link when it goes to a news page. A post on Telegram, Reddit or X is not a news report."""
+    m = re.match(r"https?://([^/:?#]+)", str(url or ''))
+    return url if m and not hormuz_page._act._SOCIAL.search(m.group(1)) else None
 
 
 def scan_iran_oil_news(articles):
@@ -1071,6 +931,8 @@ def scan_iran_oil_news(articles):
     ]
     try:
         for article in articles:
+            if not _news_page(article.get('url')):
+                continue
             text = f"{article.get('title', '')} {article.get('description', '')}".lower()
             for keyword in halt_keywords:
                 if keyword in text:
@@ -2179,19 +2041,12 @@ def _run_iran_scan(days=7):
     exchange_rate = get_exchange_rate()
     oil_data = get_brent_oil_price()
     reserves = get_iran_oil_reserves()
-    hormuz_status = get_hormuz_status(all_articles)
-    production_status = get_iran_oil_production_status(all_articles)
+    hormuz_page.remember_count()
+    hormuz_status = _hormuz_card()
+    production_status = get_iran_oil_production_status(all_articles, hormuz_status)
 
-    # If Hormuz is closed, override production status to halted
-    if hormuz_status['status'] in ('closed', 'severely_restricted'):
-        production_status['status'] = 'halted'
-        production_status['emoji'] = '🔴'
-        production_status['status_text'] = 'EXPORTS HALTED — STRAIT CLOSED'
-        production_status['status_detail'] = f"Strait of Hormuz {hormuz_status['status_text'].lower()}. ~{hormuz_status['traffic_level_pct']}% of normal traffic."
-        production_status['news_link'] = (hormuz_status.get('source_article') or {}).get('url')
-
-    # Store Hormuz traffic level in cache for stability calculation
-    cache['_hormuz_traffic_pct'] = hormuz_status.get('traffic_level_pct', 100)
+    # The stability score keeps its own input. The page's count does not feed it.
+    cache['_hormuz_traffic_pct'] = hormuz_score_input(all_articles)
 
     # Read commodity pressure (Phase 3) — feeds stability penalty + frontend card
     commodity_pressure = _read_iran_commodity_pressure()
@@ -2333,6 +2188,17 @@ def scan_iran_protests_handler(app):
             cached = cache["cached_response"]
             cached["cached"] = True
             cached["cache_age_minutes"] = round(age_minutes, 1)
+
+            # Dec 28 2026: the scan runs every six hours, and the strait's count and
+            # reports can change in between. Read them now, not from the saved answer.
+            try:
+                oil = cached.setdefault("oil_data", {})
+                oil["hormuz_status"] = _hormuz_card()
+                news_link = (oil.get("production_status") or {}).get("news_link")
+                oil["production_status"] = get_iran_oil_production_status(None, oil["hormuz_status"])
+                oil["production_status"]["news_link"] = _news_page(news_link)
+            except Exception as e:
+                print(f"[Iran] strait card not refreshed: {str(e)[:120]}")
 
             # If stale, trigger background refresh
             if not is_cache_fresh(cache):

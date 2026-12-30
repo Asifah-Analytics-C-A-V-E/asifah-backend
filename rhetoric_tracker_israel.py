@@ -106,6 +106,7 @@ except Exception:                       # tzdata missing: fall back to IST (UTC+
     _IL_TZ = timezone(timedelta(hours=2))
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
+from central_bank import english_outlet as _english_outlet   # Dec 28 2026: "כלכליסט" is filed as Calcalist
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
 import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 try:                           # Dec 24 2026: threats aimed at Israel (shared rule, SCORING_NOTES.md)
@@ -2404,6 +2405,10 @@ RHETORIC_RSS_FEEDS += [
     (_gn('Eisenkot coalition no-confidence budget', 'en', 'US', 'US:en'), 1.1),
     (_gn('קואליציה איזנקוט אי אמון תקציב', 'iw', 'IL', 'IL:iw'), 1.2),
     (_gn('הפגנה נתניהו קפלן איילון', 'iw', 'IL', 'IL:iw'), 1.1),
+    # Dec 28 2026 -- Calcalist, Israel's Hebrew financial daily: the budget, the coalition
+    # deals and the cost of the war. The same search as israel_stability.CALCALIST_SEARCH.
+    (_gn('site:calcalist.co.il ממשלה OR קואליציה OR תקציב OR ביטחון OR איזנקוט OR "בנק ישראל" OR נגיד '
+         'OR איראן OR לבנון OR עזה OR חרדים', 'iw', 'IL', 'IL:iw'), 1.0),
 ]
 
 # NITTER -- RETIRED 18 Oct 2026. Every public mirror (poast.org, privacydev.net,
@@ -2475,7 +2480,7 @@ def fetch_rhetoric_articles(days=3):
                 continue
             root = ET.fromstring(resp.content)
             for item in root.findall('.//item'):
-                title = item.findtext('title', '')
+                title = _english_outlet(item.findtext('title', ''))
                 url   = item.findtext('link', '')
                 pub   = item.findtext('pubDate', '')
                 desc  = item.findtext('description', '')
@@ -4936,6 +4941,18 @@ def run_israel_rhetoric_scan(days=3):
                 scores['inbound_max_level'] = result.get('inbound_max_level', scores['inbound_max_level'])
         except Exception as _rp_err:
             print(f"[Israel Rhetoric] rhetoric pattern skipped: {str(_rp_err)[:80]}")
+    # Dec 28 2026, the site owner's rule: a country at war rests at L3. L4 and L5 keep their own
+    # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
+    try:
+        import war_floor
+        result = war_floor.hold(result, 'israel', articles, _redis_get, _redis_set, ladder=ESCALATION_LEVELS,
+                                level_keys=('theatre_level', 'theatre_escalation_level', 'inbound_max_level'))
+        overall_max = result.get('theatre_escalation_level', overall_max)
+        result['theatre_escalation_description'] = ESCALATION_LEVELS.get(overall_max, {}).get('description', '')
+        scores['overall_max'] = overall_max
+        scores['inbound_max_level'] = result.get('inbound_max_level', scores['inbound_max_level'])
+    except Exception as _wf_err:
+        print(f"[War Floor] israel skipped: {str(_wf_err)[:80]}")
 
     # Cache
     _redis_set(RHETORIC_CACHE_KEY, result)

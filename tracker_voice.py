@@ -1311,6 +1311,12 @@ def _write(desk, facts, as_of, reason):
         return {'status': 'daily_cap_reached', 'cap': DESK_CAP}
     if n_all >= TOTAL_CAP:
         return {'status': 'total_cap_reached', 'cap': TOTAL_CAP}
+    try:                              # Dec 28 2026: one monthly budget for all writers
+        import voice_budget
+        if not voice_budget.allow('tracker'):
+            return {'status': 'month_budget_wait'}
+    except ImportError:
+        pass
     _rset(CALLS_KEY % (desk, day), {'n': n_desk + 1}, 2 * 24 * 3600)
     _rset(CALLS_KEY % ('all', day), {'n': n_all + 1}, 2 * 24 * 3600)
     latest['last_attempt_epoch'] = now
@@ -1319,7 +1325,8 @@ def _write(desk, facts, as_of, reason):
     try:
         t0 = time.time()
         view, usage = _gv._call_claude(facts, system=SYSTEM_PROMPT, schema=OUTPUT_SCHEMA,
-                                       validate=make_validator(ids, facts), max_tokens=MAX_TOKENS)
+                                       validate=make_validator(ids, facts), max_tokens=MAX_TOKENS,
+                                       writer='tracker')
         rec = {
             'desk': desk, 'desk_name': DESK_NAMES[desk], 'view': view, 'fingerprint': fp,
             'generated_at': datetime.now(timezone.utc).isoformat(), 'source_as_of': as_of,
@@ -1403,23 +1410,16 @@ def latest(desk):
 # ════════════════════════════════════════════════════════════════════════
 # BACKGROUND LOOP + FLASK
 # ════════════════════════════════════════════════════════════════════════
+def _look():
+    for desk in DESKS:
+        st = refresh(desk, allow_call=True, reason='organic')
+        print('[Tracker voice] %s: %s' % (desk, st.get('status')))
+
+
 def _loop():
-    time.sleep(LOOP_FIRST_DELAY_SEC)
-    try:
-        from instance_lock import my_turn
-    except Exception:
-        def my_turn(_job):
-            return True
-    while True:
-        try:
-            if not my_turn('tracker_voice'):
-                continue
-            for desk in DESKS:
-                st = refresh(desk, allow_call=True, reason='organic')
-                print('[Tracker voice] %s: %s' % (desk, st.get('status')))
-        except Exception as e:
-            print('[Tracker voice] loop error: %s' % str(e)[:160])
-        time.sleep(LOOP_INTERVAL_SEC)
+    """Dec 28 2026: a restart no longer starts the wait again (loop_due.py)."""
+    import loop_due
+    loop_due.run('tracker_voice', _look, LOOP_INTERVAL_SEC, LOOP_FIRST_DELAY_SEC)
 
 
 def register_tracker_voice_endpoints(app, start_background=True):

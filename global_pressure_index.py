@@ -4162,10 +4162,14 @@ def _narrative_market_fragility(blufs):
             if frag.get('match_trend'):
                 base += ' ' + frag['match_trend']
             return base
+        # Dec 27 2026: one shared condition can read as "100%", so say how many.
+        if isinstance(ms.get('shared_n'), int) and ms['shared_n'] < 2:
+            return (' No close historical analog: the nearest is %s, which shares %d condition(s) '
+                    'with today. That is too little for a comparison.' % (analog['label'], ms['shared_n']))
         # Thin match: name it, but say plainly that it does not carry weight.
         return (' No close historical analog: the nearest is %s at only %s feature '
                 'overlap, which is context rather than a fit. Present conditions are '
-                'not well described by anything in a ~100-year library -- itself a '
+                'not well described by anything in a library of episodes since 1973 -- itself a '
                 'finding, not a gap.' % (analog['label'], pct))
 
     def _sync_phrase():
@@ -7271,6 +7275,7 @@ def _group_signals_by_theatre(top_signals):
 
 
 GPI_REFRESH_EVERY_SEC = 6 * 3600    # v3.22.0: scheduled rebuild cadence
+SCHEDULED_AT_KEY = 'gpi:scheduled_at'   # Dec 28 2026: when the last scheduled build ran
 WHEELS_REFRESH_EVERY_SEC = 2 * 3600  # Dec 24 2026: same cadence as the regional BLUFs
 
 
@@ -7319,12 +7324,14 @@ def _map_countries(blufs):
         return {}
 
 
-def build_gpi(force=False, refresh=False):
+def build_gpi(force=False, refresh=False, jump_regions=None):
     """Build the full GPI synthesis.
 
     v3.22.0: refresh=True rebuilds like an expired cache (organic -- the voice
-    may write) and is used ONLY by the scheduled loop. force=True is the public
-    ?force and still never calls Claude.
+    may write) and is used ONLY by the scheduled loop and by level_jump.py.
+    force=True is the public ?force and never calls Claude. Dec 28 2026: a page
+    view that finds an old cache builds too, and does not call Claude either.
+    jump_regions: the regions where a country rose to L4 (level_jump.py).
     """
     if not force and not refresh:
         cached = _redis_get(GPI_CACHE_KEY)
@@ -7524,6 +7531,9 @@ def build_gpi(force=False, refresh=False):
         _normalize_payload_terms(result)
 
         _redis_set(GPI_CACHE_KEY, result)
+        _why = 'force_rebuild' if force else 'level_jump' if jump_regions else 'scheduled' if refresh else 'organic'
+        if refresh and not force:       # the schedule's own clock: a ?force must not put the next text off
+            _redis_set(SCHEDULED_AT_KEY, {'at': result['generated_at']}, ttl=7 * 86400)
 
         # v3.19.0 -- the plain-language voice (gpi_voice.py). Runs in the
         # background so this response never waits for the writer. A ?force
@@ -7531,8 +7541,7 @@ def build_gpi(force=False, refresh=False):
         # last write-up. Soft import: no module, no voice, no change here.
         try:
             import gpi_voice as _gv
-            _gv.refresh_async(result, allow_call=not force,
-                              reason='force_rebuild' if force else ('scheduled' if refresh else 'organic'))
+            _gv.refresh_async(result, allow_call=refresh and not force, reason=_why)
         except ImportError:
             pass
         except Exception as _ve:
@@ -7542,8 +7551,9 @@ def build_gpi(force=False, refresh=False):
         # Same rules: background thread, change-only, ?force never calls Claude.
         try:
             import regional_voice as _rv
-            _rv.refresh_async(blufs, allow_call=not force,
-                              reason='force_rebuild' if force else ('scheduled' if refresh else 'organic'))
+            # After a jump, only the regions where it happened: the others keep their daily limit.
+            _rv.refresh_async({r: blufs[r] for r in jump_regions if r in blufs} if jump_regions else blufs,
+                              allow_call=refresh and not force, reason=_why)
         except ImportError:
             pass
         except Exception as _rve:
@@ -7672,8 +7682,8 @@ def _start_scheduled_rebuild():
                     cached = _redis_get(GPI_CACHE_KEY) or {}
                     age = None
                     try:
-                        age = (datetime.now(timezone.utc)
-                               - datetime.fromisoformat(cached['generated_at'])).total_seconds()
+                        last = (_redis_get(SCHEDULED_AT_KEY) or {}).get('at') or cached['generated_at']
+                        age = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds()
                     except Exception:
                         pass
                     if age is None or age >= GPI_REFRESH_EVERY_SEC:
@@ -7694,12 +7704,31 @@ def _start_scheduled_rebuild():
 
     threading.Thread(target=_loop, daemon=True, name='gpi-scheduled-rebuild').start()
     print('[GPI] scheduled rebuild loop started (every %dh, leader only)' % (GPI_REFRESH_EVERY_SEC // 3600))
+    try:                                # Dec 28 2026: and soon after a country rises to L4
+        import level_jump
+        level_jump.start(lambda regions: build_gpi(refresh=True, jump_regions=regions), _rebuild_region)
+    except Exception as e:
+        print('[GPI] level jump loop not started (non-fatal): %s' % str(e)[:120])
+
+
+def _rebuild_region(region):
+    """Ask one region to build its summary again from the saved scans. No scan, no Claude."""
+    try:
+        r = requests.get(REGIONAL_BLUF_ENDPOINTS[region] + '?force=true', timeout=60)
+        print('[Level jump] %s summary built again: HTTP %s' % (region, r.status_code))
+    except Exception as e:
+        print('[Level jump] %s summary not built again: %s' % (region, str(e)[:100]))
 
 
 def register_gpi_routes(app):
     """Register GPI endpoints on the given Flask app."""
     from flask import jsonify, request as flask_request
     _start_scheduled_rebuild()
+    try:                                  # Dec 28 2026: a level that moves gets its regional text at any hour
+        import regional_voice
+        regional_voice.start_watch()
+    except Exception as _rwe:
+        print('[GPI] regional voice loop not started: %s' % str(_rwe)[:120])
 
     @app.route('/api/gpi', methods=['GET'])
     def get_gpi():

@@ -120,11 +120,11 @@ MEANING = {
              'region': 'What works against Kuwait can be tried on Bahrain, Qatar and the UAE, which host US forces too.',
              'world': 'Iran shows that it can reach US forces from two directions, its own coast and southern Iraq. That keeps the price of risk in oil high.'},
     'militias': {'kuwait': 'The threat now comes over the land border too, from a neighbor that invaded in 1990.',
-                 'region': 'Baghdad has to answer for groups that it does not control. If it cannot, Kuwait looks for help elsewhere.',
+                 'region': 'The militias are based in Iraq, and Baghdad does not control all of them.',
                  'world': 'Tehran can press the US through others and deny an order. A truce with Iran alone would not stop it.'},
-    'us': {'kuwait': 'The bases bring protection and attacks at the same time. The state must defend that choice to its own people.',
+    'us': {'kuwait': 'The bases bring protection and attacks at the same time. That choice is open to question at home.',
            'region': 'Air defense that stays in Kuwait cannot cover ships, Saudi oil sites or Israel.',
-           'world': 'Washington has to add defenses, hit back or make a deal. Each choice moves the war with Iran.'},
+           'world': 'Washington has a choice between more defenses, a strike back or a deal. Each choice moves the war with Iran.'},
     'answer': {'kuwait': 'Claiming self-defense keeps the door to force open. Using it would end Kuwait\u2019s place outside the war.',
                'region': 'If Kuwait hardens, the other Gulf states find it harder to stay in the middle.',
                'world': 'Kuwait has long been a quiet go-between. One mediator fewer makes every deal in the region harder.'},
@@ -135,7 +135,7 @@ MEANING = {
              'region': 'Each attack is a test of whether the Gulf states defend one another or stand alone.',
              'world': 'New defense ties, for example with Pakistan, spread the crisis to states far from the Gulf.'},
     'oil': {'kuwait': 'Oil pays for almost everything the state does. Water comes from the sea through power plants, so one hit can stop both.',
-            'region': 'Neighbors share a power grid with Kuwait and would have to send electricity and water.',
+            'region': 'Neighbors share a power grid with Kuwait and can send electricity.',
             'world': 'Before the war Kuwait had become Europe\u2019s largest supplier of jet fuel, and it sells crude to Asia. A stop would show at airports and pumps.'},
     'home': {'kuwait': 'With no parliament, anger has no place to go but the street or silence. War makes both more likely.',
              'region': 'Kuwait had the Gulf\u2019s strongest parliament. Its neighbors watch what happens without one.',
@@ -418,7 +418,7 @@ def read_line(aid, articles, info):
 
 # ── Red lines, early warnings, green lines ──────────────────────────────
 RED = [
-    ('held', 'A foreign force holds Kuwaiti ground', 'It has not happened since 1991. Every Gulf state and the US would have to answer.'),
+    ('held', 'A foreign force holds Kuwaiti ground', 'It has not happened since 1991. Every Gulf state and the US would face a choice about force.'),
     ('war', 'Kuwait and Iran or Iraq fight openly', 'Kuwait has a small army and large partners. Its war would become theirs.'),
     ('mass', 'Attacks kill 20 or more people in a week', 'This would show that the air defenses no longer hold.'),
     ('cutoff', 'Attacks stop most oil exports, or cut power or water to most of the country', 'L4 at once, and L5 after three days. Water and power come from the same plants.'),

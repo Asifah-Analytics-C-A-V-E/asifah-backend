@@ -64,6 +64,15 @@ class Headlines(unittest.TestCase):
                 wrong.append((line, level, head, got))
         self.assertEqual(wrong, [])
 
+    def test_parts_for_the_houthis_are_not_arms_for_riyadh(self):
+        """The first live scan, Dec 27 2026. A stored report is read again by today's rules."""
+        head = art('Khalid bin Salman\u2019s Smile in Beijing: Saudi Oil Flows to China, Missile Parts Flow to the Houthis', 'Yemen Online', 1)
+        box = Box({C.REPORTS_KEY % 'saudi_arabia': {'rows': [{'line': 'saudi_arabia', 'kind': 'arms', 'title': head['title'].rpartition(' - ')[0], 'outlet': 'Yemen Online', 'url': '', 'when': head['published']}]}})
+        p = scan('saudi_arabia', WEEK + [head], box)
+        self.assertEqual((p['level'], p['live_threads']), (2, ['military']))
+        self.assertNotIn('Houthis', p['top_signal'])
+        self.assertEqual(scan('yemen', [head], box)['level'], 2)
+
     def test_a_long_headline_does_not_stall_the_scan(self):
         t = time.time()
         for w in ('China Saudi missiles deal ', 'Chinese ship hit by drone Houthi tanker ', 'US warns UAE over Chinese port base chips '):
@@ -143,6 +152,43 @@ class Safe(unittest.TestCase):
             raise RuntimeError('down')
         self.assertIsNone(C.run('iraq', WEEK, down, down, lambda c: [], NOW))
         self.assertIsNone(C.run('iraq', [None, 5, {}], Box().get, down, lambda c: [], NOW))
+
+    def test_the_search_waits_out_a_refusal_in_a_scan_but_not_on_a_page(self):
+        import threading
+        names, kept = [], C._search
+
+        def fake(line, out):
+            t = threading.current_thread()
+            names.append(t.name.startswith('ThreadPoolExecutor'))
+            out.append({'title': 'x'})
+        C._search = fake
+        try:
+            got = []
+            t = threading.Thread(target=lambda: got.extend(C.search('saudi_arabia')))   # a tracker's own scan thread
+            t.start()
+            t.join(5)
+            C.search('saudi_arabia')                                                    # the main thread, like a page request
+        finally:
+            C._search = kept
+        self.assertEqual((names, len(got)), ([False, True], 1))
+        import search_health
+        self.assertGreater(C.SEARCH_WAIT, search_health.WAIT_MAX + 2 * 12)
+
+    def test_a_refused_search_says_so_in_the_log(self):
+        import contextlib
+        import io
+        import types
+        kept, log, got = sys.modules.get('requests'), io.StringIO(), []
+        sys.modules['requests'] = types.SimpleNamespace(get=lambda *a, **k: types.SimpleNamespace(status_code=503, content=b''))
+        try:
+            with contextlib.redirect_stdout(log):
+                C._search('saudi_arabia', got)
+        finally:
+            sys.modules.pop('requests')
+            if kept:
+                sys.modules['requests'] = kept
+        self.assertEqual(got, [])
+        self.assertIn('saudi_arabia search refused: status 503', log.getvalue())
 
     def test_social_posts_and_old_stories_do_not_count(self):
         self.assertEqual(scan('yemen', [{'title': 'Houthi missile hits Chinese tanker', 'source': 'Telegram @x', 'url': 'https://t.me/x/1', 'published': NOW.isoformat()}])['level'], 0)

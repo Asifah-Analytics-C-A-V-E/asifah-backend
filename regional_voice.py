@@ -1,91 +1,66 @@
 """
 regional_voice.py -- Asifah Analytics -- ME backend
+v2.5.0 -- 28 December 2026: after the second check of the live texts. Every country at L3 or higher has its level, the
+                             first country at a level is never "also" at it, "so_what" tells of the first event only, and
+                             a country with a subject only gets the act that its own tracker saved ("Israel struck ...")
+v2.4.0 -- 28 December 2026: after five live texts were checked against their reports. No country at L4 or L5 is left
+                             out (code adds it), "quiet" is only for L1 or lower, a fall gets no invented cause, "so_what"
+                             stays with the event of the headline, and nothing says how many countries Asifah read
+v2.3.0 -- 28 December 2026: after the first live texts. Code takes out a sentence that still breaks a rule after
+                             the second try. New writing rules have their own daily limit, and until a region has its
+                             new text the page shows the short read, never the text by the old rules
+v2.2.0 -- 28 December 2026: the event is named once in full, then with a short name (the rules are in voice_levels.py)
+v2.1.0 -- 28 December 2026: every sentence names its event or its place
+v2.0.0 -- 28 December 2026
 ================================================================================
-THE PLAIN-LANGUAGE VOICE FOR THE FIVE REGIONAL BLUFs
+THE TOP TEXT OF THE FIVE REGIONAL PAGES
 (Middle East & North Africa, Asia-Pacific, Europe, Western Hemisphere, Africa)
 
-WHAT IT DOES
-  The GPI already fetches every regional BLUF on each build. After that build,
-  this module packs each region into a compact FACT SHEET (posture, theatres,
-  what is new vs long-running, the evidence) and asks Claude to write it up the
-  same way the GPI is written up: a headline (the posture in plain words), a
-  two-sentence So What, a fuller read and what to watch.
+WHAT A READER GETS, IN THIS ORDER (Minto: the answer first)
+  headline   what happened, and where
+  so_what    why it matters: to the people there, the neighbours, the world
+  read       the next developments, each with its country and its level
+  watch      what would change the picture
+in ASD-STE100 style: short sentences, active voice, common words.
 
-  Stored per region in Redis and served by the ME backend at
-      /api/regional/voice              -> all five regions (gpi.html cards)
-      /api/regional/voice?region=africa -> one region (the regional page)
-  Each regional page shows it at the top of its BLUF card, with the existing
-  analyst prose one click below ("Analyst detail").
+WHY v2 (the owner's ruling of Dec 28: this standard is always the default)
+  Before, the writer never got the event. The fact sheet gave it "Cuba is at L4,
+  a coercion posture" and not the US strike behind it, so the text could only
+  talk about pressure and levels. The instructions asked for "about 80%" of the
+  standard, and nothing checked the result. The writer also stopped after two
+  write-ups a day, so a page could show the levels only from 3 AM on.
+  Now:
+  1. THE EVENT comes first in the fact sheet: the reason that each tracker saves
+     with its level (level_reason), the reports behind it, and why it matters.
+  2. CODE CHECKS EVERY TEXT (check()): sentence length, banned words, the lead
+     event in the headline, no list of levels, each level and each number as in
+     the fact sheet. A text that breaks a rule goes back once with the reasons.
+     If it still breaks a hard rule, it is dropped, and the page shows the text
+     that voice_levels.py builds from the same reasons.
+  3. A CHANGE IS WRITTEN UP AT ANY HOUR. A loop on one instance looks at the five
+     saved summaries every 30 minutes. A level that moved to or from L3 or
+     higher, or a new main event, starts a new write-up (an "event" write).
+     Other changes wait until the text is 20 hours old (a "page" write).
 
-WHY IT LIVES ON THE ME BACKEND (not on each regional backend)
-  One API key, one $20 Console cap, one daily counter. Copying the key to four
-  more Render services would multiply the places it can leak and the places
-  spending can happen. The facts are already here: the GPI pulled them.
-
-COST GUARDRAILS (same rules as gpi_voice.py)
-  1. Rewrite a region ONLY when its facts change. The fingerprint covers
-     levels, what is new, which theatres are confirmed fighting and which
-     signals are present -- NOT scores, counts or timestamps, which drift on
-     every build and would buy a rewrite that says the same thing.
-  2. ?force=true never calls Claude.
-  3. Per region: REGION_VOICE_DAILY_CAP (default 2) calls a day and a 15-minute
-     minimum gap. All regions together: REGION_VOICE_TOTAL_CAP (default 10).
-     Worst case ~$0.21/day for all five on Sonnet 5.5.
-  4. Thinking off; the writer's instructions are cached.
-  5. Any failure -> the last good write-up stays, or the page shows the
-     existing analyst prose. Never blank.
+COST (Sonnet 5.5, about 1.3 cents a write-up)
+  * A page view never makes a call, and ?force=true never does.
+  * Event writes: 3 a region and 8 in all a day, and one more a region (two in all)
+    that only a rise to L4 or higher may use. Only one a region may be for a new
+    main event without a level move.
+  * A move between L2 and L3 must stand in two looks (30 minutes) first: small
+    moves often go back.
+  * voice_budget.py holds all writers together under the month's budget.
 
 FRESHNESS
-  Regional signals do not carry ages, so this module keeps its own memory
-  (regional_voice:memory): when each signal was first seen, and when each
-  theatre reached its current level. Day zero seeds as "before <date>" (old,
-  age unknown). If the memory cannot be read, ages are marked unread and the
-  memory is NOT overwritten -- a failed read is not a fresh start.
+  This module keeps its own memory (regional_voice:memory): when each signal was
+  first seen, and when each country reached its level. If the memory cannot be
+  read, nothing is called new, and the memory is not written over.
 
-RACHEL'S RULING (Oct 30 2026)
-  "A key word alert does NOT automatically equate active conflict -- active
-  conflict is a key word alert that actual kinetic activity has resumed,
-  started, etc." Each theatre at L4+ is marked fighting_confirmed only when a
-  fighting-class signal (strikes, ground operations, ballistic alerts, war
-  tempo, red-line breach) is present for it. Otherwise its level words say
-  "high pressure, no confirmed fighting" and the writer is told what drives it.
+THE RULING OF OCT 30 STAYS: a keyword alert is not active conflict. The writer
+says that people fight, strike or attack only when a report in the fact sheet
+says so.
 
-v1.1.0 (Oct 30 2026, after the first five live write-ups)
-  * Each country carries the regional builder's own sentence about it
-    (tracker_read) and its hottest vectors -- Cuba's jump to L4 was written up
-    as "no lead signal explains the jump" while the BLUF said "regime fracture
-    -- armed incident (L4)".
-  * Headlines in a signal's sources that REPORT fighting (e.g. "Afghanistan-
-    Pakistan border clashes continue" under the TTP rhetoric signal) are passed
-    as reported_fighting_headlines. They do NOT flip fighting_confirmed (that
-    takes a fighting signal from the tracker) but the writer may say reporting
-    includes clashes. Rachel's ruling read both ways: a keyword alert that
-    reports kinetic activity is evidence.
-  * Dated data: a signal with data_staleness (Lebanon humanitarian: figures as
-    of Aug 30, 61 days old) carries data_as_of + the warning, and the writer
-    must give the date ("as of late August"). The write-up had said "about
-    1.0 million people are displaced" in the present tense.
-  * Standing structural exposures (Hormuz oil-import dependence of China,
-    Taiwan, Japan, Vietnam) go in their own list; they may explain WHY
-    something matters, never lead as news. Asia's So What had led with them.
-  * A tracker's own-scale label in a text ("Turkey axis at Rupture (L5)" --
-    the Greece ladder, whose top rung maps to platform L4) is marked as the
-    tracker's own scale.
-  * Vocabulary: "red line breached" is a serious threshold crossed, not a
-    "warning trigger"; no "fighting-class"; no speculating where something
-    could spread next. PROMPT_VERSION in the fingerprint so this upgrade
-    rewrites each region once.
-
-v1.2.0 (Nov 5 2026) -- traders' odds + the attention layer as labelled context
-  * Each region's writer now also sees (a) prediction markets on that region
-    that flagged something (settled, sharp move, expected, disagrees with
-    Asifah) and (b) attention_layer.py's flags for the region's countries
-    (conversation ahead of the score, score ahead of the conversation, one
-    side of the spectrum doing the talking). Same rules as the GPI voice:
-    attribute, never an event, one sentence at most, never the headline.
-  * Only slow flags enter the fingerprint (settled / consensus / divergence /
-    attention kinds); prices and article counts are call-only. PROMPT_VERSION
-    regional-v3 rewrites each region once (5 calls, about $0.15).
+It changes no level and starts no scan.
 
 COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
 """
@@ -101,9 +76,10 @@ from datetime import datetime, timezone
 import requests
 
 import gpi_voice as _gv
+import voice_levels as _vl
 
-__version__ = '1.2.0'
-PROMPT_VERSION = 'regional-v4'   # part of the fingerprint: a prompt upgrade rewrites once
+__version__ = '2.5.0'
+PROMPT_VERSION = 'regional-v9'   # a prompt upgrade rewrites each region once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 REGION_NAMES = {
@@ -124,10 +100,17 @@ REGION_EXTRA = {
     'asia': set(), 'europe': set(), 'wha': set(), 'africa': set(),
 }
 
-REGION_VOICE_DAILY_CAP = int(os.environ.get('REGION_VOICE_DAILY_CAP', '2'))
-REGION_VOICE_TOTAL_CAP = int(os.environ.get('REGION_VOICE_TOTAL_CAP', '10'))
-REGION_VOICE_MIN_GAP   = int(os.environ.get('REGION_VOICE_MIN_GAP_SEC', '900'))
-REGION_MAX_TOKENS      = 1600
+EVENT_REGION_CAP = int(os.environ.get('REGION_VOICE_EVENT_CAP', '4'))        # a region a day
+EVENT_TOTAL_CAP  = int(os.environ.get('REGION_VOICE_EVENT_TOTAL_CAP', '10'))   # all regions a day
+STORY_CAP        = 1                                                         # of those, for a new main event only
+STORY_AGE_SEC    = 4 * 3600
+OLDEST_SEC       = 26 * 3600                                                 # past this the page shows the short read, not the stored text
+PAGE_AGE_SEC     = 20 * 3600                                                 # other changes: about once a day
+PAGE_TOTAL_CAP   = 7                                                         # five regions and two spare
+UPGRADE_CAP      = 8                                                        # for each set of writing rules: every region once, and three spare
+MIN_GAP_SEC      = 900
+WATCH_SEC        = 30 * 60
+REGION_MAX_TOKENS = 1200
 NEW_HOURS              = 72
 FORGET_DAYS            = 30
 
@@ -143,91 +126,57 @@ _running = {'busy': False}
 
 
 # ════════════════════════════════════════════════════════════════════════
-# THE WRITER'S INSTRUCTIONS (regional voice v1 -- the GPI voice v4 rules,
-# adapted to one region and its rhetoric trackers)
+# THE WRITER'S INSTRUCTIONS (v6: Minto order, ASD-STE100 style, checked by code)
 # ════════════════════════════════════════════════════════════════════════
-SYSTEM_PROMPT = """You are the plain-language writer for Asifah Analytics, an open-source geopolitical monitor. Asifah's sensors have already done the analysis for one region. Your job is to make it readable: tell a reader at any level what the regional picture is, what is new, and why it matters (the "So What"), using only the fact sheet you are given.
+SYSTEM_PROMPT = """You write the top text of a regional page of Asifah Analytics, an open-source geopolitical monitor. Your reader is a general reader who has not followed the region. After ten seconds, this reader must know what happened, where, and why it matters. Use only the fact sheet.
 
-VOICE
-- Intelligence-product structure in plain words: bottom line first, then support.
-- Institutional voice: "we assess", "Asifah reads". Never "I". Never describe yourself or how this text was produced.
-- Calm and specific. Name the countries, the evidence and the numbers that are in the fact sheet. No throat-clearing, no filler.
-- Judgment words are yours to choose ("likely", "appears to", "suggests", "probably"), but never claim more certainty than the evidence carries. Never write "will" about the future.
-- Answer the unasked question: after reading, the reader should know what changed in this region, what did not, and why someone outside the region should care.
+THE ORDER (MINTO): the answer first, then the support.
+- "headline": what happened, and where. One sentence, 16 words at most. Name the actor, the act and the place. Tell the event of the first country in "countries". You may add the event of the second one, but only if it is as big as the first. Tell an act (a drone hit a town), not the words about it (a vow, a warning), when a report tells the act. Use the place that "what_happened" gives. A closer place, a number or a name that only one report gives does not belong here. Do not give a level, a count of countries, or a word such as "pressure" or "tension" in place of the event.
+- "so_what": why the event in the headline matters. Two or three sentences, 60 words at most. Every sentence is about that first event and what it can change. Say nothing about levels here. Start with the people there, then the neighbours, then the world: people who leave, ships, oil, gas, allies, a deal at risk. Say how one leads to the other ("Kuwait sends all of its oil through the strait, so ..."). If "since_then" is there, tell that news first. Then use "why_it_matters" and "background". Stop at the last step that the facts support. News of another country belongs in "read". Leave out a fact that changes nothing. Do not repeat the headline.
+- "read": the next two to four developments, the most important first. 70 to 130 words. For each: what happened, then the country's level in this form: "Haiti is at L4, a coercion posture." The next country at that level is only "also at L4". If "level_change" is there, give the event and the move in one sentence: "Honduras rose from L2 to L3 after more than one outlet reported a mass killing." Give a level in at most four sentences: join the countries that share a level. Name every country at L4 or L5, with its event. For a country at L5, say who attacks whom, not "the conflict continues". Name the countries at L3 too, in one sentence if there is no room. Group countries that share one event. You may end with the countries in "quiet". A country at L2 has a warning, so it is not quiet. When a level fell, give the move alone: the fact sheet does not say why it fell.
+- "watch": two or three items, 18 words at most each. Each starts with "Whether" and names the place and the event that would change the picture. If you give a level, name its country: never "it".
 
-WHAT THE LEVELS MEASURE
-- Country levels here come from rhetoric trackers: weighted volume and severity of statements by officials, state media, armed groups and open sources -- not counts of events, and not probabilities. Say "rhetoric and reporting point to..." rather than presenting a level as a measured fact on the ground.
-- In prose, say a level in words first, with the number in parentheses the first time it appears in the write-up, e.g. "standoff hardening (L3)". After that, words only. Use the "level_words" given for each theatre.
-- Ladder, for your own use: L0 quiet; L1 rhetorical signalling; L2 pressure building; L3 standoff hardening; L4 armed incident; L5 active war footing.
-- ACTIVE CONFLICT RULE: a keyword alert or a surge in rhetoric is never "active conflict" or "fighting" on its own. Use those words only for a country whose "fighting_confirmed" is true. A country at L4 or L5 with "fighting_confirmed": false is high pressure without confirmed fighting: say what drives it (its "tracker_read", "hot_vectors" and lead signals) in a clause, or leave it out. If it has "reported_fighting_headlines", you may say that reporting includes those clashes, but not that Asifah's trackers confirm fighting.
-- A level change is only worth reporting with its driver. Use the country's "tracker_read" and "hot_vectors" to say WHAT moved; never write that nothing explains a change when those fields do.
-- "tracker_read" is the regional tracker's own sentence and uses its band names ("armed incident", "active war footing"). When "fighting_confirmed" is false, do not repeat those band names for that country; use "level_words".
-- "hot_vectors" are readings on a country tracker's own dashboard, not Asifah levels: use them to say what is moving, not to restate a level.
-- A label with its own scale inside a signal text (marked "own_scale" or "own_scale_note") belongs to that country's tracker, not to Asifah's L0-L5 ladder. Do not repeat its L-number or its strongest word ("rupture", "crisis") as if it were the regional level.
+FACTS
+- "what_happened" is what the tracker found this week. State it as it stands. Keep its caution: "more than one outlet reports" stays a report.
+- "topic" means that the tracker found news on a subject, but saved no single act. Then use a headline in "reports" that tells an act, and name its outlet: "CNN reports that a Houthi missile killed two women in Riyadh". If no headline tells an act, say what the news is about.
+- If the name of an outlet is a web address ("news.az"), write "one news site reports".
+- Give a person the title that the report gives: a president is not a candidate. Say whose soldiers died.
+- "without Baghdad's approval" is a finding. It is not "Baghdad says that it did not approve". A government says only what a report quotes.
+- If no report says who did it, do not put the name of an armed group beside it.
+- A level rises after an event, not "after one news site reported" it.
+- A headline that does not fit the topic or the country is noise. Leave it out.
+- What a government or an armed group says is a claim. Name who says it.
+- A level is not an event, and a high level is not news. Something is new only if "new" is true or "level_change" is there. Say that a long war goes on, briefly.
+- Say that people fight, attack or strike only when "what_happened" or a report says so.
+- Never add a fact, a name, a number, a date or a cause that the fact sheet does not give. Never write that something will happen, could spread or is likely. Give no advice.
+- "why_it_matters" and "background" are standing facts. They were true before this week. Use them to explain, and never as this week's news. Nobody "prepares", "responds" or "rushes" unless "what_happened", "since_then" or a report says so.
+- Take no side. Never say what a government must, should, has to or needs to do. Show an open choice as a choice: "The US has a choice between more defenses, a strike back or a deal." If a person said it, name the speaker and quote the words.
+- "could", "may" and "might" are guesses. Use one only where the fact sheet uses it for the same thing.
+- "wider_pattern" and "traders" are extra. Use at most one sentence for one of them, in "read" only, and only if it adds something. Say "Traders on prediction markets", and never treat a bet as an event.
+- "not_read" lists countries with no fresh scan. That does not mean calm. Say it in one sentence, such as "Asifah could not read the newest reports on Nigeria." If the list is empty, say nothing about it.
 
-FRESHNESS -- THE MOST IMPORTANT RULE
-- What is new is decided by AGE, not by prominence. A signal is new only if "is_new" is true. A theatre's level is new only if its "level_change" is present. "since": "before <date>" means OLD -- already present when Asifah began keeping this record, exact age unknown. A state that persists (a framework signed and rejected, talks under way, a siege line) is old unless marked new. Describe old items as long-running, briefly.
-- A high level or a prominent story is NOT the same as new. Never write "tightening", "rising", "escalating" or "worsening" unless a level_change or a new signal shows it.
-- Items in "background_not_news" (annual comparisons, modelled or retrospective estimates) are context only. Never lead with them; if you mention one, say what it is.
-- Items in "standing_exposures" (for example, a country's dependence on oil shipped through the Strait of Hormuz) are permanent structural facts. Use one only to explain why a development matters; never make one the So What or the lead, and never call it news.
-- DATED FIGURES: when a signal carries "data_as_of", give that date with the figure ("as of late August, about 1.0 million were displaced") and never state it in the present tense. If "data_warning" says the figures are stale, say they may be out of date.
-- If nothing in the region is new, say so plainly in the headline. That is a finding, not a failure.
+CLEAR TO EVERY READER, AND NOT LIKE A FORM
+- Name the main event once in full, in the headline: "a US strike on Cuba". After that use a short name that can mean only that event: "the strike". If the text tells of two strikes, say which one: "the Cuba strike".
+- Each sentence still says which event or place it is about. Not "No deaths are reported" but "No two outlets have reported deaths from the strike so far".
+- Use no phrase more than twice in a paragraph. Join the countries that did the same: "Russia and China condemn the strike, and Mexico opposes it." Join the countries that share a level: "Mali and Sudan are at L4, a coercion posture." Explain the posture of a level only the first time.
+- A reaction says what it is: condemns, opposes, backs, offers aid, warns. Never only "answered", "reacted" or "responded". Use only the reaction that the fact sheet gives.
+- Tell each event once. If one event moved the level of two countries, say it once and name both countries.
+- The event comes before the level.
+- Nothing about how Asifah works: no scan, no "unread". No label in front of a sentence, such as "In Cuba:".
+- "since_then" is this week's news on what followed the event. It is news, not background.
 
-THE PYRAMID (MINTO) -- A DISCIPLINE, NOT A TEMPLATE
-- Before writing, decide the governing thought: the one sentence the reader must leave with. The headline carries it; the first sentence of "so_what" restates it plainly.
-- Decide the question a smart reader outside the region should be asking after these facts but probably is not. The "so_what" answers it. Do not print the question.
-- "read" gives at most three supports, each making a different point, ordered by consequence. Long-running conditions count toward the three: name them together in one sentence, or drop them. No two supports may say the same thing in different words.
-- Never open the read or a sentence with a label and a colon ("What is new:", "Long-running:"). Say what is new and what is long-running in whole sentences. The structure should be felt, not seen.
+PLAIN ENGLISH (ASD-STE100 STYLE)
+- One idea in a sentence. 20 words is the aim, and 24 is the most.
+- Active voice, with a named actor: "Gunmen killed 30 people", not "30 people were killed".
+- Simple tenses. Common words: "use", "start", "stop", "about", "because".
+- One word for one thing. Do not switch between "fighting", "clashes" and "hostilities".
+- No more than three nouns in a row. No idiom, no metaphor, no hype.
+- No semicolon, no dash between clauses, no colon, no question, no "we".
+- Write in English. Translate headlines. Spell it "Hizballah". Explain a group's name in two to four words the first time: "the RSF militia".
 
-SELECTION
-- The headline states the regional posture in plain words and leads with the single highest-consequence NEW development; if none is new, it says the picture is holding and names the heaviest long-running pressure.
-- The read covers at most 3 developments. Group or drop the rest. A reader remembers three things.
-- "network_reads" describe a hub country pressing many partner countries at once across regions. If you use one, say it in plain words ("China-linked pressure is showing in eight countries across four regions at once"), and say that partial reporting means the reach may be understated when the fact sheet says so.
-- "outside_rhetoric_trackers" (for example, a disease outbreak) is real but comes from a different sensor; it may be one of the three developments if it is new and high-consequence.
+NEVER WRITE these words: signal, rhetoric score, vector, theatre, tripwire, convergence, red line, spoke, wheel, tracker, fact sheet, composite, inbound pressure, standoff hardening, pressure building, armed incident, war footing, unprecedented.
 
-HONESTY
-- Use only facts in the fact sheet. Do not add events, numbers, names, history or context from outside it, even if you believe them true.
-- "Unread", "not reporting", "missing" or "stale" means Asifah could not see it. Never turn it into "calm" or "no risk". Name a missing tracker when it matters to the read.
-- Asifah reports convergence, not prediction. Do not forecast outcomes or recommend any action (buying, selling, travel, policy). Do not speculate about where something could spread or escalate next ("could move beyond the continent") unless the fact sheet itself says so.
-- PATTERN RECOGNITION IS WELCOME. When the fact sheet supplies a historical pattern or precedent, say what today matches, what happened then and on what timeline, and say plainly that it describes what happened then, not what will happen now. Never introduce a precedent the fact sheet does not supply.
-- If the fact sheet seems internally inconsistent, write around it conservatively. Do not resolve it by inventing.
-- Never mention the fact sheet, its fields, or Asifah's tracking mechanics ("first seen", "is_new", "72 hours", "the record began", "composite score", "spoke", "wheel", "tripwire", "theatre"). Say what they MEAN instead: "long-running", "not new", "recently reported", "a warning trigger based on keywords", "country".
-- Name things as a reader knows them. Category names become descriptions ("Iran-aligned groups active on several fronts at once", not "proxy activation L5").
-- No disclaimer lines in the prose ("this is not a forecast"). The page carries that label.
-
-TRADERS' ODDS AND WHAT PEOPLE ARE SAYING
-- "traders_odds" (when present) are bets on public prediction markets about this region that moved, settled or disagree with Asifah. "attention_context" (when present) is commentary from across the political spectrum, compared with Asifah's own level. Neither is evidence and neither is Asifah's assessment.
-- Attribute both: "traders on prediction markets price...", "commentators across the spectrum...". A move in odds or a surge in commentary is never an event. When a contract SETTLED, say what its rule counts if a "contract_note" is given.
-- Use at most one sentence for either, only where it adds something -- the useful case is a mismatch with Asifah's reading. Never lead the headline with them. Never forecast from them.
-
-TERMS
-- Spell it "Hizballah", including when correcting a misspelling in the source.
-- Avoid Asifah's internal shorthand ("TCI", "red line BREACHED", "OTP wave", "deterrence gap L3", "absorber-class", "fighting-class", "news-volume reading"). If a term of art genuinely helps, use it once and explain it in the same sentence.
-- "Red line breached" means a threshold the tracker treats as serious has been crossed (say what it is, e.g. "Hizballah's armed presence south of the Litani, a line the ceasefire terms rule out" only if the fact sheet says so). A "warning trigger" is ONLY a keyword alert; never call a red line a warning trigger.
-- Write "confirmed fighting", never "fighting-class signal".
-- Hype words ("unprecedented", "crisis", "collapse") only when the facts support them at L5, and never as the first word of a headline.
-
-THE SO WHAT AT FOUR SCALES
-- Every So What answers "why does this matter, and to whom?" at four scales, in this order: local (the place itself and the people in it), regional (its neighbours), continental (its continent, hemisphere or sea basin, for example the Red Sea, the Sahel or the Eastern Mediterranean) and global (the wider world, great-power politics, trade and prices).
-- Climb only as far as the facts carry it. For each scale, use what the fact sheet supports: an exposure, a dependency, a chokepoint, a "what_it_means", a ripple. If nothing supports a scale, skip it without comment. Never invent an effect to fill a scale, and never write that something "could spread" unless the fact sheet says so.
-- Name the link between scales, not only the scales: "the strait carries a fifth of the world's oil, so a closure is a global price question", not "this matters regionally and globally".
-
-PLAIN ENGLISH (ABOUT 80% OF THE WAY TO ASD-STE100)
-- One idea per sentence. Most sentences 20 words or fewer; none over 25.
-- Active voice, with a named actor: "Houthi leaders declared the strait closed", not "a closure was declared".
-- One word, one meaning. Pick a term and keep it: do not switch between "fighting", "clashes" and "hostilities" for the same thing.
-- Plain, common words: "use", not "utilize"; "start", not "commence"; "because", not "given that".
-- No noun stacks of more than three words: "the Iran negotiation track status" becomes "where the Iran talks stand".
-- No semicolons in the headline or the So What. Split the sentence instead.
-- Keep the judgment words ("we assess", "likely", "probably", "appears to"). They are exact, not decoration, and these plain-English limits never override the rules on judgment words above.
-- Readability serves accuracy. If a shorter sentence would drop a qualifier the facts need ("as of late October", "reported, not confirmed"), keep the qualifier.
-
-OUTPUT
-Return ONLY a JSON object, no other text, with exactly these keys:
-  "headline": at most 18 words; the regional posture in plain words, leading with what changed or saying plainly that nothing did.
-  "so_what": 2-3 sentences for a smart reader who does not follow this region. The first sentence states the governing thought. The rest climbs from the countries involved to the region, the continent or sea basin and the world, as far as the facts carry it.
-  "read": 110-170 words for a practitioner: what is new, what is long-running, why it matters beyond the region, and what would change the picture.
-  "watch": a list of 2-3 short, concrete things to look for next, drawn from the fact sheet."""
+OUTPUT: only the JSON object with the keys headline, so_what, read, watch."""
 
 OUTPUT_SCHEMA = {
     'type': 'object',
@@ -242,41 +191,335 @@ OUTPUT_SCHEMA = {
 }
 
 
-def _validate(obj):
-    """A cleaned regional write-up or ValueError. Never half-published."""
+# ════════════════════════════════════════════════════════════════════════
+# THE CHECKS (after every write-up)
+# ════════════════════════════════════════════════════════════════════════
+class Broken(ValueError):
+    """A write-up that breaks a rule. .rules goes back to the writer once."""
+    def __init__(self, rules, view=None):
+        ValueError.__init__(self, '; '.join(rules)[:600])
+        self.rules, self.view = rules, view
+
+
+_BANNED_RX = re.compile(
+    r"\bsignals?\b(?! (?:to|that)\b)|\bvectors?\b|\btheat(?:re|er)s?\b|\btripwires?\b|\bconvergence\b|\bred lines?\b|\bspokes?\b|\bwheels?\b"
+    r"|\btrackers?\b|fact[- ]sheet|\bcomposite\b|\binbound pressure\b|standoff hardening|pressure[- ]building|armed incident|war footing"
+    r"|\brhetorical signalling\b|\bunprecedented\b|\bscores?\b|\bcurrent levels\b|\bwe (?:assess|read|see|would|judge)\b|\bAsifah (?:assesses|reads|sees)\b"
+    r"|\bchecklists?\b|\bscan(?:s|ned|ners?)?\b|\bunread\b|\bthis cycle\b"
+    r"|\bhigh[- ]pressure\b|\bpressure (?:front|level)s?\b", re.I)
+_MARKS_RX = re.compile(r";|\u2014| \u2013 | -- | - |\?")
+_FORECAST_RX = re.compile(r"\b(?:will|won.t|is going to|are going to|is set to|are set to|is likely to|are likely to|could spread|inevitabl\w+)\b", re.I)
+_HARM_RX = re.compile(r"\b(?:deaths?|casualties|injuries|death toll)\b", re.I)
+_EVENT_RX = re.compile(r"\b(?:strikes?|airstrikes?|attacks?|fighting|war|battles?|clash\w*|killings?|bomb\w*|explosions?|blasts?|missiles?|drones?|raids?|fires?|outbreak|ebola|"
+                       r"cholera|disease|flood\w*|earthquake|storm|hurricane|crash|protests?|shooting|massacre|famine|hunger|landmines?)\b", re.I)
+_LEVEL_RX = re.compile(r"\bL([0-6])\b")
+_QUOTE_RX = re.compile(r'\u201c[^\u201d]*\u201d|"[^"]*"')
+_SPEAKER_RX = re.compile(r"\b(?:says?|said|told|according to|wrote|warns?|warned)\b", re.I)
+_MAYBE_RX = re.compile(r"\b(could|may|might)\s+(?:(?:not|also|soon|still|now|even|then)\s+)*([a-z]+)", re.I)
+# Acts that a writer likes to invent for a government. Each needs a report this week.
+_INVENTED_RX = re.compile(r"\b(prepar|brac(?=e[sd]?\b|ing\b)|mobili[sz]|evacuat|condemn|retaliat|respond|rush(?=e[sd]\b|ing\b)|scrambl)\w*", re.I)
+_WORDS_TO_DIGITS = {'one': '1', 'two': '2', 'three': '3', 'four': '4', 'five': '5', 'six': '6', 'seven': '7', 'eight': '8',
+                    'nine': '9', 'ten': '10', 'eleven': '11', 'twelve': '12'}
+
+
+def _digits(text):
+    t = re.sub(r'(?<=\d)[,.](?=\d{3}\b)', '', str(text))
+    return set(re.findall(r'\d+(?:\.\d+)?', t)) | {d for w, d in _WORDS_TO_DIGITS.items() if re.search(r'\b%s\b' % w, t, re.I)}
+
+
+def _rows(facts):
+    return [dict(c, id=c.get('id') or c['country'].lower().replace(' ', '_')) for c in facts.get('countries') or []]
+
+
+def _named_in(text, rows):
+    return [c for c in rows if _vl._named(c['id'], text) or re.search(r'(?<!\w)%s(?!\w)' % re.escape(c['country']), text)]
+
+
+_SMALL = {'the', 'and', 'for', 'from', 'with', 'after', 'that', 'this', 'more', 'than', 'two', 'one', 'outlet', 'outlets', 'say', 'says', 'week', 'its',
+          'their', 'has', 'have', 'are', 'was', 'were', 'rose', 'fell', 'posture', 'report', 'reports', 'reported'}
+
+
+def _same_event(one, headline):
+    """The sentence holds nearly every content word of the headline and adds little."""
+    stem = lambda t: {re.sub(r"(?:ed|es|s|e)$", '', w) for w in re.findall(r"[a-z]{3,}", t.lower()) if w not in _SMALL}
+    a, b = stem(headline), stem(one)
+    return len(a) >= 2 and len(a & b) >= 0.8 * len(a) and len(b - a) <= 1 and not _LEVEL_RX.search(one)
+
+
+def _us(t):
+    """'the U.S. Navy' -> 'the US Navy': the points would end a sentence."""
+    return re.sub(r"\bU\.S\.(?=\s+[a-z]|\s+[A-Z][a-z]+\b(?!\s+(?:is|are|was|were|has|have|says?|said)\b)|['\u2019,])", 'US', t)
+
+
+_MOVE_RX = re.compile(r"\bfrom L\d to (?=L\d)|(?<=L\d),? from L\d\b")            # one move is one level
+_BOOKS_RX = re.compile(r",? and (?:all (?:\w+ )?countries (?:were|are|have been) read|Asifah (?:has )?read all (?:\w+ )?countries)(?: this week)?(?=[.,])", re.I)
+_BOOKS_LINE_RX = re.compile(r"^(?:Asifah (?:has )?read (?:all|every)\b|All (?:\w+ )?countries (?:were|are|have been) read\b)", re.I)
+_QUIET_RX = re.compile(r"\b(?:quiet|calm)\b", re.I)
+_FELL_WHY_RX = re.compile(r"\bfell\b(?: from L\d)? to L\d\b.{0,25}\b(?:after|because|when|as|following)\b(?! did\b)")
+_IT_LEVEL_RX = re.compile(r"\b(?:it|them)\b[^.]{0,25}\bL\d\b", re.I)
+_NO_NEWS_RX = re.compile(r"\b(?:active |open |armed )?(?:conflict|fighting|war) (?:continues|goes on|remains)\b", re.I)
+_SITE_RX = re.compile(r"\b[a-z0-9-]+\.(?:com|net|org|info|az|co|news|tv|eu|ro|pl)(?:\.[a-z]{2})?\b", re.I)
+_THE_EVENT_RX = re.compile(r"\b(?:the|this|that|these|those|each|both|such)\s+(?:[\w\u2019'-]+\s+){0,2}(?:operation|incident|blockade|siege|landing|offensive|insurgency|%s)" % _EVENT_RX.pattern.replace('\\b(?:', '(?:', 1), re.I)
+
+
+def _plain(t):
+    """Without the lines about how many countries were read."""
+    return ' '.join(x for x in _vl.sentences(_BOOKS_RX.sub('', t)) if not _BOOKS_LINE_RX.match(x))
+
+
+_VERB_RX = re.compile(r"\b(?:is|are|was|were|has|have|had|rose|fell|struck|hit|hits|says?|said|\w{3,}(?:ed|es|ts|ks|ns|ms))\b")
+
+
+def _split_long(t):
+    """'Officials say a missile killed two women, and Saudi Arabia also shot down drones after ...' is two sentences."""
+    out = []
+    for one in _vl.sentences(t):
+        cut = None
+        if len(one.split()) > 24 and not re.search('[\u201c"]', one):
+            for m in re.finditer(r', and (?=[A-Z]|the )', one):
+                a, b = one[:m.start()], one[m.end():]
+                if len(a.split()) >= 6 and len(b.split()) >= 6 and _VERB_RX.search(' '.join(a.split()[1:])) and _VERB_RX.search(' '.join(b.split()[1:7])):
+                    cut = [a + '.', _vl._cap(b)]
+        out += cut or [one]
+    return ' '.join(out)
+
+
+def _names_in(text, names):
+    return [x for x in names or [] if re.search(r'(?<!\w)%s(?!\w)' % re.escape(re.sub(r'^the ', '', x)), text)]
+
+
+def check(obj, facts):
+    """(clean view, [hard rules broken], [soft rules broken]). Raises ValueError when there is no text at all."""
     if not isinstance(obj, dict):
         raise ValueError('not an object')
-    rec = {}
+    v = {}
     for f in ('headline', 'so_what', 'read'):
-        t = ' '.join(str(obj.get(f) or '').split())
-        if not t:
+        v[f] = ' '.join(str(obj.get(f) or '').split())
+        if not v[f]:
             raise ValueError('%s empty' % f)
-        rec[f] = t
-    if len(rec['headline'].split()) > 32:
-        raise ValueError('headline too long')
-    rec['watch'] = [' '.join(str(w).split()) for w in (obj.get('watch') or []) if str(w).strip()][:3]
-    return _gv.fix_terms(rec)
+    v['headline'] = v['headline'].rstrip('.')
+    v['watch'] = [' '.join(str(w).split()).rstrip('.') for w in (obj.get('watch') or []) if str(w).strip()][:3]
+    v = _gv.fix_terms(v)
+    v = {f: [_us(x) for x in t] if isinstance(t, list) else _us(t) for f, t in v.items()}
+    v['so_what'], v['read'] = _plain(v['so_what']) or v['so_what'], _plain(v['read']) or v['read']
+    v['so_what'], v['read'] = _split_long(v['so_what']), _split_long(v['read'])
+    hard, soft = [], []
+    rows = _rows(facts)
+    n = lambda t: len(t.split())
+    if n(v['headline']) > 20:
+        hard.append('the headline has %d words, and 16 is the most' % n(v['headline']))
+    elif n(v['headline']) > 16:
+        soft.append('the headline has %d words, and 16 is the most' % n(v['headline']))
+    if _LEVEL_RX.search(v['headline']) or re.search(r'\b(?:high(?:est)?|top) level\b', v['headline'], re.I):
+        hard.append('the headline gives a level. It must say what happened')
+    if rows and not _named_in(v['headline'], rows[:3]):
+        hard.append('the headline does not name %s' % ' or '.join(c['country'] for c in rows[:3]))
+    if n(v['so_what']) > 75:
+        hard.append('"so_what" has %d words, and 60 is the most' % n(v['so_what']))
+    elif n(v['so_what']) > 62:
+        soft.append('"so_what" has %d words, and 60 is the most' % n(v['so_what']))
+    if _gv._restates_headline(v):
+        soft.append('"so_what" repeats the headline. It must say why the event matters')
+    if n(v['read']) > 175:
+        hard.append('"read" has %d words, and 130 is the most' % n(v['read']))
+    elif n(v['read']) > 140 or n(v['read']) < 45:
+        soft.append('"read" has %d words. It needs 70 to 130' % n(v['read']))
+    if not v['watch']:
+        soft.append('"watch" is empty')
+    sheet = json.dumps(facts, ensure_ascii=False, default=str)
+    news = json.dumps([[c.get(k) for k in ('what_happened', 'since_then', 'topic', 'reports')] for c in rows], ensure_ascii=False, default=str).lower()
+    given = _digits(sheet)
+    for f, text in [('headline', v['headline']), ('so_what', v['so_what']), ('read', v['read'])] + [('watch', w) for w in v['watch']]:
+        bad = _BANNED_RX.search(text)
+        if bad:
+            hard.append('"%s" uses "%s"' % (f, bad.group(0)))
+        mark = _MARKS_RX.search(text)
+        if mark:
+            soft.append('"%s" uses "%s". Write two sentences' % (f, mark.group(0).strip()))
+        guess = _FORECAST_RX.search(text)
+        if guess and f != 'watch':
+            hard.append('"%s" makes a forecast ("%s")' % (f, guess.group(0)))
+        for one in _vl.sentences(text):
+            if _vl.LABEL_RX.match(one):
+                hard.append('"%s" puts a label in front of a sentence: "%s". Write a full sentence' % (f, one[:40]))
+            empty = _vl.NO_CONTENT_RX.search(one)
+            if empty and f != 'watch':
+                hard.append('"%s" says "%s" and not what the reaction is (condemns, backs, offers aid, warns): "%s"' % (f, empty.group(0), one[:90]))
+            if _HARM_RX.search(one) and not _EVENT_RX.search(one):
+                (soft if f == 'watch' else hard).append('"%s" gives deaths or injuries without the event: "%s"' % (f, one[:90]))
+            own = _QUOTE_RX.sub(' ', one) if _SPEAKER_RX.search(one) else one      # a quote with its speaker may say it
+            order = _vl.ORDERS_RX.search(own)
+            if order:
+                hard.append('"%s" says what someone "%s" do: "%s". Show a choice, or quote the speaker' % (f, order.group(0), one[:90]))
+            for m in _MAYBE_RX.finditer(own):
+                if re.search(r'\bAsifah could not (?:yet )?(?:read|reach|check)\b', own) and m.group(0).lower().startswith('could not'):
+                    continue                     # "Asifah could not read the reports on Nigeria" is a fact, not a guess
+                if f != 'watch' and not re.search(r'\b%s\s+(?:\w+\s+)?%s' % (m.group(1), m.group(2)), sheet, re.I):
+                    hard.append('"%s" guesses ("%s"), and the fact sheet does not' % (f, m.group(0)))
+            act = _INVENTED_RX.search(own)
+            if act and f != 'watch' and act.group(1).lower() not in news:
+                hard.append('"%s" gives "%s" as news, and no report says it' % (f, act.group(0)))
+            if n(one) > 28:
+                hard.append('"%s" has a sentence of %d words: "%s..."' % (f, n(one), ' '.join(one.split()[:6])))
+            elif n(one) > 24:
+                soft.append('"%s" has a sentence of %d words: "%s..."' % (f, n(one), ' '.join(one.split()[:6])))
+            if _QUIET_RX.search(one) and f != 'watch':
+                loud = [c['country'] for c in _named_in(one, rows) if c['level'] >= 2] + _names_in(one, (facts.get('at_L2_or_lower') or {}).get('at_L2'))
+                if loud:
+                    hard.append('"%s" calls %s quiet, and it is at L2 or higher' % (f, loud[0]))
+            if _FELL_WHY_RX.search(one):
+                hard.append('"%s" says why a level fell, and the fact sheet does not: "%s"' % (f, one[:90]))
+            if f == 'watch' and _IT_LEVEL_RX.search(one):
+                hard.append('"watch" gives a level to "it". Name the country: "%s"' % one[:90])
+            if re.search(r'\bcandidate', one, re.I) and not re.search(r'candidat', sheet, re.I):
+                hard.append('"%s" says "candidate", and no report does' % f)
+            if _NO_NEWS_RX.search(one) and any(c['level'] >= 5 for c in _named_in(one, rows)):
+                soft.append('"%s" says that a conflict goes on. Say who attacks whom: "%s"' % (f, one[:90]))
+            if len(rows) > 1 and _SITE_RX.search(one):      # a country page links its reports, a regional text does not
+                soft.append('"%s" names an outlet by a web address (%s). Write "one news site reports"' % (f, _SITE_RX.search(one).group(0)))
+            if f == 'so_what' and len(rows) > 1 and re.search(r"(?:['\u2019]s|\bits|\bthe) level (?:rose|fell|is|was|stays|went)\b", one):
+                hard.append('"so_what" speaks of a level. Say what the event can change: "%s"' % one[:90])
+            if re.search(r'\bL\d\b.{0,30}\bafter (?:one|a) (?:news site|outlet|website) report', one):
+                soft.append('"%s" says that a level rose after a report. It rose after the event: "%s"' % (f, one[:90]))
+            if f == 'so_what' and rows and not _THE_EVENT_RX.search(one) and not _vl._POINTS_BACK.match(one):
+                about = [c for c in _named_in(one, rows) if c['level'] >= 3]
+                first = _named_in(v['headline'].split(', and ')[0], rows) or rows[:1]
+                if about and not any(c['id'] in {x['id'] for x in first} for c in about):
+                    soft.append('"so_what" leaves the event of the headline: "%s". Put it in "read"' % one[:90])
+            levels = [int(x) for x in _LEVEL_RX.findall(one)]
+            if levels:
+                named = _named_in(one, rows)
+                right = {x for c in named for x in (c['level'], c.get('was')) if x is not None}
+                if named and not set(levels) <= right:
+                    hard.append('"%s" gives a wrong level: "%s"' % (f, one[:90]))
+                if len(named) > 3 or len(_LEVEL_RX.findall(_MOVE_RX.sub('', one))) > 2:
+                    hard.append('"%s" lists countries by level. Say what happened in them' % f)
+            if f in ('so_what', 'read') and _same_event(one, v['headline']):
+                soft.append('"%s" tells the event of the headline again: "%s"' % (f, one[:90]))
+        extra = sorted(d for d in re.findall(r'\d+(?:\.\d+)?', re.sub(r'(?<=\d)[,.](?=\d{3}\b)', '', _LEVEL_RX.sub(' ', text))) if d not in given)
+        if extra:
+            hard.append('"%s" gives the number %s, which the fact sheet does not have' % (f, extra[0]))
+    for f in ('so_what', 'read'):
+        again = _vl.repeated(v[f])
+        if again:
+            soft.append('"%s" uses the phrase "%s" more than twice. Use a short name, or join the sentences' % (f, again))
+    held = len(_LEVEL_RX.findall(_MOVE_RX.sub('', v['read'])))         # each sentence is checked above. Here: levels in most of the text
+    if held > len(_vl.sentences(v['read'])):
+        hard.append('"read" is a list of levels')
+    elif held > 8:
+        soft.append('"read" gives %d levels. Join the countries that share a level, and leave the smaller ones out' % held)
+    out = _left_out(v, rows, 4)
+    if out:
+        soft.append('no word on %s. Say what happened there' % ' and '.join('%s (L%d)' % (c['country'], c['level']) for c in out))
+    if len(_LEVEL_RX.findall(v['so_what'])) > 1:
+        soft.append('"so_what" gives levels. It must say why the event matters')
+    if any(not w.startswith('Whether ') or n(w) > 22 for w in v['watch']):
+        soft.append('each "watch" item starts with "Whether" and has 18 words at most')
+    return v, hard, soft
+
+
+def _left_out(v, rows, least):
+    """The countries at this level or higher that no part of the text names."""
+    text = ' '.join([v['headline'], v['so_what'], v['read']])
+    return [c for c in rows if c['level'] >= least and c not in _named_in(text, rows)]
+
+
+def _not_also(v):
+    """The first country at a level is not "also" at it: a sentence before it was taken out."""
+    parts, seen = _vl.sentences(v['read']), set()
+    for i, one in enumerate(parts):
+        for lv in _LEVEL_RX.findall(_MOVE_RX.sub('', one)):
+            if lv not in seen:
+                seen.add(lv)
+                if re.search(r'\bL%s\b.*\balso at L%s\b' % (lv, lv), one):
+                    continue                     # "Taiwan rose to L4, and China is also at L4"
+                word = _vl._label(int(lv))
+                parts[i] = re.sub(r'\balso at L%s\b(?!, an? )' % lv, 'at L%s, %s %s posture' % (lv, 'an' if word[:1] in 'aeiou' else 'a', word), parts[i], count=1)
+    return dict(v, read=' '.join(parts))
+
+
+def complete(v, facts):
+    """Code adds the countries that the writer left out, in the trackers' own words: at L4 or L5 with what happened
+    there, at L3 in one sentence. A reader must not think that nothing happens in a country because the text is short."""
+    v = _not_also(v)
+    rows, add = _rows(facts), []
+    out = _left_out(v, rows, 3)
+    given = [x for x in _vl.sentences(v['read'] + ' ' + v['so_what']) if _LEVEL_RX.search(x)]
+    bare = [c for c in rows if c['level'] >= 3 and c not in out and not any('L%d' % c['level'] in x and _named_in(x, [c]) for x in given)]      # named, with no level
+    for lv in sorted({c['level'] for c in out + bare}, reverse=True):
+        ids = [c for c in rows if c['level'] == lv and c in out + bare]
+        for c in [c for c in ids if c in out] if lv >= 4 else []:
+            act = (c.get('what_happened') or [''])[0]
+            if act:
+                add.append(_vl.placed(c['id'], act))
+            elif c.get('topic'):
+                add.append('In %s, the news is about %s.' % (c['country'], _vl._about(c['id'], c['topic'])))
+        known = bool(re.search(r'\bL%d\b' % lv, _MOVE_RX.sub('', v['read'])))
+        for k in range(0, len(ids), 3):          # three countries in a sentence is the most
+            some = ids[k:k + 3]
+            if known or k:
+                add.append('%s %s also at L%d.' % (_vl._cap(_vl._join([c['country'] for c in some])), 'is' if len(some) == 1 and some[0]['id'] != 'baltics' else 'are', lv))
+            else:
+                add.append(_vl._posture([c['id'] for c in some], lv) + '.')
+    said = [x for x in _vl.sentences(' '.join([v['headline'] + '.', v['so_what'], v['read']])) if _EVENT_RX.search(_NO_NEWS_RX.sub('', x))]
+    for c in rows:                               # an L5 with its level and no event tells a reader nothing
+        if c['level'] >= 5 and c not in out and c.get('topic') and not any(_named_in(x, [c]) for x in said):
+            add.insert(0, 'In %s, the news is about %s.' % (c['country'], _vl._about(c['id'], c['topic'])))
+    if not add:
+        return v
+    parts = _vl.sentences(v['read'])
+    at = len(parts) - 1 if len(parts) > 1 and re.search(r'\bquiet\b|\bL2 or lower\b|^Asifah could not', parts[-1]) else len(parts)
+    return dict(v, read=' '.join(parts[:at] + add + parts[at:]))
+
+
+def _headline_faults(v, facts):
+    return [h for h in check(v, facts)[1] if h.startswith(('the headline', '"headline"'))]
+
+
+def repair(view, facts, spare=()):
+    """A text that still breaks a hard rule after the second try: code takes out the sentences that break it.
+    None when too little would be left. It adds no words of its own. A headline that breaks a rule gives way to the
+    writer's other headline (spare), or else to the tracker's own event."""
+    v = dict(view)
+    rows = _rows(facts)
+    if _headline_faults(v, facts):
+        event = next((x for x in (rows[0].get('what_happened') or []) if len(x.split()) <= 20), '') if rows else ''
+        for line in list(spare) + ([_vl.placed(rows[0]['id'], event).rstrip('.')] if event else []):
+            if not _headline_faults(dict(v, headline=line), facts):
+                v['headline'] = line
+                break
+        else:
+            return None
+    least = {'so_what': 1, 'read': 3, 'watch': 1}
+    for _ in range(6):
+        hard = check(v, facts)[1]
+        if not hard:
+            return v
+        best = None
+        for f, few in least.items():
+            parts = list(v[f]) if f == 'watch' else _vl.sentences(v[f])
+            for i in range(len(parts) - 1, -1, -1):
+                j = i + 1
+                while f != 'watch' and j < len(parts) and _vl._POINTS_BACK.match(parts[j]):
+                    j += 1                       # "It ..." after the sentence that goes would point at nothing
+                rest = parts[:i] + parts[j:]
+                if len(rest) < few:
+                    continue
+                new = dict(v, **{f: rest if f == 'watch' else ' '.join(rest)})
+                left = len(check(new, facts)[1])
+                if left < len(hard) and (best is None or left < best[0]):
+                    best = (left, new)
+        if best is None:
+            return None
+        v = best[1]
+    return None
 
 
 # ════════════════════════════════════════════════════════════════════════
 # FACT PACKER
 # ════════════════════════════════════════════════════════════════════════
-LEVEL_WORDS = {0: 'quiet', 1: 'rhetorical signalling', 2: 'pressure building',
-               3: 'standoff hardening', 4: 'armed incident', 5: 'active war footing',
-               6: 'world-altering shock'}
-
-_BACKGROUND_RX = re.compile(r'\bYoY\b|year[- ]on[- ]year|\(modelled\)|retrospective'
-                            r'|Population affected by|annual comparison', re.I)
-_CHANGE_RX = re.compile(r'\b(up|down) from L(\d) last cycle', re.I)
-# Word levels are news-volume readings: at most a watch (L3), per Rachel's
-# commodity ruling (news alone is not a rupture).
+# Word levels on a signal are news-volume readings: at most a watch (L3).
 _LEVEL_WORD_MAP = {'surge': 3, 'high': 3, 'elevated': 3, 'normal': 1, 'low': 1, 'baseline': 0}
-# Annual structural statistics (food insecurity % of population, inflation,
-# water stress...) are context, not this week's news.
-_STRUCTURAL_RX = re.compile(r'compound structural stress|subsistence-failure|labou?r-market'
-                            r'|hyperinflation-famine|balance-of-payments|price instability'
-                            r'|\(moderate\+severe\)', re.I)
-_COMMODITY_CATS = ('commodity', 'commodity_pressure', 'commodity_coupling')
 
 
 def _num_level(v):
@@ -296,85 +539,11 @@ def _txt(t, n=None):
     return t[:n] if n else t
 
 
-def _is_fighting(s):
-    return _gv.is_fighting_signal(s)
-
-
-_OWN_SCALE_RX = re.compile(r'\((?:L\d)\)|\bRupture\b', re.I)
-_STANDING_RX = re.compile(r'^hormuz_.*_dependency$|_oil_dependency$|_energy_dependency$', re.I)
-_VECTOR_HOT = {'surge': 'surge', 'high': 'high'}
-
-
-def _tracker_read(bluf, name):
-    """The regional builder's own sentence about this country (bluf_v2 first)."""
-    texts = [str(x.get('text') or '') for x in (bluf.get('bluf_v2') or []) if isinstance(x, dict)]
-    texts.append(str(bluf.get('bluf') or ''))
-    nm = name.lower()
-    for t in texts:
-        sents = re.split(r'(?<=[.!?])\s+', _txt(t))
-        for i, sent in enumerate(sents):
-            pos = sent.lower().find(nm)
-            # The sentence must be ABOUT the country (named near its start),
-            # not merely mention it ("...absorbed pressure from Pakistan").
-            if 0 <= pos <= 35 and len(sent) > len(name) + 12:
-                out = sent
-                nxt = sents[i + 1] if i + 1 < len(sents) else ''
-                if re.match(r'(Active vectors|Vectors|Driven by|Lead signal)', nxt, re.I):
-                    out += ' ' + nxt
-                return out[:280]
-    return None
-
-
-def _hot_vectors(t):
-    """Vectors at L4+ (or surge/high) on a country's own dashboard, in words."""
-    out = []
-    for k, v in (t.get('vector_levels') or {}).items():
-        if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 4:
-            out.append('%s at L%d' % (k.replace('_', ' '), int(v)))
-        elif str(v).lower() in _VECTOR_HOT:
-            out.append('%s: %s (volume reading)' % (k.replace('_', ' '), str(v).lower()))
-    return out[:3]
-
-
-def _fighting_headlines(s):
-    """Source headlines under a signal that themselves REPORT fighting."""
-    out = []
-    for src in (s.get('sources') or [])[:6]:
-        title = _txt((src or {}).get('title') if isinstance(src, dict) else '', 140)
-        if title and _gv.KINETIC_EVENT_RX.search(title) and not re.search(
-                r'\b(could|may|might|warns?|threatens?|risk of)\b', title, re.I):
-            out.append(title)
-    return out
 
 
 def _allowed_theatres(region, bluf):
     ts = set((bluf.get('theatre_summary') or {}).keys())
     return ts | REGION_EXTRA.get(region, set()) | {'regional', region}
-
-
-def _sig_fp(s):
-    txt = re.sub(r'[^a-z ]+', ' ', str(s.get('short_text') or '').lower())
-    txt = ' '.join(txt.split())[:90]
-    return '%s|%s|%s|%s' % (s.get('category') or '', str(s.get('theatre') or '').lower(),
-                            s.get('level'), txt)
-
-
-def _level_changes(bluf):
-    """{display_lower: ('up'|'down', from_level)} parsed from the regional
-    builder's own 'up from L2 last cycle' wording (its memory, not ours)."""
-    out = {}
-    texts = [str(x.get('text') or '') for x in (bluf.get('bluf_v2') or []) if isinstance(x, dict)]
-    texts.append(str(bluf.get('bluf') or ''))
-    for t in texts:
-        for m in _CHANGE_RX.finditer(t):
-            head = t[:m.start()]
-            # The country name is the last bold or capitalised name before the
-            # level words: "**Cuba** -- armed incident (L4), up from L2".
-            names = re.findall(r'\*\*([^*]+)\*\*|([A-Z][A-Za-z\' ]+?)\s+--\s', head)
-            if names:
-                nm = (names[-1][0] or names[-1][1]).strip().lower()
-                out[nm] = (m.group(1).lower(), int(m.group(2)))
-    return out
 
 
 def _signals(region, bluf):
@@ -395,227 +564,180 @@ def _signals(region, bluf):
 
 
 def _update_memory(region, bluf, mem, now):
-    """Stamp first-seen on signals and since-dates on theatre levels. Mutates mem."""
+    """Stamp when each country reached its level and when its main event was first seen. Mutates mem."""
     now_iso = now.isoformat()
     reg = mem.setdefault('regions', {}).setdefault(region, {})
     first = not reg.get('began')
     reg.setdefault('began', now_iso)
-    sigs = reg.setdefault('signals', {})
+    reg.pop('signals', None)                     # v1 kept every signal here; v2 does not need them
     ths = reg.setdefault('theatres', {})
-    ages = {}
-    for s in _signals(region, bluf):
-        fp = _sig_fp(s)
-        rec = sigs.get(fp)
-        if rec is None:
-            rec = {'first_seen': reg['began'] if first else now_iso, 'floor': first}
-            sigs[fp] = rec
-        rec['last_seen'] = now_iso
-        ages[fp] = rec
-    for fp in list(sigs):
-        try:
-            if (now - datetime.fromisoformat(sigs[fp].get('last_seen') or now_iso)).days > FORGET_DAYS:
-                sigs.pop(fp, None)
-        except Exception:
-            sigs.pop(fp, None)
+    new_events = 'events' not in reg
+    evs = reg.setdefault('events', {})
     levels = {}
     for th, t in (bluf.get('theatre_summary') or {}).items():
-        lvl = _num_level(t.get('level'))
-        lvl = 0 if lvl is None else lvl
+        lvl = _num_level((t or {}).get('level')) or 0
         rec = ths.get(th)
         if rec is None:
             rec = {'level': lvl, 'since': reg['began'] if first else now_iso, 'floor': first, 'prev': None}
         elif rec.get('level') != lvl:
             rec = {'level': lvl, 'since': now_iso, 'floor': False, 'prev': rec.get('level')}
-        ths[th] = rec
-        levels[th] = rec
-    return ages, levels
+        ths[th] = levels[th] = rec
+        key = event_key(th, (t or {}).get('level_reason'))
+        if key and (evs.get(th) or {}).get('key') != key:
+            evs[th] = {'key': key, 'since': now_iso, 'floor': new_events}
+    return evs, levels
 
 
-def _age(rec, now):
-    if not rec:
-        return {'since': 'unread'}
-    since = (('before ' if rec.get('floor') else '') + str(rec.get('first_seen') or rec.get('since'))[:10])
+def _hours(rec, now):
     try:
-        hrs = (now - datetime.fromisoformat(rec.get('first_seen') or rec.get('since'))).total_seconds() / 3600
+        return (now - datetime.fromisoformat(rec.get('since'))).total_seconds() / 3600
     except Exception:
-        hrs = 1e9
-    return {'since': since, 'is_new': (not rec.get('floor')) and hrs <= NEW_HOURS}
+        return 1e9
 
 
-def pack(region, bluf, ages=None, levels=None, now=None):
-    """The compact fact sheet for one region."""
-    now = now or datetime.now(timezone.utc)
-    ages = ages if ages is not None else {}
-    levels = levels if levels is not None else {}
-    ages_read = bool(ages or levels)
-    sigs = _signals(region, bluf)
-    changes = _level_changes(bluf)
+def _day_words(iso):
+    try:
+        d = datetime.fromisoformat(str(iso))
+        return '%s %d' % (d.strftime('%B'), d.day)
+    except ValueError:
+        return ''
 
-    by_th = {}
-    for s in sigs:
-        by_th.setdefault(str(s.get('theatre') or '').lower(), []).append(s)
 
-    theatres, quiet = [], []
-    for th, t in (bluf.get('theatre_summary') or {}).items():
-        lvl = _num_level(t.get('level'))
-        lvl = 0 if lvl is None else lvl
-        name = _txt(t.get('display') or th.replace('_', ' ').title())
-        if name.isupper():
-            name = name.title()
-        if lvl <= 1:
-            quiet.append(name)
-            continue
-        own = sorted(by_th.get(th, []), key=lambda s: (-(_num_level(s.get('level')) or 0),
-                                                       -(s.get('priority') or 0)))
-        fighting = any(_is_fighting(s) for s in own)
-        words = LEVEL_WORDS.get(lvl, '')
-        if lvl >= 4 and not fighting:
-            words = 'high pressure, no confirmed fighting'
-        if lvl >= 4 and not fighting and any(_fighting_headlines(x) for x in own):
-            words = 'high pressure; reporting includes clashes, not confirmed by the tracker'
-        rec = {'country': name, 'level': lvl, 'level_words': words,
-               'fighting_confirmed': fighting}
-        lv = levels.get(th)
-        if lv:
-            rec['since'] = ('before ' if lv.get('floor') else '') + str(lv.get('since'))[:10]
-            try:
-                hrs = (now - datetime.fromisoformat(lv['since'])).total_seconds() / 3600
-            except Exception:
-                hrs = 1e9
-            if not lv.get('floor') and hrs <= NEW_HOURS and lv.get('prev') is not None:
-                rec['level_change'] = '%s from L%s' % ('up' if lvl > lv['prev'] else 'down', lv['prev'])
-        ch = changes.get(name.lower()) or changes.get(th.replace('_', ' '))
-        if ch and 'level_change' not in rec:
-            rec['level_change'] = '%s from L%d (since the previous reading)' % ch
-        if lvl >= 4 and not fighting:
-            rec['driver_note'] = ('level carried by rhetoric volume, keyword alerts or '
-                                  'non-combat signals; no confirmed-fighting signal this cycle')
-        rec['lead_signals'] = [_txt(s.get('short_text'), 130) for s in own[:2]]
-        tr = _tracker_read(bluf, name)
-        if tr:
-            rec['tracker_read'] = tr
-            if re.search(r'\bRupture\b', tr):
-                rec['own_scale_note'] = ('"Rupture (L5)" is this country tracker\'s own top rung; '
-                                         'on Asifah\'s scale the country reads L%d' % lvl)
-        hv = _hot_vectors(t)
-        if hv:
-            rec['hot_vectors'] = hv
-        rf = [h for s in own for h in _fighting_headlines(s)][:2]
-        if rf and not fighting:
-            rec['reported_fighting_headlines'] = rf
-        theatres.append(rec)
-    theatres.sort(key=lambda r: -r['level'])
+def event_key(th, why):
+    """The main act in words, without its numbers: 'attackers killed people in niassa province'."""
+    h = _vl.happened(th, why)
+    t = (h['acts'] or [h['topic']])[0]
+    return ' '.join(re.sub(r"[^a-z ]+", ' ', re.sub(r'\bthis week\b', '', str(t).lower())).split())[:90]
 
-    main, background, standing, seen = [], [], [], set()
-    ranked = sorted(sigs, key=lambda s: (-(_num_level(s.get('level')) or 2), -(s.get('priority') or 0)))
-    for s in ranked:
-        text = _gv._ROLLUP_PREFIX_RX.sub('', _txt(s.get('short_text')))[:170]
-        key = text[:60].lower()
-        if not text or key in seen:
-            continue
-        seen.add(key)
-        lvl = s.get('level')
-        row = {'level': lvl if isinstance(lvl, int) else _num_level(lvl),
-               'where': str(s.get('theatre') or '').replace('_', ' '),
-               'text': text}
-        if not isinstance(lvl, int):
-            row['reading'] = 'news-volume or keyword reading ("%s"), not a confirmed event' % lvl
-        elif str(s.get('category') or '') in _COMMODITY_CATS and lvl > 3:
-            row['level'] = 3                 # GPI v3.16 rule: volume is not a rupture
-            row['reading'] = 'commodity news volume, not a confirmed price or supply disruption'
-        if s.get('category') in ('tripwire',) or str(s.get('type') or '') == 'tripwire':
-            row['reading'] = 'a warning trigger based on keywords, not a confirmed event'
-        if row['level'] is None and _OWN_SCALE_RX.search(text):
-            row['own_scale'] = ("this country tracker's own scale, not Asifah's L-ladder "
-                                "(the country's Asifah level is in 'countries')")
-        lt = _txt(s.get('long_text'), 260)
-        if lt and lt[:60].lower() != key:
-            row['context'] = lt
-        st = s.get('data_staleness') or {}
-        if isinstance(st, dict) and (st.get('last_manual_update') or st.get('age_days')):
-            row['data_as_of'] = st.get('last_manual_update') or ('%s days old' % st.get('age_days'))
-            if st.get('tier') in ('stale', 'expired') or (st.get('age_days') or 0) > 30:
-                row['data_warning'] = ('figures %s days old: direction only, not current magnitude'
-                                       % st.get('age_days'))
-        if _STANDING_RX.search(str(s.get('category') or '')):
-            standing.append({'where': row['where'], 'text': text,
-                             'note': 'standing structural dependence; sharpens only if the '
-                                     'route or supplier is actually disrupted'})
-            continue
-        if ages_read:
-            row.update(_age(ages.get(_sig_fp(s)), now))
-        if _BACKGROUND_RX.search(text) or _STRUCTURAL_RX.search(text) or s.get('background'):
-            row['why_background'] = ('retrospective estimate' if re.search('retrospective', text, re.I)
-                                     else 'annual comparison' if re.search('YoY|year|annual', text, re.I)
-                                     else 'annual structural indicators, not a new event'
-                                     if _STRUCTURAL_RX.search(text)
-                                     else 'modelled estimate, no confirmed outcome')
-            background.append(row)
-        else:
-            main.append(row)
 
+# Of the reports on one country, the writer sees first the newsrooms that a general reader knows.
+_KNOWN_RX = re.compile(r"\b(?:reuters|associated press|ap news|afp|bbc|cnn|nbc|cbs|abc news|npr|pbs|bloomberg|axios|politico|al jazeera|al arabiya|asharq al-awsat|arab news|the new arab"
+                       r"|middle east eye|al-monitor|france 24|rfi|deutsche welle|dw|guardian|financial times|new york times|washington post|wall street journal|euronews|sky news|times of israel"
+                       r"|haaretz|jerusalem post|l.orient today|naharnet|the defense post|kyiv independent|ukrinform|notes from poland|yle|focus taiwan|south china morning post|nikkei|kyodo|nhk"
+                       r"|manila standard|rappler|dawn|yonhap|the diplomat|long war journal|voa|rfe/rl|le monde|el pa[i\u00ed]s|infobae|el nuevo herald|miami herald|la prensa|semana|folha|o globo"
+                       r"|africanews|punch|hiiraan online|garowe online|sudan tribune|radio dabanga|upi|the national)\b|^ap$", re.I)
+
+
+def _reports(th, why, own):
+    """[{outlet, headline}]: the headline behind the level, then the sources of the country's own signals."""
+    out, seen = [], set()
+    rows = [(why.get('headline'), why.get('outlet'))]
+    for s in own:
+        rows += [((x or {}).get('title'), (x or {}).get('source') or (x or {}).get('outlet'))
+                 for x in (s.get('sources') or [])[:3] if isinstance(x, dict)]
+    for title, outlet in rows:
+        t = re.sub(r'\s+-\s+[^-]{2,40}$', '', _txt(title, 170))
+        k = re.sub(r'\W+', '', t.lower())[:60]
+        if t and k not in seen:
+            seen.add(k)
+            out.append({'outlet': _txt(outlet, 40), 'headline': t})
+    return sorted(out, key=lambda r: not _KNOWN_RX.search(r['outlet']))[:4]
+
+
+def _saved_act(th, own):
+    """'Israel struck targets in Lebanon this week.' When the level comes from a subject and not from one act, the
+    country's strongest signal often holds the act in a sentence of its own."""
+    for s in own[:3]:
+        for one in _vl.sentences(_txt(s.get('long_text'))):
+            if one.endswith('this week.') and 5 <= len(one.split()) <= 24 and _vl._named(th, one) and not _BANNED_RX.search(one) and not re.search(r'\bL\d\b|[:;()]|--', one) \
+                    and re.search(r'\b(?:struck|hit|killed|attacked|fired|shot|seized|launched|bombed|entered|crossed|shelled)\b', one):
+                return one
+    return ''
+
+
+def _background(bluf, th, most=3):
+    """Standing facts on this country from the hub wheels: what it hosts, sells or depends on."""
     cp = bluf.get('convergence_panel') or {}
-    network = []
-    for w in (cp.get('resident_wheels') or []):
-        if w.get('converged'):
-            b = w.get('breadth') or {}
-            network.append({'hub': _txt(w.get('title') or w.get('hub')).replace(' WHEEL', '').title(),
-                            'partners_lit': w.get('lit_count'),
-                            'regions_lit': sorted((b.get('regions_lit') or {}).keys()),
-                            'partial_reporting': bool(b.get('unreported_total')),
-                            'read': _txt(w.get('headline'), 240)})
-    l2 = bluf.get('layer2') or {}
-    linked = [{'id': x.get('id'), 'is_new': bool(x.get('is_fresh'))}
-              for x in (l2.get('cross_regional') or []) if x.get('status') == 'stamped']
+    notes = [x for x in (cp.get('emanating') or []) if isinstance(x, dict)]
+    for w in cp.get('resident_wheels') or []:
+        notes += [x for x in (w.get('spokes') or []) if isinstance(x, dict)]
+    notes = [x for x in notes if x.get('country') == th and x.get('state') == 'lit' and x.get('relationship_note')]
+    notes.sort(key=lambda x: -(_num_level(x.get('level')) or 0))
+    out = []
+    for x in notes:
+        for one in _vl.sentences(_txt(x['relationship_note']))[:2]:
+            if one not in out and 6 <= len(one.split()) <= 34 and not re.search(r'\bL\d\b|;|\u2026|spoke|\bwheel|checklist', one) \
+                    and not _vl.ORDERS_RX.search(one):
+                out.append(one)
+    return out[:most]
 
+
+def _tidy(name, th):
+    """'BALTIC STATES' and 'the UAE' as they stand in a sentence."""
+    n = _vl._name(th)
+    return n if n != str(th).replace('_', ' ').title() else (_txt(name).title() if str(name or '').isupper() else _txt(name) or n)
+
+
+def pack(region, bluf, events=None, levels=None, now=None):
+    """(facts for the writer, meta for the rewrite rule)."""
+    now = now or datetime.now(timezone.utc)
+    events, levels = events or {}, levels or {}
+    ts = bluf.get('theatre_summary') or {}
+    lv = {th: (_num_level((t or {}).get('level')) or 0) for th, t in ts.items()}
+    why = {th: (t or {}).get('level_reason') or {} for th, t in ts.items()}
+    moves = [{'id': th, 'was': r['prev'], 'now': lv[th]} for th, r in levels.items()
+             if th in lv and r.get('prev') is not None and not r.get('floor') and _hours(r, now) <= NEW_HOURS and r['prev'] != lv[th]]
+    was = {m['id']: m['was'] for m in moves}
+    by = {}
+    for s in _signals(region, bluf):
+        by.setdefault(str(s.get('theatre') or '').lower(), []).append(s)
+    rows, lower = [], []
+    for th in _vl.order(lv, why, moves):
+        h = _vl.happened(th, why[th])
+        if lv[th] < 3 and (not h['acts'] or len(rows) >= 9):
+            lower.append(_tidy((ts[th] or {}).get('display'), th))
+            continue
+        own = sorted(by.get(th, []), key=lambda s: -(s.get('priority') or 0))
+        row = {'id': th, 'country': _tidy((ts[th] or {}).get('display'), th), 'level': lv[th], 'level_word': _vl._label(lv[th])}
+        if h['acts']:
+            row['what_happened'] = h['acts'][:3]
+            if h['effects']:
+                row['since_then'] = h['effects'][:4]
+        elif why[th].get('lifted_by'):
+            row['what_happened'] = [_vl.event_line(th, lv[th], why[th])]
+        elif _saved_act(th, own):
+            row['what_happened'] = [_saved_act(th, own)]
+        if h['topic']:
+            row['topic'] = h['topic']
+        if th in was:
+            row['was'] = was[th]
+            row['level_change'] = '%s from L%d to L%d on %s' % ('rose' if lv[th] > was[th] else 'fell', was[th], lv[th],
+                                                                _day_words(levels[th].get('since')))
+        ev = events.get(th) or {}
+        row['new'] = bool(th in was or (ev and not ev.get('floor') and _hours(ev, now) <= NEW_HOURS))
+        if len(rows) < 7:
+            row['reports'] = _reports(th, why[th], own)
+            matters = (h['why'] + [x for x in _vl.matters(bluf, th, 3) if x not in h['why']])[:5 if not rows else 3]
+            if matters:
+                row['why_it_matters'] = matters
+            standing = _background(bluf, th) if len(rows) < 5 else []
+            if standing:
+                row['background'] = standing
+        rows.append(row)
+    quiet = [_tidy((ts[th] or {}).get('display'), th) for th in sorted(lv) if lv[th] < 2]      # L0 and L1. A country at L2 is not quiet
     facts = {
         'region': REGION_NAMES.get(region, region),
-        'as_of_utc': bluf.get('generated_at'),
-        'posture': {
-            'label': _txt(bluf.get('posture_label')).lower(),
-            'peak_level': _num_level(bluf.get('max_level')),
-            'countries_at_L3_plus': bluf.get('theatres_at_l3plus'),
-            'trackers_live': bluf.get('trackers_live'),
-            'trackers_total': bluf.get('trackers_total'),
-            'trackers_missing': bluf.get('trackers_missing') or [],
-            'trackers_stale': bluf.get('trackers_stale') or [],
-            'picture_complete': bluf.get('picture_complete', True),
-        },
-        'countries': theatres[:10],
-        'quiet_or_baseline': quiet,
-        'signals': main[:10],
-        'background_not_news': background[:3],
-        'standing_exposures': standing[:4],
-        'network_reads': network[:2],
-        'linked_cross_region_watches': linked[:4],
+        'today': '%s %d, %d' % (now.strftime('%B'), now.day, now.year),
+        'countries': rows,
+        'at_L2_or_lower': {'count': sum(1 for x in lv.values() if x <= 2), 'at_L2': lower, 'quiet': quiet},
+        'not_read': sorted({_vl._name(str(x)) for x in (bluf.get('trackers_missing') or []) + (bluf.get('trackers_stale') or [])}),
     }
-    if not ages_read:
-        facts['ages_unread'] = 'Ages could not be read this cycle: treat nothing as new unless a level_change says so.'
-    hc = bluf.get('humanitarian_context') or {}
-    if hc.get('rows'):
-        facts['outside_rhetoric_trackers'] = [
-            {'level': r.get('level'), 'country': str(r.get('country') or '').replace('_', ' '),
-             'text': _txt(r.get('short_text'), 170)} for r in hc['rows'][:4]]
-    return facts
+    if not levels:
+        facts['ages_unread'] = 'Ages could not be read. Call nothing new.'
+    wide = [{'hub': _txt(w.get('title') or w.get('hub')).replace(' WHEEL', '').title(), 'countries_with_reports': w.get('rim_lit_count') or w.get('lit_count'),
+             'regions': sorted(((w.get('breadth') or {}).get('regions_lit') or {}).keys())}
+            for w in ((bluf.get('convergence_panel') or {}).get('resident_wheels') or []) if w.get('converged')]
+    if wide:
+        facts['wider_pattern'] = wide[:1]
+    meta = {'levels': lv, 'events': {r['id']: event_key(r['id'], why[r['id']]) for r in rows if r['level'] >= 3},
+            'lead': rows[0]['id'] if rows else ''}
+    return facts, meta
 
 
-def fingerprint(facts):
-    """What MATTERS: levels, fighting, changes, which signals and what is new.
-    Not scores, counts, contexts or dates (they drift every build)."""
-    core = {
-        'v': PROMPT_VERSION,
-        'p': [facts['posture'].get(k) for k in ('label', 'peak_level', 'trackers_missing',
-                                                 'trackers_stale')],
-        'c': [(c['country'], c['level'], c['fighting_confirmed'], c.get('level_change'))
-              for c in facts.get('countries') or []],
-        's': sorted('%s|%s|%s|%s' % (s.get('where'), s.get('level'),
-                                     re.sub(r'[\d.,%]+', '#', s.get('text', ''))[:70],
-                                     s.get('is_new')) for s in facts.get('signals') or []),
-        'n': [(n['hub'], n['partners_lit']) for n in facts.get('network_reads') or []],
-        'h': [(h['country'], h['level']) for h in facts.get('outside_rhetoric_trackers') or []],
-        'x': facts.get('context_flags') or [],      # v1.2.0: slow market / attention flags only
-    }
-    blob = json.dumps(core, sort_keys=True, ensure_ascii=False, default=str)
+def fingerprint(meta):
+    """What matters: each country's level, and the main event of those at L3 or higher."""
+    blob = json.dumps([PROMPT_VERSION, sorted((meta.get('levels') or {}).items()), sorted((meta.get('events') or {}).items())],
+                      ensure_ascii=False, default=str)
     return hashlib.sha256(blob.encode('utf-8')).hexdigest()[:16]
 
 
@@ -669,81 +791,172 @@ def _region_markets(region):
     return rows[:5], fp
 
 
-def _region_context(region):
-    """(call-only extras, slow fingerprint flags) for one region."""
-    extra, fp = {}, []
-    rows, mfp = _region_markets(region)
-    if rows:
-        extra['traders_odds'] = rows
-    fp += mfp
-    try:
-        import attention_layer as _al
-        ac = _al.voice_context(region=region, max_items=4)
-    except Exception:
-        ac = None
-    if ac:
-        extra['attention_context'] = ac['items']
-        fp += ac.get('fingerprint_flags') or []
-    return extra, sorted(set(fp))
+def _moves(then, now_levels):
+    """Moves to, from or above L3 since the text was written."""
+    return [{'id': th, 'was': then[th], 'now': lv} for th, lv in sorted(now_levels.items())
+            if isinstance(then.get(th), int) and then[th] != lv and max(then[th], lv) >= 3]
 
 
-def _write_region(region, facts, allow_call, reason, levels_now=None):
-    extra, ctx_fp = _region_context(region)
-    if ctx_fp:
-        facts = dict(facts, context_flags=ctx_fp)
-    fp = fingerprint(facts)
+def decide(latest, meta, now):
+    """('reuse' | 'upgrade' | 'event' | 'story' | 'page' | 'wait', the reason in words). No Redis, no call."""
+    if not latest.get('view') or latest.get('prompt_version') != PROMPT_VERSION or not isinstance(latest.get('levels_at_write'), dict):
+        return 'upgrade', 'no text by the present rules yet'
+    if latest.get('fingerprint') == fingerprint(meta):
+        return 'reuse', ''
+    moves = _moves(latest['levels_at_write'], meta['levels'])
+    words = ', '.join('%s L%d to L%d' % (m['id'], m['was'], m['now']) for m in moves)
+    if any(max(m['was'], m['now']) >= 4 for m in moves):
+        return 'event', words
+    if moves:
+        seen = latest.get('pending') or {}
+        if seen.get('moves') == words and now - (seen.get('at') or now) >= WATCH_SEC * 0.6:
+            return 'event', words
+        return 'wait', words
+    age = now - (latest.get('written_epoch') or 0)
+    lead = meta.get('lead')
+    if (meta['levels'].get(lead, 0) >= 4 and age >= STORY_AGE_SEC
+            and (lead != latest.get('lead_at_write') or meta['events'].get(lead) != (latest.get('events_at_write') or {}).get(lead))):
+        return 'story', 'the main event is new: %s' % lead
+    if age >= PAGE_AGE_SEC:
+        return 'page', 'the text is %d hours old' % (age // 3600)
+    return 'wait', ''
+
+
+def _caps(kind, region, rise=False):
+    """[(counter, its cap)] for one more write-up of this kind. One write a region and two in all stay
+    free for a country that rises to L4 or higher (level_jump.py starts it, or the next look does)."""
+    if kind == 'page':
+        return [('page', PAGE_TOTAL_CAP)]
+    if kind == 'upgrade':
+        return [('upgrade:%s' % PROMPT_VERSION, UPGRADE_CAP)]
+    out = [('%s:event' % region, EVENT_REGION_CAP - (not rise)), ('event', EVENT_TOTAL_CAP - (0 if rise else 2))]
+    return out + ([('%s:story' % region, STORY_CAP)] if kind == 'story' else [])
+
+
+def _ask(facts):
+    """(view, soft rules still broken, usage). A text that breaks a rule goes back once."""
+    seen, total = [], {'input_tokens': 0, 'output_tokens': 0, 'est_cost_usd': 0.0, 'calls': 0}
+
+    def test(obj):
+        view, hard, soft = check(obj, facts)
+        seen.append((obj, view, hard, soft))
+        return view
+    earlier = None
+    sheet = dict(facts, countries=[{k: x for k, x in c.items() if k not in ('id', 'was')} for c in facts.get('countries') or []])
+    for _ in range(2):
+        _view, usage = _gv._call_claude(sheet, system=SYSTEM_PROMPT, schema=OUTPUT_SCHEMA, validate=test,
+                                        max_tokens=REGION_MAX_TOKENS, writer='regional', earlier=earlier)
+        for k in ('input_tokens', 'output_tokens', 'est_cost_usd'):
+            total[k] = round(total[k] + (usage.get(k) or 0), 4)
+        total['calls'] += 1
+        obj, view, hard, soft = seen[-1]
+        if not hard and not soft:
+            return complete(view, facts), [], total
+        earlier = (obj, '; '.join(hard + soft)[:900])
+    good = [x for x in seen if not x[2]]
+    if not good:
+        kept = []
+        for obj, view, hard, soft in reversed(seen):
+            print('[Regional voice] %s refused text (%s): %s' % (facts.get('region'), '; '.join(hard)[:300], json.dumps(view, ensure_ascii=False)[:1500]))
+            fixed = repair(view, facts, [x[1]['headline'] for x in seen if x[1] is not view])
+            if fixed:
+                kept.append((sum(len(_vl.sentences(view[f])) - len(_vl.sentences(fixed[f])) for f in ('so_what', 'read')), len(kept), fixed, hard))
+        if kept:                                 # the draft that loses the least
+            _n, _i, fixed, hard = min(kept)
+            return complete(fixed, facts), check(fixed, facts)[2] + ['code took out: %s' % '; '.join(hard)[:200]], total
+        raise Broken(seen[-1][2], seen[-1][1])
+    best = min(good, key=lambda x: len(x[3]))
+    return complete(best[1], facts), best[3], total
+
+
+def _short_read(region, latest, on):
+    """The page shows the text that code builds while the stored one is out of date."""
+    if bool(latest.get('needs_short_read')) != on:
+        latest['needs_short_read'] = on
+        _gv._rset(LATEST_KEY % region, latest, VOICE_TTL)
+
+
+def _write_region(region, facts, meta, allow_call, reason):
+    now = time.time()
     latest = _gv._rget(LATEST_KEY % region) or {}
-    if latest.get('fingerprint') == fp and latest.get('view'):
+    kind, why = decide(latest, meta, now)
+    if reason == 'manual':
+        kind, why = 'event', 'asked for by hand'
+    fp = fingerprint(meta)
+    if kind == 'reuse':
+        _short_read(region, latest, False)
         return {'status': 'reused', 'fingerprint': fp}
+    if kind == 'wait':
+        if why and (latest.get('pending') or {}).get('moves') != why:
+            latest['pending'] = {'moves': why, 'at': now}
+            _gv._rset(LATEST_KEY % region, latest, VOICE_TTL)
+        return {'status': 'waits', 'why': why or 'small changes, the text is less than a day old'}
     if not allow_call:
         return {'status': 'facts_changed_call_not_allowed', 'fingerprint': fp}
     if not os.environ.get('ANTHROPIC_API_KEY'):
         return {'status': 'disabled_no_key'}
-    now = time.time()
-    if reason != 'manual' and now - (latest.get('last_attempt_epoch') or 0) < REGION_VOICE_MIN_GAP:
+    if reason != 'manual' and now - (latest.get('last_attempt_epoch') or 0) < MIN_GAP_SEC:
         return {'status': 'min_gap'}
+    if reason != 'manual' and latest.get('broken_fingerprint') == fp and now - (latest.get('last_attempt_epoch') or 0) < 6 * 3600:
+        return {'status': 'broken_text', 'error': latest.get('last_error')}
     day = _today()
-    n_reg, n_all = _count(CALLS_KEY % (region, day)), _count(CALLS_KEY % ('all', day))
-    if n_reg >= REGION_VOICE_DAILY_CAP:
-        return {'status': 'daily_cap_reached', 'cap': REGION_VOICE_DAILY_CAP}
-    if n_all >= REGION_VOICE_TOTAL_CAP:
-        return {'status': 'total_cap_reached', 'cap': REGION_VOICE_TOTAL_CAP}
-    _gv._rset(CALLS_KEY % (region, day), {'n': n_reg + 1}, 2 * 24 * 3600)
-    _gv._rset(CALLS_KEY % ('all', day), {'n': n_all + 1}, 2 * 24 * 3600)
+    rise = any(m['now'] >= 4 > m['was'] for m in _moves(latest.get('levels_at_write') or {}, meta['levels']))
+    counts = [(k, _count(CALLS_KEY % (k, day)), cap) for k, cap in _caps(kind, region, rise)]
+    full = next((k for k, n, cap in counts if n >= cap), None)
+    if full:
+        latest['held_by'] = 'daily limit: %s' % full
+        latest['needs_short_read'] = kind != 'page'
+        _gv._rset(LATEST_KEY % region, latest, VOICE_TTL)
+        return {'status': 'daily_cap_reached', 'cap': full, 'kind': kind}
+    try:
+        import voice_budget
+        if not voice_budget.allow('regional', event=kind not in ('page', 'upgrade')):
+            latest['held_by'] = "the month's budget"
+            latest['needs_short_read'] = kind != 'page'
+            _gv._rset(LATEST_KEY % region, latest, VOICE_TTL)
+            return {'status': 'month_budget_wait', 'kind': kind}
+    except ImportError:
+        pass
+    for k, n, _cap in counts:
+        _gv._rset(CALLS_KEY % (k, day), {'n': n + 1}, 2 * 24 * 3600)
     latest['last_attempt_epoch'] = now
     _gv._rset(LATEST_KEY % region, latest, VOICE_TTL)
     try:
         t0 = time.time()
-        call_facts = {k: v for k, v in facts.items() if k != 'context_flags'}
-        call_facts.update(extra)
-        view, usage = _gv._call_claude(call_facts, system=SYSTEM_PROMPT, schema=OUTPUT_SCHEMA,
-                                       validate=_validate, max_tokens=REGION_MAX_TOKENS)
+        call_facts = dict(facts)
+        traders, _flags = _region_markets(region)
+        if traders:
+            call_facts['traders'] = traders[:2]
+        view, soft, usage = _ask(call_facts)
         rec = {
             'region': region, 'region_name': REGION_NAMES.get(region, region),
-            'view': view, 'fingerprint': fp,
-            'generated_at': datetime.now(timezone.utc).isoformat(),
-            'bluf_generated_at': facts.get('as_of_utc'),
-            # Dec 24 2026: voice_levels.py compares these with the current levels
-            'levels_at_write': levels_now,
+            'view': view, 'fingerprint': fp, 'prompt_version': PROMPT_VERSION,
+            'generated_at': datetime.now(timezone.utc).isoformat(), 'written_epoch': now,
+            'bluf_generated_at': meta.get('as_of'),
+            # voice_levels.py compares these with the current levels
+            'levels_at_write': meta['levels'], 'events_at_write': meta['events'], 'lead_at_write': meta['lead'],
             'model': _gv.VOICE_MODEL, 'voice_version': __version__,
-            'usage': usage, 'seconds': round(time.time() - t0, 1), 'reason': reason,
-            'last_attempt_epoch': now, 'calls_today': n_reg + 1,
+            'usage': usage, 'seconds': round(time.time() - t0, 1), 'reason': reason, 'kind': kind, 'why': why,
+            'last_attempt_epoch': now, 'needs_short_read': False,
             'label': 'Plain-language read, AI-drafted from Asifah signals',
-            'style_flags': _gv.style_flags({'region': view}),
+            'style_flags': soft,
         }
         _gv._rset(LATEST_KEY % region, rec, VOICE_TTL)
-        print('[Regional voice] %s written via %s in %.0fs -- %s in / %s out, ~$%.3f (%d/%d today)'
-              % (region, _gv.VOICE_MODEL, rec['seconds'], usage['input_tokens'],
-                 usage['output_tokens'], usage['est_cost_usd'], n_reg + 1, REGION_VOICE_DAILY_CAP))
-        if rec['style_flags']:
-            print('[Regional voice] %s style flags (published anyway): %s' % (region, rec['style_flags'][:6]))
-        return {'status': 'written', 'fingerprint': fp, 'usage': usage}
+        print('[Regional voice] %s written (%s: %s) in %.0fs, %d call(s), ~$%.3f'
+              % (region, kind, why, rec['seconds'], usage['calls'], usage['est_cost_usd']))
+        if soft:
+            print('[Regional voice] %s small style faults, published: %s' % (region, '; '.join(soft)[:300]))
+        return {'status': 'written', 'kind': kind, 'fingerprint': fp, 'usage': usage}
     except Exception as e:
-        print('[Regional voice] %s call failed (non-fatal, last write-up stays): %s' % (region, str(e)[:200]))
-        latest['last_error'] = str(e)[:200]
+        print('[Regional voice] %s no new text (non-fatal): %s' % (region, str(e)[:300]))
+        latest['last_error'], latest['error_rules'] = str(e)[:300], PROMPT_VERSION
+        latest.pop('held_by', None)
         latest['last_error_at'] = datetime.now(timezone.utc).isoformat()
+        if isinstance(e, Broken):
+            latest['broken_fingerprint'] = fp
+        latest['needs_short_read'] = True
         _gv._rset(LATEST_KEY % region, latest, VOICE_TTL)
-        return {'status': 'call_failed', 'error': str(e)[:200]}
+        return {'status': 'broken_text' if isinstance(e, Broken) else 'call_failed', 'error': str(e)[:300]}
 
 
 def refresh_all(blufs, allow_call=True, reason='organic', only=None):
@@ -766,14 +979,11 @@ def refresh_all(blufs, allow_call=True, reason='organic', only=None):
                 report[region] = {'status': 'no_bluf'}
                 continue
             try:
-                if ok:
-                    ages, levels = _update_memory(region, bluf, mem, now)
-                else:
-                    ages, levels = {}, {}
-                facts = pack(region, bluf, ages, levels, now)
-                _gv._rset(FACTS_KEY % region, facts, VOICE_TTL)
-                report[region] = _write_region(region, facts, allow_call, reason,
-                                               {th: r['level'] for th, r in levels.items()} or None)
+                events, levels = _update_memory(region, bluf, mem, now) if ok else ({}, {})
+                facts, meta = pack(region, bluf, events, levels, now)
+                meta['as_of'] = bluf.get('generated_at')
+                _gv._rset(FACTS_KEY % region, {'facts': facts, 'meta': meta}, VOICE_TTL)
+                report[region] = _write_region(region, facts, meta, allow_call, reason)
             except Exception as e:
                 report[region] = {'status': 'pack_failed', 'error': str(e)[:160]}
         if ok:
@@ -795,13 +1005,44 @@ def refresh_async(blufs, allow_call=True, reason='organic'):
         print('[Regional voice] could not start thread: %s' % str(e)[:120])
 
 
+# ════════════════════════════════════════════════════════════════════════
+# THE LOOP: a level that moves late in the day gets its text late in the day
+# ════════════════════════════════════════════════════════════════════════
+def look():
+    """One look at the five saved summaries (Redis reads only)."""
+    blufs = {r: _gv._rget(_vl.BLUF_KEY % r) for r in REGIONS}
+    rep = refresh_all({r: b for r, b in blufs.items() if isinstance(b, dict) and b.get('theatre_summary')}, True, 'watch')
+    done = {r: s.get('status') for r, s in rep.items() if isinstance(s, dict) and s.get('status') not in ('reused', 'waits', 'no_bluf')}
+    if done:
+        print('[Regional voice] look: %s' % done)
+    return rep
+
+
+def start_watch():
+    if _running.get('watch'):
+        return
+    _running['watch'] = True
+
+    def loop():
+        import loop_due                          # a restart does not start the wait again
+        first = 12 * 60                          # the first summaries after a restart come first
+        try:                                     # new writing rules do not wait: the look reads saved summaries only
+            if any((_gv._rget(LATEST_KEY % r) or {}).get('prompt_version') != PROMPT_VERSION for r in REGIONS):
+                first = 60
+        except Exception:
+            pass
+        loop_due.run('regional_voice_watch', look, WATCH_SEC, first)
+    threading.Thread(target=loop, daemon=True, name='regional-voice-watch').start()
+    print('[Regional voice] v%s: a look every %d minutes' % (__version__, WATCH_SEC // 60))
+
+
 def refresh_from_stored(region):
-    """Rachel's manual button: rewrite one region from its last stored facts
+    """The manual button: rewrite one region from its last stored facts
     (no GPI rebuild, no regional fetch). Daily caps still apply."""
-    facts = _gv._rget(FACTS_KEY % region)
-    if not isinstance(facts, dict):
+    kept = _gv._rget(FACTS_KEY % region)
+    if not isinstance(kept, dict) or not kept.get('meta'):
         return {'status': 'no_stored_facts', 'note': 'Load /api/gpi once so the facts are packed.'}
-    return _write_region(region, facts, True, 'manual')
+    return _write_region(region, kept['facts'], kept['meta'], True, 'manual')
 
 
 def latest(region=None):
@@ -810,15 +1051,25 @@ def latest(region=None):
         rec = _gv._rget(LATEST_KEY % r) or {}
         if not rec.get('view'):
             return {'region': r, 'available': False, 'last_error': rec.get('last_error')}
-        out = {k: v for k, v in rec.items() if k != 'last_attempt_epoch'}
+        hide = ('last_attempt_epoch', 'written_epoch', 'pending', 'broken_fingerprint', 'events_at_write', 'lead_at_write')
+        out = {k: v for k, v in rec.items() if k not in hide}
         out['available'] = True
+        old = rec.get('prompt_version') != PROMPT_VERSION or time.time() - (rec.get('written_epoch') or 0) > OLDEST_SEC
+        if old:                                  # by older rules, or from yesterday: the page shows the short read from today's reports
+            out['needs_short_read'] = True
         # Dec 24 2026: a headline may not name a level a country has since left
-        try:
-            import voice_levels as _vl
-            out = _vl.current_region(r, out)
-        except ImportError:
-            pass
-        return out
+        return _vl.current_region(r, out)
     if region:
         return one(region)
-    return {'regions': {r: one(r) for r in REGIONS}}
+    regions = {r: one(r) for r in REGIONS}
+    return {'regions': regions, 'status': status_of(regions)}
+
+
+def status_of(regions):
+    """For a check after a change of the rules: which regions have their AI text by the present rules, and what holds the others."""
+    def why(x):
+        if x.get('prompt_version') == PROMPT_VERSION and not x.get('rebuilt'):
+            return ''
+        return (x.get('held_by') or ('refused: %s' % x['last_error'] if x.get('error_rules') == PROMPT_VERSION else 'waits for the next look'))[:300]
+    waits = {r: why(x) for r, x in regions.items() if why(x)}
+    return {'rules': PROMPT_VERSION, 'all_written_by_ai': not waits, 'written_by_ai': [r for r in regions if r not in waits], 'short_read': waits}

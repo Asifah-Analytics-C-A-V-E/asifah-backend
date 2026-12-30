@@ -15,7 +15,7 @@ COUNTRIES = {
     'iraq': {
         'node_class': 'contested_partner',
         'why': ('US troops finished leaving in September 2026, but Washington still trains and shares intelligence '
-                'with Baghdad and still targets the Iran-backed militias inside Iraq. Baghdad has to answer for both.'),
+                'with Baghdad and still targets the Iran-backed militias inside Iraq. Both put pressure on Baghdad at home.'),
     },
     'syria': {
         'node_class': 're_engaging',

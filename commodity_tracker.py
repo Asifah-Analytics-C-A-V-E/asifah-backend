@@ -5279,6 +5279,13 @@ def _run_full_scan(days=7):
     except Exception as _lv_err:
         print(f"[Leader voices] commodities skipped: {str(_lv_err)[:80]}")
 
+    # The strait's card on the Iran page reads these stories too (Dec 28 2026). No score reads it.
+    try:
+        import hormuz_page as _hp
+        _hp.add_reports(all_articles, 'commodities')
+    except Exception as _hp_err:
+        print(f"[Hormuz page] commodities skipped: {str(_hp_err)[:80]}")
+
     # Butterfly chains (Dec 27 2026): whose exports are cut, and who feels it.
     # Its own searches stay in that module, so no commodity score can move.
     try:

@@ -1,6 +1,6 @@
 """
 hormuz_signal.py -- Asifah Analytics -- Middle East backend
-v1.1.0 -- 27 December 2026.
+v1.3.0 -- 28 December 2026 (one story copied by many sites counts once).
 
 ONE ANSWER TO ONE QUESTION: is the Strait of Hormuz under pressure right now?
 
@@ -32,7 +32,7 @@ from datetime import date, datetime, timedelta, timezone
 import confirmed_act as _act
 import leader_voices as _lv
 
-__version__ = '1.1.0'   # ship_hurt(): the ship must be what was hit
+__version__ = '1.3.0'
 
 SHARE = 50              # percent of normal traffic
 COUNT_MAX_AGE = 21      # days; PortWatch runs about a week behind
@@ -94,30 +94,79 @@ def ship_hurt(title, at=None):
     return False
 
 
+# Some publishers put a slogan after their name in Google News: "... - ABC News - Breaking News, Latest News and Videos".
+_SLOGAN = re.compile(r"\s[-–|]\s(?:[^-–|]*\b(?:breaking news|latest news|top stories|news and videos)\b[^-–|]*)$", re.I)
+
+
+def outlet_of(a):
+    """The outlet's name, or '' for a social post or a story with no outlet.
+    GDELT is a search service, so its stories go by the name of the site."""
+    a = dict(a, title=_SLOGAN.sub('', str(a.get('title') or '')))
+    url = str(a.get('url') or a.get('link') or '')
+    src = a.get('source')
+    src = str((src.get('name') if isinstance(src, dict) else src) or '')
+    if re.match(r'\s*gdelt\b', src, re.I):
+        a['source'] = ''
+    name = _act._publisher(a)
+    if re.match(r'\s*gdelt\b', name, re.I):
+        name = ''
+    name = name.rsplit('|', 1)[-1].strip()
+    if not name or _act._SOCIAL.search(name) or _act._SOCIAL.search(src) or name.startswith('@') or 't.me/' in url:
+        return ''
+    return name
+
+
+_KNOWN = re.compile(r"\b(?:reuters|associated press|ap news|afp|bbc|cnn|nbc news|cbs news|abc news|npr|bloomberg|axios|politico|al jazeera|al arabiya|the national|arab news|al-monitor|rudaw|france 24|the guardian|financial times|"
+                    r"new york times|washington post|wall street journal|euronews|sky news|times of israel|haaretz|jerusalem post|anadolu\w*|khaleej times|gulf news|voa|lloyd['’]?s list|gcaptain|tradewinds|maritime executive|usni news)\b|^ap$", re.I)
+COPY_LEN = 50           # letters and digits from which the same headline on two sites is a copy
+
+
+def _known(a):
+    try:
+        return bool(_KNOWN.search(outlet_of(a)))
+    except Exception:
+        return False
+
+
+def title_of(a):
+    """The headline without the outlet's name."""
+    title = _SLOGAN.sub('', str(a.get('title') or ''))
+    title = re.sub(r'\s[-–]\s[^-–|]{2,45}\|[^-–|]{2,45}$', '', title)
+    title, _ = _lv.headline(dict(a, title=title))
+    tail = ' - ' + (outlet_of(a) or ' ')
+    plain = title.replace('’', "'").lower()
+    return title[:-len(tail)].strip() if plain.endswith(tail.replace('’', "'").lower()) else title
+
+
 def attacks(articles, now=None):
-    """[{headline, outlet, url, date}], one per outlet, newest first."""
+    """[{headline, outlet, url, date}], one per outlet and per story: well-known outlets first, then the newest."""
     now = now or datetime.now(timezone.utc)
-    seen, out = set(), []
-    for a in articles or []:
+    seen, texts, out = set(), set(), []
+    # Well-known outlets first, so that they are the ones kept when many sites copy one story.
+    for a in sorted((x for x in articles or [] if isinstance(x, dict)), key=lambda x: not _known(x)):
         try:
             at = _lv.when(a)
             if at is None or not timedelta(hours=-3) <= now - at <= timedelta(days=7):
                 continue
-            title, _ = _lv.headline(a)
+            title = title_of(a)
             if not ship_hurt(title, at):
                 continue
             # Social posts are not outlets, and an outlet counts once (confirmed_act.py's rule).
-            outlet = _act._publisher(a)
-            if not outlet or _act._SOCIAL.search(outlet) or outlet.startswith('@') or 't.me/' in str(a.get('url') or a.get('link') or ''):
+            outlet = outlet_of(a)
+            if not outlet:
                 continue
             key = _act._brand(outlet)
-            if key in seen:
+            # The same long headline on many sites is one report, copied (the house rule in us_iran_state.py).
+            text = re.sub(r'\W+', '', title.lower())
+            if key in seen or (len(text) >= COPY_LEN and text in texts):
                 continue
             seen.add(key)
+            texts.add(text)
             out.append({'headline': title[:180], 'outlet': outlet[:50], 'url': str(a.get('url') or a.get('link') or ''), 'date': at.isoformat()})
         except Exception:
             continue
     out.sort(key=lambda r: r['date'], reverse=True)
+    out.sort(key=lambda r: not _KNOWN.search(r['outlet']))
     return out
 
 
