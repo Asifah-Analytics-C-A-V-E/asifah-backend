@@ -34,6 +34,7 @@ except Exception:
 from datetime import datetime, timezone, timedelta
 from flask import jsonify, request
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import pirate_story as _PS     # Dec 30 2026: a story about Somali pirates is not a Houthi act
 import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 
 # ── v2.1: Signal interpreter (so_what, red_lines, historical_matches) ──
@@ -1221,6 +1222,9 @@ def classify_articles(articles):
                         hit[vec] = kw
                         break
 
+        if _PS.cap(head, lv['maritime']) < lv['maritime']:
+            lv['maritime'], hit['maritime'] = _PS.cap(head, lv['maritime']), 'pirates, not the Houthis'
+
         if head in taken:                            # a city changed hands, on two outlets
             lv['ground'], hit['ground'] = 5, '%s has changed hands' % taken[head]
 
@@ -1805,7 +1809,7 @@ def _corroborate_and_split(articles):
                                 ('ground', GROUND_TRIGGERS), ('somaliland', SOMALILAND_TRIGGERS)):
             for lv in range(5, 0, -1):
                 if any(_yemen_hit(kw, lv, text, head, head_yemen) for kw in triggers.get(lv, [])) or (vname == 'ground' and lv == 5 and head in taken):
-                    vec[vname].setdefault(lv, {}).setdefault(outlet, (title[:140], hv))
+                    vec[vname].setdefault(_PS.cap(head, lv) if vname == 'maritime' else lv, {}).setdefault(outlet, (title[:140], hv))
                     if vname == 'direct_strike':
                         for tname, trx in _Y_TARGETS.items():
                             if trx.search(text):
