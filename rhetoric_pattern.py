@@ -52,7 +52,7 @@ try:
 except Exception:          # pragma: no cover -- every backend ships evidence_rules
     _ER = None
 
-__version__ = '1.0.1'
+__version__ = '1.0.2'
 
 WINDOW_DAYS = 7            # "this week", the house scan window
 BASELINE_DAYS = 30         # how far back the record goes
@@ -618,6 +618,11 @@ def apply_lift(result, rp, tracker, level_keys=('theatre_level',), ladder=None, 
                 head = level_gate._headline_of({'title': top.get('title'), 'url': top.get('url'), 'source': ''})
             result['level_explainer'] = dict(level_gate.explain(tracker, lift, basis, head, name=name),
                                              tracker=str(tracker), rhetoric_pattern=True)
+        except Exception:
+            pass
+        try:                              # Dec 31 2026: no "baseline" text at L3 or higher
+            import baseline_text
+            result = baseline_text.fix(result, tracker, name=name)
         except Exception:
             pass
         print('[Rhetoric pattern] %s: L%d -> L%d (%s)' % (tracker, before, lift, (rp.get('short_line') or '')[:100]))

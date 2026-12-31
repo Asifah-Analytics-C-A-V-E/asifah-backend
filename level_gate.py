@@ -100,7 +100,7 @@ import os
 import sys
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.4.3'
+__version__ = '1.4.4'
 
 LEVEL_KEYS = ('theatre_level', 'theatre_escalation_level', 'overall_level',
               'escalation_level', 'theater_level')
@@ -645,6 +645,11 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
             print('[Level Gate] %s: skipped (%s)' % (tracker, str(e)[:80]))
         except Exception:
             pass
+    try:                                  # Dec 31 2026: no "baseline" text at L3 or higher
+        import baseline_text
+        result = baseline_text.fix(result, tracker, name=name)
+    except Exception:
+        pass
     try:                                  # Dec 28 2026: the regional summary follows a level that moved
         import summary_refresh
         summary_refresh.scanned(tracker, _raw_level(result, tuple(level_keys or LEVEL_KEYS))[0])

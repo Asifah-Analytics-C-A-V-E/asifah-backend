@@ -75,7 +75,7 @@ No fetch, no AI call. One small Redis record per country: <tracker>:truce_state.
 import re
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.2.0'
+__version__ = '1.2.1'
 
 QUIET_DAYS = 7
 BROKEN_AFTER_DAYS = 3
@@ -693,6 +693,11 @@ def hold(result, tracker, articles, redis_get, redis_set, ladder=None, level_key
         try:
             import summary_refresh
             summary_refresh.scanned(tracker, floor)
+        except Exception:
+            pass
+        try:                              # Dec 31 2026: no "baseline" text at L3 or higher
+            import baseline_text
+            result = baseline_text.fix(result, tracker, name=name)
         except Exception:
             pass
         print('[War Floor] %s: L%d -> L%d. %s' % (tracker, level, floor, reason))
