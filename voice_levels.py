@@ -50,7 +50,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-__version__ = '1.5.0'
+__version__ = '1.5.1'
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 BLUF_KEY = 'rhetoric:%s:regional_bluf'
@@ -287,7 +287,7 @@ def main_report(th, why, most=2):
     try:
         import regional_voice as _rv             # it knows an act from a denial, and an outlet from a search term
         t = re.sub(r'\s+', ' ', str((why or {}).get('headline') or '')).strip().rstrip('.')
-        t = re.sub(r'\s+[-|]\s+[^-|]{2,40}$', '', t)
+        t = _rv.title_of(t, (why or {}).get('outlet'))
         if not t or not 5 <= len(t.split()) <= 20 or not t.isascii() and re.search(r'[^\x00-\u024f\u2010-\u2027]', t) or not _ENGLISH_RX.search(t) \
                 or (why or {}).get('language') not in (None, '', 'en') or _rv._tells(t)[0] > most or '?' in t or not (_named(th, t) or _rv._act_there(th, t)) or ORDERS_RX.search(t):
             return None

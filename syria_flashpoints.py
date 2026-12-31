@@ -1,6 +1,6 @@
 """
 syria_flashpoints.py -- Asifah Analytics -- Middle East backend
-v1.2.1 -- 28 December 2026 (accidents); v1.2.0 -- 26 December 2026
+v1.3.0 -- 31 December 2026 (returned bodies; strikes in Lebanon); v1.2.1 -- 28 December 2026 (accidents); v1.2.0 -- 26 December 2026
 
 A QUIET WEEK IN SYRIA IS NOT A LOW RISK.
 
@@ -34,6 +34,9 @@ THE RULE (the house rule: SCORING_NOTES.md)
   * A fire, a crash or a collapse is an accident, also when many people die. It is an
     event when the headline names gunmen, a bomb, an attack or a claim. "Cause unknown"
     is not an attack. A later headline that names attackers counts on its own.
+  * Bodies that come back, and a funeral, are not a new attack (handover.py). The attack
+    counted on the day that it happened.
+  * An Israeli strike inside Lebanon is Lebanon's event, also when Syrians are killed in it.
 THE COUNTRY LEVEL: active holds Syria at L3 for that week, also when the event is small.
 breached makes L4. talk and reported do not move the level. (USE_FOR_LEVEL below.)
 """
@@ -42,9 +45,10 @@ import re
 from datetime import datetime, timezone, timedelta
 
 import evidence_rules as _ER
+import handover as _HO         # bodies that come back, and funerals
 import strike_words as _SW     # who struck: a state, an army, jets, drones
 
-__version__ = '1.2.1'
+__version__ = '1.3.0'
 
 WINDOW_DAYS = 7
 GRAVE_DEATHS = 5
@@ -72,6 +76,13 @@ _TURKEY = _rx(r"\bturkish\b", r"\bturkey(?:['’]s)?\b", r"\bt[uü]rkiye(?:['’
 _KURDS = _rx(r"\bsdf\b", r"\bsyrian democratic forces\b", r"\brojava\b", r"\byp[gj]\b", r"\basayish\b", r"\bmazloum\b", r"\bkurd[a-z]*\b", r"قسد|الأكراد|الكردي", r"כורד\w*")
 _NORTHEAST = _rx(r"\b(?:al-?)?hasak(?:ah?|eh)\b", r"\bqamishl[io]\b", r"\bkoban[ie]\b", r"\bsdf\b", r"\bsyrian democratic forces\b", r"\brojava\b", r"\byp[gj]\b", r"قسد|الحسكة|القامشلي")
 _LEBANON = _rx(r"\bleban[a-z]*\b", r"\bhe[sz]bollah\b", r"\bhi[zs]b[aou]llah\b", r"\bmasnaa\b", r"\bhermel\b", r"\bqusayr\b", r"\bqalamoun\b", r"لبنان|اللبناني|حزب الله|القصير|المصنع", r"לבנון|חיזבאללה")
+# Places inside Lebanon, and what makes a strike there a matter of the Syrian border too.
+_IN_LEBANON = _rx(r"\bleban(?:on|ese)\b(?!['’]?s? border)", r"\bbeirut\b", r"\btripoli\b", r"\bbe[kq]aa?\b", r"\bbaalbek\b", r"\bnabati(?:eh|yeh|ya)\b", r"\btyre\b", r"\bs(?:idon|aida)\b", r"\bdahi(?:yeh|eh|ya)\b",
+                  r"لبنان|بيروت|طرابلس|البقاع|بعلبك|النبطية|صيدا", r"לבנון|ביירות|טריפולי")
+_BORDER = _rx(r"\bborders?\b", r"\bcrossings?\b", r"\bfrontier\b", r"\bmasnaa\b", r"\bqusayr\b", r"\bqalamoun\b", r"حدود|معبر|المصنع|القصير", r"גבול")
+# Syria is named as a place that was hit ("strikes hit Lebanon and Syria"), not as the one that speaks.
+_SYRIA_TOO = _rx(r"(?<!as )\bsyria\b(?!['’]s (?:foreign|government|ministry|president|state media))(?! (?:says?|said|condemns?|condemned|denounces?|denounced|calls?|confirms?|identif\w+|mourns?)\b)", r"سوريا(?! (?:تدين|تقول|تندد))", r"סוריה")
+_PLACE_AR = _rx(r"(?:في|قرب|على|بريف|ريف|جنوب|جنوبي|شمال|شرق|غرب|وسط) (?:ال)?(?:سوريا|سورية|دمشق|حلب|إدلب|ادلب|حمص|حماة|اللاذقية|طرطوس|دير الزور|الرقة|درعا|السويداء|القنيطرة|تدمر)")
 _ISIS = _rx(r"\bisis\b", r"\bislamic state\b", r"\bisil\b", r"\bdaesh\b", r"\bIS (?:militants?|cell|attack|group|fighters?)\b", r"داعش|تنظيم الدولة", r"דאעש")
 _STATE = r"(?:syrian? (?:army|military|troops|soldiers|forces|government|security|air defen[cs]es?|state)|(?:government|security|interior ministry) (?:forces|troops)|internal security)"
 _FORCE = r"(?:syrian (?:government |state )?(?:army|military|troops|soldiers|forces|tanks)|(?:government|security|interior ministry|internal security|army) (?:forces|troops|tanks|units))"
@@ -182,7 +193,7 @@ _LEAVES_DEAL = _rx(
     + _STEP + r"(?:deals?|agreements?|accords?|pacts?|merger|integration(?: (?:deal|agreement|process|talks|plan))?)\b(?! (?:deal|agreement|process|talks|plan|unfinished|incomplete|open|uncertain|unclear))(?!.{0,30}\b(?:in doubt|in limbo|at risk|hanging|on hold)\b)",
     r"(?:ينسحب|تنسحب|انسحاب|انسحبت) من (?:اتفاق|الاتفاق)")
 _ISIS_TAKES = _rx(r"\bprison break\b", r"\bjailbreak\b", r"\bprisoners? (?:escape|flee|break out)\w*\b", r"\bmass (?:escape|casualty)\b", r"\b(?:isis|islamic state|isil|daesh)\b (?:\w+ ){0,3}?(?:captures?|captured|overruns?|overran|takes? control|seizes? (?:town|village|city|control))\b", r"\bstorms? (?:\w+ ){0,2}?prison\b")
-_ISIS_TARGET = _rx(r"\b(?:kill(?:s|ed)?|arrest\w*|captur\w*|detain\w*|dismantl\w*|foil\w*|thwart\w*|bust\w*|eliminat\w*|neutrali[sz]\w*|strikes?|raids?|operation|crackdown|against)\s+(?:[\w'-]+\s+){0,3}?(?:isis|islamic state|isil|daesh)\b", r"\b(?:isis|islamic state|isil|daesh)\b[^.]{0,40}\b(?:arrested|captured|detained|eliminated|neutrali[sz]ed|dismantled|foiled)\b", r"اعتقال|القبض|تفكيك|إحباط")
+_ISIS_TARGET = _rx(r"\b(?:kill(?:s|ed)?|hits?|struck|bombs|bombed|pounds?|targets?|targeted|targeting|arrest\w*|captur\w*|detain\w*|dismantl\w*|foil\w*|thwart\w*|bust\w*|eliminat\w*|neutrali[sz]\w*|strikes?|raids?|operation|crackdown|against)\s+(?:[\w'-]+\s+){0,3}?(?:isis|islamic state|isil|daesh)\b", r"\b(?:isis|islamic state|isil|daesh)\b[^.]{0,40}\b(?:arrested|captured|detained|eliminated|neutrali[sz]ed|dismantled|foiled)\b", r"اعتقال|القبض|تفكيك|إحباط")
 _NUM = {w: i for i, w in enumerate('zero one two three four five six seven eight nine ten eleven twelve'.split())}
 _NUM.update({'dozens': 24, 'scores': 40, 'dozen': 12, 'hundreds': 200})
 _N = r"(\d{1,3}(?![\d,-])|" + '|'.join(k for k in _NUM if k != 'zero') + r")"
@@ -288,7 +299,7 @@ def headline(a):
 def _event(h):
     if _WORDS_ONLY.search(h) or _IDIOM.search(h):
         return False
-    if an_accident(h):
+    if an_accident(h) or _HO.is_handover(h):
         return False
     return not _NOT_WAR.search(h) or bool(_ARMED.search(h))
 
@@ -303,10 +314,16 @@ def classify(h):
 
     # Israel acting on Syrian ground is Israel's line, also when the headline names Hizballah or the border.
     israel_here = real and _ISRAEL.search(h) and _israel_acts(h) and (_RAID.search(h) or _ACT.search(h)) and (
-        _PLACE.search(h) or re.search(r"\bsyrian?[-– ]+(?:lebanon|lebanese)\b[^.]{0,10}\b(?:border|crossing)", h, re.I))
+        _PLACE.search(h) or _PLACE_AR.search(h) or re.search(r"\bsyrian?[-– ]+(?:lebanon|lebanese)\b[^.]{0,10}\b(?:border|crossing)", h, re.I))
+
+    # An Israeli strike in Lebanon is Lebanon's event, also when the dead are Syrians. It counts here
+    # when it is on the border, hits Syrian forces, or hits Syria too.
+    if not israel_here and _ISRAEL.search(h) and _IN_LEBANON.search(h) and (_ACT.search(h) or _RAID.search(h)) and _israel_acts(h) and not (
+            _BORDER.search(h) or _SYRIA_TOO.search(h) or re.search(r"\bsyrian (?:army|forces|troops|soldiers?|officers?|guards?|patrol)\b|الجيش السوري|القوات السورية|جنود سوري", h, re.I)):
+        return None, None
 
     # The Lebanon border first: Syria, Lebanon or Hizballah, and a border, a force or weapons.
-    if not israel_here and _LEBANON.search(h) and (_SMUGGLING.search(h) or _ACT.search(h) or re.search(r"\bborder\b|\binto lebanon\b|حدود", h, re.I)):
+    if not israel_here and _LEBANON.search(h) and (_SMUGGLING.search(h) or _ACT.search(h) or re.search(r"\bborder\b|\b(?:into|enter\w*) lebanon\b|حدود", h, re.I)):
         syrian = re.search(r"\bsyrian? (?:army|forces|troops|soldiers?|officers?|guards?|patrol|border|security)\b|\bsyria\b|الجيش السوري|سوري", h, re.I)
         if syrian:
             if real and re.search(r"\bsyrian? (?:army|forces|troops|tanks)\b[^.]{0,25}\b(?:enter\w*|cross\w*|advance\w*|push\w*|move[sd]?) (?:\w+ ){0,2}?(?:into |in |to )?lebanon\b(?!['’]?s? (?:border|frontier))", h, re.I):
