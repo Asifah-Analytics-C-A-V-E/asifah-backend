@@ -601,6 +601,21 @@ soon = lambda h: (datetime.now(timezone.utc) + timedelta(hours=h)).isoformat()
 ok('... and a place at the end is never made a speaker', T_('Blast kills three - Kabul', 'X') == 'Blast kills three', T_('Blast kills three - Kabul', 'X'))
 few = R.polish(eu_(read=good_eu['read'] + ' Three countries are at L2: the Baltic states, Greece and Romania.')[0], EU)['read']
 ok('a count that takes the Baltic states as one country goes', 'Three countries' not in few and few.endswith('The Baltic states, Greece and Romania are at L2.'), few)
+TL = 'Several outlets report a short New Year truce this week (Outlet A, Outlet B). Outlet A reports a breach. '
+TR = {'russia': {'level': 4, 'display': 'Russia', 'level_reason': W('Its war on Ukraine keeps Russia at L4 or higher. ' + TL + 'The truce does not change Russia\u2019s level.')},
+      'ukraine': {'level': 4, 'display': 'Ukraine', 'level_reason': W('Russia\u2019s war on Ukraine keeps it at L4 or higher. ' + TL + 'The level comes from news on Russian attacks on Ukraine.')}}
+tr_f, tr_m = R.pack('europe', {'theatre_summary': TR})[:2]
+ok('a short truce in the tracker is the first thing that the writer reads', all(c['what_happened'][0].startswith('Several outlets report a short New Year truce') for c in tr_f['countries']), [c['what_happened'] for c in tr_f['countries']])
+ok('... and it is the main event, so Europe alone is written again', 'truce' in (tr_m['events'].get(tr_m['lead']) or ''), tr_m['events'])
+ok('... but not a truce that is only possible', not R._truce('Several outlets report a possible truce this week') and R._truce('Several outlets report a short New Year truce this week (Outlet A).'))
+told_ = lambda t: [x for x in eu_(so_what=t)[1] if 'says what someone' in x]
+ok('a speaker may say "must"', not told_("Ukraine's foreign minister says elections in Ukraine must not be part of the talks."), told_("Ukraine's foreign minister says elections in Ukraine must not be part of the talks."))
+ok('... and the page itself may not', told_('Elections in Ukraine must not be part of the talks, the minister says.') and told_('Europe should prepare for more drones over Ukraine.'))
+BO = {'countries': [{'id': 'burkina_faso', 'country': 'Burkina Faso', 'level': 4, 'what_happened': ['Armed men killed 30 civilians in Burkina Faso.']}, {'id': 'mozambique', 'country': 'Mozambique', 'level': 4, 'what_happened': ['Attackers killed 42 people in Mozambique.']}]}
+bo = R.complete({'headline': 'Armed men killed 30 civilians in Burkina Faso', 'so_what': 'The attacks add to a long war.', 'read': 'Armed men killed 30 civilians in Burkina Faso. Attackers killed 42 people in Mozambique. Both countries are at L4, a coercion posture.', 'watch': []}, BO)['read']
+ok('"Both countries are at L4" is not said a second time', bo.endswith('Both countries are at L4, a coercion posture.'), bo)
+import voice_levels as VL_
+ok('"In DR Congo, there was fighting"', VL_.placed('drc', 'There was fighting in Uvira this week.') == 'In DR Congo, there was fighting in Uvira this week.', VL_.placed('drc', 'There was fighting in Uvira this week.'))
 real_pm = sys.modules.get('prediction_markets')
 sys.modules['prediction_markets'] = types.SimpleNamespace(latest=lambda: {'items': [
     {'id': 'a', 'label': 'A strike', 'pages': ['region:me'], 'flags': [{'kind': 'move', 'text': 'up'}], 'headline': {'odds': 89, 'ends': soon(9), 'ends_label': 'Dec 31', 'question': 'Strike by Dec 31?'}},
