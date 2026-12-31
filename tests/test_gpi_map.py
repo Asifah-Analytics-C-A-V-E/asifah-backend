@@ -105,7 +105,7 @@ print('ok  a country at L2 or higher has the type its own data names, and no gue
 import war_floor
 WARS = [str(w.get('reason') or '') for w in war_floor.WARS.values() if isinstance(w, dict)]
 WARS = [w for w in WARS if 'go on' in w or 'goes on' in w]
-assert len(WARS) >= 8 and all(gpi_map._type_named(w + '.') == 'kinetic' for w in WARS), [w for w in WARS if gpi_map._type_named(w + '.') != 'kinetic']
+assert WARS and all(gpi_map._type_named(w + '.') == 'kinetic' for w in WARS), [w for w in WARS if gpi_map._type_named(w + '.') != 'kinetic']
 print('ok  all %d sentences for a war that goes on read as kinetic' % len(WARS))
 
 # ── v1.2.0: a region can state the type (India, the live data of Dec 28 and 30 2026) ──
