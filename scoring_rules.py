@@ -752,6 +752,17 @@ RULES += [
      'what': 'A follow-up to an old attack on Colombia\u2019s president is not a new attack.'},
 ]
 
+# Dec 31 2026: bodies that come back are not a new attack (handover.py, syria_flashpoints.py 1.3.0).
+# 'at' and 'until' are set to the real times after the merge.
+RULES += [
+    {'id': '2026-12-31sy', 'at': '2026-12-31T16:00:00+00:00',
+     'until': '2027-01-02T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['syria'], 'moves': 'down', 'moved': {'syria': [4, 3]},
+     'what': ('Syria went to L4 on Dec 30 because it received the bodies of six men. Israel killed them on Dec 4. The return of '
+              'bodies, or a funeral, no longer counts as a new attack in Syria. An Israeli strike inside Lebanon no longer '
+              'counts for Syria\u2019s border when Syrians are hurt in it. A strike on ISIS is not an attack by ISIS.')},
+]
+
 # Dec 28 2026: events that bring L4 or L5.
 RULES += [
     {'id': '2026-12-28lo', 'at': '2026-12-28T19:48:00+00:00',
