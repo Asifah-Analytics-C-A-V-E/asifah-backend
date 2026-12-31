@@ -115,7 +115,7 @@ check('... two reports of a real attack are one', r['who_acted']['hizballah_atta
 r = scan(QUIET + [art('Israel bombs building in central Beirut', 'Reuters', 2), art('Israeli army bombs central Beirut', 'AP', 3)])
 check('... "bombs" in Beirut from two outlets is L4', r['theatre_level'] == 4 and 'struck targets in Beirut' in r['level_explainer']['sentence'], (r['theatre_level'], r['level_explainer']['sentence']))
 r = scan(QUIET + [art("Israel strikes bus carrying 'Hezbollah weapons' near Tripoli", 'Naharnet', 2), art('IDF strikes Hezbollah weapons bus near Tripoli', 'AP', 3), art('Israeli strike hits Hezbollah bus in Tripoli', 'BBC', 3), art('Israel strikes Hezbollah target in Beirut', 'DW', 60)])
-check('... Beirut is named first, and a strike near Tripoli is one in north Lebanon', 'struck targets in Beirut and north Lebanon this week' in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
+check('... Beirut is named first, and then the strike in the north, with what was hit', 'struck targets in Beirut this week. Israel struck a bus in the Tripoli area, in north Lebanon, on ' in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
 r = scan(QUIET + [art('Israel bombs building in central Beirut', 'Reuters', 2)])
 check('... from one outlet it moves no level', r['theatre_level'] == 3, r['theatre_level'])
 for h in ('Hezbollah blasts Israeli tank with missile near Metula', 'Hezbollah blasts northern Israel with rockets', 'Hezbollah rejects truce and fires rockets at Haifa', 'Israeli claims aside, Hezbollah launches drones at Nahariya'):
