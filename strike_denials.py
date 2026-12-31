@@ -20,7 +20,7 @@ and a real strike in the same headline still counts. English, Arabic, Hebrew and
 """
 import re
 
-__version__ = '1.2.0'      # Dec 31 2026: "mistaken for an Israeli strike" is no strike
+__version__ = '1.1.0'
 
 _STRIKE = r"(?:air ?|drone )?(?:strikes?|raids?|bombings?|bombardments?|attacks?)|airstrikes?|air-strikes?"
 _WORDS = r"(?:[\w'’\"“”‘-]+\s+)"
@@ -40,9 +40,9 @@ _EN = (
     r"|\b(?:no|without any)\s+(?:israeli\s+|idf\s+|enemy\s+|new\s+)?(?:" + _STRIKE + r")\b"
     # rules out an Israeli strike
     r"|\b(?:rul(?:es?|ed|ing) out|dismiss(?:es|ed)?|refut(?:es?|ed))\s+(?:" + _NOT_THE_STRIKE + _WORDS + r"){0,4}?(?:" + _STRIKE + r")\b"
-    # denies strikes / denies carrying out a strike / denies responsibility for the raid
-    # mistaken for an Israeli strike / first thought to be a strike (not "believed to be a strike": that can be one)
+    # Dec 31 2026: mistaken for an Israeli strike / first thought to be a strike (not "believed to be a strike": that can be one)
     r"|\b(?:mistaken for|mistook\s+(?:\w+\s+){0,2}?for|(?:initially|at first|first|wrongly|still)\s+(?:thought|believed|assumed|suspected|feared)\s+(?:(?:it|this|that|they)\s+(?:was|were)|to\s+be|to\s+have\s+been))\s+(?:(?:an?|the)\s+)?(?:israeli\s+)?(?:" + _STRIKE + r")\b"
+    # denies strikes / denies carrying out a strike / denies responsibility for the raid
     r"|\bden(?:y|ies|ied|ying)\s+(?:(?:any|carrying out|conducting|launching|being behind|striking|bombing|(?:any )?responsibility for|(?:any )?involvement in|(?:any )?role in|(?:it|that it|having|there was|there were|claims? of|reports? of)|"
     r"carried out|conducted|launched|behind|new|an?|the|israeli|overnight)\s+){0,5}(?:" + _STRIKE + r"|beirut|dahiyeh)\b(?!\s+(?:that\s+)?(?:kill|hit|target|broke|violat)\w*)"
 )
