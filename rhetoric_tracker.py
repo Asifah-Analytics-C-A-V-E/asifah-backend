@@ -2891,6 +2891,29 @@ def without_disputed_strikes(standing, card):
     return {th: {l: {o: named(o, i) for o, i in by_o.items()} for l, by_o in by_l.items()} for th, by_l in out.items()}
 
 
+# Dec 31 2026: "Hezbollah buries military chief killed in Israeli strike" is news of a funeral. The strike
+# was days before, and other reports carry it. A headline on what follows a strike (a funeral, a protest,
+# blocked roads) reads L3 at most, so that old strikes do not hold L4 after their own reports are a week old.
+_AFTERMATH_RX = re.compile(r"\b(?:funerals?|bur(?:y|ies|ied|ial)|laid to rest|mourn(?:s|ed|ing|ers)?|protest(?:s|ed|ers?|ing)?|demonstrat\w+|rall(?:y|ies)|"
+                           r"block(?:s|ed|ing|ades?)?\s+(?:\w+\s+){0,3}?roads?|road\s?blockades?|clash(?:es)?\s+with\s+(?:the\s+)?(?:\w+\s+)?(?:army|police|troops)|tears and grief)\b"
+                           r"|تشييع|يشيّ?ع|شيّ?عت?\b|جنازة|احتجاج|يحتج|محتج|تظاهر|قطع (?:ال)?طر|הלווי|הפגנ|מפגינ")
+# The words that put the strike in the past or in the background of the headline
+_BACKGROUND_RX = re.compile(r"\b(?:after|following|days after|since|over|against|condemning|(?:who (?:was|were)\s+)?(?:killed|slain|assassinated|martyred|killing)\s+(?:\w+\s+)?(?:in|by|of))\s+(?:(?!as\b|while\b|and\b)[\w'\u2019\"-]+\s+){0,4}?"
+                            r"(?:israel\w*|idf)\b(?:(?!\s(?:as|while|and)\s)[^,;:|])*"
+                            r"|(?:بعد|عقب|إثر|في|جراء)\s+(?:\S+\s+){0,2}?\S{0,3}(?:غار[ةا]|قصف|ضرب[ةا]|اغتيال|استهداف)[^،,;:|]*|(?:אחרי|לאחר|בעקבות|שחוסל|שנהרג)\s[^,;:|]*")
+_BURIAL_RX = re.compile(r"\b(?:funerals?|bur(?:y|ies|ied|ial)|laid to rest|mourn(?:s|ed|ing|ers)?|tears and grief)\b|تشييع|يشيّ?ع|شيّ?عت?\b|جنازة|הלווי")
+
+
+def _after_a_strike(head):
+    """True when the headline is about what followed a strike, and reports no new strike."""
+    if not _AFTERMATH_RX.search(head):
+        return False
+    rest = _BACKGROUND_RX.sub(' ', head)
+    if rest == head or _has_any(_STRIKE_WORDS, rest) or _NEW_HIT_RX.search(rest) or _ISRAEL_BOMBS_RX.search(rest) or re.search(r"\b(?:israel\w*|idf)\s+(?:kills?|hits?)\b", rest):
+        return False
+    return bool(_BURIAL_RX.search(head)) or not _beirut_struck(head)      # "Protests after Israeli strike on Beirut" can be the first report
+
+
 def kinetic_event(head, desc=''):
     """(level, kind, places) for a headline that reports a real strike or attack
     this week, or (0, None, []). `head` is the lower-cased headline without the
@@ -2949,7 +2972,7 @@ def kinetic_event(head, desc=''):
             # target may be named in the headline or only in the summary.
             on_hez = hez_targeted(head) or (bool(desc) and hez_targeted(desc) and not story_elsewhere(desc))
             told = _struck_places(head, places)
-            if 'beirut' in places or many or on_hez:
+            if ('beirut' in places or many or on_hez) and not _after_a_strike(head):
                 return 4, 'israeli_strike', told
             return 3, 'israeli_strike', told
     return 0, None, []
@@ -4609,7 +4632,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.7.4',   # Dec 31 2026: a funeral or a protest in Beirut after a strike is no strike in Beirut, and beirut_reports shows the reports | one outlet's "strike on Beirut" does not outweigh the many that say "near Beirut" | the level line can name Tripoli and other towns; "Israel bombs" and "Hezbollah blasts ... with rockets" are read; a strike south of Beirut is not one in Beirut, and what Hizballah rejects or condemns is not its attack | Dec 30 2026: the box of an L5 event shows L5, and the Litani red line needs Hizballah's own men or weapons there | Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.7.5',   # Dec 31 2026: a funeral or a protest after a strike reads L3 at most | Dec 31 2026: a funeral or a protest in Beirut after a strike is no strike in Beirut, and beirut_reports shows the reports | one outlet's "strike on Beirut" does not outweigh the many that say "near Beirut" | the level line can name Tripoli and other towns; "Israel bombs" and "Hezbollah blasts ... with rockets" are read; a strike south of Beirut is not one in Beirut, and what Hizballah rejects or condemns is not its attack | Dec 30 2026: the box of an L5 event shows L5, and the Litani red line needs Hizballah's own men or weapons there | Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 
