@@ -13,6 +13,8 @@ v1.4.1 -- 27 December 2026 (a level does not fall on a scan that lost a news sea
           scan_health.py v1.4.0)
 v1.4.2 -- 27 December 2026 (the level line quotes a headline that explains the level:
           lead_story.py. No level changes)
+v1.4.3 -- 31 December 2026 (shadow counts for three proposed fixes, kept in the data as
+          result['level_gate']['shadow']: shadow_count.py. No level changes)
 
 ONE LEVEL RULE FOR EVERY RHETORIC TRACKER.
 
@@ -98,7 +100,7 @@ import os
 import sys
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.4.2'
+__version__ = '1.4.3'
 
 LEVEL_KEYS = ('theatre_level', 'theatre_escalation_level', 'overall_level',
               'escalation_level', 'theater_level')
@@ -613,6 +615,20 @@ def apply(result, tracker, ladder=None, level_keys=None, cap=None, now=None,
             'floor_lifted': bool(floor is not None and floor_lifted),
             'checked_at': now.isoformat(),
         }
+        try:                              # Dec 31 2026: measure three fixes; changes nothing
+            import shadow_count
+            try:
+                import lead_story
+                _lead = lead_story.pick(result, level)
+            except Exception:
+                _lead = None
+            _shadow = shadow_count.gate(result, tracker, raw=raw, threads=threads, changed=changed_any,
+                                        corroborated=corroborated, cap=cap, act=act, level=level,
+                                        decide=decide, now=now, lead=_lead)
+            if _shadow:
+                result['level_gate']['shadow'] = _shadow
+        except Exception as _sh_err:
+            print('[Level Gate] %s: shadow count skipped (%s)' % (tracker, str(_sh_err)[:80]))
         result['level_explainer'] = dict(
             explain(tracker, level, basis, (by_act and _headline_of(act)) or _best_headline(result, level), name=name,
                     held_from=raw if level < raw else None, floor_note=floor_note, leader=leader),
