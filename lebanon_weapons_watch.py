@@ -45,7 +45,7 @@ from datetime import datetime, timedelta, timezone
 import lebanon_l5_rule as _L5
 import strike_place as _PLACE
 
-__version__ = '1.2.0'      # Dec 31 2026: the start of an event is remembered, and each side's claims stay on the card
+__version__ = '1.2.1'      # Dec 31 2026: court news of the 2020 port blast, Israeli demolitions in the south and "danger of explosion" as a figure of speech are not this event | the start of an event is remembered, and each side's claims stay on the card
 
 DAYS = 7
 STORE_KEY = 'rhetoric:lebanon:weapons_watch:week'
@@ -80,20 +80,30 @@ def _area(head):
 
 # ── Not this week, not this subject ─────────────────────────────────────
 _OLD = _rx(r"\banniversar\w+|\byears? (?:ago|after|since|on|later)\b|\bdecades?\b|\bremember\w*\b|\bcommemorat\w+|\btribunal\b|\bhariri(?:'s|’s)? (?:assassination|murder|killing|trial|case)|\bassassination of (?:rafi[kc]|bachir|kamal|gebran)"
-           r"|\b(?:19[789]\d|20(?:0\d|1\d|2[0-5]))\b|\bport (?:blast|explosion|probe|victims|case)|\bbeirut port\b|\bport de beyrouth\b|\baugust 4\b|\btimeline\b|\bexplainer\b|\bhistory of\b|\bopinion\b|\banalysis\b",
-           r"ذكرى|قبل \S+ (?:عام|سنة|سنوات|أعوام)|سنوات على|عام[اًا]* على|انفجار (?:ال)?مرفأ|انفجار 4|4 آب|المحكمة الخاصة|المحكمة الدولية|اغتيال (?:رفيق|الحريري|بشير|كمال|جبران|رينيه)")
+           r"|\b(?:19[789]\d|20(?:0\d|1\d|2[0-5]))\b|\bport (?:blast|explosion|probe|victims|case)|\bbeirut port\b|\bport de beyrouth\b|\bgrechushkin\b|\brhosus\b|\bammonium nitrate\b|\bjudge bitar\b|\baugust 4\b|\btimeline\b|\bexplainer\b|\bhistory of\b|\bopinion\b|\banalysis\b",
+           r"ذكرى|قبل \S+ (?:عام|سنة|سنوات|أعوام)|سنوات على|عام[اًا]* على|انفجار (?:ال)?مرفأ|غريتشوشكين|نيترات الأمونيوم|القاضي (?:طارق )?(?:ال)?بيطار|انفجار 4|4 آب|المحكمة الخاصة|المحكمة الدولية|اغتيال (?:رفيق|الحريري|بشير|كمال|جبران|رينيه)")
 _COURT = _rx(r"\b(?:trials?|sentenc\w+|convict\w+|jail(?:s|ed)?|indict\w+|charg(?:es|ed)|court|judicial council|hearing|protests? (?:over|against)|case|warrants?|summon\w*|mandats?)\b", r"المجلس العدلي|محاكمة|محكمة|ادعى|ادعاء|الادعاء|قضية|ملف|حكم(?:ت|ا)?(?!\w)")
 _SEIZED_CASE = _rx(r"\bdahr (?:al|el)-?baidar\b|ضهر البيدر|ظهر البيدر|(?:explosives?|c-?4)[ -](?:laden )?(?:truck|case|file)|شاحنة (?:ال)?متفجرات")
 _CASE_SINCE = datetime(2026, 10, 12, tzinfo=timezone.utc)      # the truck of Oct 5 2026: later reports are about the case
 _FRESH = _rx(r"\b(?:new|another|second|third|more|again)\b|جديد|ثاني|أخرى|مجددا")
 _ISRAEL_ACTS = _rx(r"\b(?:israel(?:i (?:army|military|forces|troops|soldiers|jets|warplanes|drones?|air ?strikes?|strikes?|raids?|attacks?|airstrikes?))?|idf)\b(?:\s+[\w'’-]+){0,4}?\s+(?:strik\w+|struck|hits?|bomb\w*|destroy\w*|demolish\w*|raid\w*|target\w*|attack\w*|pound\w*|blows? up|blew up|find\w*|found|discover\w*|uncover\w*|locat\w+|seiz\w+|detonat\w+|block\w*|prevent\w*)\b",
                    r"\bisraeli\s+(?:air ?)?(?:strikes?|raids?|airstrikes?|attacks?)\b|\bidf (?:strikes?|soldiers|troops)\b|\bby (?:israel|the idf|israeli (?:forces|troops|soldiers|army))\b",
-                   r"غارة|غارات|(?:إسرائيل|الاحتلال|العدو|الجيش الإسرائيلي)\s+(?:\S+\s+){0,2}?(?:ي|ت)?(?:قصف|استهدف|ستهدف|فجر|فجّر|دمر|عثر|منع|هاجم)|(?:ي|ت)?(?:قصف|ستهدف|فجر|فجّر|دمر|عثر|منع)\s+(?:الجيش )?(?:ال)?(?:إسرائيل\S*|احتلال|عدو)")
+                   r"غارة|غارات|(?:إسرائيل|الاحتلال|العدو|الجيش الإسرائيلي)\s+(?:\S+\s+){0,2}?(?:ي|ت)?(?:قصف|استهدف|ستهدف|فجر|فجّر|دمر|عثر|منع|هاجم)|(?:ي|ت)?(?:قصف|ستهدف|فجر|فجّر|دمر|عثر|منع)\s+(?:الجيش )?(?:ال)?(?:إسرائيل\S*|احتلال|عدو)",
+                   # Israeli soldiers blow up houses in a border town: "the enemy's forces carry out a demolition between Markaba and Tallouseh"
+                   r"^(?!.*(?:الضاحية|بيروت)).*(?:(?:إسرائيل|الاحتلال|العدو)\s+(?:\S+\s+){0,2}?(?:ي|ت)?نفذ\S*|(?:ي|ت)?نفذ\S*\s+(?:\S+\s+){0,2}?(?:إسرائيل|الاحتلال|العدو))\s+(?:\S+\s+){0,3}?تفجير\S*",
+                   r"\b(?:israel(?:i (?:army|military|forces|troops|soldiers))?|idf)\s+(?:carr(?:y|ies|ied) out|conducts?|conducted)\s+(?:\w+\s+){0,2}?(?:demolitions?|(?:controlled )?detonations?)\b")
 _LEFTOVER = _rx(r"\bunexploded\b|\bwar remnants?\b|\bleftover\b|\bland ?mines?\b|\bcluster (?:bomb|munition)s?\b|\bcontrolled (?:explosion|detonation|blast)s?\b|\bdemining\b|\bdispos(?:e|es|ed|ing|al) of\b|\bpagers?\b|\bwalkie",
                 r"غير (?:ال)?منفجرة|مخلفات|من مخلفات|لغم|ألغام|عنقودية|تفجير ذخائر|تفجير متحكم|يفجر الجيش|البيجر")
 _OTHER_RULES = _rx(r"\bunifil\b|\bpeacekeep\w+|\bun patrol|\bairport\b|\b(?:roads?|highway|street) (?:to|block\w*|clos\w*)\b|\bblock\w* (?:the )?(?:airport )?(?:roads?|highway|street)|\bdisplaced\b|\bvillagers\b|\breturn(?:ing)? to\b",
                    r"اليونيفيل|يونيفيل|المطار|مطار|قطع (?:ال)?(?:طريق|طرق|طرقات)|النازحين|الأهالي من العودة")
 _FUTURE = _rx(r"\b(?:will|would|could|may|might|threaten\w*|vows?|fears?) (?:to )?(?:strike|bomb|blow|explode)\b")
+
+# "Russian Cypriot indicted over Beirut blast" (Dec 31 2026): with no suburb and no Hizballah in it, a court
+# case about "the Beirut blast" is the one about the port in 2020.
+_PORT_CASE = _rx(r"\b(?:indict\w*|charg(?:es|ed)|trials?|extradit\w+|convict\w+|sentenc\w+|arrest(?:s|ed)?|warrants?|court)\b.*\bbeirut (?:blast|explosion)\b", r"\bbeirut (?:blast|explosion)\b.*\b(?:indict\w*|charg(?:es|ed)|trials?|extradit\w+|convict\w+|sentenc\w+|warrants?|court|case)\b")
+_THIS_ONE = _rx(r"\b(?:suburbs?|dah?i(?:ye|ya|e)h?|haret hreik|hay madi|hezbollah|hizballah|drones?|depot|warehouse|weapons?|factory)\b")
+# "Lebanon faces the danger of explosion": a figure of speech, not a blast.
+_FIGURE = _rx(r"\b(?:(?:brink|edge|verge|danger|risk) of (?:an? )?(?:\w+ )?explosion|(?:social|political|street|popular) explosion)\b", r"(?:خطر|حافة|شفير|شفا|وشك|مرحلة|صاعق)\s+(?:ال)?[اإ]نفجار|[اإ]نفجار\s+(?:ال)?(?:اجتماعي|شعبي|سياسي|وضع|أوضاع|شارع)(?!\w)")
 
 # ── What happened ───────────────────────────────────────────────────────
 _BLAST = _rx(r"\b(?:explosions?|blasts?|explode[sd]?|exploding|detonat\w+|blew up|blown up|blow(?:s|ing)? up|go(?:es)? off|went off|rips? through|ripped through)\b", r"انفجار|انفجارات|انفجر|تنفجر|ينفجر|دوي|تفجير(?!ي)", r"\bexplosions?\b|\bdéflagrations?\b")
@@ -278,8 +288,10 @@ def _denied(head, at):
 
 
 def _read(headline, outlet, when):
-    head, raw = _clean(headline), _clean(headline, rename=False)
+    head, raw = _FIGURE.sub(' ', _clean(headline)), _clean(headline, rename=False)
     if not head or _LEFTOVER.search(head) or _OTHER_RULES.search(head) or _FUTURE.search(head) or _OLD.search(_this_year_out(head, when)):
+        return None
+    if _PORT_CASE.search(head) and not _THIS_ONE.search(head):
         return None
     area = _area(head)
     if not area and not _LEBANON.search(head) and (_AWAY.search(raw) or not _LEBANESE_OUTLET.search(str(outlet))):
