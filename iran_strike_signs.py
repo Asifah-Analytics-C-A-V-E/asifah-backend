@@ -61,17 +61,23 @@ _SHELTER_NOT = re.compile(r"\b(?:homeless|animal|clos(?:e|es|ed|ing) (?:\w+ )?sh
 _REGION = re.compile(r"\b(?:middle east|mideast|diego garcia|(?:persian|arabian) gulf|gulf of oman|arabian sea|red sea|strait of hormuz|centcom|central command|al[- ]?ud[ei]+d|al[- ]?dhafra|prince sultan|muwaffaq salti|near iran|"
                      r"israel\w*|nevatim|ovda|ben gurion|qatar|bahrain|kuwait|uae|emirates|saudi arabia|jordan|iraq|cyprus|akrotiri|oman)\b|\bgulf\b(?! (?:of (?:mexico|america|aden|guinea|california)|coast))|الشرق الأوسط|الشرق الاوسط|دييغو غارسيا|الخليج|המזרח התיכון")
 _TO = (r"\b(?:arriv\w*|touch(?:es|ed)? down|assembl\w*|expands?|expanded|ramps? up|build(?:s|ing) up|deploy\w*|send(?:s|ing)?|sent|surg(?:e|es|ed|ing)|pour\w*|stream\w*|flock\w*|rush\w*|dispatch\w*|reinforc\w*|bolster\w*|build-?up|builds up|amass\w*|mass(?:es|ed|ing)|gather\w*|converg\w*|"
-       r"reposition\w*|position(?:s|ed|ing)|station(?:s|ed|ing)|forward[- ]deployed|land(?:s|ed|ing)?|spotted|order(?:s|ed) \w+|add(?:s|ed|ing)?|extend(?:s|ed|ing)?|join(?:s|ed|ing)?|enter(?:s|ed|ing)?|"
-       r"(?:mov(?:e|es|ed|ing)|fl(?:y|ies|ew|ying|own)|head(?:s|ed|ing)?|bound|en route|sail(?:s|ed|ing)?|steam(?:s|ed|ing)?|leav(?:e|es|ing)|depart\w*|on (?:its|their|the) way|shift(?:s|ed|ing)?|transit\w*)(?: [\w'.-]+){0,6}? (?:to|toward|towards|into|for|in|near))\b|"
+       r"reposition\w*|position(?:s|ed|ing)|station(?:s|ed|ing)|forward[- ]deployed|land(?:s|ed|ing)?|spotted|order(?:s|ed) \w+|add(?:s|ed|ing)?|extend(?:s|ed|ing)?|return(?:s|ed|ing)? to (?:the )?(?:middle east|red sea|arabian sea|persian gulf)|join(?:s|ed|ing)?|enter(?:s|ed|ing)?|"
+       r"(?:mov(?:e|es|ed|ing)|fl(?:y|ies|ew|ying|own)|head(?:s|ed|ing)?|bound|en route|sail(?:s|ed|ing)?|steam(?:s|ed|ing)?|leav(?:e|es|ing)|left|depart\w*|on (?:its|their|the) way|shift(?:s|ed|ing)?|transit\w*)(?: [\w'.-]+){0,6}? (?:to|toward|towards|into|for|in|near))\b|"
        r"وصول|تصل|ترسل|إرسال|ارسال|نشر|تنشر|تعزيز|نحو|إلى|الى")
-_US_FORCE = re.compile(S._US + r"|\buss [a-z]|\bb-?(?:1b?|2|21|52h?)s?\b|\bf-?22s?\b|\bkc-?(?:135|46|10)\w*|\bstratotankers?\b|\bair force\b|\bnavy\b|\bnavy's\b|الاميركي\w*|الأميركي\w*|امريكي\w*|واشنطن|الولايات المتحدة")
-_SHIPS = re.compile(r"\b(?:aircraft carriers?|carrier(?:'s)? (?:stay|tour|deployment)|carriers,? (?:and )?(?:jets|warships|bombers|destroyers)|(?:second|third|another|navy|nuclear|supercarrier|us|u\.s\.|american) carriers?|supercarriers?|carrier (?:strike )?groups?|strike groups?|uss [a-z][\w.]*|amphibious (?:\w+ )?(?:ships?|group)|warships?|destroyers?|(?:guided-missile|cruise-missile|ohio-class|missile) submarines?)\b|حاملة (?:ال)?طائرات")
-_AIR_MORE = re.compile(r"\b(?:military aircraft|air ?power|(?:air|naval) assets|b-?52s?|b-?2s?)\b|قاذفات|طائرات التزود|مقاتلات")
+_US_FORCE = re.compile(S._US + r"|\buss [a-z]|\bb-?(?:1b?|2|21|52h?)s?\b|\bf-?22s?\b|\bkc-?(?:135|46|10)\w*|\bstratotankers?\b|\bair force\b|\bnavy\b|\bnavy's\b|(?:ال)?ام[ير]{2}كي\w*|الأميركي\w*|واشنطن|الولايات المتحدة")
+_SHIPS = re.compile(r"\b(?:aircraft carriers?|carrier(?:'s)? (?:stay|tour|deployment)|carriers,? (?:and )?(?:jets|warships|bombers|destroyers)|(?:second|third|another|navy|nuclear|supercarrier|us|u\.s\.|american) carriers?|supercarriers?|carrier (?:strike )?groups?|strike groups?|uss [a-z][\w.]*|amphibious (?:\w+ )?(?:ships?|group)|warships?|destroyers?|(?:guided-missile|cruise-missile|ohio-class|missile) submarines?)\b|حاملة (?:ال)?طا[ئي]رات")
+_AIR_MORE = re.compile(r"\b(?:military aircraft|air ?power|(?:air|naval) assets|b-?52s?|b-?2s?)\b|قاذفات|طا[ئي]رات التزود|مقاتلات")
 _BUILD_NOT = re.compile(r"\b(?:from the (?:middle east|gulf|region)|out of the (?:middle east|gulf|region)|from (?:al[- ]?ud[ei]+d|qatar|bahrain|kuwait|diego garcia)|(?:head|return|sail|go|come)\w* (?:back )?home|homecoming|homeport|back to (?:the )?(?:us|united states|norfolk|san diego|guam)|"
-                        r"withdr\w+|pull(?:s|ed|ing)? (?:out|back)|draw ?down|no (?:sign|plans?|bombers|new|forward)|not (?:sending|send|deploy\w*|mov\w*|seen)|den(?:y|ies|ied)|without|yet to|halt\w*|cancel\w*|delay\w*|caribbean|cuba|havana|venezuela|pacific|taiwan|"
+                        r"withdr\w+|pull(?:s|ed|ing)? (?:out|back)|draw ?down|no (?:sign|plans?|bombers|new|forward)|not (?:sending|send|deploy\w*|mov\w*|seen)|den(?:y|ies|ied)|without|yet to|halt\w*|cancel\w*|delay\w*|caribbean|cuba|havana|venezuela|(?:to|toward|towards|in|into|for) (?:the )?(?:[\w-]+ )?(?:indo-)?pacific|taiwan|"
                         r"sale|sells?|sold|buys?|deal|crash\w*|shot down|shoots? down|collid\w*|struck|hits?|bomb(?:s|ed|ing|ard\w*)|strikes? (?:on|hit|targets?)|launched strikes|intercept\w*|museum|air ?show|exercises?|drills?|retir\w+|"
                         r"what is|how |why |explain\w*|history|anniversar\w*|years? ago|months? ago|2025|january|february|march|april|may 20\d\d|june|could|might|may|if|should|"
                         r"(?<!near )(?:iran(?:ian)?|houthis?|irgc|russian?|chinese|israeli|british|uk|french|indian|german|greek|italian|turkish) (?:\w+ )?(?:bombers?|jets?|warplanes?|fighters?|tankers?|warships?|destroyers?|carriers?|frigates?|navy))\b|\?")
+# Which way? A verb of leaving that reaches a place in the region first ("leaves Arabian Sea", "departs Middle East for Europe")
+# is a move out. With "for" or "to" before the place ("leaves Norfolk for the Middle East") it is a move in.
+_MOVES_OUT = re.compile(r"\b(?:leav(?:e|es|ing)|left|depart(?:s|ed|ing)?|exit(?:s|ed|ing)?|quit(?:s|ting)?|vacat\w*|end(?:s|ed|ing)?|wrap(?:s|ped)? up|complet\w+|finish\w*|from|out of)\b"
+                        r"(?: (?!(?:for|to|toward|towards|into|en|bound)\b)[\w.'-]+){0,3}? (?:the )?(?:" + _REGION.pattern + r")|\b(?:leav(?:e|es|ing)|left|depart(?:s|ed|ing)?|head(?:s|ed|ing)?|bound) for home\b|"
+                        r"(?:تغادر|غادرت|مغادرة|تنسحب|انسحاب|سحب|تسحب)(?: (?!الى|إلى|نحو)\S+){0,2}? (?:من )?(?:" + _REGION.pattern + r")")
+_MISHAP = re.compile(r"\b(?:emergency landings?|accident\w*|mishaps?|malfunction\w*|engine (?:failure|trouble|problem|fire)|blamed on|skid\w*|runway|catch(?:es)? fire|caught fire|fire (?:aboard|on board)|lost at sea|falls? overboard|fell overboard|eject\w*|injur\w*|killed|dead|dies|died|runs? aground|ran aground)\b")
 _CARGO = re.compile(r"\b(?:oil|crude|lng|fuel|cargo|merchant|barrels?|petrol\w*|seiz\w*|mines?|mined|shadow fleet|escort\w*|convoys?|shipping|airlines?|flights|passengers?|routes?)\b")
 
 # Iran speaks about its own forces. That is a warning, not American or Israeli preparation.
@@ -150,11 +156,12 @@ def is_buildup(text):
     """US bombers, fighters, tankers, carriers or warships move toward the region. Text folded, headline only."""
     air = (S._PLANE.search(text) and not re.search(r"\bairlines?\b|\bpassengers?\b", text)) or _AIR_MORE.search(text) or (S._TANKERS.search(text) and not _CARGO.search(text))
     sea = _SHIPS.search(text) and not _CARGO.search(text)
-    return bool((air or sea) and _REGION.search(text) and _US_FORCE.search(text) and re.search(_TO, text) and not _BUILD_NOT.search(text) and not is_clearing(text))
+    return bool((air or sea) and _REGION.search(text) and _US_FORCE.search(text) and re.search(_TO, text) and not _BUILD_NOT.search(text) and not _MOVES_OUT.search(text)
+                and not _MISHAP.search(text) and not is_clearing(text))
 
 
 _KINDS = (('bombers', re.compile(r"\bbombers?\b|\bb-?(?:1b?|2|21|52h?)s?\b|قاذفات")), ('carriers', re.compile(r"\bcarriers?\b|\bstrike groups?\b|حاملة")),
-          ('tankers', re.compile(r"\btankers?\b|\bkc-?\d+|\bstratotankers?\b|طائرات التزود")), ('fighters', re.compile(r"\bfighters?\b|\bf-?\d\d\w?s?\b|\bjets?\b|\bwarplanes?\b|مقاتلات")))
+          ('tankers', re.compile(r"\btankers?\b|\bkc-?\d+|\bstratotankers?\b|طا[ئي]رات التزود")), ('fighters', re.compile(r"\bfighters?\b|\bf-?\d\d\w?s?\b|\bjets?\b|\bwarplanes?\b|مقاتلات")))
 
 
 def own_news():

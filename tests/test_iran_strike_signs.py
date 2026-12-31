@@ -61,6 +61,22 @@ Tel Aviv opens shelters for homeless as storm hits
 Israel closes public shelters as calm returns
 Ukraine opens shelters in Kyiv after attack""".splitlines()
 BUILDUP = """\
+As ceasefire ends, US sends more fighter jets to Israel
+US carrier leaves Singapore, heads to Middle East
+US sends bombers to Diego Garcia from Missouri
+B-52s depart Minot for Middle East deployment
+Second US carrier enters Arabian Sea
+US tankers fly from Germany to Israel as Iran strikes loom
+USS Truman leaves Crete after port call, returns to Red Sea
+US warships move into Persian Gulf
+USS Ford leaves Norfolk for the Middle East
+US aircraft carrier leaves Mediterranean for Red Sea
+US carrier departs San Diego, bound for Middle East
+US bombers leave Louisiana base for Diego Garcia
+F-22 jets left Virginia for Israel on Tuesday, US officials say
+US destroyer exits Suez Canal into Red Sea to join carrier group
+Third US carrier strike group leaves Pacific port for Middle East
+حاملة طائرات أمريكية تغادر إلى الشرق الأوسط
 B-2 bombers deploy to Diego Garcia amid Iran tension
 US sends B-52 bombers to Gulf as Iran talks fail
 US B-2 stealth bombers land at Diego Garcia, satellite images show
@@ -85,6 +101,32 @@ Pentagon extends carrier's stay in Middle East
 *Open-source data indicates more than 300 US military aircraft deployed to CENTCOM
 """.splitlines()
 NOT_BUILDUP = """\
+US withdraws bombers from Diego Garcia
+US carrier heads home after leaving Red Sea
+USS Ford departs Red Sea for Mediterranean
+Only one US carrier left in Middle East
+US F-22s return to Virginia from Israel
+Two injured as US tanker aircraft lands hard in Qatar
+US carrier completes Middle East deployment
+US aircraft carrier leaving Middle East, no replacement planned
+Carrier crew leaves Gulf after record deployment, US Navy says
+US bombers leave Middle East for home
+B-52 bomber emergency landing at Al Udeid blamed on engine
+US carrier departs Middle East for Europe
+USS Lincoln leaves Arabian Sea after eight months
+B-2s leave Diego Garcia
+B-2 bombers have left Diego Garcia, satellite images show
+US aircraft carrier exits Red Sea as tensions ease
+Last US B-52 bombers depart Qatar's Al Udeid base
+US moves fighter jets from Middle East to Europe
+US flies F-22s out of Israel after ceasefire
+US Navy destroyer leaving the Persian Gulf, officials say
+US carrier strike group ends Middle East deployment
+US F-35 makes emergency landing at Middle East base
+US Air Force tanker aircraft skids off runway after arriving in Qatar
+US fighter jet lost at sea after landing accident on carrier in Red Sea
+Engine failure forces US F-15 to land in Kuwait
+حاملة طائرات أمريكية تغادر الشرق الأوسط
 US carrier heads home from Middle East after nine months
 US B-1 bombers return home from Diego Garcia
 US bombers strike Iranian missile sites near Hormuz
@@ -171,6 +213,8 @@ BOMBERS = [art('B-2 bombers deploy to Diego Garcia amid Iran tension', 'Reuters'
 OLD = [art('US Deploys Third Aircraft Carrier to Middle East as Tensions with Iran Rise', 'UG Diplomat', 48), art('US sends additional fighter jets to Middle East', 'Bota Sot', 48)]
 got = X.buildup(BOMBERS, NOW)
 check('bombers on two outlets', (got['sure'], got['kinds'], got['weight']), (True, ['bombers'], 1.0))
+got = X.buildup([art('US bombers leave Middle East for home', 'Reuters', 2), art('B-2 bombers leave Diego Garcia', 'AP News', 2)], NOW)
+check('two outlets on bombers that go home', got, {'active': False})
 got = X.buildup(BOMBERS[:1], NOW)
 check('bombers on one outlet', (got['sure'], got['weight']), (False, 0.5))
 got = X.buildup(OLD, NOW)
