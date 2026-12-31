@@ -552,8 +552,12 @@ ok('... from an L3 country and a known newsroom it may', len(rus(3, 'Reuters')) 
 ok('of two countries at one level, the one with an event leads', sheet2(2, 'Reuters')[0]['id'] == 'ukraine', [c['id'] for c in sheet2(2, 'Reuters')])
 for t in ('New year ceasefire in Ukraine follows massive Russian strikes', 'Ukraine, Russia Begin US-Brokered 48-Hour Ceasefire', 'Truce comes into effect in the north', 'Two sides agree to a truce', 'Ceasefire begins after deadly strikes, prisoner swap'):
     ok('a main event: "%s"' % t, R._tells(t) == (0, -10 ** 6), R._tells(t))
-for t in ('Ceasefire talks begin in the capital', 'Minister calls for a ceasefire', 'Strikes break the ceasefire', 'Ceasefire ends after 48 hours', 'No ceasefire as fighting starts', 'Rebels reject truce'):
+for t in ('Ceasefire talks begin in the capital', 'Minister calls for a ceasefire', 'Strikes break the ceasefire', 'Ceasefire ends after 48 hours', 'No ceasefire as fighting starts', 'Rebels reject truce',
+          'Israel says truce in force as strikes kill 4 in Gaza', 'Truce signed, 12 killed hours later', 'Ukraine ceasefire holds on second day', 'Ceasefire agreed in 2025 marks anniversary',
+          'Truce agreed in 2025 leaves the border closed', 'Aid enters the city since the truce began', 'Truce took effect three weeks ago', 'Ceasefire signed last month faces a test', 'Truce in force, army says'):
     ok('... and not: "%s"' % t, not R._truce(t))
+ok('a deadly strike comes before a truce that is in force', [r['headline'] for r in R._reports('ukraine', W('', 'Truce in force in Ukraine, army says', 'Reuters'), [S_('ukraine', 'Strike kills 4 in Ukraine', 'BBC')])][0] == 'Strike kills 4 in Ukraine')
+ok('... and a line with both ranks by its dead', R._tells('Truce signed, 12 killed hours later') == (0, -12) and R._tells('Israel says truce in force as strikes kill 4 in Gaza') == (0, -4), (R._tells('Truce signed, 12 killed hours later'), R._tells('Israel says truce in force as strikes kill 4 in Gaza')))
 got = R._at_level('Mozambique is at L4, a coercion posture, as is Burkina Faso.', [{'id': 'mozambique', 'country': 'Mozambique', 'level': 4}, {'id': 'burkina_faso', 'country': 'Burkina Faso', 'level': 4}])
 ok('"as is Burkina Faso" gives a level too, so code does not add it again', len(got) == 2, got)
 GULF = {'countries': [{'id': 'yemen', 'country': 'Yemen', 'level': 5, 'what_happened': ['Rebels fired missiles from Yemen this week.']},

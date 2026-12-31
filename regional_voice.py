@@ -793,12 +793,15 @@ def _count_of(x):
 
 # "New year ceasefire in Ukraine follows massive strikes" is the main event of a war. Talk about one, or its end, is other news.
 _TRUCE_RX = re.compile(r"\b(?:ceasefire|cease-fire|truce|peace (?:deal|agreement|treaty))\b", re.I)
-_TRUCE_ON_RX = re.compile(r"\b(?:begins?|began|starts?|started|(?:takes?|took|comes?|came|goes|went) into (?:effect|force)|takes? effect|took effect|in force|agrees? (?:to|on)|agreed|signs?|signed|follows|holds)\b", re.I)
-_TRUCE_NOT_RX = re.compile(r"\b(?:calls?|urges?|propos\w+|offers?|talks?|negotiat\w+|demands?|rejects?|rejected|refus\w+|breach\w*|violat\w+|br[eo]ak\w*|collaps\w+|ends?|ended|expir\w+|hopes?|could|may|might|if|before|no|not|nothing|near|close to|plan\w*|years? (?:ago|after|on))\b", re.I)
+_TRUCE_ON_RX = re.compile(r"\b(?:begins?|began|starts?|started|(?:takes?|took|comes?|came|goes|went) into (?:effect|force)|takes? effect|took effect|agrees? (?:to|on)|agreed|signs?|signed|follows)\b", re.I)
+_TRUCE_NOT_RX = re.compile(r"\b(?:calls?|urges?|propos\w+|offers?|talks?|negotiat\w+|demands?|rejects?|rejected|refus\w+|breach\w*|violat\w+|br[eo]ak\w*|collaps\w+|ends?|ended|expir\w+|hopes?|could|may|might|if|before|no|not|nothing|near|close to|plan\w*|ago|years? (?:after|on)|anniversar\w+|since|still|remains?|continues?|last (?:week|month|year)|months?|that|which|faces?|fragile|shaky|strain\w*|(?:second|third|fourth|fifth|\d+(?:st|nd|rd|th)) (?:day|week))\b", re.I)
 
 
 def _truce(t):
-    return bool(_TRUCE_RX.search(t) and _TRUCE_ON_RX.search(t) and not _TRUCE_NOT_RX.search(t))
+    """A truce that begins now. Not one that holds, one of an earlier year, or one in a line that tells of deaths:
+    "Truce signed, 12 killed hours later" ranks by its dead, so an old truce never hides a deadly strike."""
+    old = any(int(y) < datetime.now(timezone.utc).year for y in re.findall(r"\b((?:19|20)\d\d)\b", t))
+    return bool(_TRUCE_RX.search(t) and _TRUCE_ON_RX.search(t) and not _TRUCE_NOT_RX.search(t) and not _DEAD_RX.search(t) and not old)
 
 
 def _tells(t):
