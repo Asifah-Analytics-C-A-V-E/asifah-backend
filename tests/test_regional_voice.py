@@ -346,6 +346,7 @@ store[R.MEMORY_KEY] = {'regions': {'wha': {'began': '2026-12-01T00:00:00+00:00',
 gpi_voice._rget = lambda k: store.get(k)
 gpi_voice._rset = lambda k, v, ttl: store.__setitem__(k, v) or True
 R._rget_checked = lambda k: (store.get(k), True)
+real_markets = R._region_markets
 R._region_markets = lambda region: ([], [])
 
 
@@ -579,6 +580,37 @@ am = V.amended(READ, [{'id': 'philippines', 'was': 3, 'now': 2}], True, ASIA, {}
 ok('one level moved: the rest of the longer read stays, in the words of the writer', am == 'Chinese ships operated near Japan, and Japan rose from L2 to L3. The Defense Post reports that Japan tracked the ships. Chinese ships pressed the Philippines at sea. It fired water at a boat. '
    'China and Taiwan are also at L3. The Philippines fell from L3 to L2 (warning). India is quiet.', am)
 ok('... and when too little would stay, code writes it anew', V.amended('Japan is at L3. The Philippines is at L3.', [{'id': 'philippines', 'was': 3, 'now': 2}], True, ASIA, {}) == '')
+
+# ── Dec 31 2026, second round: a claim of Moscow told as a report, a bet as something to watch, and a check that misread "but" ──
+print('-- who speaks in a headline, bets, and injured people')
+T_ = R.title_of
+ok('the speaker at the end of a headline stays', T_('President hiding failures behind claims on the north - Moscow', 'www.example.org') == 'Moscow says: President hiding failures behind claims on the north', T_('President hiding failures behind claims on the north - Moscow', 'www.example.org'))
+ok('... also an office', T_('Troops crossed the river - defense ministry', 'Reuters') == 'Defense ministry says: Troops crossed the river' and T_('Two dead in blast - officials', 'BBC') == 'Officials say: Two dead in blast')
+ok('... and an outlet goes, as before', T_('Turkey denies the pullout - Horseed Media', 'Horseed Media') == 'Turkey denies the pullout' and T_('Two women killed - BBC', 'GoogleNews-EN') == 'Two women killed' and T_('A deal is near - The Moscow Times', '') == 'A deal is near')
+ok('... a headline with no tail is left alone', T_('Ukraine takes a first step \u2013 a long remark on what comes after it and why', 'X') == 'Ukraine takes a first step \u2013 a long remark on what comes after it and why')
+ok('the writer gets it with the speaker', R._reports('moldova', W('', 'Leader of Moldova hiding failures - Moscow', 'www.example.org'), [])[0]['headline'] == 'Moscow says: Leader of Moldova hiding failures')
+ok('a report with no known outlet says so', R.pack('me', {'theatre_summary': {'syria': {'level': 4, 'display': 'Syria', 'level_reason': W('The level comes from news on Syria.', 'Forces enter the south of Syria', 'Some+search+term')}}})[0]['countries'][0]['reports'][0]['outlet'] == 'one outlet')
+CU = {'countries': [{'id': 'cuba', 'country': 'Cuba', 'level': 4, 'what_happened': ['A US strike hit Cuba.'], 'since_then': ['No two outlets have reported deaths from the US strike so far, but two or more report injured people.']}]}
+cu = lambda t: [x for x in R.check({'headline': 'A US strike hit Cuba', 'so_what': t, 'read': 'Cuba is at L4, a coercion posture, after the strike.', 'watch': ['Whether a second strike hits Cuba']}, CU)[1] if 'only one does' in x]
+ok('"no deaths, but two or more report injured people" is what the facts say', not cu('No two outlets have reported deaths from the strike so far, but two or more report injured people.') and not cu('Two or more outlets report injured people but no confirmed deaths from the strike.'), cu('No two outlets have reported deaths from the strike so far, but two or more report injured people.'))
+ok('... and "more than one outlet reports deaths" is still refused', cu('More than one outlet reports deaths from the strike.'))
+ok('a bet is nothing to watch', any('speaks of a bet' in x for x in eu_(watch=['Whether drones hit a second depot in Ukraine, as traders on prediction markets price it at 89%'])[1]))
+ok('sent back: a headline that says a war goes on', any('a war goes on' in x for x in eu_(headline='The ground war in Ukraine continues in the east')[2]))
+import types
+soon = lambda h: (datetime.now(timezone.utc) + timedelta(hours=h)).isoformat()
+ok('... and a place at the end is never made a speaker', T_('Blast kills three - Kabul', 'X') == 'Blast kills three', T_('Blast kills three - Kabul', 'X'))
+few = R.polish(eu_(read=good_eu['read'] + ' Three countries are at L2: the Baltic states, Greece and Romania.')[0], EU)['read']
+ok('a count that takes the Baltic states as one country goes', 'Three countries' not in few and few.endswith('The Baltic states, Greece and Romania are at L2.'), few)
+real_pm = sys.modules.get('prediction_markets')
+sys.modules['prediction_markets'] = types.SimpleNamespace(latest=lambda: {'items': [
+    {'id': 'a', 'label': 'A strike', 'pages': ['region:me'], 'flags': [{'kind': 'move', 'text': 'up'}], 'headline': {'odds': 89, 'ends': soon(9), 'ends_label': 'Dec 31', 'question': 'Strike by Dec 31?'}},
+    {'id': 'b', 'label': 'A capture', 'pages': ['region:me'], 'flags': [{'kind': 'move', 'text': 'up'}], 'headline': {'odds': 56, 'ends': soon(900), 'ends_label': 'Feb 7', 'question': 'Capture by Feb 7?'}}]})
+bets = real_markets('me')[0]
+if real_pm:
+    sys.modules['prediction_markets'] = real_pm
+else:
+    del sys.modules['prediction_markets']
+ok('odds that end within two days stay out, and the others carry their date', [(x['question'], x['until'], x['exact_question']) for x in bets] == [('A capture', 'Feb 7', 'Capture by Feb 7?')], bets)
 
 # ── 6. the month's budget ───────────────────────────────────────────────
 ledger = {}
