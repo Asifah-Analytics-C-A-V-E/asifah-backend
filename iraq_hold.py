@@ -219,8 +219,15 @@ def with_striker(say, title):
     if not m:
         return say
     who = m.group(1).replace('.', '')
-    who = {'American': 'a US', 'America': 'a US', 'United States': 'a US', 'US': 'a US', 'Israel': 'an Israeli', 'Israeli': 'an Israeli', 'Iranian': 'an Iranian'}.get(who, 'a ' + who)
-    return say.replace('a foreign strike', who + ' strike', 1)
+    who = {'American': 'US', 'America': 'US', 'United States': 'US', 'Israel': 'Israeli'}.get(who, who)
+    # "Iran claims all four killed in reported US strike in Iraq" (Dec 24 2026): the US did not claim it, so the page
+    # says "reported", as the headline does, and does not tell it as fact.
+    hedge = _HEDGED.search(str(title or '')[:m.start()][-40:] + ' ' + str(title or '')[m.end():][:60])
+    who = ('reported ' + who) if hedge else who
+    return say.replace('a foreign strike', ('an ' if who[0] in 'AEIOaeio' else 'a ') + who + ' strike', 1)
+
+
+_HEDGED = re.compile(r"\b(?:reported(?:ly)?|suspected|alleged(?:ly)?|apparent(?:ly)?|presumed|possible|unclaimed|blamed on|blames?|accus\w*|claims?|said to be|not (?:claimed|confirmed))\b", re.I)
 
 
 # What each event can set off: in Iraq, in the region, and in the world.

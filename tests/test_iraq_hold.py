@@ -239,6 +239,12 @@ class Levels(unittest.TestCase):
         for more, lv, say in cases:
             self.assertEqual(self.say(hit + more, now=now), (lv, say))
         self.assertEqual(H.with_striker(cases[0][2], cases[0][0][0]['title']), 'a US strike hit Iraq on December 21 and Baghdad condemned it')
+        # Dec 31: "reported US strike" in the headline, and the US did not claim it. The page says "reported" too.
+        self.assertEqual(H.with_striker(cases[0][2], 'Iran claims all four killed in reported US strike in Iraq were Iranians targeted for nationality'),
+                         'a reported US strike hit Iraq on December 21 and Baghdad condemned it')
+        self.assertEqual(H.with_striker(cases[0][2], 'Suspected Israeli drone strike hits PMF base in Anbar'),
+                         'a reported Israeli strike hit Iraq on December 21 and Baghdad condemned it')
+        self.assertEqual(H.with_striker(cases[0][2], 'Iranian strike hits Erbil'), 'an Iranian strike hit Iraq on December 21 and Baghdad condemned it')
         congress = [{'title': 'US strike in Iraq without congressional approval kills three', 'outlet': o} for o in ('A', 'B')]
         self.assertNotEqual(H._no_of(congress), 'unapproved')
         self.assertEqual(H._no_of([{'title': 'US strike in Dhi Qar is a violation of Iraqi sovereignty', 'outlet': 'A'}]), 'sovereignty')
