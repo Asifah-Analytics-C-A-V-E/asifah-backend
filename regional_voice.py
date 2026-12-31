@@ -80,8 +80,8 @@ import requests
 import gpi_voice as _gv
 import voice_levels as _vl
 
-__version__ = '2.7.0'
-PROMPT_VERSION = 'regional-v11'   # a prompt upgrade rewrites each region once
+__version__ = '2.8.0'
+PROMPT_VERSION = 'regional-v12'   # a prompt upgrade rewrites each region once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 REGION_NAMES = {
@@ -153,7 +153,7 @@ FACTS
 - If no report says who did it, do not put the name of an armed group beside it.
 - A level rises after an event, not "after one news site reported" it.
 - A headline that does not fit the topic or the country is noise. Leave it out.
-- What a government or an armed group says is a claim. Name who says it.
+- What a government or an armed group says is a claim. Name who says it. A headline that starts with "Moscow says:" is Moscow's claim, and not a finding of the outlet.
 - Write only the finished text. Never correct yourself in it, and never write about the text or its rules. Copy the two levels of a move from "level_change".
 - A level is not an event, and a high level is not news. Something is new only if "new" is true or "level_change" is there. Say that a long war goes on, briefly.
 - Say that people fight, attack or strike only when "what_happened" or a report says so.
@@ -161,7 +161,7 @@ FACTS
 - "why_it_matters" and "background" are standing facts. They were true before this week. Use them to explain, and never as this week's news. Nobody "prepares", "responds" or "rushes" unless "what_happened", "since_then" or a report says so.
 - Take no side. Never say what a government must, should, has to or needs to do. Show an open choice as a choice: "The US has a choice between more defenses, a strike back or a deal." If a person said it, name the speaker and quote the words.
 - "could", "may" and "might" are guesses. Use one only where the fact sheet uses it for the same thing.
-- "wider_pattern" and "traders" are extra. Use at most one sentence for one of them, in "read" only, and only if it adds something. Say "Traders on prediction markets", and never treat a bet as an event.
+- "wider_pattern" and "traders" are extra. Use at most one sentence for one of them, in "read" only, and only if it adds something. Say "Traders on prediction markets", give the date in "until", and never treat a bet as an event. Never put one in "watch".
 - "not_read" lists countries with no fresh scan. That does not mean calm. Say it in one sentence, such as "Asifah could not read the newest reports on Nigeria." If the list is empty, say nothing about it.
 
 CLEAR TO EVERY READER, AND NOT LIKE A FORM
@@ -420,7 +420,9 @@ def check(obj, facts):
                     hard.append('"%s" guesses ("%s"), and the fact sheet does not' % (f, m.group(0)))
             if _APPROVAL_RX.search(one):
                 hard.append('"%s" says "%s", and no report does. Say who condemned the act: "%s"' % (f, _APPROVAL_RX.search(one).group(0), one[:90]))
-            many, hurt = _MANY_RX.search(one), {x.group(0).lower()[:4] for x in _HURT_RX.finditer(one)}
+            clause = next((y for y in re.split(r', (?:but|and) ', one) if _MANY_RX.search(y)), one)         # "no two outlets report deaths, but two or more report injured people"
+            clause = re.sub(r'\b(?:but|and)?\s*no (?:\w+ )?(?:deaths?|dead|injur\w+)\b', '', clause)
+            many, hurt = _MANY_RX.search(one), {x.group(0).lower()[:4] for x in _HURT_RX.finditer(clause)}
             if many and hurt:
                 said = re.split(r'(?<=[.])\s|, (?:but|and) ', ' '.join(str(z) for c in rows for k in ('what_happened', 'since_then') for z in c.get(k) or []))
                 words = lambda rx: {x.group(0).lower()[:4] for y in said if rx.search(y) for x in _HURT_RX.finditer(y)}
@@ -443,6 +445,10 @@ def check(obj, facts):
                 hard.append('"watch" gives a level to "it". Name the country: "%s"' % one[:90])
             if re.search(r'\bcandidate', one, re.I) and not re.search(r'candidat', sheet, re.I):
                 hard.append('"%s" says "candidate", and no report does' % f)
+            if f == 'watch' and re.search(r'\b(?:traders|prediction markets?|odds)\b', one, re.I):
+                hard.append('"watch" speaks of a bet. Name the event: "%s"' % one[:90])
+            if f == 'headline' and re.search(r"\b(?:conflict|fighting|war)\b[^,;:]{0,40}\b(?:continues|goes on|remains|rages on|drags on)\b", one, re.I):
+                soft.append('the headline says that a war goes on. Tell an act or a decision of this week')
             if re.search(r'\bvoted\.$', one):
                 soft.append('"%s" does not say what the vote was about: "%s"' % (f, one[:90]))
             if _NO_NEWS_RX.search(one) and any(c['level'] >= 5 for c in _named_in(one, rows)):
@@ -609,7 +615,10 @@ def polish(view, facts):
             new['read'] = ' '.join(here[:at] + [one] + here[at:])
         if bad(new) < now:
             v, now = new, bad(new)
-    return v
+    # "Seven countries are at L2: the Baltic states, Belarus ..." counts three states as one. The list alone says it
+    new = dict(v, read=re.sub(r'(?<![\w-])(?:\d+|%s) countries are (also )?at (L\d): ([^.:;]*\bBaltic states\b[^.:;]*)\.' % '|'.join(_NUMBERS),
+                              lambda m: '%s are %sat %s.' % (m.group(3)[:1].upper() + m.group(3)[1:], m.group(1) or '', m.group(2)), v['read'], flags=re.I))
+    return new if new['read'] != v['read'] and bad(new) <= bad(v) else v
 
 
 def _headline_faults(v, facts):
@@ -834,6 +843,23 @@ def _near(lv, by, why, th):
     return [(t, o) for t, o in out if _KNOWN_RX.search(_outlet(o))]
 
 
+_SPEAKER_TAIL_RX = re.compile(r"^(?:Moscow|Kremlin|Kyiv|Kiev|Tehran|Beijing|Washington|White House|Pentagon|Ankara|Pyongyang|NATO|UN|EU|IDF|IRGC|Hamas|Hezbollah|Hizballah|Houthis"
+                              r"|(?:[\w.'\u2019-]+ ){0,4}(?:president|ministry|minister|officials?|police|army|military|governor|spokes(?:man|woman|person)|sources?|mayor|embassy|state media|office|lawmaker|diplomat|envoy|PM|FM))$", re.I)
+
+
+def title_of(title, outlet=''):
+    """A headline without the outlet at its end. Dec 31 2026: "Sandu hiding failures ... - Moscow" lost its last word and the
+    page said "One news site reports that Sandu is hiding failures". A speaker at the end stays: "Moscow says: ..."."""
+    t = str(title or '').strip()
+    m = re.search(r'\s+[-|\u2013\u2014]\s+([^-|\u2013\u2014]{2,40})$', t)
+    if not m:
+        return t
+    tail, squash = m.group(1).strip(), lambda x: re.sub(r'\W+|^the ', '', str(x or '').lower())
+    if _SPEAKER_TAIL_RX.match(tail) and squash(tail) != squash(outlet):
+        return '%s %s: %s' % (tail[:1].upper() + tail[1:], 'say' if re.search(r'(?:officials|sources|police|Houthis)$', tail, re.I) else 'says', t[:m.start()])
+    return t[:m.start()] if t[m.start():].strip()[0] in '-|' else t
+
+
 def _reports(th, why, own, others=()):
     """[{outlet, headline}]: the headline behind the level, then the sources of the country's own signals, then a headline
     under another country that puts an act in this one. The one that tells the most comes first."""
@@ -844,7 +870,7 @@ def _reports(th, why, own, others=()):
                  for x in (s.get('sources') or [])[:3] if isinstance(x, dict)]
     near = [(t, o) for t, o in others if t and _outlet(o) and _tells(str(t))[0] <= 1 and _act_there(th, str(t))]
     for title, outlet in rows + near[:4]:
-        t = re.sub(r'\s+-\s+([^-]{2,40})$', '', _txt(title, 170))
+        t = title_of(_txt(title, 170), outlet)
         tail = re.search(r'\s-\s([^-]{2,40})$', _txt(title, 170))
         k = re.sub(r'\W+', '', t.lower())[:60]
         if t and k not in seen:
@@ -926,6 +952,8 @@ def pack(region, bluf, events=None, levels=None, now=None):
         row['new'] = bool(th in was or (ev and not ev.get('floor') and _hours(ev, now) <= NEW_HOURS))
         if len(rows) < 7:
             row['reports'] = _reports(th, why[th], own, _near(lv, by, why, th))
+            for r in row['reports']:
+                r['outlet'] = r['outlet'] or 'one outlet'                       # a search term stood there. Without a name, the writer told the headline as a fact
             for r in row['reports']:             # the writer sees no web address, and AFP is a news agency to most readers
                 r['outlet'] = _site(r['outlet'])
                 if th == 'philippines' and r['outlet'].upper() != 'AFP':
@@ -1010,7 +1038,12 @@ def _region_markets(region):
         if 'region:%s' % region not in (it.get('pages') or []) or not it.get('flags'):
             continue
         h = it.get('headline') or {}
-        rows.append({'question': it.get('label'), 'traders_odds_now': h.get('odds'),
+        try:                                     # odds of a question that ends in hours say nothing about what comes
+            if (datetime.fromisoformat(h['ends']) - datetime.now(timezone.utc)).total_seconds() < 48 * 3600:
+                continue
+        except (KeyError, TypeError, ValueError):
+            pass
+        rows.append({'question': it.get('label'), 'exact_question': h.get('question') or h.get('option'), 'until': h.get('ends_label'), 'traders_odds_now': h.get('odds'),
                      'flags': [f.get('text') for f in it['flags']],
                      'settled': ['"%s" settled %s' % (s.get('question') or s.get('option'), s.get('settled_label'))
                                  for s in (it.get('settled_recent') or [])[:1]],
