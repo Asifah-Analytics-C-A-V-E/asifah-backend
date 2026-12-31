@@ -1,6 +1,6 @@
 """
 Asifah Analytics -- WHAT THE GPI MAP KNOWS ABOUT EACH COUNTRY
-v1.2.0 -- 30 December 2026  |  ME backend (called once per GPI build)
+v1.2.1 -- 31 December 2026  |  ME backend (called once per GPI build)
 
 WHY THIS EXISTS
 The GPI map coloured a country only when one of its signals was in the GPI's
@@ -34,6 +34,10 @@ names no type, so India at L2 counted zero. A region's reason may now carry
 'pressure_type'. It comes after a type that the sentence names, and before the
 signals with no number.
 
+v1.2.1: A WAR THAT GOES ON IS KINETIC
+On Dec 31 2026 Mali at L3 had no type. Its reason said "The war between the army and
+armed groups, which began in 2012, goes on", and no signal came with it.
+
 WHAT IT DOES NOT DO
 It feeds the map and nothing else. No level, score, ranking, narrative or voice
 reads it. It makes no request and stores nothing of its own.
@@ -41,7 +45,7 @@ reads it. It makes no request and stores nothing of its own.
 
 import re
 
-__version__ = '1.2.0'
+__version__ = '1.2.1'
 
 TYPES = ('kinetic', 'economic', 'diplomatic', 'humanitarian', 'governance')
 
@@ -54,11 +58,11 @@ WHY_MAX = 240
 
 # What the reason sentence must say for it to name a type. The first match wins, so
 # an attack on a gas ship is an attack. 'War' alone names no type: "Sudan's war and
-# the Nile" is Egypt's diplomacy.
+# the Nile" is Egypt's diplomacy. A country's own war that goes on does.
 _NAMES = (
     ('kinetic', re.compile(r'\b(attack\w*|air ?strikes?|drone strikes?|foreign strike|strikes? (?:on|killed|hit)|'
                            r'drones?|missiles?|rockets?|shelling|bomb\w*|kill(?:s|ed|ing)|fighting|ground war|'
-                           r'patrols?|abducted|clash\w*)\b', re.I)),
+                           r'patrols?|abducted|clash\w*|(?<!trade )(?<!tariff )(?:wars?|fight) (?:between|in|against|with)\b[^.]*\bgo(?:es)? on)\b', re.I)),
     ('humanitarian', re.compile(r'\b(famine|hunger|displace\w*|refugees|cholera|from their homes)\b', re.I)),
     ('economic', re.compile(r'\b(gas|oil|exports?|tariffs?|sanctions|trade|currency|debt)\b', re.I)),
     ('governance', re.compile(r'\b(coup|elections?|parliament|court|protest(?:s|ers))\b', re.I)),

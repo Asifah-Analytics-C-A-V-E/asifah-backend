@@ -83,6 +83,10 @@ LIVE = [
     ('philippines', 2, 'China patrols near Sabina Shoal, which the Philippines also claims.', [], {'kinetic': 2}),
     ('dprk', 2, 'South Korea and the US spoke or acted on North Korea this week.',
      [bare('dprk', 'border_dyads', 'Border activity elevated', None, 'kinetic')], {'kinetic': 2}),
+    # v1.2.1: a country's own war that goes on (the live data of Dec 31 2026). A neighbor's war is not one.
+    ('mali', 3, 'The war between the army and armed groups, which began in 2012, goes on. No new major act is in this week\u2019s news.', [], {'kinetic': 3}),
+    ('mali', 3, 'The trade war between them slowed, and talk goes on.', [], {'economic': 3}),
+    ('chad', 2, 'The level comes from news on the war in Sudan. Trade goes on.', [], {'economic': 2}),
     # nothing names a type, or only a quoted headline or a line that changes no level does: stay empty
     ('panama', 2, 'The main report this week: \u201cSoldiers killed in an attack abroad\u201d (a paper).', [], {}),
     ('canada', 2, 'Talks went on. Iran threatened Canada with missiles. This does not change the level.', [], {}),
@@ -96,6 +100,13 @@ LIVE = [
 for country, level, reason, signals, want in LIVE:
     assert one(country, level, reason, signals) == want, (country, one(country, level, reason, signals))
 print('ok  a country at L2 or higher has the type its own data names, and no guess')
+
+# Every sentence that this server writes for a war that goes on names the type.
+import war_floor
+WARS = [str(w.get('reason') or '') for w in war_floor.WARS.values() if isinstance(w, dict)]
+WARS = [w for w in WARS if 'go on' in w or 'goes on' in w]
+assert len(WARS) >= 8 and all(gpi_map._type_named(w + '.') == 'kinetic' for w in WARS), [w for w in WARS if gpi_map._type_named(w + '.') != 'kinetic']
+print('ok  all %d sentences for a war that goes on read as kinetic' % len(WARS))
 
 # ── v1.2.0: a region can state the type (India, the live data of Dec 28 and 30 2026) ──
 ODDS = 'India and Pakistan were at odds this week.'
