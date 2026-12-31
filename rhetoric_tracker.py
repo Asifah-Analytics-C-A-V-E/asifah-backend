@@ -1957,9 +1957,11 @@ def read_weapons_watch(fresh_articles):
         for a in list(fresh_articles) + _ER.fresh(found, 'Lebanon explosives news')[0]:
             outlet = _ER.outlet_of(a)
             reports.append(_ARMS.report(_ER.headline_of(a), a.get('url'), _parse_pub_date(a.get('publishedAt')), outlet, _outlet_display(a, outlet)))
-        kept = _ARMS.keep((_redis_get(_ARMS.STORE_KEY) or {}).get('reports'), reports)
-        _redis_set(_ARMS.STORE_KEY, {'reports': kept, 'saved_at': datetime.now(timezone.utc).isoformat()}, ttl=_ARMS.DAYS * 24 * 3600)
-        return _ARMS.state(kept)
+        stored = _redis_get(_ARMS.STORE_KEY) or {}
+        kept = _ARMS.keep(stored.get('reports'), reports)
+        card = _ARMS.state(kept, starts=stored.get('starts'))
+        _redis_set(_ARMS.STORE_KEY, {'reports': kept, 'starts': _ARMS.remember(stored.get('starts'), card), 'saved_at': datetime.now(timezone.utc).isoformat()}, ttl=_ARMS.DAYS * 24 * 3600)
+        return card
     except Exception as e:
         print(f"[Lebanon Rhetoric] weapons watch skipped: {str(e)[:120]}")
         return {'on': False, 'level_effect': 'none', 'error': str(e)[:120]}
@@ -2644,8 +2646,20 @@ _ISRAEL_ACTS_RX = re.compile(
 _AR_WEAPON_RX = re.compile(r"صواريخ|صاروخ|مسي(?:ّ)?ر(?:ة|ات)|المقاومة|عملي(?:ة|ات)|هجم(?:ة|ات)|قذائف|رشق(?:ة|ات)|طائرات")
 
 
+# Dec 30 2026: "Hezbollah rejects Israel's claims strike targeted arms" (Daily Sabah) is a statement about
+# Israel's strike. What Hizballah rejects or condemns, and what Israel claims, is not Hizballah's act. The
+# next clause is read: "Hezbollah rejects ceasefire, launches drones at northern Israel" stays an attack.
+_CLAUSE = r"(?:(?!\s+and\s+(?:then\s+)?(?:fires?|fired|launch\w*|attack\w*|target\w*|shells?|shelled|hits?|strikes)\b)[^,;:.!?])*"
+_ANSWERS_RX = re.compile(
+    _HEZ_RX + r"\s+(?:\w+\s+)?(?:reject|den(?=y|ies|ied)|dismiss|refut|disput|condemn|slam|denounc|decr(?=y|ies|ied)|blast|contradict)\w*\b" + _CLAUSE
+    + r"|\bisrael(?:i|['\u2019]?s)?\s+(?:\w+\s+)?(?:claims?|allegations?|accusations?)\b" + _CLAUSE)
+
+
 def _without_israel_acting(head):
-    """The headline without the parts where Israel is the one that attacks."""
+    """The headline without the parts where Israel is the one that attacks, or where Hizballah only
+    answers what Israel did or said."""
+    head = _ANSWERS_RX.sub(' ', head)
+
     def cut(m):
         by_verb = m.group(0).startswith(('تستهدف ', 'استهدفت '))
         return m.group(0) if by_verb and _AR_WEAPON_RX.search(head[:m.start()]) else ' '
@@ -2690,10 +2704,19 @@ _HIZ_HITS_RX = re.compile(
     r"(?:פגע(?:ה|ו)?|פוגע(?:ת|ים|ות)?|נפל(?:ה|ו)?|נחת(?:ה|ו)?|התפוצ(?:ץ|צה|צו)|התרסק(?:ה|ו)?)\s+(?:" + _W + r"\s+){0,2}?" + _HE_ISR)
 
 
+# Dec 30 2026: the strike of Dec 26 hit an apartment south of Beirut. That is not a strike in Beirut.
+_OUTSIDE_BEIRUT_RX = re.compile(
+    r"\b(?:(?:just\s+)?(?:south|north|east|south-?east|north-?east)\s+of|outside(?:\s+of)?|near|close to|on the outskirts of|(?:km|kilomet(?:er|re)s?|miles?)\s+from)\s+(?:central\s+)?beirut\b"
+    r"|(?:جنوبي?|قرب|خارج|بالقرب من)\s+(?:العاصمة\s+)?بيروت|(?:מדרום|דרומית|מצפון|צפונית|ליד|סמוך)\s+ל?ביירות")
+
+
 def _struck_places(head, places):
     """The places that were struck, for the level line. "Israeli strikes hit the Bekaa; road blockades
     disrupt Beirut airport" is the Bekaa. The level itself is read as before."""
     hit = ' ; '.join(_PLACE.in_lebanon(head))
+    if 'beirut' in places and not _has_any([w for w, k in _PLACE_KEYS if k == 'beirut'], _OUTSIDE_BEIRUT_RX.sub(' ', head)):
+        places = [p for p in places if p != 'beirut']
+    hit = _OUTSIDE_BEIRUT_RX.sub(' ', hit)
     return [key for key in places if any(k == key and w in hit and _ER.phrase_in(w, hit) for w, k in _PLACE_KEYS)] if hit else places
 
 
@@ -2701,16 +2724,31 @@ def without_disputed_strikes(standing, card):
     """The week's evidence for the level LINE, without first reports of a strike on Beirut that Israel
     denied (the blasts of Dec 28 2026). The level is not read from this. When no other strike
     or attack is left, nothing is taken out."""
-    nights = [_parse_pub_date(e.get('first_seen')) for e in (card or {}).get('events') or []
-              if 'Beirut' in str(e.get('area')) and any(c.get('claim') == 'not_strike' and 'Israel' in str(c.get('who')) for c in e.get('claims') or [])]
+    # The first reports can leave the card, so the day of the event in Beirut counts too.
+    nights = []
+    for e in (card or {}).get('events') or []:
+        seen, noon = _parse_pub_date(e.get('first_seen')), _parse_pub_date(e.get('first_report'))
+        if ('Beirut' in str(e.get('area')) and any(c.get('claim') == 'not_strike' and 'Israel' in str(c.get('who')) for c in e.get('claims') or [])) and seen:
+            nights.append((min(seen, noon - timedelta(hours=12) if noon else seen) - timedelta(hours=1), seen + timedelta(hours=18)))
+
+    def that_night(at):
+        return bool(at) and any(a <= at <= b for a, b in nights)
 
     def disputed(item):
         at = _parse_pub_date(item.get('pub'))
         head = str(item.get('title') or '').lower()
         told = _PLACE.in_lebanon(head)[:1]
-        return (item.get('kind') == 'israeli_strike' and at and any(n and timedelta(hours=-1) <= at - n <= timedelta(hours=18) for n in nights)
+        return (item.get('kind') == 'israeli_strike' and that_night(at)
                 and bool(told) and _has_any(_BEIRUT_WORDS + ['dahye'], told[0]) and not re.search(r'kill|assassinat|اغتيال|مقتل', told[0]))
-    out = {th: {l: {o: i for o, i in by_o.items() if not disputed(i)} for l, by_o in by_l.items()} for th, by_l in (standing or {}).items()} if nights else standing
+
+    def undisputed(item):
+        """An outlet's kept report is its newest, with the places of its earlier ones. Beirut leaves
+        when the outlet named it only that night."""
+        named = (item.get('where') or {}).get('beirut')
+        if item.get('kind') != 'israeli_strike' or not named or named == item.get('pub') or not that_night(_parse_pub_date(named)):
+            return item
+        return dict(item, places=[p for p in item.get('places') or [] if p != 'beirut'])
+    out = {th: {l: {o: undisputed(i) for o, i in by_o.items() if not disputed(i)} for l, by_o in by_l.items()} for th, by_l in (standing or {}).items()} if nights else standing
     left = [i for by_l in (out or {}).values() for by_o in by_l.values() for i in by_o.values() if i.get('kind')]
     return out if left else standing
 
@@ -2813,7 +2851,11 @@ def _evidence_item(article, outlet, kind=None, places=None):
     return {'title': _ER.headline_of(article)[:160], 'url': article.get('url', ''),
             'pub': str(article.get('publishedAt') or article.get('published') or ''),
             'seen': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-            'outlet_name': _outlet_display(article, outlet), 'kind': kind, 'places': list(places or [])}
+            'outlet_name': _outlet_display(article, outlet), 'kind': kind, 'places': list(places or []),
+            'where': {p: str(article.get('publishedAt') or article.get('published') or '') for p in places or []}}      # when the outlet last named each place
+
+
+_OLD = datetime(2000, 1, 1, tzinfo=timezone.utc)
 
 
 def put_evidence(scan_ev, thread, level, outlet, item):
@@ -2825,7 +2867,11 @@ def put_evidence(scan_ev, thread, level, outlet, item):
         places = list(old.get('places') or [])
         places += [p for p in (item.get('places') or []) if p not in places]
         newest = item if str(item.get('pub') or '') >= str(old.get('pub') or '') else old
-        item = dict(newest, places=places, kind=newest.get('kind') or old.get('kind') or item.get('kind'),
+        where = dict(old.get('where') or {})
+        for p, pub in (item.get('where') or {}).items():
+            if p not in where or (_parse_pub_date(pub) or _OLD) >= (_parse_pub_date(where[p]) or _OLD):
+                where[p] = pub
+        item = dict(newest, places=places, where=where, kind=newest.get('kind') or old.get('kind') or item.get('kind'),
                     own=_L5._own(old) or _L5._own(item))      # one of its reports has its own link and date
     by_outlet[outlet] = item
 
@@ -2920,6 +2966,10 @@ def drop_misread_attacks(threads):
             for outlet in [o for o, i in by_outlet.items() if isinstance(i, dict) and _misread(i)]:
                 print('[Lebanon Rhetoric] misread report dropped: %s' % by_outlet[outlet].get('title'))
                 del by_outlet[outlet]
+            for i in by_outlet.values():       # kept before Dec 31 2026: its places are read again from its headline
+                if isinstance(i, dict) and i.get('kind') == 'israeli_strike' and 'where' not in i:
+                    i['places'] = kinetic_event(str(i.get('title') or '').lower())[2]
+                    i['where'] = {p: str(i.get('pub') or '') for p in i['places']}
     return threads
 
 
@@ -4393,7 +4443,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.7.1',   # Dec 30 2026: the box of an L5 event shows L5, and the Litani red line needs Hizballah's own men or weapons there | Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.7.2',   # Dec 31 2026: a strike south of Beirut is not one in Beirut, and what Hizballah rejects or condemns is not its attack | Dec 30 2026: the box of an L5 event shows L5, and the Litani red line needs Hizballah's own men or weapons there | Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 

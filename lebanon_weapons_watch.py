@@ -45,7 +45,7 @@ from datetime import datetime, timedelta, timezone
 import lebanon_l5_rule as _L5
 import strike_place as _PLACE
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'      # Dec 31 2026: the start of an event is remembered, and each side's claims stay on the card
 
 DAYS = 7
 STORE_KEY = 'rhetoric:lebanon:weapons_watch:week'
@@ -374,7 +374,9 @@ def _same(text):
 
 
 def keep(kept, new, now=None):
-    """This scan's reports plus the kept ones, one per outlet and headline, 7 days at most."""
+    """This scan's reports plus the kept ones, one per outlet and headline, 7 days at most.
+    Over MOST_KEPT, the newest stay, and so do the oldest 20 and the newest four of each side's claim:
+    on Dec 30 2026 the first reports had been pushed out."""
     now = now or datetime.now(timezone.utc)
     out = {}
     for item in list(kept or []) + [n for n in new if n]:
@@ -384,7 +386,23 @@ def keep(kept, new, now=None):
         key = (_L5._newsroom(item.get('outlet')), _same(item.get('title')))
         if key not in out or (item.get('own') and not out[key].get('own')):
             out[key] = item
-    return sorted(out.values(), key=lambda i: i['pub'], reverse=True)[:MOST_KEPT]
+    rows = sorted(out.values(), key=lambda i: i['pub'], reverse=True)
+    if len(rows) <= MOST_KEPT:
+        return rows
+    stay, count = {id(i) for i in rows[-20:]}, {}
+    for i in rows:
+        r = read(i.get('title'), i.get('outlet_name') or i.get('outlet'), _when(i))
+        for claim in r['claims'] if r and _news(i) else ():
+            key = (claim, r['by'].get(claim, ''), bool(i.get('own')))
+            count[key] = count.get(key, 0) + 1
+            if count[key] <= 4:
+                stay.add(id(i))
+    room = MOST_KEPT - len(stay)
+    for i in rows:
+        if room > 0 and id(i) not in stay:
+            stay.add(id(i))
+            room -= 1
+    return [i for i in rows if id(i) in stay]
 
 
 # ── What the page says ──────────────────────────────────────────────────
@@ -643,11 +661,13 @@ def _live(items):
 
 
 def _event_rows(rows):
-    """The rows of one site without older stories that only share the place, and the time of the event.
+    """The rows of one site without older stories that only share the place, the time of the event, and
+    whether older rows were cut.
     On Dec 28 2026 one story of Dec 23 joined, and the card said "Dec 23 to Dec 28"."""
     blasts = sorted((i for i in rows if i['read']['blast']), key=_when)
     if not blasts:
-        return rows, min(_when(i) for i in rows)
+        return rows, min(_when(i) for i in rows), False
+    oldest = blasts[0]
     while True:                         # a few reports, then a day of silence, then the event
         cut = next((n for n in range(1, len(blasts)) if _when(blasts[n]) - _when(blasts[n - 1]) >= timedelta(hours=24)), 0)
         if not cut or len(_rooms(blasts[:cut], False)) * 5 > len(_rooms(blasts[cut:], False)):
@@ -655,7 +675,30 @@ def _event_rows(rows):
         blasts = blasts[cut:]
     # The event starts where a second newsroom reports it within six hours.
     start = next((_when(i) for i in blasts if len(_rooms([b for b in blasts if timedelta(0) <= _when(b) - _when(i) <= timedelta(hours=6)], False)) >= 2), _when(blasts[0]))
-    return [i for i in rows if _when(i) >= start], start
+    return [i for i in rows if _when(i) >= start], start, blasts[0] is not oldest
+
+
+# The first reports of an event are the first to leave the store. So each scan keeps when the event at a
+# site started and when it was last reported ("starts" in the store), and the next scan goes on from there.
+# This one had started before the store kept starts. Al Jazeera, Dec 28 2026: three blasts in Beirut's suburbs.
+KNOWN_STARTS = {'beirut': {'first': '2026-12-27T22:20:00+00:00', 'last': '2026-12-30T22:56:00+00:00'}}
+
+
+def _started(zone, first, cut, starts):
+    """The start of the event: the remembered one when today's reports go on from it."""
+    old = (starts or {}).get(zone) or KNOWN_STARTS.get(zone)
+    try:
+        was, last = (datetime.fromisoformat(old[k]) for k in ('first', 'last'))
+    except (TypeError, KeyError, ValueError):
+        return first
+    return was if not cut and was < first <= last else first
+
+
+def remember(starts, card, now=None):
+    """The starts to store for the next scan. Takes them out of `card`. The start of a card that is
+    off for a scan is kept for 7 days."""
+    since = ((now or datetime.now(timezone.utc)) - timedelta(days=DAYS)).isoformat()
+    return dict({z: s for z, s in (starts or {}).items() if str(s.get('last')) >= since}, **card.pop('starts', {}))
 
 
 def _day_noon(when):
@@ -664,8 +707,9 @@ def _day_noon(when):
     return day - _L5.BEIRUT_WINTER
 
 
-def state(kept, now=None):
-    """What the page shows, or {'on': False}. `kept` is keep()'s list."""
+def state(kept, now=None, starts=None):
+    """What the page shows, or {'on': False}. `kept` is keep()'s list, `starts` what the last scan
+    gave back as 'starts'."""
     now = now or datetime.now(timezone.utc)
     items = []
     for i in kept or []:
@@ -693,13 +737,14 @@ def state(kept, now=None):
         if not any(i['read']['family'] == 'site' for i in rows) or not _live(rows):
             continue
         # A strike report counts here only near the event: within a day of its first report.
-        site_rows, first = _event_rows([i for i in rows if i['read']['family'] == 'site'])
+        site_rows, first, cut = _event_rows([i for i in rows if i['read']['family'] == 'site'])
+        first = _started(z, first, cut, starts)
         rows = [i for i in rows if i in site_rows or i['read']['family'] == 'strike' and -timedelta(hours=6) <= _when(i) - first <= timedelta(hours=18)]
         if not _live(rows):
             continue
         areas = [i['read']['area'] for i in rows if i['read']['area']]
         area = max(sorted(set(areas)), key=lambda a: (areas.count(a) + (100 if 'suburbs' in a and areas.count(a) >= 2 else 0))) if areas else ''
-        events.append((rows, dict(_site(rows, area, plotted, now), area=area, first_seen=first)))
+        events.append((rows, dict(_site(rows, area, plotted, now), area=area, first_seen=first, zone=z)))
     found = {}
     for i in items:
         if i['read']['family'] == 'found':
@@ -715,11 +760,15 @@ def state(kept, now=None):
     if not events:
         return {'on': False, 'level_effect': 'none', 'version': __version__}
     out = []
+    begun = {}
     for rows, ev in events:
         # first_report is the day of the event in Beirut. The first reports of a blast after midnight
         # there still have the date of the day before in UTC and in America.
         first, last = ev.pop('first_seen', None) or min(_when(i) for i in rows), max(_when(i) for i in rows)
         day = _day_noon(first)
+        if ev.get('zone'):
+            begun[ev['zone']] = {'first': first.isoformat(), 'last': last.isoformat()}
+        ev.pop('zone', None)
         ev.update(first_seen=first.isoformat(), last_seen=last.isoformat(), first_report=day.isoformat(), last_report=max(last, day).isoformat(), outlets=len(_rooms(rows)), reports=_rows(rows, 8))
         ev['background'] = [{k: b[k] for k in ('date', 'text', 'source', 'url')} for b in BACKGROUND
                             if ev['kind'] in b['for'] and now.date().isoformat() <= b['until']]
@@ -727,7 +776,7 @@ def state(kept, now=None):
     out.sort(key=lambda e: e['last_report'], reverse=True)
     out.sort(key=lambda e: ('site', 'plot', 'found').index(e['kind']))
     top = out[0]
-    return {'on': True, 'short': top['short'], 'answer': top['answer'], 'detail': top.get('detail', ''), 'line': '%s. %s' % (top['short'].split(':')[0], top['answer']), 'watch': top['watch'][0], 'events': out,
+    return {'on': True, 'short': top['short'], 'answer': top['answer'], 'detail': top.get('detail', ''), 'starts': begun, 'line': '%s. %s' % (top['short'].split(':')[0], top['answer']), 'watch': top['watch'][0], 'events': out,
             'first_report': top['first_report'], 'last_report': top['last_report'],
             'level_effect': 'none', 'level_note': 'This card sets no level. It tells what is known, and who says it.',
             'fades': 'The card leaves the page when no outlet has reported on this for 7 days.', 'version': __version__}
