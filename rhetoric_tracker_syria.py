@@ -1846,6 +1846,26 @@ def _write_turkey_footprint(result, articles):
         print("[Syria Rhetoric] Turkey footprint write error: %s" % e)
 
 
+def _save_reason(headline, outlet, level, read=None, write=None):
+    """The world page (level_jump.py) quotes the headline in Syria's last good scan. The shared level rule
+    saves the first strong headline of the scan, before the flashpoint that set the level is named. On
+    Dec 30 2026 it named a strike on a bus in Lebanon as the report behind Syria's L4."""
+    try:
+        import level_gate
+        import scan_health
+        key = scan_health._key('syria')
+        memo = (read or level_gate._redis_get)(key)
+        good = memo.get('good') if isinstance(memo, dict) else None
+        if not headline or not isinstance(good, dict) or good.get('level') != level:
+            return False
+        memo['good'] = dict(good, headline=str(headline), outlet=str(outlet or ''))
+        (write or level_gate._redis_set)(key, memo, scan_health.KEY_TTL)
+        return True
+    except Exception as e:
+        print(f"[Syria Rhetoric] reason not saved: {str(e)[:80]}")
+        return False
+
+
 def run_syria_rhetoric_scan(days=3):
     """Full Syria rhetoric scan. v2.0: delta, specificity, baselines, cross-theater."""
     print(f"[Syria Rhetoric Scan] Starting v2.0 scan ({days}-day window)...")
@@ -1992,6 +2012,7 @@ def run_syria_rhetoric_scan(days=3):
             _says = dict(_says, headline=_fl['headline'], outlet=_fl['outlet'],
                          sentence="%s It's at L%d because %s." % (_says['sentence'].split(" It's at ")[0].split(' It stays at ')[0], max_level, _fl['reason']))
             result['level_explainer'] = _says
+            _save_reason(_fl['headline'], _fl['outlet'], max_level)      # the world page quotes the same headline
         if _says.get('sentence') and max_level <= 2 and syria_flashpoints.QUIET_NOTE not in _says['sentence']:
             result['level_explainer'] = dict(_says, sentence=_says['sentence'] + ' ' + syria_flashpoints.QUIET_NOTE)
     except Exception as _qn_err:
