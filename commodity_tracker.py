@@ -2900,6 +2900,12 @@ _set('honduras', 'palm_oil', {'role': 'producer', 'weight': 0.6, 'data_as_of': _
 _set('honduras', 'oil', {'role': 'consumer', 'weight': 0.9, 'data_as_of': _V,
      'note': "Imports all of its fuel, and a large share of its electricity runs on imported bunker fuel and diesel; fuel subsidies and power-sector debt make crude spikes a fiscal and political problem."})
 
+# ── C1. ETHIOPIA (new row, Africa; Dec 31 2026, with the Ethiopia rhetoric tracker) ──
+_set('ethiopia', 'coffee', {'role': 'producer', 'weight': 1.0, 'data_as_of': '2026-12',
+     'note': "The largest coffee producer in Africa, with about 12 million bags expected in 2026/27 (USDA). Coffee brings in about $3 billion a year, nearly a third of its exports, and "
+             "it pays for fuel, food and arms. Europe buys about 30% of it, and an EU rule on deforestation applies to large buyers since December 30, 2026. Most beans go by road or rail to Djibouti. "
+             "Watch: fighting in Oromia, where much of it grows, and the road to Djibouti."})
+
 # ── C2. HONDURAS: gold (Dec 21 2026, with the Honduras rhetoric tracker) ──
 _set('honduras', 'gold', {'role': 'producer', 'weight': 0.5, 'data_as_of': '2026-12',
      'note': "Gold exports were about $246M in 2025 (INE, preliminary), up from $193M in 2024; the rise is price, not "

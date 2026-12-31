@@ -374,6 +374,15 @@ SOUTH_AFRICA_ARMY_WORDS = (
     'joint exercise', 'warship', 'air force', 'troop withdrawal', 'military budget', 'defence budget', 'riots', 'looting',
 )
 
+# Ethiopia's wars, in the words that headlines use (Dec 31 2026). None names the country, so each one
+# counts only when the same text names Ethiopia, one of its regions or a group there (NEEDS_COUNTRY_NAME).
+ETHIOPIA_WAR_WORDS = (
+    'drone strike', 'drone strikes', 'drone attack', 'airstrike', 'airstrikes', 'air strike', 'air strikes', 'shelling', 'shelled', 'artillery',
+    'amass forces', 'amass troops', 'troops mass', 'redeploys troops', 'redeploys forces', 'troops deployed', 'army captures', 'army retakes', 'forces seize', 'forces capture', 'forces retake',
+    'ambush', 'military offensive', 'soldiers killed', 'fighter jets', 'su-35', 'su-35s', 's-400', 's-400s', 'wing loong', 'mobilization', 'mobilisation', 'mobilizes', 'mobilises', 'military camp', 'rsf camp', 'rsf camps',
+    'fano fighters', 'tigray forces', 'tigrayan forces', 'aggressor state', 'metema', 'gallabat',
+)
+
 MILITARY_ACTORS = {
     # ------------------------------------------------
     # GLOBAL / NORTHCOM — United States (multi-theatre anchor)
@@ -3953,12 +3962,12 @@ MILITARY_ACTORS = {
             'ethiopia state defence policy', 'ankober',
             # Drone strikes (TB2, etc.)
             'tb2 ethiopia', 'bayraktar ethiopia',
-            'iranian drones ethiopia', 'mohajer ethiopia',
+            'iranian drones ethiopia', 'mohajer ethiopia', 'akinci ethiopia',
+            # v3.30.0 (Dec 31 2026): the Sudan border (Metema, the RSF camps), Russian Su-35 jets, Chinese Wing Loong III drones
+            'debre zeit', 'harar meda', 'ethiopian troops', 'ethiopian soldiers', 'ethiopian army',
+            *ETHIOPIA_WAR_WORDS,
         ],
-        'rss_feeds': [
-            'https://news.google.com/rss/search?q=ethiopia+military+OR+endf+OR+ethiopia+tigray&hl=en&gl=US&ceid=US:en',
-            'https://news.google.com/rss/search?q=amhara+fano+OR+eritrea+ethiopia+OR+oromia+ola&hl=en&gl=US&ceid=US:en',
-        ]
+        'rss_feeds': [],     # its feeds are in the list that the scan reads: 'Ethiopia Military (Google)' and 'Ethiopia Sudan Border (Google)'
     },
 
     'kenya': {
@@ -5298,7 +5307,8 @@ LOCATION_MULTIPLIERS = {
 # Dec 26 2026 (c): Brazil had no entry here at all, so its card could only stay empty.
 # Dec 26 2026 (e): Nigeria fights three wars at home, and none of them reached its card.
 # Dec 27 2026: South Africa's army works at home, beside the police, so its own signals set its own card.
-SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador', 'colombia', 'brazil', 'nigeria', 'south_africa'}
+# Dec 31 2026: Ethiopia fights two wars at home and one front on its border, and its card could not show them.
+SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador', 'colombia', 'brazil', 'nigeria', 'south_africa', 'ethiopia'}
 
 ASSET_TARGET_MAPPING = {
     'centcom': {
@@ -5722,7 +5732,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.29.0'   # Dec 30 2026: North Korea -- one story counts once on both Koreas' cards, an act that two outlets report (nuclear test, attack, launch, border crossing) sets a level by itself (story_once.py), and a story that only names Kim counts when it also has a military word. (3.28.0) Dec 27 2026 (c): Kuwait -- words that real headlines use (they count only beside a Kuwaiti name; Kuwait's words about attacks elsewhere, ships at sea and 1990 stay out), feeds limited to 7 days, a floor for this winter's attacks. (3.27.0) Dec 27 2026 (b): South Africa actor (Africa theatre, tier 3): soldiers beside the police at home, naval drills, troops abroad. (3.26.0) Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.30.0'   # Dec 31 2026: Ethiopia -- words that real headlines use (they count only beside an Ethiopian name), two news feeds limited to 7 days, the Sudan border, Su-35 jets and Wing Loong III drones; its own signals now set its own card. (3.29.0) Dec 30 2026: North Korea -- one story counts once on both Koreas' cards, an act that two outlets report (nuclear test, attack, launch, border crossing) sets a level by itself (story_once.py), and a story that only names Kim counts when it also has a military word. (3.28.0) Dec 27 2026 (c): Kuwait -- words that real headlines use (they count only beside a Kuwaiti name; Kuwait's words about attacks elsewhere, ships at sea and 1990 stay out), feeds limited to 7 days, a floor for this winter's attacks. (3.27.0) Dec 27 2026 (b): South Africa actor (Africa theatre, tier 3): soldiers beside the police at home, naval drills, troops abroad. (3.26.0) Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -5907,6 +5917,9 @@ DEFENSE_RSS_FEEDS = {
     'South Korea Military (Google)': 'https://news.google.com/rss/search?q=%22south+korea%22+(military+OR+troops+OR+usfk+OR+%22joint+chiefs%22+OR+warship+OR+submarine)+when:7d&hl=en&gl=US&ceid=US:en',
     # v3.27.0 (Dec 27 2026)
     'South Africa Military (Google)': 'https://news.google.com/rss/search?q=(SANDF+OR+%22South+African+army%22+OR+%22South+African+navy%22+OR+%22South+African+troops%22)+when:7d&hl=en-ZA&gl=ZA&ceid=ZA:en',
+    # v3.30.0 (Dec 31 2026) -- the two feeds in Ethiopia's actor entry were never read.
+    'Ethiopia Military (Google)': 'https://news.google.com/rss/search?q=(ethiopia+OR+tigray+OR+amhara+OR+fano)+(army+OR+%22drone+strike%22+OR+troops+OR+airstrike+OR+ambush+OR+%22fighter+jets%22)+when:7d&hl=en&gl=US&ceid=US:en',
+    'Ethiopia Sudan Border (Google)': 'https://news.google.com/rss/search?q=ethiopia+(metema+OR+gallabat+OR+gedaref+OR+rsf+OR+eritrea)+(army+OR+shelling+OR+forces+OR+attack)+when:7d&hl=en&gl=US&ceid=US:en',
     'INDOPACOM (Google)': 'https://news.google.com/rss/search?q=indopacom+OR+%22seventh+fleet%22+OR+%227th+fleet%22+deployed&hl=en&gl=US&ceid=US:en',
 }
 
@@ -9487,6 +9500,15 @@ NEEDS_COUNTRY_NAME = {
         'home': r"\bsouth africa(?:n|ns)?\b|\bsandf\b|\bpretoria\b|\bjohannesburg\b|\bdurban\b|\bcape town\b|\bkwazulu-?natal\b|\bgauteng\b",
         # An old story under a new date: earlier presidents in office.
         'past': r"(?<!former )(?<!ex )(?<!ex-)\bpresident (?:jacob |thabo )?(?:zuma|mbeki)\b|\bmarikana\b",
+    },
+    'ethiopia': {
+        'names': r"\bethiopia(?:n|ns)?\b|\btigray(?:an|ans)?\b|\btplf\b|\bamhara\b|\bfano\b|\boromia\b|\bmekell?e\b|\baddis ababa\b|\babiy\b|\bmetema\b|\bgallabat\b|\bbahir dar\b|\bgondar\b|\bendf\b",
+        'keywords': ETHIOPIA_WAR_WORDS,
+        # An event in another country, and nothing in the headline that puts Ethiopia in it.
+        'elsewhere': r"\b(?:in|inside|across|on|northern|southern|western|eastern) (?:the )?(?:kenya|somalia|mali|niger|nigeria|gaza|ukraine|yemen|lebanon|iran|darfur|khartoum|port sudan)\b",
+        'home': r"\b(?:in|inside|on|from|northern|western|eastern|southern) ethiopia\b|\bethiopian? (?:army|troops|soldiers|forces|town|border|region)\b|\btigray\w*|\bamhara\b|\bfano\b|\boromia\b|\bmetema\b|\bgallabat\b|\bmekell?e\b|\bbahir dar\b|\bgondar\b|\baddis ababa\b",
+        # Old stories under a new date: the wars of 1998 and of 2020 to 2022.
+        'past': r"\bhaile ?mariam\b|\bmeles zenawi\b|\b(?:1998|2020|2021|2022) (?:war|offensive|invasion|massacre)\b|\bmengistu\b",
     },
     'kuwait': {
         'names': r"\bkuwait(?:i|is)?\b|\bali al.?salem\b|\barifjan\b|\bbuehring\b|الكويت|كويتي",
