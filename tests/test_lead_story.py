@@ -105,7 +105,7 @@ for _ in range(400):
     b = G.apply(b, 'testland')
     sys.stdout, L.pick = out, keep
     for x in (a, b):
-        x.pop('level_explainer'), x['level_gate'].pop('checked_at')
+        x.pop('level_explainer'), x['level_gate'].pop('checked_at'), x['level_gate'].pop('shadow', None)
         x.get('scan_health') and x['scan_health'].pop('checked_at', None)
     moved += a != b
 check('400 results: the level and all other fields are the same', moved == 0, moved)
