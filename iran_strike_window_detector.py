@@ -1,8 +1,13 @@
 """
 iran_strike_window_detector.py
 ================================================================
-ASIFAH ANALYTICS — Iran Strike Window Detector v1.4.0
+ASIFAH ANALYTICS — Iran Strike Window Detector v1.5.0
 ================================================================
+
+Updated Dec 31 2026 (v1.5.0): US FORCES THAT MOVE IN are a sign of their own (bombers, carriers,
+  tankers, fighters). The military tracker looks for fixed phrases, so "B-2 bombers deploy to Diego
+  Garcia" lit nothing. Full weight needs the same kind of force on two outlets, one of them a
+  newsroom. The watch also makes two free Google News searches of its own for each Iran scan.
 
 Updated Dec 31 2026 (v1.4.0):
   (1) IT RUNS WITH EVERY IRAN SCAN. Before, it ran only when someone opened a page and no saved
@@ -168,7 +173,7 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('U
 STRIKE_WINDOW_CACHE_KEY  = 'iran_strike_window:current'
 STRIKE_WINDOW_CACHE_TTL  = 13 * 3600   # two Iran scans (every 6h) and an hour
 
-DETECTOR_VERSION = '1.4.0'
+DETECTOR_VERSION = '1.5.0'
 DEFAULT_HOURS_BACK = 48   # 2-day look-back for environmental signals
 
 OSINT_SIGNAL_WEIGHT  = 1.0
@@ -893,6 +898,8 @@ def _preparation_from_pool(articles):
             continue   # v1.3.0: a downed jet is fighting, not preparation
         if iss and iss.iran_speaks(_article_title(art)):
             continue   # v1.4.0: Iran's warning about its own forces is not US preparation
+        if iss and iss.is_buildup(iss.S.fold(iss.S.headline(art) if isinstance(art, dict) else '')):
+            continue   # v1.5.0: forces that move in have a sign of their own
         kw = next((k for k in PREPARATION_KEYWORDS if k in t), None)
         if kw:
             hits.append({'article': art, 'keyword': kw})
@@ -1057,7 +1064,7 @@ def detect_rumored_signals(articles):
     # and Iran's own warning is no rumor of a strike.
     def _elsewhere(a):
         t = iss.S.fold(_article_title(a)) if iss else ''
-        return bool(iss) and (iss.is_clearing(t.split('. ')[0]) or iss.is_shelters(t) or iss.iran_speaks(t))
+        return bool(iss) and (iss.is_clearing(t.split('. ')[0]) or iss.is_shelters(t) or iss.iran_speaks(t) or iss.is_buildup(t.split('. ')[0]))
     all_matches = _one_each([m for m in (matches + influencer_matches)
                              if not any(p in _article_text(m['article']) for p in ON_RECORD_PATTERNS) and not _elsewhere(m['article'])])
     if not all_matches:
@@ -1495,16 +1502,18 @@ def _news_backs_it(articles, now):
     reads = [lambda: detect_iran_airspace(news), lambda: detect_pre_strike_posture(news), detect_embassy_posture,
              lambda: detect_adversary_defensive(news), lambda: detect_principal_friction(news)]
     if iss:
-        reads += [lambda: iss.base_clearing(news, now), lambda: iss.shelters(news, now)]
+        reads += [lambda: iss.base_clearing(news, now), lambda: iss.shelters(news, now),
+                  lambda: {'active': (iss.buildup(news, now) or {}).get('sure')}]
     return any((read() or {}).get('active') for read in reads)
 
 
 def run_from_scan(articles, hours_back=72):
-    """v1.4.0: the Iran scan hands over its own stories. No fetch here. Never raises."""
+    """v1.4.0: the Iran scan hands over its own stories. v1.5.0: two small searches of the watch's own
+    are added here, for the watch only. Never raises."""
     try:
         import banner_gate
         now = datetime.now(timezone.utc)
-        fresh = [a for a in articles or [] if banner_gate.is_fresh(a, hours_back, now)]
+        fresh = [a for a in list(articles or []) + (iss.own_news() if iss else []) if banner_gate.is_fresh(a, hours_back, now)]
         return run_strike_window_detection(hours_back=hours_back, extra_articles=fresh, fetch=False)
     except Exception as e:
         print('[Strike Window] scan read skipped: %s' % str(e)[:150])
@@ -1527,12 +1536,15 @@ def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=No
         'rumored':             detect_rumored_signals(articles),
         'decision_gate':       detect_decision_gate(articles, now),
     }
-    for _name in ('base_clearing', 'shelters'):          # v1.4.0
+    for _name in ('base_clearing', 'shelters', 'buildup'):          # v1.4.0, v1.5.0
         try:
             signals[_name] = getattr(iss, _name)(articles, now) if iss else {'active': False}
         except Exception as e:
             print('[Strike Window] %s read skipped: %s' % (_name, str(e)[:100]))
             signals[_name] = {'active': False}
+    # v1.5.0: the military tracker can read the same bombers. They count once.
+    if signals['buildup'].get('active') and signals['pre_strike_posture'].get('pattern') == 'bomber_posture':
+        signals['buildup'].update(weight=0.0, note='Counted in the military posture sign.')
     hostilities = detect_active_hostilities(articles)
     leadership_churn = _read_leadership_churn()
 
