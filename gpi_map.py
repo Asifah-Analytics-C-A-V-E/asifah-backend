@@ -1,6 +1,6 @@
 """
 Asifah Analytics -- WHAT THE GPI MAP KNOWS ABOUT EACH COUNTRY
-v1.2.1 -- 31 December 2026  |  ME backend (called once per GPI build)
+v1.2.2 -- 31 December 2026  |  ME backend (called once per GPI build)
 
 WHY THIS EXISTS
 The GPI map coloured a country only when one of its signals was in the GPI's
@@ -38,6 +38,11 @@ v1.2.1: A WAR THAT GOES ON IS KINETIC
 On Dec 31 2026 Mali at L3 had no type. Its reason said "The war between the army and
 armed groups, which began in 2012, goes on", and no signal came with it.
 
+v1.2.2: SO IS WHAT THE ARMY DID THIS WEEK
+At 18:16Z the same day Mali's reason had changed to "The army struck militant bases in
+Mali this week", and the type was empty again. The test now reads every sentence that the
+Africa page can write for an act of war.
+
 WHAT IT DOES NOT DO
 It feeds the map and nothing else. No level, score, ranking, narrative or voice
 reads it. It makes no request and stores nothing of its own.
@@ -45,7 +50,7 @@ reads it. It makes no request and stores nothing of its own.
 
 import re
 
-__version__ = '1.2.1'
+__version__ = '1.2.2'
 
 TYPES = ('kinetic', 'economic', 'diplomatic', 'humanitarian', 'governance')
 
@@ -65,7 +70,14 @@ _NAMES = (
                            r'patrols?|abducted|clash\w*)\b|'
                            # The war is the subject: not talks to end one, a price war or a fight against inflation.
                            r'(?:^|[.;] )(?:the|\w+[\'\u2019]s) wars? (?:between|in) [^.]*\bgo(?:es)? on\b|'
-                           r'\btheir fight with (?:hizballah|hamas|the houthis|al-shabaab)\b[^.]*\bgoes on\b', re.I)),
+                           r'\btheir fight with (?:hizballah|hamas|the houthis|al-shabaab)\b[^.]*\bgoes on\b|'
+                           # v1.2.2: the plain sentences that the regions write for one act of war.
+                           r'\bstruck (?:back|(?:\w+ )?(?:bases?|positions?|camps?|targets?))\b|\blaunched strikes\b|\bexchanged fire\b|'
+                           r'\bfought (?:in (?!(?:the )?(?:parliament|courts?|elections?|streets)\b)|militants)|'
+                           r'\b(?:the army says it|reports say [^.]{1,60}) took (?!(?:office|power|part|steps?|measures?)\b)|'
+                           r'\b(?:reports say|town or base) [^.]*\bchanged hands\b|\bpushed toward\b|\bunder blockade\b|\bblockade or siege\b|\bfound dead\b|'
+                           r'\broadblocks cut\b|\bkidnappings\b|\bfreed [^.]*\bhostages\b|\btroop movements\b|'
+                           r'\bgang or cartel violence\b|\bthreat from armed groups\b|\bshot down\b', re.I)),
     ('humanitarian', re.compile(r'\b(famine|hunger|displace\w*|refugees|cholera|from their homes)\b', re.I)),
     ('economic', re.compile(r'\b(gas|oil|exports?|tariffs?|sanctions|trade|currency|debt)\b', re.I)),
     ('governance', re.compile(r'\b(coup|elections?|parliament|court|protest(?:s|ers))\b', re.I)),
