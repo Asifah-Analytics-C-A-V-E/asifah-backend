@@ -62,7 +62,10 @@ WHY_MAX = 240
 _NAMES = (
     ('kinetic', re.compile(r'\b(attack\w*|air ?strikes?|drone strikes?|foreign strike|strikes? (?:on|killed|hit)|'
                            r'drones?|missiles?|rockets?|shelling|bomb\w*|kill(?:s|ed|ing)|fighting|ground war|'
-                           r'patrols?|abducted|clash\w*|(?<!trade )(?<!tariff )(?:wars?|fight) (?:between|in|against|with)\b[^.]*\bgo(?:es)? on)\b', re.I)),
+                           r'patrols?|abducted|clash\w*)\b|'
+                           # The war is the subject: not talks to end one, a price war or a fight against inflation.
+                           r'(?:^|[.;] )(?:the|\w+[\'\u2019]s) wars? (?:between|in) [^.]*\bgo(?:es)? on\b|'
+                           r'\btheir fight with (?:hizballah|hamas|the houthis|al-shabaab)\b[^.]*\bgoes on\b', re.I)),
     ('humanitarian', re.compile(r'\b(famine|hunger|displace\w*|refugees|cholera|from their homes)\b', re.I)),
     ('economic', re.compile(r'\b(gas|oil|exports?|tariffs?|sanctions|trade|currency|debt)\b', re.I)),
     ('governance', re.compile(r'\b(coup|elections?|parliament|court|protest(?:s|ers))\b', re.I)),

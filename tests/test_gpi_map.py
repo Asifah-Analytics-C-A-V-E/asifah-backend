@@ -106,6 +106,18 @@ import war_floor
 WARS = [str(w.get('reason') or '') for w in war_floor.WARS.values() if isinstance(w, dict)]
 WARS = [w for w in WARS if 'go on' in w or 'goes on' in w]
 assert WARS and all(gpi_map._type_named(w + '.') == 'kinetic' for w in WARS), [w for w in WARS if gpi_map._type_named(w + '.') != 'kinetic']
+WARS = ['the war between the army and armed groups, which began in 2012, goes on', 'the war between Pakistan and Afghanistan goes on',
+        'the war in the east between the army and rebel groups goes on', 'the war in Cabo Delgado between the army and Islamic State fighters goes on',
+        'the war between the US and Iran goes on', "Israel's wars in Gaza, in Lebanon and with Iran go on",
+        'Israeli forces are still in southern Lebanon, and their fight with Hizballah goes on'] + WARS
+for w in WARS:
+    for text in (w + '.', w[0].upper() + w[1:] + '. No new major act is in this week\u2019s news.', 'Two outlets report it. ' + w[0].upper() + w[1:] + '.'):
+        assert gpi_map._type_named(text) == 'kinetic', text
+for text, want in (('The fight against corruption goes on.', ''), ('The fight against inflation goes on.', ''), ('The fight between parties in parliament goes on.', 'governance'),
+                   ('The price war between shops goes on.', ''), ('Talks to end the war with Iran go on.', ''), ('Talks to end the war between the army and the RSF go on.', ''),
+                   ('The war of words between the two leaders goes on.', ''), ('The war against corruption goes on.', ''), ('The culture war in the schools goes on.', ''),
+                   ('Aid for people who fled the war in Sudan goes on.', ''), ('The trade war between the US and China goes on.', 'economic')):
+    assert gpi_map._type_named(text) == want, (text, gpi_map._type_named(text))
 print('ok  all %d sentences for a war that goes on read as kinetic' % len(WARS))
 
 # ── v1.2.0: a region can state the type (India, the live data of Dec 28 and 30 2026) ──
