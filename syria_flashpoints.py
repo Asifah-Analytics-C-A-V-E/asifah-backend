@@ -80,6 +80,8 @@ _LEBANON = _rx(r"\bleban[a-z]*\b", r"\bhe[sz]bollah\b", r"\bhi[zs]b[aou]llah\b",
 _IN_LEBANON = _rx(r"\bleban(?:on|ese)\b(?!['’]?s? border)", r"\bbeirut\b", r"\btripoli\b", r"\bbe[kq]aa?\b", r"\bbaalbek\b", r"\bnabati(?:eh|yeh|ya)\b", r"\btyre\b", r"\bs(?:idon|aida)\b", r"\bdahi(?:yeh|eh|ya)\b",
                   r"لبنان|بيروت|طرابلس|البقاع|بعلبك|النبطية|صيدا", r"לבנון|ביירות|טריפולי")
 _BORDER = _rx(r"\bborders?\b", r"\bcrossings?\b", r"\bfrontier\b", r"\bmasnaa\b", r"\bqusayr\b", r"\bqalamoun\b", r"حدود|معبر|المصنع|القصير", r"גבול")
+# Syria is named as a place that was hit ("strikes hit Lebanon and Syria"), not as the one that speaks.
+_SYRIA_TOO = _rx(r"(?<!as )\bsyria\b(?!['’]s (?:foreign|government|ministry|president|state media))(?! (?:says?|said|condemns?|condemned|denounces?|denounced|calls?|confirms?|identif\w+|mourns?)\b)", r"سوريا(?! (?:تدين|تقول|تندد))", r"סוריה")
 _PLACE_AR = _rx(r"(?:في|قرب|على|بريف|ريف|جنوب|جنوبي|شمال|شرق|غرب|وسط) (?:ال)?(?:سوريا|سورية|دمشق|حلب|إدلب|ادلب|حمص|حماة|اللاذقية|طرطوس|دير الزور|الرقة|درعا|السويداء|القنيطرة|تدمر)")
 _ISIS = _rx(r"\bisis\b", r"\bislamic state\b", r"\bisil\b", r"\bdaesh\b", r"\bIS (?:militants?|cell|attack|group|fighters?)\b", r"داعش|تنظيم الدولة", r"דאעש")
 _STATE = r"(?:syrian? (?:army|military|troops|soldiers|forces|government|security|air defen[cs]es?|state)|(?:government|security|interior ministry) (?:forces|troops)|internal security)"
@@ -315,9 +317,9 @@ def classify(h):
         _PLACE.search(h) or _PLACE_AR.search(h) or re.search(r"\bsyrian?[-– ]+(?:lebanon|lebanese)\b[^.]{0,10}\b(?:border|crossing)", h, re.I))
 
     # An Israeli strike in Lebanon is Lebanon's event, also when the dead are Syrians. It counts here
-    # when it is on the border or hits Syrian forces.
+    # when it is on the border, hits Syrian forces, or hits Syria too.
     if not israel_here and _ISRAEL.search(h) and _IN_LEBANON.search(h) and (_ACT.search(h) or _RAID.search(h)) and _israel_acts(h) and not (
-            _BORDER.search(h) or re.search(r"\bsyrian (?:army|forces|troops|soldiers?|officers?|guards?|patrol)\b|الجيش السوري|القوات السورية|جنود سوري", h, re.I)):
+            _BORDER.search(h) or _SYRIA_TOO.search(h) or re.search(r"\bsyrian (?:army|forces|troops|soldiers?|officers?|guards?|patrol)\b|الجيش السوري|القوات السورية|جنود سوري", h, re.I)):
         return None, None
 
     # The Lebanon border first: Syria, Lebanon or Hizballah, and a border, a force or weapons.

@@ -115,6 +115,12 @@ for t in ('\u0628\u064a\u0646 \u0623\u0646\u0642\u0627\u0636 \u0645\u0646\u0632\
           'Israeli strike kills seven Syrians in south Lebanon', 'Israeli drone hits Syrian civilian bus in Tripoli, Lebanon',
           'Israeli strike kills six Syrian workers in Bekaa'):
     check('in Lebanon: ' + t, F.classify(t), (None, None))
+for t in ('Israeli strikes hit Lebanon and Syria, killing seven', 'Israeli jets strike Syria and Lebanon', 'Israel strikes Lebanon and Syria overnight',
+          'Israel\u2019s New Government Strikes Lebanon, Gaza and Syria: What We Know About the Escalation', 'Israeli air raids on Syria, Lebanon kill two',
+          'Israeli drone strike kills Hezbollah member on Syria-Lebanon road',
+          '\u063a\u0627\u0631\u0627\u062a \u0625\u0633\u0631\u0627\u0626\u064a\u0644\u064a\u0629 \u0639\u0644\u0649 \u0644\u0628\u0646\u0627\u0646 \u0648\u0633\u0648\u0631\u064a\u0627'):
+    check('Syria is hit too: ' + t, F.classify(t)[1] in ('act', 'grave'), True)
+check('Syria only speaks', F.classify('Israeli strike kills seven Syrians in south Lebanon, Syria condemns attack'), (None, None))
 for t, want in (('Israeli strike hits Syrian-Lebanese border crossing, kills two', 'act'),
                 ('Israeli strike kills two Syrian soldiers on Lebanon border', 'act'),
                 ('Syrian army and Hizballah clash on Lebanon border', 'act'),
