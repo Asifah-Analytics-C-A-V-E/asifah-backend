@@ -1610,6 +1610,15 @@ def _build_humanitarian_country_signals():
     return signals
 
 
+def _unifil_plan():
+    """One dated sentence on the UN force's planned departure ('' if the module is missing)."""
+    try:
+        from unifil_exit import plan_sentence
+    except ImportError:
+        return ''
+    return plan_sentence()
+
+
 def _build_lebanon_humanitarian_signal(force=False):
     """
     Build a high-priority humanitarian signal for Lebanon, from
@@ -1719,24 +1728,17 @@ def _build_lebanon_humanitarian_signal(force=False):
 
     # ── UNIFIL peacekeeper casualties — national-stake diplomatic signal ──
     # Each killed peacekeeper triggers high-level reaction from contributing nation.
-    # Currently: 4 Indonesian + 2 French = 6 dead in 2026. France maintains Lebanon
-    # commitment after UNIFIL drawdown end-2026 per Macron April 22 statement.
+    # The mandate ended Dec 31 2026 and the force leaves during 2027 (unifil_exit.py gives the dates).
     unifil_killed = healthcare.get('unifil_peacekeepers_killed') or 0
     if unifil_killed > 0:
         unifil_id = healthcare.get('unifil_peacekeepers_killed_indonesian') or 0
         unifil_fr = healthcare.get('unifil_peacekeepers_killed_french') or 0
-        if unifil_id and unifil_fr:
-            breakdown = f' ({unifil_id} Indonesian, {unifil_fr} French)'
-        elif unifil_id:
-            breakdown = f' ({unifil_id} Indonesian)'
-        elif unifil_fr:
-            breakdown = f' ({unifil_fr} French)'
-        else:
-            breakdown = ''
+        unifil_rs = healthcare.get('unifil_peacekeepers_killed_serbian') or 0
+        by_country = ', '.join(f'{n} {who}' for n, who in ((unifil_id, 'Indonesian'), (unifil_fr, 'French'), (unifil_rs, 'Serbian')) if n)
+        # A total since March, not this week's news. Say so, or a summary tells it as new.
         long_text_parts.append(
-            f'{unifil_killed} UNIFIL peacekeepers killed{breakdown} '
-            f'— national-stake diplomatic signal; April 18 Ghandouriyeh ambush '
-            f'attributed to Hezbollah by France/UNIFIL/Israel.'
+            f'Since March 2, 2026, {unifil_killed} UN peacekeepers have been killed in Lebanon'
+            f'{" (" + by_country + ")" if by_country else ""}. {_unifil_plan()}'.strip()
         )
 
     # Build the signal first so we can pass it into the registry-driven enrichment.

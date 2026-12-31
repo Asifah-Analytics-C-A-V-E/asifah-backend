@@ -260,7 +260,7 @@ def fetch_reliefweb_updates():
 STATIC_HUMANITARIAN = {
     'last_manual_update': '2026-12-22',
     'data_period': 'March 2 – December 2026 (ceasefire nominally in effect since Apr 17; Israeli forces hold 50+ villages in the south, with strikes and house demolitions continuing)',
-    'note': 'Static figures compiled from OCHA Flash Update #22 (30 April 2026), Lebanese MoPH, WHO, IOM DTM, UN Women, UNIFIL, French MoD reporting. Ceasefire effective April 17 has held but UNIFIL peacekeeper attacks continue (April 18 Hezbollah-attributed ambush killed 2 French peacekeepers; April 24 Indonesian death from March wounds; a Serbian peacekeeper died 4 June). Dec 22 2026 refresh: MoPH casualty total (5 Nov), UNHCR displacement (20 Nov), WHO health-care attacks (7 Dec), IPC analysis (11 Nov), LRP 2027 (10 Dec). Blocks without a newer source keep their own older as_of. Updated manually.',
+    'note': 'Static figures compiled from OCHA Flash Update #22 (30 April 2026), Lebanese MoPH, WHO, IOM DTM, UN Women, UNIFIL, French MoD reporting. Seven UN peacekeepers were killed between 2 March and 4 June 2026 (an April 18 ambush, attributed to Hezbollah, killed 2 French peacekeepers; an Indonesian died April 24 of March wounds; a Serbian died 4 June). The UN force\'s mandate runs to Dec 31 2026 and its troops leave during 2027. Dec 22 2026 refresh: MoPH casualty total (5 Nov), UNHCR displacement (20 Nov), WHO health-care attacks (7 Dec), IPC analysis (11 Nov), LRP 2027 (10 Dec). Blocks without a newer source keep their own older as_of. Updated manually.',
 
     'casualties': {
         'killed': 4390,                      # MoPH Emergency Operations Center, cumulative 2 Mar - 5 Nov 2026 (latest dated MoPH total found Dec 22); was 4,328 (19 Jul)
@@ -418,8 +418,8 @@ STATIC_HUMANITARIAN = {
             '(Bint Jbeil Public, Mays al-Jabal Public, Salah Ghandour) per WHO on 4 June 2026. '
             'PHCC figures (51 closed, 7 damaged) are still from 30 April -- no newer count found. '
             'SEVEN UN peacekeepers killed since 2 March 2026 (4 Indonesian + 2 French + 1 Serbian) — '
-            'highest-level diplomatic incident given France contributes ~600 of UNIFIL\'s 7,505 troops '
-            'and Macron declared April 22 that France will maintain Lebanon ground commitment after UNIFIL departs end of 2026. '
+            'France had about 600 troops in the force in April, and Macron said on April 22 that France will stay in Lebanon after UNIFIL. '
+            'UNIFIL\'s mandate ends on Dec 31, 2026 and its troops leave during 2027 (UN Security Council resolution 2844, Dec 18, 2026). '
             'Hezbollah blamed by France/UNIFIL/Israel for April 18 ambush; Hezbollah denies. '
             'Three Ghanaian peacekeepers wounded by Israeli missile strikes early March. '
             'IOM emergency transportation funding exhausted — critical service gap. '

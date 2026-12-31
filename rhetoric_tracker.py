@@ -1981,6 +1981,10 @@ def read_for_l5(article, scan_ev):
     line = _WAR.read_litani(head, (dt or datetime.now(timezone.utc)).year)      # a red line, not a level
     if line:
         put_evidence(scan_ev, line, 3, outlet, dict(_evidence_item(article, outlet), own=own))
+    # Dec 31 2026: the UN force. Its planned departure is no alarm; this keeps the reports that are. A red line, no level.
+    line = _UNIFIL.read(head, dt)
+    if line and line != _UNIFIL.GONE:
+        put_evidence(scan_ev, line, 3, outlet, dict(_evidence_item(article, outlet), own=own))
     # Dec 28 2026: attacks on senior officials, foreign ambassadors and the UN's top people in Lebanon.
     for thread, who in _OFFICIAL.read(head, article.get('description'), (dt or datetime.now(timezone.utc)).year, outlet, dt):
         put_evidence(scan_ev, thread, _OFFICIAL.LEVELS[thread], outlet, dict(_evidence_item(article, outlet), own=own, official=who))
@@ -2427,6 +2431,7 @@ import evidence_rules as _ER
 import lebanon_l5_rule as _L5     # both airports out, or armed Hizballah fights the army
 import lebanon_weapons_watch as _ARMS   # hidden explosives inside Lebanon: a card, no level
 import lebanon_officials_rule as _OFFICIAL   # a senior official killed: L5. A failed attempt or a confirmed plot: L4
+import unifil_exit as _UNIFIL      # the UN force leaves in 2027: an attack, a sudden exit or a vacuum, no level
 import lebanon_war_rules as _WAR  # invasion, war, 100 killed in a day, Iran, Syria, Beirut
 import strike_denials as _DENIALS     # "not an Israeli strike" is not a strike
 import strike_place as _PLACE         # "protests in Beirut, Israeli strikes in Gaza" is no strike in Lebanon
@@ -3562,7 +3567,7 @@ def _build_empty_result():
             actor_id: {
                 'name': data['name'], 'flag': data['flag'],
                 'icon': data['icon'], 'color': data.get('color','#6b7280'),
-                'role': data.get('role',''),
+                'role': _UNIFIL.role() if actor_id == 'unifil' else data.get('role',''),
                 'statement_count': 0, 'max_escalation_level': 0,
                 'escalation_level': 0, 'escalation_label': 'Monitoring',
                 'escalation_color': '#6b7280', 'escalation_phrase': None,
@@ -4080,7 +4085,7 @@ def run_rhetoric_scan(days=3):
             'flag': actor_data['flag'],
             'icon': actor_data['icon'],
             'color': actor_data.get('color', '#6b7280'),
-            'role': actor_data.get('role', ''),
+            'role': _UNIFIL.role() if actor_id == 'unifil' else actor_data.get('role', ''),
             'statement_count': 0,
             'max_escalation_level': 0,
             'max_escalation_phrase': None,
@@ -4582,6 +4587,7 @@ def run_rhetoric_scan(days=3):
     result['level_evidence'] = level_evidence
     result['who_acted'] = who_acted(week_ev)     # read by the red line and the two-front test
     result['litani'] = _WAR.litani_state(week_ev)        # read by the red line south of the Litani
+    result['unifil_watch'] = _UNIFIL.state(week_ev)      # read by the red line on the UN force
     if level_evidence:
         result['top_headlines'] = level_evidence[:3]
     result['l5_rule'] = l5_rule
