@@ -421,8 +421,10 @@ def _denial(title):
     and reports no other one, so it can not be the source of a level (Dec 28 2026, strike_denials.py)."""
     try:
         import strike_denials
-        rest = strike_denials.without_denied(title)
-        return rest != title and not strike_denials._REAL.search(rest)
+        for rest in (strike_denials.without_denied(title), strike_denials.without_denied_attack(title)):
+            if rest != title and not strike_denials._REAL.search(rest):
+                return True
+        return False
     except Exception:
         return False
 

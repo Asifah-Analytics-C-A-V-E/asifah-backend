@@ -1,6 +1,6 @@
 """
 strike_denials.py -- a headline that says "this was NOT a strike" does not report a strike.
-v1.1.0 (Dec 28 2026)
+v1.2.0 (Dec 30 2026)
 
 On Dec 28 2026 blasts shook Beirut's southern suburbs. Israel, Hizballah and the first
 army statement did not call them a strike. The Lebanon tracker read these headlines as
@@ -17,10 +17,17 @@ before the strike", "rules out a halt to strikes" and "not only strikes" deny so
 else, and they stay. "Does not rule out a strike" and "neither confirms nor denies a strike"
 are never denials. The first is a threat: a strike that is only possible is not read as one,
 and a real strike in the same headline still counts. English, Arabic, Hebrew and French. No network.
+
+v1.2.0, without_denied_attack(text): the side that is blamed for an attack says that it was not its
+attack. On Dec 30 2026 the Yemen tracker read three of these as Houthi strikes at L5:
+    الحوثيون ينفون استهداف مدينة تعز بصاروخ باليستي   (the Houthis deny that they hit Taiz with a ballistic missile)
+The weapon and the place come after the "deny", so the whole statement goes, up to the next one:
+"Houthis deny Taiz strike, claim attack on Riyadh" keeps the attack on Riyadh. Only the Yemen tracker
+and the choice of the headline to quote (level_reasons.py) use it.
 """
 import re
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 _STRIKE = r"(?:air ?|drone )?(?:strikes?|raids?|bombings?|bombardments?|attacks?)|airstrikes?|air-strikes?"
 _WORDS = r"(?:[\w'’\"“”‘-]+\s+)"
@@ -110,3 +117,51 @@ def without_denied(text):
 
 def denies_strike(text):
     return without_denied(text) != (text or '')
+
+
+# ── The side that is blamed says that it was not its attack ─────────────
+_WEAPONS = r"(?:missiles?|rockets?|drones?|uavs?|projectiles?|shells?|mortars?)"
+_ATTACKS = re.compile(r"\b(?:" + _STRIKE + r"|" + _WEAPONS + r"|struck|hit|hits|hitting|striking|attacking|attacked|targeting|targeted|firing|fired|launch(?:ing|ed|es)?|shell(?:ing|ed)|bomb(?:ing|ed)|assaults?)\b"
+                      r"|استهداف|(?:ت|ي|ن)?ستهدف|استهدف|قصف|هجوم|هجمات|مهاجمة|ضرب|صاروخ|صواريخ|مسي[ر]+|إطلاق|اطلاق|(?:ت|ي|ن)طلق", re.I)
+_AR_START = r"(?<![\u0600-\u06ff])و?ف?"
+_BLAMED_DENIES = re.compile(
+    r"\bden(?:y|ies|ied|ying)\b|\bdenials?\b(?=\s+(?:of|that|over)\b)"
+    r"|\b(?:reject|dismiss|refut|disput|disown|disavow)(?:s|es|ed|ing)?\b(?=\s+(?:[\w'’-]+\s+){0,4}?(?:claims?|accusations?|allegations?|reports?|blame|charges?|responsibility)\b)"
+    r"|\b(?:did|has|have|had)\s*(?:not|n['’]?t)\s+(?:fire|launch|target|attack|strike|shell|bomb|carry out|conduct|fired|launched|targeted|attacked|struck|shelled|bombed|carried out|conducted)\b"
+    r"|\b(?:not|n['’]t)\s+(?:behind|responsible for|involved in|to blame for)\b|\bno (?:role|part|hand|involvement) in\b|\brul(?:es|ed|ing) out\b"
+    r"|(?:\b(?:was|is|were|are|been)\s*not|\b(?:was|is|were|are)n['’]?t)\s+(?=(?:(?:an?|the|any|caused by|due to|result of|houthi|saudi|israeli|enemy|hostile|missile|drone|rocket)\s+){1,5}(?:" + _STRIKE + r")\b)"
+    r"|" + _AR_START + r"(?:(?:ي|ت|ن)نف(?:ي|ون|وا|يان)|نفى|نفت|نفوا|نفي)(?![\u0600-\u06ff])"
+    r"|" + _AR_START + r"لم\s+(?:ي|ت|ن)(?:ستهدف|طلق|قصف|هاجم|ضرب|نفذ|شن)(?:وا)?(?![\u0600-\u06ff])"
+    r"|" + _AR_START + r"(?:لا علاقة|لا صلة)(?![\u0600-\u06ff])", re.I)
+# Where the denial stops: the next statement, or what happened besides.
+_THEN = re.compile(_BREAK.pattern + r"|\b(?:as|after|amid|despite|though|although|before|hours|days)\b|\band\b(?=\s+(?:claims?|says?|fires?|launch\w*|hits?|strikes?|vows?|threatens?|attacks?)\b)|\bblam(?:es?|ing)\b"
+                   r"|(?<!\S)(?:بعد|عقب|وسط|رغم|فيما|بينما)(?!\S)|(?<!\S)و(?=(?:(?:ي|ت|ن)(?:تبن|علن|قصف|هاجم|ضرب)|يتبنون|يعلنون|يقصفون|يستهدفون|أعلن|تبن|أطلق|قصف))", re.I)
+# These deny something else, and the attack stays: civilians were not the aim, nobody died, the missile
+# was not stopped, somebody else (Iran, above all) had no part in it.
+_ELSE_DENIED = re.compile(r"\b(?:civilians?|kill(?:s|ed|ing)?|casualt\w+|intercept\w*|shot down|shooting down|downed|downing|fail\w*|miss(?:ed|es)|damage\w*|iran\w*|tehran|irgc|suppl(?:y|ies|ied|ying)|receiv\w*|smuggl\w*|truce|cease-?fire|talks|halt\w*|stop\w*|end(?:s|ed|ing)?|paus\w*)\b"
+                          r"|مدني|قتل|ضحايا|إيران|ايران|طهران|اعتراض|إسقاط|هدنة|وقف|تهريب|تزويد", re.I)
+
+
+def without_denied_attack(text):
+    """`text` without the statements in which somebody denies an attack of its own."""
+    text = text or ''
+    out, at = [], 0
+    for m in _BLAMED_DENIES.finditer(text):
+        if m.start() < at:
+            continue
+        stop = _THEN.search(text, m.end())
+        end = stop.start() if stop else len(text)
+        said, lead = text[m.end():end], text[:m.start()]
+        begun = max([b.end() for b in _BREAK.finditer(lead)] or [0])
+        if _NOT_DENYING.search(text[begun:m.end()]) or re.search(r"\b(?:nor|neither|not|never|n['’]t)\W*(?:\w+\W+)?$|(?<!\S)(?:لا|لم|لن|ولا|ولم)\s+$", lead, re.I):
+            continue
+        whole = m.group(0) + said
+        if not _ATTACKS.search(whole) or _ELSE_DENIED.search(whole) or re.search(r"\b(?:iran|tehran|irgc)\b|إيران|ايران|طهران", text[begun:m.start()], re.I):
+            continue
+        out += [text[at:m.start()], ' ']
+        at = end
+    return ''.join(out + [text[at:]])
+
+
+def denies_own_attack(text):
+    return without_denied_attack(text) != (text or '')

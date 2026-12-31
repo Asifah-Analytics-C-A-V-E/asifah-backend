@@ -1,6 +1,6 @@
 """
 kuwait_hold.py -- Asifah Analytics -- Middle East backend
-v1.1.2 -- 27 December 2026
+v1.1.3 -- 30 December 2026
 
 KUWAIT'S LEVEL RULES (agreed Dec 27 2026). Two or more outlets for L3 and up.
 
@@ -48,6 +48,12 @@ WHAT DOES NOT COUNT
     an attack out ("no attack suspected") or names a fault or an accident as the cause.
   * The 1990 invasion, attacks of past months, "could", "fears" and "denies".
   * Social posts. They are not outlets.
+  * A road, a school or a statue named for somebody who died in an attack, and other news about
+    "a soldier killed in Kuwait". The death is known already, often for months.
+
+WHEN THE RULES CHANGE
+  A week is read again once with the new rules, so that a story that no longer counts does not
+  keep the level up. See _reread().
 
 The headline decides. No fetch and no AI call. One Redis record: kuwait:hold_state. On any
 error Kuwait rests at L2.
@@ -61,7 +67,7 @@ from datetime import datetime, timezone, timedelta
 import evidence_rules as _ER
 import syria_flashpoints as _sf          # the shared readers of dates, outlets and links
 
-__version__ = '1.1.2'
+__version__ = '1.1.3'
 KEY = 'kuwait:hold_state'
 RESTING_LEVEL = 2
 KUWAIT_TIME = timezone(timedelta(hours=3))
@@ -139,7 +145,7 @@ _CLAIMS = re.compile(r"\b(?:claims?|claimed|boasts?|asserts?|takes? (?:credit|re
 _SAYS = re.compile(r"\b(?:says?|said|announces?|announced|state media)\b|(?:ت|ي)علن|أعلن\w*|(?:ت|ي)قول", re.I)
 _AT_SEA = _rx(r"\b(?:tankers?|vessels?|ships?|shipping|supertankers?|vlccs?)\b", r"ناقلة|ناقلات|سفينة|سفن")
 _IN_PORT = _rx(r"\b(?:in|at|near|inside|outside|docked at|anchored (?:at|off)) (?:a |the )?(?:\w+ ){0,3}?(?:port|harbou?r|terminal|anchorage)\b|\bkuwait(?:i|['\u2019]s)? (?:\w+ ){0,2}?(?:port|harbou?r|terminal)\b", r"ميناء|مرفأ")
-_BACKGROUND = re.compile(r"\b(?:after|over|following|amid|since|despite)\s+(?:[\w'\u2019-]+\s+){0,3}?(?:kuwait\w*\s+(?:[\w'\u2019-]+\s+){0,2}?(?:attacks?|strikes?)|(?:attacks?|strikes?|drones?)\s+(?:on|in|at|against)\s+(?:[\w'\u2019-]+\s+){0,3}?kuwait\w*)|(?:بعد|عقب|إثر)\s+(?:\S+\s+){0,2}?(?:هجوم|هجمات|قصف|استهداف)\s+(?:\S+\s+){0,2}?(?:ال)?كويت\w*", re.I)
+_BACKGROUND = re.compile(r"\b(?:after|over|following|amid|since|despite)\s+(?:[\w'\u2019-]+,?\s+){0,3}?(?:kuwait\w*\s+(?:[\w'\u2019-]+\s+){0,2}?(?:attacks?|strikes?)|(?:attacks?|strikes?|drones?)\s+(?:on|in|at|against)\s+(?:[\w'\u2019-]+\s+){0,3}?kuwait\w*)|(?:بعد|عقب|إثر)\s+(?:\S+\s+){0,2}?(?:هجوم|هجمات|قصف|استهداف)\s+(?:\S+\s+){0,2}?(?:ال)?كويت\w*", re.I)
 _PARTS = re.compile(r"\s*[,;:\u060c\u061b|]\s*|\.\.+\s*|\s(?:after|as|while|amid|following|whilst|بعد|عقب|وسط|فيما|بينما|إثر)\s", re.I)
 _US_SITE = _rx(r"(?<!\w)(?:u\.?s\.?|american)\s+(?:[\w-]+\s+){0,2}?(?:bases?|troops?|forces|soldiers?|service members?|contractors?|embassy|camps?|airbase|patriot|air defen[cs]es?|missile defen[cs]e|defen[cs]e systems|drone communications?)\b|\b(?:ali al.?salem|arifjan|buehring)\b|\bpatriot\b",
                r"(?:قاعدة|قواعد|القاعدة|القواعد|قوات|القوات|جنود|السفارة)\s+(?:\S+\s+)?(?:ال)?(?:أمريكي|أميركي)\w*|علي السالم|عريفجان|باتريوت")
@@ -184,6 +190,27 @@ _LOOKED_AT = _rx(r"\b" + _ASKED + r"\W+(?:obtained|finds?|found|concludes?|concl
                  r"\bevery effort\W+(?:\w+\W+)?to (?:prevent|protect|stop)\b|\b(?:what went wrong|could have been prevented|warnings? (?:\w+ )?(?:missed|ignored)|missed warnings?|lessons (?:from|of)|months before)\b|"
                  r"\b(?:widows?|famil(?:y|ies)|parents|mother|father|wife|relatives) of\b(?!\W+(?:two|three|four|five|six|seven|eight|nine|ten|\d+)\b)(?=.*\b(?:killed|died|dead|fallen)\b)(?!.*\bnotified\b)|\b(?:sues?|sued|lawsuits?|laid to rest|funerals?|buried(?! (?:under|beneath|in (?:the )?(?:rubble|debris)))|burial|memorial service|honou?r(?:s|ed|ing)?|remembered|remembers|purple hearts?|medals?|awarded|court.?martial|congressional hearing)\b",
                  r"(?:تقرير|تحقيق|وثائق|مراجعة)\s+(?:\S+\s+){0,2}?(?:يكشف|تكشف|كشف|خلص|يخلص|أظهر\w*)|جنازة|تشييع")
+
+
+# "Minnesota highway dedicated to soldier killed in Kuwait drone strike" (Dec 30 2026): the soldier died in March.
+_PERSON = r"(?:soldiers?|troops?|marines?|sailors?|airm[ae]n|guardsm[ae]n|reservists?|service ?m[ae]mbers?|servicem[ae]n|servicewom[ae]n|sergeants?|sgt|captains?|capt|majors?|specialists?|heroe?s?|veterans?|contractors?|technicians?|engineers?|workers?|victims?|son|daughter|father|mother|native|graduate|alum\w*|man|woman)"
+_NAMING = r"(?:dedicat(?:e|es|ed|ing|ion)|(?:re-?)?nam(?:e|es|ed|ing)|christen\w*|designat\w+)"
+_PLACE = r"(?:highway|road|street|bridge|park|school|gym|post office|airport|field|hall|building|stadium|library|trail)"
+_NAMED_FOR = _rx(r"\b" + _NAMING + r"\b(?:\W+[\w'\u2019.-]+){0,6}?\W+(?:to|for|after|(?:in )?(?:honou?r|memory) of)\W+(?:(?!(?:attacks?|strikes?|drones?|missiles?|killed|dead)\b)[\w'\u2019.-]+\W+){0,4}?" + _PERSON + r"\b(?=.*\b(?:killed|died|fallen|slain|lost)\b)",
+                 r"\b" + _PLACE + r"\b(?:\W+[\w'\u2019.-]+){0,4}?\W+" + _NAMING + r"\W+(?:to|for|after|in (?:honou?r|memory) of)\b(?=.*\b(?:killed|died|slain|lost)\b)",
+                 r"\b(?:statue|monument|memorial|mural|plaque|scholarship|foundation|tribute|vigil|fundraiser)\b(?=.*\b(?:to|for|of|honou?rs?|honou?ring)\b(?:\W+(?!(?:attacks?|strikes?|drones?|missiles?)\b)[\w'\u2019.-]+){0,5}?\W+(?:killed|died|slain|lost)\b)",
+                 r"(?:إطلاق|تسمية|يحمل|تحمل)\s+(?:\S+\s+){0,3}?(?:اسم|باسم)\s+(?:\S+\s+){0,5}?(?:قتل|قُتل|قضى|استشهد|الشهيد|الجندي)")
+# "... for the family of a soldier killed in Kuwait": the attack is the past of somebody in the story.
+# The dead of a new attack are counted, named or found, and their side answers. Such a line stays.
+_PAST_OF = re.compile(r"\b(?:to|for|with|by|about|of|after)\W+(?:(?:the|a|an|his|her|its|their|fallen|late|local|former|[\w'\u2019.-]+)\W+){0,3}?" + _PERSON + r"\W+(?:who (?:was|were) |who )?(?:killed|slain|died|lost)\W+(?:(?:in|during|by|at|near)\W+)(?:[\w'\u2019-]+\W+){0,4}?kuwait", re.I)
+_NEW_DEAD = re.compile(r"\b(?:toll|numbers?|names?|identif\w+|identit\w+|bod(?:y|ies)|remains|rises?|rose|climbs?|confirm\w*|report\w*|retaliat\w*|reveng\w*|aveng\w*|answers?|responds?|vows?|blam\w+|condol\w+|two|three|four|five|six|seven|eight|nine|ten|dozens|scores|new|notified|claims?|\d+)\b", re.I)
+
+
+def of_the_past(h):
+    """News about somebody who died in an attack that is known already."""
+    if _ALARM.search(h):
+        return False
+    return bool(_NAMED_FOR.search(h) or _PAST_OF.search(h) and not _NEW_DEAD.search(h))
 
 
 _FACT_CHECK = _rx(r"\b(?:old|fake|doctored|ai-generated|unrelated) (?:video|footage|photos?|images?|clips?)\b|\b(?:video|footage|photos?|images?|clips?)\W+(?:does|do|did|is|are|was)(?: not|n['\u2019]t)\b|\bfact.?check\w*|\bmisleading\b|\bdebunk\w*", r"(?:فيديو|مقطع|صورة|صور) قديم\w*|فيديو مضلل|تدقيق|لا (?:يظهر|يوثق|يصور)")
@@ -368,7 +395,7 @@ def attack_in(h):
     h = _norm(h)
     if not _KUWAIT.search(h) or _NOT_NEWS.search(h) or _OLD.search(h):
         return None
-    if no_attack(h) or _LOOKED_AT.search(h) or _FACT_CHECK.search(h):
+    if no_attack(h) or _LOOKED_AT.search(h) or of_the_past(h) or _FACT_CHECK.search(h):
         return None
     quoted, rest = their_words(h)
     if quoted:
@@ -623,10 +650,31 @@ def _load(record, now):
     for a in log:                                       # a report of harm that today's rules read in another way
         old = (a.get('harm_item') or {}).get('title')
         if old and len(a.get('harm') or {}) == 1 and not (attack_in(old) or {}).get('harm'):
+            for k in ('seen', 'firm'):
+                a[k] = [o for o in a.get(k) or [] if o not in a['harm']]
             a['harm'] = {}
             a.pop('harm_item'), a.pop('harm_last', None)
             a['items'] = [i for i in a['items'] if i.get('title') != old]
     return sorted((a for a in log if now - _ts(a['first']) <= timedelta(days=LOG_DAYS)), key=lambda a: a['first'])
+
+
+def _reread(log, now):
+    """The rules changed since the last scan: read the attacks of this week again.
+    The record keeps the date of the newest report, not the report itself. So the date goes back to the
+    newest kept headline that still counts, and merge() moves it up again from the feeds, which hold the same week."""
+    for a in log:
+        if now - _ts(a['last']) > timedelta(days=KEEP_DAYS):
+            continue
+        a['items'] = [i for i in a['items'] if attack_in(i.get('title'))] or a['items']
+        was = (a.get('harm_item') or {}).get('title')
+        if was and not (attack_in(was) or {}).get('harm'):
+            for k in ('seen', 'firm'):
+                a[k] = [o for o in a[k] if o not in a['harm']]
+            a['harm'], a['dead'] = {}, 0
+            a.pop('harm_item'), a.pop('harm_last', None)
+        dates = [_ts(i.get('published')) for i in a['items'] + [a.get('harm_item') or {}]]
+        a['last'] = max([_ts(a['first'])] + [min(d, _ts(a['last'])) for d in dates if d]).isoformat()
+    return log
 
 
 def _add(a, r):
@@ -798,7 +846,12 @@ def state(articles, redis_get, redis_set, now=None):
         record = redis_get(KEY)
         record = record if isinstance(record, dict) else {}
         got = read(list(articles or []) + from_iraq(redis_get), now)
-        log = merge(_load(record, now), got['attacks'])
+        log = _load(record, now)
+        new_rules = bool(record) and record.get('version') != __version__
+        reread = new_rules and bool(got['attacks'])      # with empty feeds the week is read again at the next scan
+        if reread:
+            log = _reread(log, now)
+        log = merge(log, got['attacks'])
         kept = record.get('events') if isinstance(record.get('events'), dict) else {}
         live = {}
         for k in KINDS:
@@ -837,12 +890,16 @@ def state(articles, redis_get, redis_set, now=None):
             if got.get(k) and k not in live:
                 info['watch']['one_' + k] = {'outlets': 1, 'item': _item(got[k][-1])}
 
+        if reread and live:                             # the quiet time counts from the newest report that still counts
+            record = dict(record, last_event=None, quiet_from=None)
         last_event, last_scan = _ts(record.get('last_event')), _ts(record.get('last_scan'))
         if live:
             last_event = max([_ts(r['last']) for r in live.values()] + ([last_event] if last_event else []))
         # A record that lacks its own start begins the quiet time now.
         quiet_from = max(t for t in (last_event, _ts(record.get('quiet_from')), None if last_scan and now - last_scan <= timedelta(hours=GAP_HOURS) else now) if t) if last_event or _ts(record.get('quiet_from')) else now
         new = {'events': record_events, 'attacks': log[-30:], 'last_scan': now.isoformat(), 'quiet_from': quiet_from.isoformat(), 'version': __version__}
+        if new_rules and not reread:
+            new['version'] = record.get('version')
         if last_event:
             new['last_event'] = last_event.isoformat()
         saved = redis_set(KEY, new, ttl=RECORD_TTL_SECONDS)
