@@ -17,7 +17,7 @@ English, Arabic, Hebrew and French. No network.
 """
 import re
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'      # Dec 31 2026: more Lebanese towns
 
 
 def _rx(*p):
@@ -31,8 +31,8 @@ _AWAY = (r"\b(?:gaza(?: strip| city)?|rafah|khan you?nis|jabalia|nuseirat|deir (
          r"|(?<![ء-ي])[وفبل]?(?:قطاع\s+)?(?:غزة|رفح|خان\s?يونس|جباليا|النصيرات|دير\s+البلح|الضفة(?:\s+الغربية)?|جنين|طولكرم|نابلس|الخليل|سوريا|سورية|دمشق|حلب|حمص|القنيطرة|درعا|السويداء|الجولان|إيران|ايران|طهران|أصفهان|اليمن|صنعاء|الحديدة|العراق|بغداد|قطر|الدوحة)(?![ء-ي])"
          r"|(?<![א-ת])[בלומ]{0,2}(?:עזה|רפיח|חאן יונס|ג['׳]?באליה|הגדה|ג['׳]?נין|טולכרם|שכם|סוריה|דמשק|הגולן|איראן|טהרן|תימן|צנעא|עיראק|בגדד|קטאר)(?![א-ת])")
 _LEB = (r"\b(?:lebanon|liban|beirut|beyrouth|dah(?:i|y)\w*|haret hreik|be[kq]aa|bekka|biqa|nabati\w+|tyre|sidon|saida|baalbek|hermel|marjayoun|bint jbeil|khiam|naqoura|litani|jezzine|hasbaya|shebaa|kfar ?chouba|"
-        r"aitaroun|aita al-shaab|zahle|akkar|jbeil|aley|chouf|tripoli|choueifat|khaldeh)\b"
-        r"|(?<![ء-ي])[وفبل]{0,2}(?:لبنان|بيروت|الضاحية|البقاع|النبطية|صيدا|صور|بعلبك|الهرمل|مرجعيون|بنت جبيل|الخيام|الناقورة|الليطاني|جزين|حاصبيا|شبعا|عاليه|الشوف|طرابلس|عكار)(?![ء-ي])|للبنان|الجنوب اللبناني"
+        r"aitaroun|aita al-shaab|zahle|akkar|jbeil|aley|chouf|tripoli|choueifat|khaldeh|jounieh|byblos|batroun|zgharta|arsal|qana|minieh|chtaura)\b"
+        r"|(?<![ء-ي])[وفبل]{0,2}(?:لبنان|بيروت|الضاحية|البقاع|النبطية|صيدا|صور|بعلبك|الهرمل|مرجعيون|بنت جبيل|الخيام|الناقورة|الليطاني|جزين|حاصبيا|شبعا|عاليه|الشوف|طرابلس|عكار|زحلة|الشويفات|خلدة|جبيل|جونية|البترون|زغرتا|عرسال)(?![ء-ي])|للبنان|الجنوب اللبناني"
         r"|(?<![א-ת])[בלומה]{0,2}(?:לבנון|ביירות|דאחי\S*|בקאע|נבטי\S*|צידון|בעלבכ|ליטני|טריפולי)(?![א-ת])")
 _HEZ = r"hezbollah|hizballah|hizbullah|hezballah|hizbollah|(?:ال|ل)?حزب\s*الله|חיזבאללה|חזבאללה"
 _ISRAEL_RX = _rx(r"\bisrael\w*|\bidf\b|إسرائيل|اسرائيل|الاحتلال|العدو|ישראל|צה[\"״]?ל")

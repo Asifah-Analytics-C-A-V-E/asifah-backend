@@ -45,6 +45,33 @@ for want, heads in {False: ('Israel strikes south of Beirut: What’s at stake i
         level, kind, places = RT.kinetic_event(h.lower())
         check('%s: %s' % ('Beirut' if want else 'not Beirut', h), kind == 'israeli_strike' and level == 4 and ('beirut' in places) == want, (level, kind, places))
 
+for want, heads in {True: ('Israeli strike near Beirut airport kills 3', "Israeli strike near Beirut's southern suburbs", 'Israeli strike close to Beirut port', 'Israeli drone strike outside Beirut airport', 'غارة إسرائيلية قرب مطار بيروت', 'Israeli strike on Haret Hreik', 'Israeli strike hits Dahieh'),
+                    False: ('Israeli strike south of Beirut airport kills 3', 'Israeli strike near Beirut kills 3')}.items():
+    for h in heads:
+        k = RT.kinetic_event(h.lower())
+        check('%s: %s' % ('Beirut' if want else 'not Beirut', h), k[1] == 'israeli_strike' and ('beirut' in k[2]) == want, k)
+for place, heads in {'tripoli': ('Israeli Air Force Targets Hezbollah Weapons Shipment in Rare Strike on Tripoli', 'Israeli drone hits car in Tripoli', 'غارة إسرائيلية على حافلة في طرابلس'), 'zahle': ('Israel launches air raid on Zahle',), 'aley': ('Israeli strike hits Aley apartment',),
+                     'north lebanon': ("Israel strikes bus carrying 'Hezbollah weapons' near Tripoli", 'IDF strikes bus smuggling Hezbollah weapons between Syria, Lebanon near Tripoli', 'غارة إسرائيلية على حافلة قرب طرابلس', 'Drone strikes bus in N. Lebanon, Israel says targeted Hezbollah arms shipment', 'Israeli air strike kills two in northern Lebanon'), 'akkar': ('Israeli strike in Akkar',), 'arsal': ('Israeli warplanes strike Arsal',)}.items():
+    for h in heads:
+        check('%s: %s' % (place, h), RT.kinetic_event(h.lower())[1:] == ('israeli_strike', [place]), RT.kinetic_event(h.lower()))
+check('Bint Jbeil is not Jbeil', RT.kinetic_event('israeli strike hits bint jbeil')[2] == ['bint jbeil'] and RT.kinetic_event('غارة إسرائيلية على بنت جبيل')[2] == ['bint jbeil'])
+for h in ('Israel strikes Hamas office in Tripoli, Libya', 'Clashes in Tripoli kill three in Libya', 'Protest in Tripoli over Israeli attacks', 'Hezbollah supporters fire at army in Tripoli'):
+    check('nothing: %s' % h, RT.kinetic_event(h.lower())[1] is None, RT.kinetic_event(h.lower()))
+check('every place has a name for the page', all(k in RT._PLACE_NAMES for _, k in RT._PLACE_KEYS), [k for _, k in RT._PLACE_KEYS if k not in RT._PLACE_NAMES])
+
+# ── 2b. Acts that were read as nothing, and words that are no act ───────
+STRIKE, ATTACK = 'israeli_strike', 'hizballah_attack'
+for want, heads in {
+    STRIKE: ('Israel bombs building in central Beirut', 'IDF bombs Hezbollah depot in Bekaa', 'Israeli jets pound Tyre', 'Israel targets Hezbollah commander in Beirut', 'Israeli warplanes attack Hezbollah positions near Baalbek'),
+    ATTACK: ('Hezbollah blasts Israeli tank with missile near Metula', 'Hezbollah blasts northern Israel with rockets', 'Hezbollah rejects truce and fires rockets at Haifa', 'Israeli claims aside, Hezbollah launches drones at Nahariya',
+             'Hezbollah pounds Haifa with rockets', 'Hezbollah fires dozens of drones at Israeli troops', 'حزب الله يطلق صواريخ على حيفا', 'חיזבאללה שיגר רקטות לחיפה'),
+    None: ("Hezbollah blasts Israel's claims on missiles", 'Hezbollah blasts Israel with harsh words after rocket attack', 'Hezbollah has not fired rockets at Haifa since November', 'Hezbollah has not launched drones at Israel', 'Hezbollah ready to fire rockets at Haifa, officials say',
+           'Hezbollah commander who fired rockets at Haifa dies', 'Israel says Hezbollah launched drones at Nahariya', 'Hezbollah launches campaign against Israeli goods', 'Israel bombs Gaza school, Hezbollah condemns attack',
+           'Israeli army bombs found in south Lebanon field', 'Israel bombs Syrian army site near Damascus', 'Israel targets Hezbollah funding with new sanctions', 'Israel targets Hezbollah sites in cyber operation', 'Israeli minister visits Haifa as Hezbollah launches recruitment drive')}.items():
+    for h in heads:
+        check('%s: %s' % (want, h), RT.kinetic_event(h.lower())[1] == want, RT.kinetic_event(h.lower()))
+for h in ('Hezbollah blasts Israel over strike', 'Hezbollah blasts Israeli army after rocket depot strike', 'Hezbollah and Israel trade fire as strikes hit Tyre'):
+    check('no attack by Hizballah: %s' % h, RT.kinetic_event(h.lower())[1] != ATTACK, RT.kinetic_event(h.lower()))
 
 def item(outlet, at, title, old=None):
     a = {'title': title, 'url': 'https://%s.example/a' % outlet.lower().replace(' ', ''), 'publishedAt': day(at).isoformat(), 'source': outlet}
@@ -85,6 +112,15 @@ r = scan(QUIET + [art("Hezbollah rejects Israel's claims strike targeted arms", 
 check('the whole scan: two rejections are no attack, and L3 stays', 'hizballah_attack' not in r['who_acted'] and r['theatre_level'] == 3 and r['interpretation']['red_lines']['breached_count'] == 0, (r['who_acted'], r['theatre_level']))
 r = scan(QUIET + [art('Hezbollah launches rockets at northern Israel', 'Reuters', 2), art('Hezbollah rockets hit Kiryat Shmona, Israel says', 'AP', 3)])
 check('... two reports of a real attack are one', r['who_acted']['hizballah_attack']['outlets'] == 2 and r['theatre_level'] == 4 and 'Hizballah attacked Israel this week' in r['level_explainer']['sentence'], r['who_acted'])
+r = scan(QUIET + [art('Israel bombs building in central Beirut', 'Reuters', 2), art('Israeli army bombs central Beirut', 'AP', 3)])
+check('... "bombs" in Beirut from two outlets is L4', r['theatre_level'] == 4 and 'struck targets in Beirut' in r['level_explainer']['sentence'], (r['theatre_level'], r['level_explainer']['sentence']))
+r = scan(QUIET + [art("Israel strikes bus carrying 'Hezbollah weapons' near Tripoli", 'Naharnet', 2), art('IDF strikes Hezbollah weapons bus near Tripoli', 'AP', 3), art('Israeli strike hits Hezbollah bus in Tripoli', 'BBC', 3), art('Israel strikes Hezbollah target in Beirut', 'DW', 60)])
+check('... Beirut is named first, and a strike near Tripoli is one in north Lebanon', 'struck targets in Beirut and north Lebanon this week' in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
+r = scan(QUIET + [art('Israel bombs building in central Beirut', 'Reuters', 2)])
+check('... from one outlet it moves no level', r['theatre_level'] == 3, r['theatre_level'])
+for h in ('Hezbollah blasts Israeli tank with missile near Metula', 'Hezbollah blasts northern Israel with rockets', 'Hezbollah rejects truce and fires rockets at Haifa', 'Israeli claims aside, Hezbollah launches drones at Nahariya'):
+    r = scan(QUIET + [art(h, 'Reuters', 2), art(h + ', army says', 'AP', 3)])
+    check('... two outlets, the page says it: %s' % h, r['who_acted']['hizballah_attack']['outlets'] == 2 and 'Hizballah attacked Israel this week' in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
 r = scan(QUIET + [art('Israeli army strikes apartment south of Beirut, says it targeted Hezbollah official', "L'Orient Today", 2), art('Israel strikes Hezbollah commander south of Beirut', 'AP', 3)])
 check('... strikes south of Beirut are L4 and do not say "in Beirut"', r['theatre_level'] == 4 and 'in Beirut' not in r['level_explainer']['sentence'], r['level_explainer']['sentence'])
 r = scan(QUIET + [art('Israeli strike hits Hezbollah target in Beirut', 'Reuters', 2), art("Israel strikes Beirut's southern suburbs", 'AP', 3)])
