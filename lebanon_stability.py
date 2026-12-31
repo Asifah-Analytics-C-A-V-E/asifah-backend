@@ -58,6 +58,8 @@ import threading
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
+import unifil_exit      # the UN force leaves during 2027: its card, by date and by this week's news
+
 # Telegram signal source (v3.0.0)
 try:
     from telegram_signals import fetch_telegram_signals
@@ -826,48 +828,6 @@ CEASEFIRE_KEYWORDS = {
     ]
 }
 
-# UNIFIL status keywords
-UNIFIL_KEYWORDS = {
-    'withdrawn': [
-        'unifil withdrawn', 'unifil leaves', 'unifil departed',
-        'unifil pullout complete', 'unifil withdrawal complete',
-        'peacekeepers left lebanon', 'unifil mission ended',
-    ],
-    'withdrawing': [
-        'unifil withdrawing', 'unifil drawdown', 'unifil pullout',
-        'unifil withdrawal', 'unifil leaving', 'unifil departure',
-        'unifil reduces', 'unifil scaling down',
-        'peacekeepers withdrawing', 'unifil mandate expires',
-        'unifil end of mission', 'unifil scheduled departure',
-    ],
-    'under_attack': [
-        'unifil attacked', 'unifil hit', 'unifil struck',
-        'unifil bunker hit', 'unifil base attacked',
-        'unifil shelled', 'unifil personnel injured',
-        'unifil peacekeepers killed', 'unifil casualties',
-        'unifil convoy attacked', 'fired on unifil',
-        'unifil position struck', 'attack on peacekeepers',
-        'unifil targeted', 'unifil under fire',
-        'peacekeepers wounded', 'peacekeepers hurt',
-        'peacekeepers injured', 'peacekeepers critically',
-        'un peacekeepers wounded', 'un peacekeepers hurt',
-        'un peacekeepers injured', 'missile attack peacekeepers',
-        'strike wounds unifil', 'strike wounds peacekeepers',
-        'israeli strike unifil', 'israeli strike peacekeepers',
-        'condemns attack peacekeepers', 'condemns attack unifil',
-        # Hebrew
-        'כוח יוניפיל הותקף', 'שומרי שלום נפצעו',
-        # Arabic
-        'هجوم على يونيفيل', 'إصابة جنود حفظ السلام',
-        'قصف مواقع يونيفيل',
-    ],
-    'operational': [
-        'unifil patrol', 'unifil operational', 'unifil monitoring',
-        'unifil presence', 'unifil mandate renewed',
-        'unifil deployed', 'unifil blue line',
-    ]
-}
-
 # Hezbollah leadership database
 HEZBOLLAH_LEADERSHIP = {
     'naim_qassem': {
@@ -1188,46 +1148,11 @@ def scan_security_situation(days=7):
 
     print(f"[Security Situation] Ceasefire: {ceasefire_label} (scores: {ceasefire_scores})")
 
-    # ── 4. UNIFIL Status ──
-    unifil_scores = {'withdrawn': 0, 'withdrawing': 0, 'under_attack': 0, 'operational': 0}
-    unifil_indicators = []
-
-    for status, keywords in UNIFIL_KEYWORDS.items():
-        for kw in keywords:
-            if kw in all_titles_lower:
-                unifil_scores[status] += 1
-                for a in all_articles:
-                    if kw in a['title'].lower():
-                        unifil_indicators.append({
-                            'status': status,
-                            'phrase': kw,
-                            'title': a['title'][:120],
-                            'url': a['url']
-                        })
-                        break
-
-    if unifil_scores['withdrawn'] >= 1:
-        unifil_status = 'withdrawn'
-        unifil_label = 'Withdrawn'
-        unifil_color = '#6b7280'
-        unifil_icon = '🚫'
-    elif unifil_scores['under_attack'] >= 1:
-        unifil_status = 'under_attack'
-        unifil_label = 'Under Attack'
-        unifil_color = '#dc2626'
-        unifil_icon = '🔴'
-    elif unifil_scores['withdrawing'] >= 1:
-        unifil_status = 'withdrawing'
-        unifil_label = 'Withdrawing'
-        unifil_color = '#f59e0b'
-        unifil_icon = '⏳'
-    else:
-        unifil_status = 'operational'
-        unifil_label = 'Operational'
-        unifil_color = '#10b981'
-        unifil_icon = '🟢'
-
-    print(f"[Security Situation] UNIFIL: {unifil_label} (scores: {unifil_scores})")
+    # ── 4. UNIFIL ── the date sets the card (its mandate ended Dec 31, 2026 and it leaves during 2027);
+    # an attack, a sudden exit or an armed side in an empty post changes it (unifil_exit.py)
+    unifil_line, unifil_outlets, unifil_heads = unifil_exit.from_news(all_articles)
+    unifil = dict(unifil_exit.card(unifil_line, unifil_outlets), indicators=unifil_heads)
+    print(f"[Security Situation] UNIFIL: {unifil['label']} ({unifil_line or 'by date'}, {unifil_outlets} outlets)")
 
     # ── 5. Hezbollah Leadership ──
     leadership_results = {}
@@ -1303,15 +1228,7 @@ def scan_security_situation(days=7):
             'indicators': ceasefire_indicators[:5],
             'original_ceasefire_date': '2024-11-27',
         },
-        'unifil': {
-            'status': unifil_status,
-            'label': unifil_label,
-            'color': unifil_color,
-            'icon': unifil_icon,
-            'scores': unifil_scores,
-            'indicators': unifil_indicators[:5],
-            'mandate_note': 'Mandate ends Dec 31, 2026. The Security Council (Dec 18, 2026) allowed limited tasks during a drawdown that finishes at the end of 2027.',
-        },
+        'unifil': unifil,
         'hezbollah_leadership': leadership_results,
         'total_articles_scanned': len(all_articles),
         'scan_timestamp': datetime.now(timezone.utc).isoformat()
@@ -1498,6 +1415,15 @@ def _build_lebanon_payload(security_data):
     }
 
 
+def _unifil_today(payload):
+    """The UNIFIL card's words follow the calendar on every visit, so the saved answer cannot be a
+    day behind. What this week's news said about the force stays as the last scan read it."""
+    saved = (payload.get('security_situation') or {}).get('unifil')
+    if isinstance(saved, dict):
+        saved.update(unifil_exit.card(saved.get('line') or '', saved.get('outlets') or 0))
+    return payload
+
+
 def _age_seconds(payload):
     """How old a saved answer is; None when it carries no readable time."""
     try:
@@ -1593,7 +1519,7 @@ def register_lebanon_stability_endpoints(app):
                     _refresh_in_background()
                 saved['from_cache'] = True
                 saved['cache_age_minutes'] = int(age / 60)
-                return jsonify(saved)
+                return jsonify(_unifil_today(saved))
 
             if READ_ONLY or not is_visit:
                 return jsonify({'success': False, 'error': 'No saved data yet'}), 503

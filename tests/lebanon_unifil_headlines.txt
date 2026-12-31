@@ -1,0 +1,228 @@
+# what unifil_exit.read says | headline ("-" = no line). Read as if published on Jan 20 2027.
+attack | Two UNIFIL peacekeepers killed in south Lebanon blast
+attack | UNIFIL patrol attacked in south Lebanon
+attack | Israeli tank fires at UNIFIL post in south Lebanon
+attack | Israeli drone drops grenades near UN peacekeepers in southern Lebanon
+attack | French peacekeeper dies of wounds after ambush in south Lebanon
+attack | UNIFIL says peacekeeper wounded by gunfire near Kfar Kila
+attack | UN condemns attack on UNIFIL patrol in south Lebanon
+attack | Gunmen open fire on UN convoy in southern Lebanon
+attack | Israeli strike hits UNIFIL base in Naqoura
+attack | Rocket hits UNIFIL headquarters in Naqoura
+attack | Four Indonesian peacekeepers injured in Lebanon as shell lands on base
+attack | UNIFIL convoy ambushed near Tyre, one soldier killed
+attack | Israeli tanks storm UNIFIL position in south Lebanon
+attack | UNIFIL vehicles torched on Beirut airport road
+attack | Irish peacekeeper shot dead in Lebanon
+attack | مقتل جندي من اليونيفيل في جنوب لبنان
+attack | إطلاق نار على دورية لليونيفيل في جنوب لبنان
+attack | اليونيفيل: إصابة جنديين من قوات حفظ السلام بانفجار
+attack | שני חיילי יוניפי"ל נפצעו בדרום לבנון
+vacuum | Hezbollah takes over former UNIFIL post in south Lebanon
+vacuum | Hezbollah fighters move into base vacated by UNIFIL near Khiam
+vacuum | Israeli army occupies position left by UNIFIL in south Lebanon
+vacuum | IDF seizes abandoned UNIFIL outpost on Blue Line
+vacuum | Former UNIFIL base looted by gunmen in south Lebanon
+vacuum | Hezbollah raises flag over former UN peacekeeping base in south Lebanon
+vacuum | Israeli troops enter former UNIFIL position near Marjayoun
+attack | IDF says it hit UNIFIL position in south Lebanon by mistake
+attack:claim | Israel says Hezbollah fired at UNIFIL base in south Lebanon
+vacuum:claim | IDF says Hezbollah took over former UNIFIL post
+exit | UNIFIL evacuates base in south Lebanon after shelling
+exit | UNIFIL suspends patrols in south Lebanon
+exit | UNIFIL abandons posts along Blue Line
+exit | Italy pulls troops from UNIFIL immediately after deadly attack
+exit | Spain withdraws UNIFIL contingent months ahead of schedule
+exit | UN peacekeepers flee posts in south Lebanon
+exit | Ireland withdraws its UNIFIL troops early
+blocked | Residents block UNIFIL patrol from entering village in south Lebanon
+blocked | Hezbollah supporters stop UNIFIL patrol in south Lebanon
+blocked | الأهالي يعترضون دورية لليونيفيل في جنوب لبنان
+gone | Last UNIFIL troops leave south Lebanon
+gone | UNIFIL completes withdrawal from Lebanon
+gone | Final UN peacekeepers depart Lebanon after 48 years
+- | UNIFIL begins withdrawal from southern Lebanon after nearly five decades
+- | What next after UNIFIL? UN peacekeepers begin withdrawing from southern Lebanon
+- | UNIFIL to begin Lebanon withdrawal after nearly five decades
+- | UN Peacekeepers Begin Withdrawal From Lebanon After 48 Years
+- | IDF readies for gradual UNIFIL withdrawal from south Lebanon as mandate expires
+- | UNIFIL mandate expires as Lebanon weighs replacement options
+- | Guterres pays tribute to peacekeepers as UN ends Lebanon mission after nearly 50 years
+- | Decades Later: IDF braces for Hezbollah resurgence as UNIFIL departs
+- | Lebanon warns of 'vacuum we must avoid' as UN peacekeepers prepare to leave
+- | UNIFIL's failure in Lebanon highlights need for new security strategy
+- | Lebanese army takes over UNIFIL position near Blue Line
+- | UNIFIL hands over base in Marjayoun to Lebanese army
+- | UN peacekeepers leave Khiam base, hand over to Lebanese army
+- | Indonesia brings home first UNIFIL troops from Lebanon
+- | Last Irish troops leave UNIFIL base in south Lebanon
+- | UNIFIL completes withdrawal from western sector
+- | Italian peacekeepers leave Lebanon as UNIFIL drawdown continues
+- | UN chief calls for Israeli withdrawal from Lebanon as peacekeeping mandate expires
+- | Israel demands immediate UNIFIL withdrawal from south Lebanon
+- | Fears of security vacuum grow as UNIFIL leaves south Lebanon
+- | Hezbollah could fill vacuum left by UNIFIL, analysts warn
+- | Will Hezbollah take over UNIFIL posts?
+- | Suspect arrested over killing of Irish UNIFIL peacekeeper
+- | Seven UNIFIL peacekeepers killed since March, UN says
+- | Attacks on peacekeepers may be war crimes, Guterres says as UNIFIL leaves
+- | UNIFIL peacekeeper dies in road accident in south Lebanon
+- | Four Nepalese peacekeepers killed after Israeli strikes hit UN position in the Golan
+- | Three UN peacekeepers killed in eastern Congo attack
+- | IDF denies firing at UNIFIL post in south Lebanon
+- | France honours two peacekeepers killed in Lebanon
+- | The April ambush that killed two French peacekeepers in Lebanon
+- | Israeli strike hits near UNIFIL base in Naqoura
+- | Israeli strikes hit southern Lebanon as UNIFIL withdraws
+- | Israel kills three in south Lebanon as UN peacekeepers pack up
+- | UNIFIL finds Hezbollah rocket launchers south of Litani
+- | UNIFIL helps Lebanese army clear mines before withdrawal
+- | Turkey offers troops for post-UNIFIL force in Lebanon
+- | اليونيفيل تبدأ الانسحاب من جنوب لبنان
+- | الجيش اللبناني يتسلم مركزا من اليونيفيل
+- | יוניפי"ל מתחיל לצאת מדרום לבנון
+attack | UN peacekeeper killed, three injured in explosion in southern Lebanon
+attack | UNIFIL position in Lebanon comes under fire
+attack | Peacekeepers come under small-arms fire in southern Lebanon, UNIFIL says
+attack | UNIFIL: Israeli drone attacked our patrol near Kfar Kila
+attack | Israel fires on UN peacekeepers in Lebanon for third time this week
+attack | UN peacekeepers wounded in Lebanon as withdrawal begins
+attack | Two Ghanaian soldiers with UNIFIL hurt in rocket attack
+attack | Hezbollah attacks UNIFIL convoy leaving south Lebanon, killing one
+attack | Mob attacks UN peacekeepers in south Lebanon village
+attack | Grenade thrown at UNIFIL vehicle in Tyre
+attack | IED targets UNIFIL convoy as it pulls out of Marjayoun
+attack | Security Council condemns killing of UNIFIL peacekeeper
+attack | Israeli troops open fire at departing UNIFIL convoy
+attack | UN says peacekeeper killed in southern Lebanon
+attack | Peacekeeper killed in southern Lebanon, UN calls for investigation
+vacuum | Hezbollah moves into positions abandoned by UNIFIL
+vacuum | Israel deploys troops at ex-UNIFIL site in Naqoura
+vacuum | Hezbollah gunmen seen at former UN post on the Blue Line
+vacuum | Israeli army sets up post at former UNIFIL headquarters
+vacuum | Hezbollah seizes UNIFIL base hours after handover
+exit | UNIFIL orders emergency evacuation of staff in south Lebanon
+exit | UN pulls peacekeepers from Lebanon border early after fatal attack
+exit | UNIFIL halts all operations as fighting flares
+exit | Poland to pull out UNIFIL troops early amid security fears
+exit | UN peacekeepers evacuated from Naqoura as strikes intensify
+blocked | Villagers confront UNIFIL patrol in south Lebanon
+gone | Last UN peacekeepers leave Lebanon, ending 49-year mission
+gone | UNIFIL's withdrawal from Lebanon complete, UN says
+- | UNIFIL closes base in Tibnin, hands keys to Lebanese army
+- | Lebanese army deploys to former UNIFIL positions in south
+- | Army takes control of ex-UNIFIL base in Naqoura
+- | Macron says France will stay in Lebanon after UNIFIL
+- | UN envoy warns of attacks as UNIFIL leaves
+- | Hezbollah MP says army must fill UNIFIL posts
+- | UNIFIL troops start packing up in Naqoura
+- | First 500 UNIFIL troops leave Lebanon
+- | Italian contingent hands over UNIFIL Sector West command
+- | Israeli army stays in five positions as UNIFIL leaves Lebanon
+- | Israeli forces advance toward positions left by peacekeepers in Gaza
+- | Israel strikes Hezbollah targets near Tyre hours after UNIFIL convoy leaves
+- | UNIFIL peacekeepers rescue wounded civilians after Israeli strike in south Lebanon
+- | UNIFIL reports Israeli strikes on Khiam
+- | Peacekeepers killed in Lebanon remembered in Dublin ceremony
+- | UNIFIL staff laid off as mission winds down
+- | UN cuts hit UNIFIL bases in Lebanon
+- | UNIFIL: more than 330 peacekeepers killed since 1978
+- | Israel hits Naqoura, killing three; UNIFIL urges restraint
+- | UNIFIL condemns Israeli attack on Lebanese army post
+- | Hezbollah welcomes UNIFIL exit after decades
+- | Three killed in Israeli strike near former UNIFIL post in Lebanon
+- | UNIFIL withdrawal ahead of schedule, commander says
+- | Lebanon asks UN to keep peacekeepers after attack on army
+- | Israeli strike kills two after peacekeepers leave south Lebanon village
+attack | Spanish peacekeeper killed by anti-tank missile in south Lebanon
+attack | Israeli bulldozer rams UNIFIL gate in Naqoura
+attack | UNIFIL base in Shamaa hit by rockets
+attack | Indonesia confirms soldier serving with UNIFIL killed in Lebanon
+attack | Blast wounds two Italian peacekeepers in southern Lebanon
+attack | UNIFIL soldiers come under attack while leaving Bint Jbeil
+attack | Lebanon: 'blue helmets' targeted by Israeli drone
+attack | UN patrol fired on by unknown gunmen in south Lebanon
+attack | Peacekeeper succumbs to wounds in Lebanon, UNIFIL says
+attack | UNIFIL says Israeli fire wounded two peacekeepers
+vacuum | Hizballah returns to former UNIFIL watchtower near Aita al-Shaab
+vacuum | Israel's army enters base in Naqoura vacated by UN peacekeepers
+vacuum | Militants occupy empty UNIFIL outpost in southern Lebanon
+vacuum | Israeli flag raised over former UNIFIL post in Lebanon
+exit | UNIFIL pulls staff out of Naqoura overnight as shelling grows
+exit | UNIFIL abandons border positions in southern Lebanon
+exit | France withdraws UNIFIL troops immediately
+blocked | UNIFIL patrol blocked by residents in Aitaroun
+gone | UNIFIL completes its withdrawal from southern Lebanon
+gone | Last UN troops leave Lebanon
+- | UNIFIL leaves Bint Jbeil base in planned handover
+- | Israel attacks southern Lebanon; UNIFIL still withdrawing
+- | Lebanon's army fills posts vacated by UNIFIL
+- | UNIFIL closes 10 of 50 positions
+- | UNIFIL commander meets army chief on handover plan
+- | Israeli forces kill Hezbollah fighter near UNIFIL base in Lebanon
+- | IDF: Hezbollah tunnel found under former UNIFIL post
+- | Hezbollah attacks Israeli troops after UNIFIL leaves south Lebanon
+- | Malaysia welcomes home UNIFIL peacekeepers injured in Lebanon
+- | UN rights office: strikes killed 12 in south Lebanon as peacekeepers withdraw
+- | Security Council debates what follows UNIFIL as attacks continue
+- | UNIFIL chief says peacekeepers were attacked 40 times in 2026
+- | UN peacekeepers find weapons cache in south Lebanon, army seizes arms
+- | Irish defence forces complete withdrawal from Lebanon
+- | Two Lebanese soldiers killed at post taken over from UNIFIL
+- | Israel shells Khiam hours after UNIFIL pulls out
+- | UN Security Council extends support to Lebanon after UNIFIL
+- | Turkish troops to replace UNIFIL peacekeepers in south Lebanon
+- | UNIFIL transfers Naqoura port tasks to Lebanese navy
+- | Hezbollah hits back at Israel as UNIFIL troops depart
+attack | Peacekeeper wounded as tank shell strikes UNIFIL tower in Lebanon
+attack | Two UN soldiers hurt in south Lebanon explosion, UNIFIL says
+attack | UNIFIL accuses Israeli army of firing on peacekeepers
+attack | Ambush kills Italian blue helmet in south Lebanon
+attack | Hezbollah supporters attack UNIFIL patrol near airport
+attack | Drone strike on UNIFIL vehicle injures three
+attack | UNIFIL troops targeted again in southern Lebanon
+attack | UN base in Naqoura hit in Israeli raid, Lebanon says
+vacuum | Radwan fighters take over old UNIFIL camp in Khiam
+vacuum | IDF occupies ex-UNIFIL position near Maroun al-Ras
+exit | UNIFIL evacuates Marjayoun base as fighting nears
+exit | UN suspends UNIFIL patrols after deadly ambush
+- | UNIFIL withdrawal to take one year, spokesperson says
+- | UNIFIL's exit leaves Lebanon's south exposed
+- | Israel to keep troops in Lebanon after UNIFIL departure
+- | Hezbollah weapons seized near former UNIFIL post, army says
+- | Lebanese army raises flag over former UNIFIL base
+- | Lebanon army says Israeli drone hit its post near UNIFIL base
+- | UNIFIL peacekeepers fired up for World Cup final
+- | Bomb disposal experts of UNIFIL destroy old shells in south Lebanon
+- | UNIFIL destroys last of its ammunition before leaving Lebanon
+- | UNIFIL hits withdrawal target for January
+- | Israeli army targets Hezbollah sites as UNIFIL troops leave
+- | Kfar Kila residents return as UNIFIL leaves post
+- | US welcomes UNIFIL withdrawal, urges Hezbollah to disarm
+- | France sends troops to Lebanon to support army after UNIFIL
+- | UNIFIL soldiers injured in bus crash near Tyre
+- | UN mourns peacekeepers killed in Lebanon as mission closes
+- | Hezbollah denies attacking UNIFIL patrol
+- | UNIFIL ship leaves Beirut port as naval task winds down
+attack | Peacekeeper killed, two wounded as UNIFIL convoy hit on way to Beirut port
+attack | Serbian peacekeeper dies after mortar hits base in southern Lebanon
+attack | Israeli soldiers shoot at UNIFIL patrol, no injuries reported
+attack | UNIFIL helicopter comes under fire over south Lebanon
+attack | Attackers fire RPG at UN peacekeepers in Lebanon
+vacuum | Hezbollah occupies UN position days after UNIFIL left
+vacuum | Israeli army enters former UNIFIL compound in Adaisseh
+exit | UN evacuates peacekeepers from three Lebanon posts after shelling
+exit | UNIFIL stops patrols along Blue Line as clashes spread
+- | UNIFIL vacates 20 posts, 30 remain
+- | Lebanon's Aoun meets UNIFIL commander, thanks force for sacrifice
+- | Israeli airstrike kills two in Tyre as last Italian peacekeepers leave
+- | EU mission to train Lebanese army after UNIFIL leaves
+- | Israeli army says it will respond if Hezbollah enters UNIFIL posts
+- | UNIFIL handover: Lebanese troops enter base in Tibnin
+- | Hezbollah and Amal deny blocking UNIFIL patrol
+- | Katz: IDF will stay in Lebanon after UNIFIL goes
+- | UNIFIL's last commander looks back on two decades of war
+- | Hezbollah stages rally at gates of closed UNIFIL base
+- | Israeli shelling hits outskirts of Naqoura, UNIFIL says
+- | UNIFIL reports 30 Israeli violations in one day
+- | Lebanon buries soldier killed by Israeli strike near UN base

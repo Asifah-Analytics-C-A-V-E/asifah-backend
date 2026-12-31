@@ -165,13 +165,14 @@ RED_LINES = [
     },
     {
         'id':       'unifil_withdrawal',
-        'label':    'UNIFIL Withdrawal or Evacuation',
-        'detail':   'UNIFIL forces withdraw or reduce -- removes buffer, historically precedes escalation',
+        'label':    'Attack, Sudden Exit or Vacuum as UNIFIL Leaves',
+        'detail':   'The UN force leaves on plan during 2027. That alone does not trip this line. An attack on '
+                    'peacekeepers, a sudden exit, or an armed side in a post that they left does',
         'severity': 2,
         'color':    '#f97316',
         'icon':     '🇺🇳',
         'category': 'international_signal',
-        'source':   'Historical pattern -- UNIFIL withdrawal signals international loss of confidence in ceasefire',
+        'source':   'UN Security Council resolution 2844 (Dec 18, 2026) sets the planned departure; news reports for the rest (unifil_exit.py)',
     },
     {
         'id':       'shia_public_dissent',
@@ -545,7 +546,6 @@ def _score_red_lines(scan_data):
     iran_level      = actors.get('iran_lebanon',        {}).get('escalation_level', 0)
     israel_level    = actors.get('israel_lebanon',      {}).get('escalation_level', 0)
     laf_level       = actors.get('lebanese_government', {}).get('escalation_level', 0)
-    unifil_level    = actors.get('unifil',              {}).get('escalation_level', 0)
 
     ground_ops  = scan_data.get('ground_ops_level',  0)
     rockets     = scan_data.get('rockets_level',     0)
@@ -589,11 +589,6 @@ def _score_red_lines(scan_data):
         ['israel_lebanon'],
         ['ultimatum', 'final warning', 'israel warns beirut', 'israel tells lebanon',
          'katz warns', 'deadline lebanon', 'israel demands']
-    )
-    unifil_withdraw = _scan_articles(
-        ['unifil'],
-        ['withdraw', 'evacuation', 'pull out', 'leave lebanon', 'unsafe',
-         'unifil leaving', 'peacekeepers withdraw']
     )
 
     triggered = []
@@ -644,11 +639,14 @@ def _score_red_lines(scan_data):
             'trigger': f'LAF L{laf_level} (minimal) while Hezbollah military L{hezb_mil_level} -- enforcement gap persists',
         })
 
-    if unifil_withdraw or unifil_level >= 3:
+    # Dec 31 2026: the force leaves on plan during 2027, so the word "withdraw" no longer trips this line.
+    # It needs an attack, a sudden exit, or an armed side in a post that was left (unifil_exit.state).
+    un_force = scan_data.get('unifil_watch') or {}
+    if un_force.get('act') or un_force.get('near'):
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'unifil_withdrawal'),
-            'status':  'BREACHED' if unifil_level >= 4 else 'APPROACHING',
-            'trigger': f'UNIFIL withdrawal language detected -- buffer removal signal',
+            'status':  'BREACHED' if un_force['act'] else 'APPROACHING',
+            'trigger': un_force['why'],
         })
 
     if idf_ultimatum:
@@ -1449,7 +1447,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches,
     ]
 
     if unifil_level >= 2:
-        watch_items.append('UNIFIL status -- any withdrawal signals remove buffer and complicate ceasefire architecture')
+        watch_items.append('The posts that the UN force leaves during 2027 -- who takes each one: the Lebanese army, Hizballah or Israel')
 
     return {
         'scenario':                scenario,
@@ -2455,7 +2453,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.6.9',
+            'interpreter_version': '1.7.0',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 
