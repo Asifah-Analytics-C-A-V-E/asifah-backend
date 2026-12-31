@@ -1,5 +1,12 @@
 """
-Asifah Analytics -- Prediction Markets WATCHLIST  (v1.2.4, Dec 19 2026)
+Asifah Analytics -- Prediction Markets WATCHLIST  (v1.2.5, Dec 31 2026)
+
+v1.2.5 (Dec 31 2026): Taiwan. The "China invades Taiwan by end of 2027" question now
+shows on the GPI page too. "China-Taiwan military clash before 2027" settles tonight and
+Polymarket has no successor yet (its Taiwan page was read Dec 30), so the invasion question
+with a June 30 2027 deadline joins as the near-term one. Kalshi has no invasion, clash or
+blockade question. It has one on Taiwan: a US "Do not travel" advisory (Level 4), with
+about $188,000 of open interest on Dec 31. Its rules match the label, so it is added.
 
 v1.2.4 (Dec 19 2026): 'twin' links the same question on the two exchanges so the
 page can show both prices and say when they sit 10+ points apart (see
@@ -307,7 +314,18 @@ WATCHLIST = [
     {'id': 'china_invades_taiwan', 'label': 'China invades Taiwan by end of 2027?',
      'source': 'polymarket', 'ref': 'will-china-invade-taiwan-by-december-31-2027',
      'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
+     'pages': ['gpi', 'military', 'region:asia', 'china', 'taiwan'], 'countries': ['china', 'taiwan']},
+    # v1.2.5: the near-term deadline, now that the "clash before 2027" question has run out.
+    {'id': 'china_invades_taiwan_h1', 'fades_after': '2027-07-03', 'retire_after': '2027-07-10',
+     'label': 'China invades Taiwan by June 30, 2027?',
+     'source': 'polymarket', 'ref': 'will-china-invade-taiwan-by-june-30-2027',
+     'selector': 'single', 'yes_means': 'more_pressure', 'axis': 'kinetic',
      'pages': ['military', 'region:asia', 'china', 'taiwan'], 'countries': ['china', 'taiwan']},
+    {'id': 'taiwan_level4', 'label': 'US tells Americans not to travel to Taiwan (Level 4)?',
+     'source': 'kalshi', 'ref': 'KXTAIWANLVL4', 'event_min_days': 30,
+     'selector': 'ladder', 'yes_means': 'more_pressure', 'axis': 'kinetic',
+     'pages': ['region:asia', 'china', 'taiwan'], 'countries': ['taiwan', 'china'],
+     'note': 'Needs a Level 4 advisory for all of Taiwan on the State Department site. A war is the likeliest cause, but any reason counts.'},
     {'id': 'china_philippines_clash', 'fades_after': '2027-01-03', 'retire_after': '2027-01-10',   # v1.2.0: resolves 31 Dec 2026
       'label': 'China-Philippines military clash before 2027?',
      'source': 'polymarket', 'ref': 'china-x-philippines-military-clash-before-2027-20260723214807932',
