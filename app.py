@@ -98,6 +98,7 @@ from datetime import datetime, timezone, timedelta
 import os
 import time
 import re
+import unicodedata
 import math
 import json
 from pathlib import Path
@@ -2058,7 +2059,7 @@ GDELT_BASE_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 # Reddit User Agent
 # v3.2.0 (Sep 21 2026) — honest UA. The spoofed Chrome string that lived here
 # was the only disguise on the platform and the only UA Reddit refused.
-ME_BACKEND_VERSION = '3.9.8'   # Dec 28 2026: Jordan's own-press searches give real headlines; 3.9.7 Dec 26 2026 (b), Dec 27: headlines like "Jordan executes nine men" count as Jordan the country; 3.9.6 Dec 26 2026: Jordan's list holds the last 7 days only; 3.9.5 Dec 24 2026 (b): headline lists show news outlets only (saved reads too); 3.9.4 Dec 24 2026: Jordan the country, not the name; Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
+ME_BACKEND_VERSION = '3.9.9'   # Dec 30 2026: Jordan's list leaves out Amman Mineral, flight trackers and stream ads; 3.9.8 Dec 28 2026: Jordan's own-press searches give real headlines; 3.9.7 Dec 26 2026 (b), Dec 27: headlines like "Jordan executes nine men" count as Jordan the country; 3.9.6 Dec 26 2026: Jordan's list holds the last 7 days only; 3.9.5 Dec 24 2026 (b): headline lists show news outlets only (saved reads too); 3.9.4 Dec 24 2026: Jordan the country, not the name; Dec 23 2026: card refresh twice a day; Nov 21 2026: market_week (/api/market-week); Nov 8 2026: memory probe (/api/memory)
 
 # v3.3.0 -- cross-instance job ownership (Render runs 2 instances of this
 # backend; background threads must not run twice). Optional import so the
@@ -3101,12 +3102,26 @@ _JORDAN_PLACE_RX = re.compile(
 _JORDAN_RIVER_VISIT_RX = re.compile(
     r"\bjordan river\b(?=.*\b(?:bapti\w*|jesus|sacred|pilgrim\w*|parkway|trail|temple|utah)\b)|"
     r"\b(?:bapti\w*|jesus|sacred|pilgrim\w*|parkway|trail|temple|utah)\b(?=.*\bjordan river\b)", re.I)
+# Dec 30 2026: other things called Amman (an Indonesian mining company, the
+# goddess of Tamil temples, a valley in Wales).
+_JORDAN_OTHER_AMMAN_RX = re.compile(r"\bamman(?:'s|\u2019s)?\s+(?:minerals?\b|temples?\b|kovil\b|valley\b)", re.I)
+# Pages that are not news: flight trackers and "live now" football stream ads.
+_JORDAN_NOT_NEWS_RX = re.compile(
+    r"\bflightradar24\b|\bflightaware\b|\blive (?:arrivals|departures)\b|"
+    r"\blive ?(?:now|stream(?:ing)?)\b.*\bvs?\b|\bvs?\b.*\blive ?stream", re.I)
 _JORDAN_WORD_RX = re.compile(r"(?<![a-z])jordan(?![a-z])", re.I)
 
 
 def _is_jordan_the_country(article):
     """True unless the only claim on Jordan is a name or a brand."""
     text = ' '.join(pressure_index._text(article).split())
+    # NFKC turns the bold letters of stream ads into plain ones.
+    if _JORDAN_NOT_NEWS_RX.search(unicodedata.normalize('NFKC', str(article.get('title') or ''))):
+        return False
+    if _JORDAN_OTHER_AMMAN_RX.search(text):
+        text = _JORDAN_OTHER_AMMAN_RX.sub(' ', text)
+        if not re.search(r'(?i)\b(?:jordan|amman)', text):
+            return False
     folded = pressure_index._fold(text).replace('\u2019', "'")
     if _JORDAN_SURE_RX.search(folded):
         return True
@@ -8270,7 +8285,7 @@ def fetch_jordan_news_rss():
         # Dec 28 2026: Google lists the Jordan Times stories as "Untitled", so that
         # search gave the page nothing. A search on the country takes its place, and
         # Roya's is narrowed to its stories on Jordan. Still two searches a scan.
-        'Google News': 'https://news.google.com/rss/search?q=(Jordanian+OR+Amman)+when:7d&hl=en&gl=US&ceid=US:en',
+        'Google News': 'https://news.google.com/rss/search?q=(Jordanian+OR+Amman)+-flightradar24+-%22Amman+Mineral%22+when:7d&hl=en&gl=US&ceid=US:en',
         'Roya News': 'https://news.google.com/rss/search?q=site:royanews.tv+(Jordan+OR+Jordanian+OR+Amman)+when:7d&hl=en&gl=US&ceid=US:en',
     }
     

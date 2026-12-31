@@ -1,5 +1,6 @@
 """
 voice_levels.py -- Asifah Analytics -- ME backend
+v1.4.0 -- 30 December 2026: a level that comes from a subject shows its main report; a sum over years is never this week's toll
 v1.3.2 -- 28 December 2026: a count of outlets is not a part of the event; what an event can set off stays apart from what followed it
 v1.3.1 -- 28 December 2026: the description of a red line is never told as news; countries past the limit get their own level
 v1.3.0 -- 28 December 2026: the event is named once in full, then with a short name, and no phrase stands three times in a paragraph
@@ -48,7 +49,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-__version__ = '1.3.2'
+__version__ = '1.4.0'
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 BLUF_KEY = 'rhetoric:%s:regional_bluf'
@@ -204,6 +205,26 @@ def clear(lines):
     return out
 
 
+# "Officials had not said by 23 December who launched it" goes stale: a standing note must be true on any day.
+STALE_RX = re.compile(r"\b(?:had|has|have) not (?:yet )?(?:said|named|confirmed|commented)\b|\bnot yet\b|\bso far\b|\bas of\b|\b(?:by|until) (?:\d{1,2} [A-Z][a-z]+|[A-Z][a-z]+ \d{1,2})\b")
+
+# Dec 30 2026: "Cabo Delgado passes 6.600 dead and 1.3 million displaced" is the toll since 2017, and the page said "Attackers killed 6.600 people this week".
+_WEEK_TOLL_RX = re.compile(r"\b(?:kill(?:s|ed)|dead|died|deaths)\b[^.]*?\b(\d{1,3}(?:[.,]\d{3})+|\d+)\b|\b(\d{1,3}(?:[.,]\d{3})+|\d+)\b[^.]*?\b(?:killed|dead|died|deaths)\b", re.I)
+_TIME_RX = re.compile(r"\b(?:this year|last year|so far|in total|total of|since|desde|depuis|(?:in|over|past|last|after|em|en) (?:\w+ ){0,2}(?:years?|a[\u00f1n]os|ans|months|meses|mois)|(?:war|conflict)(?:['\u2019]s)? (?:death )?toll)\b", re.I)
+_PASSES_RX = re.compile(r"\b(?:ultrapassa\w*|supera\w*|d[\u00e9e]pass\w*|surpass\w*|exceed\w*|pass(?:es|ed)|tops|topped)\b", re.I)
+_ONE_EVENT_RX = re.compile(r"\btoll (?:from|of|in|after) .*\b(?:attack|raid|strike|quake|earthquake|flood\w*|blast|crash|massacre|storm|cyclone)\b|\b(?:deadliest|worst|biggest|highest|first)\b", re.I)
+
+
+def is_total(act, headline):
+    """A toll 'this week' that the headline behind it gives as a sum over a longer time."""
+    plain = lambda t: re.sub(r'(?<=\d)[.,](?=\d{3}\b)', '', str(t or ''))
+    m, head = _WEEK_TOLL_RX.search(plain(act)), plain(headline)
+    if not m or 'this week' not in act or _ONE_EVENT_RX.search(head):
+        return False
+    n = int(m.group(1) or m.group(2))
+    return bool(re.search(r'(?<!\d)%d(?!\d)' % n, head) and (_TIME_RX.search(head) or n >= 100 and _PASSES_RX.search(head)))
+
+
 _FILLER = frozenset('a an the of in on at to for from by with and or but no not is are was were be been has have had it its their they this that these those as after '
                     'so far more than one two three other others also outlet outlets report reports reported say says said week'.split())
 
@@ -252,7 +273,27 @@ def happened(th, why):
                 out['why'].append(x)
         elif not _RULE_LINE.search(x):
             out['acts'].append(x)
+    out['acts'] = [x for x in out['acts'] if not is_total(x, (why or {}).get('headline'))]
     return out
+
+
+_ENGLISH_RX = re.compile(r"\b(?:the|of|in|on|at|to|and|after|as|for|with|by|from|over|near|says?|kills?|hits?|strikes?)\b", re.I)
+
+
+def main_report(th, why, most=2):
+    """(headline, outlet) behind a level that comes from a subject: an act in this country, told in English. Or None.
+    'The news is about Israel and Syria' tells a reader nothing, and the tracker saved the headline."""
+    try:
+        import regional_voice as _rv             # it knows an act from a denial, and an outlet from a search term
+        t = re.sub(r'\s+', ' ', str((why or {}).get('headline') or '')).strip().rstrip('.')
+        t = re.sub(r'\s+[-|]\s+[^-|]{2,40}$', '', t)
+        if not t or not 5 <= len(t.split()) <= 20 or not t.isascii() and re.search(r'[^\x00-\u024f\u2010-\u2027]', t) or not _ENGLISH_RX.search(t) \
+                or (why or {}).get('language') not in (None, '', 'en') or _rv._tells(t)[0] > most or '?' in t or not (_named(th, t) or _rv._act_there(th, t)) or ORDERS_RX.search(t):
+            return None
+        outlet = _rv._site(_rv._outlet((why or {}).get('outlet')))
+        return t, '' if 'news site' in outlet else outlet
+    except Exception:
+        return None
 
 
 def _low(t):
@@ -315,7 +356,7 @@ def _move_line(m, exact, why):
         tail = _after(h['acts'][0])
         return step + tail + '.' if tail else '%s %s.' % (placed(m['id'], h['acts'][0]), step)
     if h['topic']:
-        return '%s because of news on %s.' % (step, h['topic'])
+        return '%s. %s' % (step, event_line(m['id'], m['now'], why)) if main_report(m['id'], why) else '%s because of news on %s.' % (step, h['topic'])
     return step + '.'
 
 
@@ -327,6 +368,10 @@ def event_line(th, level, why):
             _cap(_name(th)), level, _join([_name(x) for x in why['lifted_by']]))
     if h['acts']:
         return placed(th, h['acts'][0])
+    told = main_report(th, why) if h['topic'] else None
+    if told:
+        t, outlet = told
+        return 'The main report on %s this week: \u201c%s\u201d%s.' % (_name(th), t, ' (%s)' % outlet if outlet else '')
     if h['topic']:
         return '%s %s at L%d because of news on %s.' % (_cap(_name(th)), 'are' if th == 'baltics' else 'is', level, h['topic'])
     return ''
@@ -344,7 +389,7 @@ def matters(bluf, th, most=2):
             if 'Record:' in str(text or ''):
                 continue                         # "A Houthi missile hits a Saudi city (not only intercepted). Record: ..." describes a red line. It is not news
             for one in sentences(re.sub(r'\s--\s', ', ', str(text or ''))):
-                if one not in out and clear([one]) == [one] and not _POINTS_BACK.match(one) and 5 <= len(one.split()) <= 32 and not re.search(r'\bL\d\b|[;:()]', one) and not ORDERS_RX.search(one):
+                if one not in out and clear([one]) == [one] and not STALE_RX.search(one) and not _POINTS_BACK.match(one) and 5 <= len(one.split()) <= 32 and not re.search(r'\bL\d\b|[;:()]', one) and not ORDERS_RX.search(one):
                     out.append(one)
     return out[:most]
 
@@ -380,7 +425,15 @@ def _headline(region, levels, reasons=None, moves=()):
     if top <= 1:
         return 'All countries tracked in %s are quiet, at L%d or lower' % (where, max(top, 1))
     for th in order(levels, reasons or {}, moves):
-        line = event_line(th, levels[th], (reasons or {}).get(th)).rstrip('.')
+        why, told = (reasons or {}).get(th) or {}, None
+        if not happened(th, why)['acts'] and not why.get('lifted_by'):
+            told = main_report(th, why, 1)
+        if told and len(told[0].split()) <= 16:
+            return '\u201c%s,\u201d %s reports' % (told[0], told[1] or 'one news site')
+        h = happened(th, why)
+        line = event_line(th, levels[th], why).rstrip('.')
+        if h['topic'] and not h['acts'] and not why.get('lifted_by'):          # the report is too long for a headline
+            line = '%s %s at L%d because of news on %s' % (_cap(_name(th)), 'are' if th == 'baltics' else 'is', levels[th], h['topic'])
         if len(line.split()) > 18 and ',' in line and len(line.split(',')[0].split()) >= 6:
             line = line.split(',')[0]
         if line and len(line.split()) <= 22:
@@ -422,6 +475,9 @@ def _rest(levels, reasons, done, limit=10, region='', told=None):
             elif act:
                 acts.append(line)
                 same += ids
+            elif h['topic'] and not why.get('lifted_by') and main_report(th, why):
+                acts.append(line)
+                same.append(th)
             elif h['topic'] and not why.get('lifted_by'):
                 topics.append((th, _about(th, h['topic'])))
                 same.append(th)

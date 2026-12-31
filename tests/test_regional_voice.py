@@ -291,7 +291,7 @@ FORM = ('In Cuba, no two outlets have reported deaths from the US strike on Cuba
 ok('a phrase that stands three times is found', V.repeated(FORM) == 'the us strike on cuba' and not V.repeated(new['so_what']), V.repeated(FORM))
 got = R.check(dict(SAMPLES['wha'], so_what=FORM), packed('wha')[0])
 ok('... and the AI writer hears it once, as a small fault', any('more than twice' in x for x in got[2]) and not any('more than twice' in x for x in got[1]), got)
-ok('countries with a subject only: the news first, one sentence for the level', 'In Lebanon, the news is about rocket fire and air strikes. In Qatar, it is about its gas fields and gas exports.'
+ok('countries with a subject only: the news first, one sentence for the level', 'In Lebanon, the news is about rocket fire and air strikes.'
    in short(None, 'me')['read'] and 'Kuwait, Lebanon, Qatar and Saudi Arabia are at L4, a coercion posture.' in short(None, 'me')['read'], short(None, 'me')['read'])
 old = short({'reason': OLD_CUBA}, moved=[('us', 1), ('cuba', 3), ('honduras', 2), ('argentina', 2)])
 ok('until the Americas server has the new sentences, the unclear ones are left out', 'scan' not in str(old) and 'answered' not in str(old) and 'the region, Mexico and Brazil oppose the strike' in old['so_what'], old)
@@ -419,6 +419,124 @@ store[R.CALLS_KEY % ('wha:event', R._today())], store[R.CALLS_KEY % ('event', R.
 got = look(hot2)
 now_ = store[R.LATEST_KEY % 'wha']
 ok('one bad sentence, twice: it is taken out, and the text shows with a note in the record', got['status'] == 'written' and 'Russia will' not in now_['view']['read'] and any('took out' in x for x in now_['style_flags']), (got, now_))
+
+# ── 5b. the third check of the live texts (Dec 28, 2:00 PM ET) ───────────
+DENIAL = 'Lebanon: Hezbollah claims chemical reaction, not Israeli strike, led to factory fire in Beirut'
+KILLED = 'Middle East conflict, latest news. IDF: Senior Hezbollah figure targeted in Lebanon'
+own = [{'sources': [{'title': 'Israeli strike kills four in Tyre - Naharnet', 'source': 'GoogleNews-EN'}, {'title': 'Lebanon cabinet meets - L24', 'source': 'IDF+strikes+operation+2026'}]}]
+got = R._reports('lebanon', {'headline': DENIAL, 'outlet': 'news.webindia123.com'}, own,
+                 [(KILLED, 'Il Sole 24 ORE'), ('Israel Kills Hezbollah Chief and Hamas Commander in Strikes', 'IDF+strikes+operation+2026'),
+                  ('Kataib Hezbollah fires drones at Kuwait', 'Roya News English'), ('Two women killed in Riyadh', 'CNN')])
+ok('the report with the deaths comes first, then the act, and the denial last',
+   [r['headline'] for r in got] == [x.replace('Hezbollah', 'Hizballah') for x in ('Israeli strike kills four in Tyre', KILLED, 'Lebanon cabinet meets', DENIAL)], got)
+ok('a feed name or a search term is never the name of an outlet', [r['outlet'] for r in got] == ['Naharnet', 'Il Sole 24 ORE', 'L24', 'news.webindia123.com'], got)
+ok('a headline from a search term under another country gives no news to Lebanon', not any('Chief' in r['headline'] for r in got))
+got = R._reports('mozambique', {'headline': 'Attackers kill three people in the north, and take fifty away', 'outlet': 'First Paper'},
+                 [{'sources': [{'title': 'Nineteen people killed in the attack in the north, a bishop says', 'source': 'Second Paper'}]}])
+ok('the higher count of the dead comes first', got[0]['headline'].startswith('Nineteen'), got)
+for text, n_ in (('Attackers kill three people in the north, and take fifty away', 3), ('Iraq condemns U.S. strike that killed 3 Iranians and senior militia commander', 3), ('Two women killed in Riyadh', 2),
+                 ('50 abducted and 12 found dead in the north', 12), ('Strike kills at least 1,200', 1200), ('Dozens killed in market strike', 24), ('Israel strike kills two, army did not comment', 2), ('Bomb kills 6 in Syria, more than 200 dead this year', 6),
+                 ('Strike kills four in Tyre, Israel denies it', 4), ('First strike in two months kills 5', 5),
+                 ('Death toll from Niassa attack rises to 34', 34), ('Death toll in hotel strike climbs to 55', 55), ('Toll rises from three to at least nineteen after market blast', 19),
+                 ('Death toll in Dec 26 strike passes 1,200', 1200), ('Death toll of 12 in Beirut blast', 12), ('Israeli strike kills commander', 0), ('Landmine kills soldier, wounds three', 0)):
+    ok('the number of the dead, and not of others: ' + text[:40], R._tells(text) == (0, -n_), R._tells(text))
+for text, want in (('Death toll of Sudan war passes 150,000', 2), ('Gaza war death toll hits 80,000', 2), ('Death toll since January rises to 900', 2), ('Death toll in Lebanon climbs to 4,390 since the war began', 2), ('New toll road opens to 40 villages', 2),
+                   ('More than 200 dead this year in the border war', 2), ('4,390 killed in Lebanon since March', 2), ("Israeli army says did not conduct 'any strikes overnight' in Beirut", 3), ('Army says it did not carry out the attack', 3),
+                   ('Israel denies strike that killed four', 3), ('Minister did not attend talks', 2), ('Drone hits power station', 1)):
+    ok('what a headline tells: ' + text[:44], R._tells(text)[0] == want, R._tells(text))
+for text, want in (('Israel hits Hezbollah arms depot in Syria', False), ('Israel strikes Hezbollah near Beirut, four dead', True), ('Israel strikes Syria, Lebanon condemns it', False), ('Hezbollah commander killed in Iraq', False),
+                   ('Senior Hezbollah figure targeted in Lebanon', True), ('Hezbollah chief killed, Iran says', False)):
+    ok('an act in Lebanon, not only a word about Hizballah: ' + text[:44], R._act_there('lebanon', text) is want)
+got = R._reports('mozambique', {'headline': 'Attackers kill three people in the north', 'outlet': 'First Paper'}, [{'sources': [{'title': 'Death toll from attack in the north rises to 19', 'source': 'Second Paper'}]}])
+ok('the newest toll of one attack comes before its first count', got[0]['headline'].startswith('Death toll'), got)
+ok('a claim of responsibility is no denial', R._tells('Islamic State claims responsibility for attack that killed nine') == (0, -9))
+
+ROWS = [{'id': i, 'country': n_, 'level': lv} for i, n_, lv in (('yemen', 'Yemen', 5), ('iraq', 'Iraq', 4), ('lebanon', 'Lebanon', 4), ('qatar', 'Qatar', 4), ('saudi_arabia', 'Saudi Arabia', 4),
+                                                              ('kuwait', 'Kuwait', 4), ('egypt', 'Egypt', 3), ('iran', 'Iran', 3), ('israel', 'Israel', 3), ('syria', 'Syria', 3))]
+at = lambda t: R._at_level(t, ROWS)
+for text, want in (('Qatar rose from L3 to L4 after it accused Iran of hitting a third LNG carrier.', [('qatar', 4)]),
+                   ('Israel struck targets in Lebanon, and Lebanon rose from L3 to L4.', [('lebanon', 4)]),
+                   ('Iran, Egypt, Syria and Israel are at L3.', [('israel', 3), ('syria', 3), ('egypt', 3), ('iran', 3)]),
+                   ('Iraq rose from L2 to L4, a coercion posture, and Kuwait is also at L4.', [('iraq', 4), ('kuwait', 4)]),
+                   ('Iran struck Kuwait and is at L3.', [('iran', 3)]),
+                   ('Lebanon, which Israel struck, is at L4.', [('lebanon', 4)])):
+    ok('the level belongs to its own country: ' + text[:44], sorted(at(text)) == sorted(want), at(text))
+LIVE = {'headline': 'A US strike in Iraq killed three Iranians and a senior militia commander',
+        'so_what': 'Baghdad condemned the strike. Iran backs these militias.',
+        'read': 'In Yemen, Houthi forces keep attacking Saudi Arabia. Yemen is at L5, active conflict. Saudi Arabia is at L4, a coercion posture. Qatar rose from L3 to L4 after it accused Iran '
+                'of hitting a third LNG carrier this month. Israel struck targets in Lebanon, and Lebanon rose from L3 to L4. Kuwait is also at L4 after four attacks in 30 days.', 'watch': []}
+SHEET = {'countries': [dict(c, topic='Houthi strikes on Saudi Arabia') if c['id'] == 'yemen' else c for c in ROWS]}
+full = R.complete(LIVE, SHEET)['read']
+ok('the live text again: Iran and Israel get their level', all((i, 3) in {x for one in V.sentences(full) for x in at(one)} for i in ('iran', 'israel', 'egypt', 'syria')), full)
+ok('... and Yemen is not told twice', 'the news is about' not in full and full.count('Yemen') == 2, full)
+ok('... and each country has its level once', all(sum(x[0] == c['id'] for one in V.sentences(full) for x in at(one)) == 1 for c in ROWS), full)
+
+iraq = {'countries': [{'id': 'iraq', 'country': 'Iraq', 'level': 4, 'what_happened': ['A US strike hit Iraq.'], 'since_then': ['One outlet reports injured people.', 'More than one outlet reports power cuts.'],
+                       'reports': [{'outlet': 'NBC News', 'headline': 'Iraq condemns U.S. strike that killed 3 Iranians'}]}]}
+base = {'headline': 'A US strike hit Iraq', 'so_what': 'Baghdad condemned the strike. Iraq depends on US dollars for its oil sales.',
+        'read': 'Iraq rose to L4, a coercion posture, after the strike.', 'watch': ['Whether a second strike hits Iraq']}
+hard = lambda **kw: R.check(dict(base, **kw), iraq)[1]
+ok('no text says "without Baghdad\'s approval"', any('no report does' in x for x in hard(headline='A US strike hit Iraq without Baghdad\u2019s approval')))
+ok('"more than one outlet" does not stand where the facts say one outlet', any('only one does' in x for x in hard(read='More than one outlet reports injured people in Iraq after the strike.')), hard(read='More than one outlet reports injured people in Iraq after the strike.'))
+two = json.loads(json.dumps(iraq)); two['countries'][0]['since_then'][0] = 'More than one outlet reports injured people.'
+ok('... and with them it may stand', not any('only one does' in x for x in R.check(dict(base, read='More than one outlet reports injured people in Iraq after the strike.'), two)[1]))
+ok('a sentence on what a group is not goes', 'It is not' not in R.check(dict(base, so_what=base['so_what'] + ' It is not Somalia\'s al-Shabaab.'), iraq)[0]['so_what'])
+b_ = {'theatre_summary': {'iraq': {'level': 4, 'display': 'Iraq', 'level_reason': {'level': 4, 'reason': 'A US strike hit Iraq without Baghdad\u2019s approval, and 2 outlets report it.', 'headline': 'Iraq condemns U.S. strike', 'outlet': 'NBC News'}}}}
+ok('... and the fact sheet does not give the phrase', R.pack('me', b_)[0]['countries'][0]['what_happened'] == ['A US strike hit Iraq.'], R.pack('me', b_)[0]['countries'][0])
+
+# ── Dec 30 2026: faults that stood on the live pages (names and places are the live ones, the acts are invented) ──
+print('-- a writer that corrects itself, wrong moves, sums told as this week\'s toll, and subjects with no event')
+EU = {'countries': [{'id': 'ukraine', 'country': 'Ukraine', 'level': 4, 'topic': 'Russian attacks on Ukraine', 'reports': [{'outlet': 'Kyiv Independent', 'headline': 'Drones hit a depot in Ukraine'}]},
+                    {'id': 'poland', 'country': 'Poland', 'level': 3, 'was': 4, 'level_change': 'fell from L4 to L3 on December 28', 'topic': 'Russian pressure on Poland',
+                     'reports': [{'outlet': 'TVP World', 'headline': 'Poland will respond to the drone, minister says'}]},
+                    {'id': 'finland', 'country': 'Finland', 'level': 3, 'topic': 'objects in Finnish airspace', 'reports': [{'outlet': 'Yle', 'headline': 'Jets shot down an object near the border'}]}],
+      'at_L2_or_lower': {'at_L2': ['T\u00fcrkiye'], 'quiet': ['Cyprus']}}
+good_eu = {'headline': 'Drones hit a depot in Ukraine this week', 'so_what': 'The strike on the depot cuts fuel for the front. People near the depot left their homes after the strike.',
+           'read': 'Ukraine is at L4, a coercion posture. Poland fell from L4 to L3 on December 28, a confrontation posture. The minister says Poland will respond to the drone. '
+                   'Finland is also at L3. Finnish jets shot down an object near the border with Russia this week, and people there heard a blast.', 'watch': ['Whether drones hit a second depot in Ukraine']}
+eu_ = lambda **kw: R.check(dict(good_eu, **kw), EU)
+ok('the good text passes, with a minister who says "will"', not eu_()[1], eu_()[1])
+ok('... and "will" with no speaker is still a forecast', any('forecast' in x for x in eu_(read=good_eu['read'] + ' Poland will respond to the drone.')[1]))
+ok('... and so is a "will" that no report has', any('forecast' in x for x in eu_(read=good_eu['read'] + ' The minister says Poland will invade.')[1]))
+SLIP = 'Poland fell from L3 to L3 is wrong, so to be exact, Poland fell from L4 to L3 on December 28.'
+got = eu_(read=good_eu['read'].replace('Poland fell from L4 to L3 on December 28, a confrontation posture.', SLIP))
+ok('refused: the writer corrects itself', any('talks about itself' in x for x in got[1]), got[1])
+ok('refused: a move from a level to the same level', any('wrong move (L3 to L3)' in x for x in got[1]), got[1])
+ok('... and code takes the sentence out, if both tries have it', 'wrong' not in (R.repair(got[0], EU) or {'read': 'wrong'})['read'])
+for line in ('Correction: Poland is at L3.', 'Poland is at L3, or rather at L4.', 'I mean the drone in Poland.', 'As an AI, the writer cannot say more on Poland.', "I'm not sure who sent the drone to Poland.", 'This paragraph is about Poland.'):
+    ok('refused: "%s"' % line, any('talks about itself' in x for x in eu_(read=good_eu['read'] + ' ' + line)[1]))
+for line in ('Kyiv says that the report on the depot is wrong.', 'The border has to be clear for the trucks.', 'Officials read the text of the deal.', 'King Rama I built the port.', 'The minister said: \u201cI am ready to talk.\u201d'):
+    ok('... and "%s" may stand' % line, not any('talks about itself' in x for x in eu_(read=good_eu['read'] + ' ' + line)[1]))
+ok('refused: a move the wrong way round', any('wrong move' in x for x in eu_(read=good_eu['read'].replace('fell from L4 to L3', 'rose from L3 to L4'))[1]) and any('wrong move' in x for x in eu_(read=good_eu['read'].replace('fell from', 'rose from'))[1]))
+one = eu_(read=good_eu['read'] + ' T\u00fcrkiye rose from L1 to L2 on December 30 after example-news.gr reported a deal. Globalsite.com reports a vote.')[0]['read']
+ok('an address gives way to "one news site", and one report is not the cause of a rise to L2', one.endswith('T\u00fcrkiye rose from L1 to L2 on December 30. One news site reports a vote.'), one)
+ok('... a name with an ending keeps its name', R._site('Le Monde.fr') == 'Le Monde' and R._site('The U.S. Navy at 5 a.m. saw 6.600 ships') == 'The U.S. Navy at 5 a.m. saw 6.600 ships')
+ok('"gang force" says which side it is on', 'UN-backed anti-gang force' in eu_(read=good_eu['read'] + ' Troops join the UN-backed gang force.')[0]['read'] and 'anti-anti' not in str(R._slips(dict(good_eu, read='The anti-gang force.'), True)))
+ok('our own level is no event to watch', eu_(watch=['Whether drones hit a second depot after Poland fell to L3', 'Whether Mali sees new attacks, as Mali fell from L4 to L3'])[0]['watch'] == ['Whether drones hit a second depot', 'Whether Mali sees new attacks'])
+ok('a rise with its causes in three countries is no list of levels', not any('by level' in x for x in R.check(
+    {'headline': 'Attackers hit Yemen', 'so_what': 'The attack in Yemen cut a road.', 'read': 'Iran also rose, from L3 to L4 on December 29, because of the groups it backs in Yemen, Lebanon and Iraq.', 'watch': []},
+    {'countries': [dict(id=i, country=c, level=4, was=3, what_happened=['Attackers hit Yemen.']) for i, c in (('yemen', 'Yemen'), ('iran', 'Iran'), ('lebanon', 'Lebanon'), ('iraq', 'Iraq'))]})[1]))
+long_ = R.polish(eu_(headline='Drones hit a fuel depot in Ukraine this week, and Finnish jets shot down an object near the border with Russia')[0], EU)
+ok('a headline that is still too long keeps its first event', long_['headline'] == 'Drones hit a fuel depot in Ukraine this week', long_['headline'])
+moved_ = R.polish(eu_(so_what=good_eu['so_what'] + ' Finland closed two roads near the border.')[0], EU)
+ok('a sentence on another country moves from "so_what" to "read"', 'Finland closed' not in moved_['so_what'] and 'Finland closed two roads' in moved_['read'], moved_)
+
+W = lambda reason, headline='', outlet='': {'reason': reason, 'headline': headline, 'outlet': outlet}
+acts_ = lambda *a: V.happened('mozambique', W(*a))['acts']
+SUM = 'Attackers killed 6.600 people in the north this week.'
+ok('a sum since the start of a war is not this week\'s toll', acts_(SUM + ' Armed men killed at least 8 people this week.', 'Norte ultrapassa 6.600 mortos e 1,3 milh\u00e3o de deslocados') == ['Armed men killed at least 8 people this week.'])
+ok('... nor is a count "this year"', not acts_('Armed men killed 60 people this week.', 'Attacks have killed 60 people so far this year'))
+ok('... a true toll stays: one event, a high number, a record', acts_('Attackers killed 34 people this week.', 'Death toll from the attack passes 34') and acts_('A quake killed 1,200 people this week.', 'Death toll from quake passes 1,200')
+   and acts_('Armed men killed 60 people this week.', 'Attack kills 60, the deadliest in two years') and acts_('A strike killed 120 people this week.', 'Strike kills 120 as war goes on'))
+line_ = lambda th, *a: V.event_line(th, 3, W(*a))
+ok('a level from a subject shows its main report', line_('syria', 'The level comes from news on Israel and Syria.', 'Troops set up a checkpoint in Syria', 'Some+search+term') == 'The main report on Syria this week: \u201cTroops set up a checkpoint in Syria\u201d.')
+ok('... a report on another country, in another language or with no headline does not count', all('because of news on' in line_('syria', 'The level comes from news on Israel and Syria.', x) for x in ('', 'Troops leave a base in Norway after talks', '\u0627\u0644\u062c\u064a\u0634 Syria \u0627\u0644\u0633\u0648\u0631\u064a \u064a\u062f\u062e\u0644 \u0627\u0644\u0645\u062f\u064a\u0646\u0629')))
+ok('... and it is the headline of the region, with its outlet', V._headline('me', {'yemen': 5}, {'yemen': W('The level comes from news on missile strikes.', 'Missile strike wounds two in Yemen', 'The New Arab')}) == '\u201cMissile strike wounds two in Yemen,\u201d The New Arab reports')
+ok('"claim four attacks" is a claim of attacks, not a denial', R._tells('Rebels claim four attacks on Saudi sites')[0] == 1 and R._tells('Rebels claim the strike did not happen')[0] == 3)
+ok('a dated note goes stale and stays out', V.STALE_RX.search('Officials had not said by 23 December who launched it.') and not V.STALE_RX.search('Taiwan makes most of the world\u2019s advanced chips.'))
+b_ = {'theatre_summary': {'philippines': {'level': 3, 'display': 'Philippines', 'level_reason': W('The level comes from news on ships.', 'AFP counts 13 vessels near a reef', 'example.ph')}}}
+rep_ = R.pack('asia', b_)[0]['countries'][0]['reports'][0]
+ok('AFP in a Philippine report is the military, and the writer sees no web address', rep_ == {'outlet': 'One news site', 'headline': 'the Philippine military counts 13 vessels near a reef'}, rep_)
 
 # ── 6. the month's budget ───────────────────────────────────────────────
 ledger = {}

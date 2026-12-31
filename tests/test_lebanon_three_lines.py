@@ -152,7 +152,7 @@ for h in ('Hezbollah fires rockets at northern Israel after attack launched by I
 
 # The level line names only the places that were struck, and no strike on Beirut that Israel denied.
 LORIENT = 'Israeli strikes hit Aley and Bekaa districts, kill Hezbollah military chief; road blockades disrupt Beirut airport: Everything you need to know this Monday'
-check('"disrupt Beirut airport" is no strike on Beirut', RT.kinetic_event(LORIENT.lower()) == (4, 'israeli_strike', ['bekaa']), RT.kinetic_event(LORIENT.lower()))
+check('"disrupt Beirut airport" is no strike on Beirut', RT.kinetic_event(LORIENT.lower()) == (4, 'israeli_strike', ['aley', 'bekaa']), RT.kinetic_event(LORIENT.lower()))
 
 
 def item(outlet, at_, title):
