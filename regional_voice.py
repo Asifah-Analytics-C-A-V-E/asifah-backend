@@ -1,5 +1,7 @@
 """
 regional_voice.py -- Asifah Analytics -- ME backend
+v2.6.0 -- 28 December 2026: after the third check of the live texts. The report that tells of the most deaths comes first, and a
+          denial last. No text says "without Baghdad's approval": no report does. A country that a sentence only names has its level too.
 v2.5.0 -- 28 December 2026: after the second check of the live texts. Every country at L3 or higher has its level, the
                              first country at a level is never "also" at it, "so_what" tells of the first event only, and
                              a country with a subject only gets the act that its own tracker saved ("Israel struck ...")
@@ -78,8 +80,8 @@ import requests
 import gpi_voice as _gv
 import voice_levels as _vl
 
-__version__ = '2.5.0'
-PROMPT_VERSION = 'regional-v9'   # a prompt upgrade rewrites each region once
+__version__ = '2.6.0'
+PROMPT_VERSION = 'regional-v10'   # a prompt upgrade rewrites each region once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 REGION_NAMES = {
@@ -131,7 +133,7 @@ _running = {'busy': False}
 SYSTEM_PROMPT = """You write the top text of a regional page of Asifah Analytics, an open-source geopolitical monitor. Your reader is a general reader who has not followed the region. After ten seconds, this reader must know what happened, where, and why it matters. Use only the fact sheet.
 
 THE ORDER (MINTO): the answer first, then the support.
-- "headline": what happened, and where. One sentence, 16 words at most. Name the actor, the act and the place. Tell the event of the first country in "countries". You may add the event of the second one, but only if it is as big as the first. Tell an act (a drone hit a town), not the words about it (a vow, a warning), when a report tells the act. Use the place that "what_happened" gives. A closer place, a number or a name that only one report gives does not belong here. Do not give a level, a count of countries, or a word such as "pressure" or "tension" in place of the event.
+- "headline": what happened, and where. One sentence, 16 words at most. Name the actor, the act and the place. Tell the event of the first country in "countries". You may add the event of the second one, but only if it is as big as the first. Tell an act (a drone hit a town), not the words about it (a vow, a warning), when a report tells the act. Use the place that "what_happened" gives. If "what_happened" is vague and two reports tell the same act more exactly, tell it their way: "A Russian drone crashed in Poland", not "Drones or missiles crossed into Poland". A place, a number or a name that only one report gives does not belong here. Do not give a level, a count of countries, or a word such as "pressure" or "tension" in place of the event.
 - "so_what": why the event in the headline matters. Two or three sentences, 60 words at most. Every sentence is about that first event and what it can change. Say nothing about levels here. Start with the people there, then the neighbours, then the world: people who leave, ships, oil, gas, allies, a deal at risk. Say how one leads to the other ("Kuwait sends all of its oil through the strait, so ..."). If "since_then" is there, tell that news first. Then use "why_it_matters" and "background". Stop at the last step that the facts support. News of another country belongs in "read". Leave out a fact that changes nothing. Do not repeat the headline.
 - "read": the next two to four developments, the most important first. 70 to 130 words. For each: what happened, then the country's level in this form: "Haiti is at L4, a coercion posture." The next country at that level is only "also at L4". If "level_change" is there, give the event and the move in one sentence: "Honduras rose from L2 to L3 after more than one outlet reported a mass killing." Give a level in at most four sentences: join the countries that share a level. Name every country at L4 or L5, with its event. For a country at L5, say who attacks whom, not "the conflict continues". Name the countries at L3 too, in one sentence if there is no room. Group countries that share one event. You may end with the countries in "quiet". A country at L2 has a warning, so it is not quiet. When a level fell, give the move alone: the fact sheet does not say why it fell.
 - "watch": two or three items, 18 words at most each. Each starts with "Whether" and names the place and the event that would change the picture. If you give a level, name its country: never "it".
@@ -141,11 +143,16 @@ FACTS
 - "topic" means that the tracker found news on a subject, but saved no single act. Then use a headline in "reports" that tells an act, and name its outlet: "CNN reports that a Houthi missile killed two women in Riyadh". If no headline tells an act, say what the news is about.
 - If the name of an outlet is a web address ("news.az"), write "one news site reports".
 - Give a person the title that the report gives: a president is not a candidate. Say whose soldiers died.
-- "without Baghdad's approval" is a finding. It is not "Baghdad says that it did not approve". A government says only what a report quotes.
+- "without Baghdad's approval" is our finding, and no report says it. Do not write it. Write what the report says: "Baghdad condemned the strike". A government says only what a report quotes.
+- "reports" gives the headline with the act and the most deaths first. If it tells more than "what_happened" (who died, how many), give that in "read" and name its outlet.
+- Take the place and the number of dead from one and the same report. Do not join the place of one attack to the deaths of another.
+- Write "more than one outlet" only for the exact fact that has it in the fact sheet.
+- Do not say what a group is not ("It is not Somalia's al-Shabaab"). Say in a few words what it is.
 - If no report says who did it, do not put the name of an armed group beside it.
 - A level rises after an event, not "after one news site reported" it.
 - A headline that does not fit the topic or the country is noise. Leave it out.
 - What a government or an armed group says is a claim. Name who says it.
+- Write only the finished text. Never correct yourself in it, and never write about the text or its rules. Copy the two levels of a move from "level_change".
 - A level is not an event, and a high level is not news. Something is new only if "new" is true or "level_change" is there. Say that a long war goes on, briefly.
 - Say that people fight, attack or strike only when "what_happened" or a report says so.
 - Never add a fact, a name, a number, a date or a cause that the fact sheet does not give. Never write that something will happen, could spread or is likely. Give no advice.
@@ -210,7 +217,7 @@ _BANNED_RX = re.compile(
 _MARKS_RX = re.compile(r";|\u2014| \u2013 | -- | - |\?")
 _FORECAST_RX = re.compile(r"\b(?:will|won.t|is going to|are going to|is set to|are set to|is likely to|are likely to|could spread|inevitabl\w+)\b", re.I)
 _HARM_RX = re.compile(r"\b(?:deaths?|casualties|injuries|death toll)\b", re.I)
-_EVENT_RX = re.compile(r"\b(?:strikes?|airstrikes?|attacks?|fighting|war|battles?|clash\w*|killings?|bomb\w*|explosions?|blasts?|missiles?|drones?|raids?|fires?|outbreak|ebola|"
+_EVENT_RX = re.compile(r"\b(?:strikes?|airstrikes?|attack(?:s|ed|ing)?|fighting|war|battles?|clash\w*|killings?|bomb\w*|explosions?|blasts?|missiles?|drones?|raids?|fires?|outbreak|ebola|"
                        r"cholera|disease|flood\w*|earthquake|storm|hurricane|crash|protests?|shooting|massacre|famine|hunger|landmines?)\b", re.I)
 _LEVEL_RX = re.compile(r"\bL([0-6])\b")
 _QUOTE_RX = re.compile(r'\u201c[^\u201d]*\u201d|"[^"]*"')
@@ -255,6 +262,11 @@ _MOVE_RX = re.compile(r"\bfrom L\d to (?=L\d)|(?<=L\d),? from L\d\b")           
 _BOOKS_RX = re.compile(r",? and (?:all (?:\w+ )?countries (?:were|are|have been) read|Asifah (?:has )?read all (?:\w+ )?countries)(?: this week)?(?=[.,])", re.I)
 _BOOKS_LINE_RX = re.compile(r"^(?:Asifah (?:has )?read (?:all|every)\b|All (?:\w+ )?countries (?:were|are|have been) read\b)", re.I)
 _QUIET_RX = re.compile(r"\b(?:quiet|calm)\b", re.I)
+_IS_NOT_RX = re.compile(r"^(?:It|They|This group|The group) (?:is|are) not\b")          # "It is not Somalia's al-Shabaab" explains nothing to a general reader
+_APPROVAL_RX = re.compile(r"\bwithout (?:[\w-]+['\u2019]s|the (?:[\w-]+ )?government['\u2019]s) (?:approval|consent|permission)\b", re.I)
+_MANY_RX = re.compile(r"\b(?:more than one|several|two or more)(?: outlets?)? (?:have )?report(?:s|ed)?\b", re.I)
+_FEW_RX = re.compile(r"(?<!than )\bone outlet (?:reports?|says?)\b|\bno two outlets\b", re.I)
+_HURT_RX = re.compile(r"\b(?:injur|wound|dead|death|died|kill|damage)\w*", re.I)
 _FELL_WHY_RX = re.compile(r"\bfell\b(?: from L\d)? to L\d\b.{0,25}\b(?:after|because|when|as|following)\b(?! did\b)")
 _IT_LEVEL_RX = re.compile(r"\b(?:it|them)\b[^.]{0,25}\bL\d\b", re.I)
 _NO_NEWS_RX = re.compile(r"\b(?:active |open |armed )?(?:conflict|fighting|war) (?:continues|goes on|remains)\b", re.I)
@@ -267,6 +279,41 @@ def _plain(t):
     return ' '.join(x for x in _vl.sentences(_BOOKS_RX.sub('', t)) if not _BOOKS_LINE_RX.match(x))
 
 
+# Dec 30 2026: "Poland fell from L3 to L3 is wrong, so to be exact, Poland fell from L4 to L3" stood on the Europe page.
+_SELF_RX = re.compile(r"\bis (?:wrong|incorrect|not right),? (?:so|and|but)\b|\b(?:wrong|incorrect)[,:] (?:so )?to be\b|(?:^|[,:] |\bso )to be (?:more )?(?:exact|precise|clear|accurate)(?=[,:])|\bshould read (?:L\d|[\"\u201c])"
+                      r"|^Correction\b|\bcorrection:|\bscratch that\b|\bor rather\b|\bmore exactly\b|\blet me\b|\bas an AI\b|\bmy (?:mistake|error|apologies)\b"
+                      r"|\bI(?: (?:mean|meant|am|was|have|had|will|would|can|cannot|could|should|must|need|wrote|apologi[sz]e|correct)\b|['\u2019](?:m|ve|ll|d)\b)"
+                      r"|\bthis (?:paragraph|write-up|JSON)\b|\bword (?:limit|count)\b", re.I)
+_FROM_TO_RX = re.compile(r"\b(?:(rose|climbed|went up|fell|dropped|went down)\b[^.]{0,20}?)?\bfrom L(\d) to L(\d)\b")
+_WEB_RX = re.compile(r"(?<![\w@/.])(?:www\.)?[A-Za-z][\w-]{2,}(?:\.(?:com|net|org|info|news|media|press|online|co|gov|edu|tv|[a-z]{2}))+(?![\w/])")
+_OUR_MOVE_TAIL_RX = re.compile(r",? (?:after|as|since|now that|while|when) (?:[\w'\u2019-]+ ){1,4}(?:rose|fell|moved|went)(?: from L\d)? to L\d(?: on \w+ \d+)?$")
+_ONE_REPORT_RX = re.compile(r"(\b(?:rose|went up) from L\d to L([0-2])\b(?: on \w+ \d+)?),? after (?!more than one|two or more|several|many)(?:[\w.'\u2019-]+ ){1,5}report(?:s|ed)\b[^.]*(?:\.(?=\w)[^.]*)*")
+
+
+def _site(t):
+    """'Globalpost.com reports' -> 'One news site reports'. A web address tells a general reader nothing."""
+    t = re.sub(r"(\b[A-Z]\w+ [A-Z]\w+)\.(?:com|net|org|[a-z]{2})\b", r"\1", t)                  # 'Le Monde.fr' has a name
+    return _WEB_RX.sub(lambda m: ('One' if not m.start() or re.search(r'[.!?]\s+$', t[:m.start()]) else 'one') + ' news site', t)
+
+
+def _slips(v, many):
+    """Small faults that code can put right without a second call and without a new fact."""
+    fix = lambda t: re.sub(r'(?<![Aa]nti-)\bgang force\b', 'anti-gang force', t)            # "the UN-backed gang force" reads as if the troops join the gangs
+    if many:                                     # a country page links its reports, a regional text does not
+        fix = lambda t, one=fix: _ONE_REPORT_RX.sub(r'\1', _site(one(t)))
+    out = {f: [fix(x) for x in t] if isinstance(t, list) else fix(t) for f, t in v.items()}
+    out['watch'] = [_OUR_MOVE_TAIL_RX.sub('', w) for w in out['watch']]                     # our level is no event in the world
+    return out
+
+
+def _says_will(one, news):
+    """'Poland will respond, its minister says' is news when a report has it. A 'will' with no speaker is our forecast."""
+    own = _QUOTE_RX.sub(' ', one)
+    said = _SPEAKER_RX.search(own) and not re.search(r'\bAsifah\b', own)
+    verbs = re.findall(r"\bwill (?:not |also |soon )?([a-z]{3,})", own)
+    return bool(said and verbs and not re.search(r"\b(?:won.t|going to|set to|likely to|could spread|inevitabl\w+)\b", own, re.I) and all(re.search(r'\b%s' % re.escape(x[:6]), news) for x in verbs))
+
+
 _VERB_RX = re.compile(r"\b(?:is|are|was|were|has|have|had|rose|fell|struck|hit|hits|says?|said|\w{3,}(?:ed|es|ts|ks|ns|ms))\b")
 
 
@@ -276,7 +323,7 @@ def _split_long(t):
     for one in _vl.sentences(t):
         cut = None
         if len(one.split()) > 24 and not re.search('[\u201c"]', one):
-            for m in re.finditer(r', and (?=[A-Z]|the )', one):
+            for m in re.finditer(r', and (?=[A-Z]|the |(?:officials|police|troops|soldiers|gunmen|militants|rebels|people|residents|authorities|protesters|fighters|investigators|drones|missiles) )', one):
                 a, b = one[:m.start()], one[m.end():]
                 if len(a.split()) >= 6 and len(b.split()) >= 6 and _VERB_RX.search(' '.join(a.split()[1:])) and _VERB_RX.search(' '.join(b.split()[1:7])):
                     cut = [a + '.', _vl._cap(b)]
@@ -301,10 +348,14 @@ def check(obj, facts):
     v['watch'] = [' '.join(str(w).split()).rstrip('.') for w in (obj.get('watch') or []) if str(w).strip()][:3]
     v = _gv.fix_terms(v)
     v = {f: [_us(x) for x in t] if isinstance(t, list) else _us(t) for f, t in v.items()}
+    rows = _rows(facts)
+    v = _slips(v, len(rows) > 1)
     v['so_what'], v['read'] = _plain(v['so_what']) or v['so_what'], _plain(v['read']) or v['read']
     v['so_what'], v['read'] = _split_long(v['so_what']), _split_long(v['read'])
+    kept = [x for x in _vl.sentences(v['so_what']) if not _IS_NOT_RX.search(x)]
+    if kept:
+        v['so_what'] = ' '.join(kept)
     hard, soft = [], []
-    rows = _rows(facts)
     n = lambda t: len(t.split())
     if n(v['headline']) > 20:
         hard.append('the headline has %d words, and 16 is the most' % n(v['headline']))
@@ -336,10 +387,19 @@ def check(obj, facts):
         mark = _MARKS_RX.search(text)
         if mark:
             soft.append('"%s" uses "%s". Write two sentences' % (f, mark.group(0).strip()))
-        guess = _FORECAST_RX.search(text)
-        if guess and f != 'watch':
-            hard.append('"%s" makes a forecast ("%s")' % (f, guess.group(0)))
         for one in _vl.sentences(text):
+            guess = _FORECAST_RX.search(one)
+            if guess and f != 'watch' and not _says_will(one, news):
+                hard.append('"%s" makes a forecast ("%s")' % (f, guess.group(0)))
+            slip = _SELF_RX.search(_QUOTE_RX.sub(' ', one))
+            if slip:
+                hard.append('"%s" corrects or talks about itself ("%s"). Write only the right sentence: "%s"' % (f, slip.group(0), one[:90]))
+            for m in _FROM_TO_RX.finditer(one):
+                a, b = int(m.group(2)), int(m.group(3))
+                up = {'rose': 1, 'climbed': 1, 'went up': 1, 'fell': -1, 'dropped': -1, 'went down': -1}.get(m.group(1), 0)
+                who = _named_in(one, rows)
+                if a == b or up * (b - a) < 0 or who and not any((c.get('was'), c['level']) == (a, b) for c in who):
+                    hard.append('"%s" gives a wrong move (L%d to L%d). Copy "level_change": "%s"' % (f, a, b, one[:90]))
             if _vl.LABEL_RX.match(one):
                 hard.append('"%s" puts a label in front of a sentence: "%s". Write a full sentence' % (f, one[:40]))
             empty = _vl.NO_CONTENT_RX.search(one)
@@ -356,6 +416,14 @@ def check(obj, facts):
                     continue                     # "Asifah could not read the reports on Nigeria" is a fact, not a guess
                 if f != 'watch' and not re.search(r'\b%s\s+(?:\w+\s+)?%s' % (m.group(1), m.group(2)), sheet, re.I):
                     hard.append('"%s" guesses ("%s"), and the fact sheet does not' % (f, m.group(0)))
+            if _APPROVAL_RX.search(one):
+                hard.append('"%s" says "%s", and no report does. Say who condemned the act: "%s"' % (f, _APPROVAL_RX.search(one).group(0), one[:90]))
+            many, hurt = _MANY_RX.search(one), {x.group(0).lower()[:4] for x in _HURT_RX.finditer(one)}
+            if many and hurt:
+                said = re.split(r'(?<=[.])\s|, (?:but|and) ', ' '.join(str(z) for c in rows for k in ('what_happened', 'since_then') for z in c.get(k) or []))
+                words = lambda rx: {x.group(0).lower()[:4] for y in said if rx.search(y) for x in _HURT_RX.finditer(y)}
+                if hurt & (words(_FEW_RX) - words(_MANY_RX)):              # the facts say that one outlet has it
+                    hard.append('"%s" says "%s", and the fact sheet says that only one does: "%s"' % (f, many.group(0), one[:90]))
             act = _INVENTED_RX.search(own)
             if act and f != 'watch' and act.group(1).lower() not in news:
                 hard.append('"%s" gives "%s" as news, and no report says it' % (f, act.group(0)))
@@ -373,6 +441,8 @@ def check(obj, facts):
                 hard.append('"watch" gives a level to "it". Name the country: "%s"' % one[:90])
             if re.search(r'\bcandidate', one, re.I) and not re.search(r'candidat', sheet, re.I):
                 hard.append('"%s" says "candidate", and no report does' % f)
+            if re.search(r'\bvoted\.$', one):
+                soft.append('"%s" does not say what the vote was about: "%s"' % (f, one[:90]))
             if _NO_NEWS_RX.search(one) and any(c['level'] >= 5 for c in _named_in(one, rows)):
                 soft.append('"%s" says that a conflict goes on. Say who attacks whom: "%s"' % (f, one[:90]))
             if len(rows) > 1 and _SITE_RX.search(one):      # a country page links its reports, a regional text does not
@@ -392,7 +462,8 @@ def check(obj, facts):
                 right = {x for c in named for x in (c['level'], c.get('was')) if x is not None}
                 if named and not set(levels) <= right:
                     hard.append('"%s" gives a wrong level: "%s"' % (f, one[:90]))
-                if len(named) > 3 or len(_LEVEL_RX.findall(_MOVE_RX.sub('', one))) > 2:
+                placed = {x for x, _lv in _at_level(one, rows)}
+                if len(placed) > 3 or len(named) > 3 and not placed or len(_LEVEL_RX.findall(_MOVE_RX.sub('', one))) > 2:
                     hard.append('"%s" lists countries by level. Say what happened in them' % f)
             if f in ('so_what', 'read') and _same_event(one, v['headline']):
                 soft.append('"%s" tells the event of the headline again: "%s"' % (f, one[:90]))
@@ -438,14 +509,41 @@ def _not_also(v):
     return dict(v, read=' '.join(parts))
 
 
+_LEVEL_VERB_RX = re.compile(r"\b(?:is|are|rose|fell|stays?|remains?|went|moved)\b")
+
+
+def _at_level(one, rows):
+    """The countries that this sentence puts at a level: 'Qatar rose from L3 to L4 after it accused Iran' is Qatar alone."""
+    out = []
+    one = re.sub(r',? (?:which|where|who|whose) [^,]+,', '', _MOVE_RX.sub('', one))
+    for m in _LEVEL_RX.finditer(one):
+        verbs = [x for x in _LEVEL_VERB_RX.finditer(one[:m.start()])]
+        if not verbs:
+            out += [(c['id'], int(m.group(1))) for c in _named_in(one[:m.start()], rows)]      # "L4 countries", a rare form
+            continue
+        parts = re.split(r',? and |, ', one[:verbs[-1].start()])
+        if not parts[-1].strip() and len(parts) > 1:                 # "Iran struck Kuwait and is at L4"
+            first = sorted(_named_in(parts[-2], rows), key=lambda c: parts[-2].find(c['country']))
+            out += [(c['id'], int(m.group(1))) for c in first[:1]]
+            continue
+        who = _named_in(parts[-1], rows)
+        for part in reversed(parts[:-1]):        # "Iran, Egypt, Syria and Israel": back to the first part that is more than a name
+            here = _named_in(part, rows)
+            if not here or len(part.split()) > 4 or _VERB_RX.search(re.sub(r'\b(?:United States|United Arab Emirates|Baltic states)\b', 'X', part)):
+                break
+            who += here
+        out += [(c['id'], int(m.group(1))) for c in who]
+    return out
+
+
 def complete(v, facts):
     """Code adds the countries that the writer left out, in the trackers' own words: at L4 or L5 with what happened
     there, at L3 in one sentence. A reader must not think that nothing happens in a country because the text is short."""
     v = _not_also(v)
     rows, add = _rows(facts), []
     out = _left_out(v, rows, 3)
-    given = [x for x in _vl.sentences(v['read'] + ' ' + v['so_what']) if _LEVEL_RX.search(x)]
-    bare = [c for c in rows if c['level'] >= 3 and c not in out and not any('L%d' % c['level'] in x and _named_in(x, [c]) for x in given)]      # named, with no level
+    given = {x for one in _vl.sentences(v['read'] + ' ' + v['so_what']) if _LEVEL_RX.search(one) for x in _at_level(one, rows)}
+    bare = [c for c in rows if c['level'] >= 3 and c not in out and (c['id'], c['level']) not in given]      # named, with no level
     for lv in sorted({c['level'] for c in out + bare}, reverse=True):
         ids = [c for c in rows if c['level'] == lv and c in out + bare]
         for c in [c for c in ids if c in out] if lv >= 4 else []:
@@ -470,6 +568,33 @@ def complete(v, facts):
     parts = _vl.sentences(v['read'])
     at = len(parts) - 1 if len(parts) > 1 and re.search(r'\bquiet\b|\bL2 or lower\b|^Asifah could not', parts[-1]) else len(parts)
     return dict(v, read=' '.join(parts[:at] + add + parts[at:]))
+
+
+def polish(view, facts):
+    """After the last try: code takes away what still breaks a small rule, and adds no word. A headline that is too long
+    keeps its first event. A sentence of "so_what" that tells the headline again goes, and one on another country moves to "read"."""
+    v, bad = dict(view), lambda x: sum(map(len, check(x, facts)[1:]))
+    now = bad(v)
+    if len(v['headline'].split()) > 16:
+        for m in reversed(list(re.finditer(r', (?:and|with|as|while|after|but) ', v['headline']))):
+            a = v['headline'][:m.start()]
+            if 6 <= len(a.split()) <= 16 and _VERB_RX.search(a) and bad(dict(v, headline=a)) < now:
+                v['headline'] = a
+                now = bad(v)
+                break
+    for one in _vl.sentences(v['so_what']):
+        parts = _vl.sentences(v['so_what'])
+        i = parts.index(one) if one in parts else -1
+        if i < 0 or len(parts) < 2 or i + 1 < len(parts) and (_vl._POINTS_BACK.match(parts[i + 1]) or re.search(r'\b(?:it|they)\b', parts[i + 1])):
+            continue
+        new = dict(v, so_what=' '.join(parts[:i] + parts[i + 1:]))
+        if not _same_event(one, v['headline']) and not _vl._POINTS_BACK.match(one):
+            here = _vl.sentences(v['read'])
+            at = len(here) - 1 if len(here) > 1 and re.search(r'\bquiet\b|^Asifah could not', here[-1]) else len(here)
+            new['read'] = ' '.join(here[:at] + [one] + here[at:])
+        if bad(new) < now:
+            v, now = new, bad(new)
+    return v
 
 
 def _headline_faults(v, facts):
@@ -618,20 +743,71 @@ _KNOWN_RX = re.compile(r"\b(?:reuters|associated press|ap news|afp|bbc|cnn|nbc|c
                        r"|africanews|punch|hiiraan online|garowe online|sudan tribune|radio dabanga|upi|the national)\b|^ap$", re.I)
 
 
-def _reports(th, why, own):
-    """[{outlet, headline}]: the headline behind the level, then the sources of the country's own signals."""
+_DEAD_RX = re.compile(r"\b(?:toll (?:rises|climbs|reaches|hits|passes|tops|jumps|grows)|kill(?:s|ed|ing)?|dead|deaths?|die[sd]?|behead\w*|massacre\w*|slain)\b", re.I)
+_ACT_RX = re.compile(r"\b(?:struck|strikes?|sho(?:o)?ts? down|shooting down|downs|downed|hit(?:s|ting)?|attack(?:s|ed|ing)?|bomb(?:s|ed)?|shell(?:s|ed)?|fire[sd]|shot|crash(?:es|ed)?|seiz(?:e|es|ed)|captur(?:e|es|ed)|target(?:s|ed)|intercept(?:s|ed)?|abduct(?:s|ed)?)\b", re.I)
+_DENY_RX = re.compile(r"\b(?:den(?:y|ies|ied)|(?:did not|didn['\u2019]t)(?: [\w'\u2019-]+){0,2}? (?:strike|carry out|conduct|attack|hit|target|bomb|launch|shell)|not an?\b|not [A-Z]\w+ (?:strike|attack)|claims?(?! (?:responsibility|credit|attack|strike|drone|(?!the |that |no )\w+ (?:attacks|strikes|drone|missile))))\b", re.I)
+_TOTAL_RX = re.compile(r"\b(?:this year|last year|so far|in total|total of|a year|(?:war|conflict|genocide)(?:['\u2019]s)? (?:death )?toll|toll\b[^,;]*\b(?:war|conflict|genocide|since)|in (?:19|20)\d\d|since (?:the|january|february|march|april|may|june|july|august|september|october|november|december|(?:19|20)\d\d)|(?:killed|dead|deaths) in (?:the (?:past|last) )?[\w-]+ (?:months|years))\b", re.I)
+_PLACES = {'saudi_arabia': re.compile(r'\bSaudi\b'), 'lebanon': re.compile(r"\b(?:beirut|bekaa|beqaa|baalbek|tyre|sidon|nabatieh|dahiyeh|dahieh|tripoli port|south lebanon|southern lebanon)\b", re.I)}
+_THERE_RX = re.compile(r"\b(?:in|on|near|inside|outside|across|over|into|hits?|strikes?|struck|bombs?|bombed|shells?|shelled|attacks?|attacked)\s+((?:[\w'\u2019-]+\s*){1,4})", re.I)
+
+
+def _act_there(th, t):
+    """The headline puts the act in this country: 'targeted in Lebanon', 'strike near Beirut'. A group's name is not enough:
+    'Israel hits Hizballah arms in Syria' is news on Syria, and 'Lebanon condemns the strike on Syria' is too."""
+    return any(_vl._named(th, m.group(1)) or th in _PLACES and _PLACES[th].search(m.group(1)) for m in _THERE_RX.finditer(t))
+
+
+_NUMBERS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
+_TENS = {'twenty': 20, 'thirty': 30, 'forty': 40, 'fifty': 50, 'sixty': 60, 'seventy': 70, 'eighty': 80, 'ninety': 90, 'hundred': 100, 'dozens': 24, 'scores': 40, 'hundreds': 200}
+_N = r"(\d[\d,]*|%s)" % '|'.join(_NUMBERS + list(_TENS))
+_DIE = r"(?:kill(?:s|ed|ing)?|dead|die[sd]?|behead(?:s|ed)?|massacred?|slain)"
+_TOLL_RX = re.compile(r"\b%s\b(?: (?!and |or |but |abduct|kidnap|injur|wound|hours?\b|days?\b|weeks?\b|months?\b|years?\b|attacks?\b|strikes?\b)[\w'\u2019-]+){0,4}? %s\b|\b%s(?: (?:at least|more than|over|about|around|some|up to|nearly))? %s\b" % (_N, _DIE, _DIE, _N), re.I)
+
+
+# "Death toll from Niassa attack rises to 34": the newest count of one event. The toll of a war or "since ..." is a total (_TOTAL_RX).
+_RISES_RX = re.compile(r"\btoll\b[^,;]*?\b(?:to|of|at|is|now|reaches|reached|hits|passes|passed|tops|nears|exceeds|above|over)(?: (?:at least|more than|over|about|around|nearly|almost))? %s\b(?![ -](?:hours?|days?|weeks?|months?|years?)\b)" % _N, re.I)
+
+
+def _count_of(x):
+    x = x.lower().replace(',', '')
+    return int(x) if x.isdigit() else _TENS.get(x) or _NUMBERS.index(x) + 1
+
+
+def _tells(t):
+    """How much a headline tells: 0 deaths, 1 an act, 2 other news, 3 a denial. Then the number of dead, the highest first.
+    A total ('more than 200 dead this year') is no event, so its number does not count."""
+    deny, dead = _DENY_RX.search(t), _DEAD_RX.search(t)
+    if deny and not (dead and dead.start() < deny.start()):          # "Strike kills four, Israel denies it" still tells of deaths
+        return 3, 0
+    now = [x for x in re.split(r'[,;:.](?=\s)|\s[\u2013\u2014-]\s', t) if not _TOTAL_RX.search(x)]
+    if any(_DEAD_RX.search(x) for x in now):
+        return 0, -max([0] + [_count_of(x) for one in now for rx in (_TOLL_RX, _RISES_RX) for m in rx.finditer(one) for x in m.groups() if x])
+    return (1 if any(_ACT_RX.search(x) for x in now) else 2), 0
+
+
+def _outlet(x):
+    """A search term ('IDF+strikes+operation+2026') or a feed name ('GoogleNews-EN') is no outlet."""
+    x = _txt(x, 40)
+    return '' if '+' in x or re.match(r'GoogleNews|Google News', x) else x
+
+
+def _reports(th, why, own, others=()):
+    """[{outlet, headline}]: the headline behind the level, then the sources of the country's own signals, then a headline
+    under another country that puts an act in this one. The one that tells the most comes first."""
     out, seen = [], set()
     rows = [(why.get('headline'), why.get('outlet'))]
     for s in own:
         rows += [((x or {}).get('title'), (x or {}).get('source') or (x or {}).get('outlet'))
                  for x in (s.get('sources') or [])[:3] if isinstance(x, dict)]
-    for title, outlet in rows:
-        t = re.sub(r'\s+-\s+[^-]{2,40}$', '', _txt(title, 170))
+    near = [(t, o) for t, o in others if t and _outlet(o) and _tells(str(t))[0] <= 1 and _act_there(th, str(t))]
+    for title, outlet in rows + near[:4]:
+        t = re.sub(r'\s+-\s+([^-]{2,40})$', '', _txt(title, 170))
+        tail = re.search(r'\s-\s([^-]{2,40})$', _txt(title, 170))
         k = re.sub(r'\W+', '', t.lower())[:60]
         if t and k not in seen:
             seen.add(k)
-            out.append({'outlet': _txt(outlet, 40), 'headline': t})
-    return sorted(out, key=lambda r: not _KNOWN_RX.search(r['outlet']))[:4]
+            out.append({'outlet': _outlet(outlet) or (tail.group(1).strip() if tail else ''), 'headline': t})
+    return sorted(out, key=lambda r: (_tells(r['headline']), not _KNOWN_RX.search(r['outlet'])))[:4]
 
 
 def _saved_act(th, own):
@@ -656,7 +832,7 @@ def _background(bluf, th, most=3):
     out = []
     for x in notes:
         for one in _vl.sentences(_txt(x['relationship_note']))[:2]:
-            if one not in out and 6 <= len(one.split()) <= 34 and not re.search(r'\bL\d\b|;|\u2026|spoke|\bwheel|checklist', one) \
+            if one not in out and 6 <= len(one.split()) <= 34 and not _vl.STALE_RX.search(one) and not re.search(r'\bL\d\b|;|\u2026|spoke|\bwheel|checklist', one) \
                     and not _vl.ORDERS_RX.search(one):
                 out.append(one)
     return out[:most]
@@ -690,7 +866,7 @@ def pack(region, bluf, events=None, levels=None, now=None):
         own = sorted(by.get(th, []), key=lambda s: -(s.get('priority') or 0))
         row = {'id': th, 'country': _tidy((ts[th] or {}).get('display'), th), 'level': lv[th], 'level_word': _vl._label(lv[th])}
         if h['acts']:
-            row['what_happened'] = h['acts'][:3]
+            row['what_happened'] = [_APPROVAL_RX.sub('', x).replace('  ', ' ').replace(' ,', ',').replace(' .', '.') for x in h['acts'][:3]]
             if h['effects']:
                 row['since_then'] = h['effects'][:4]
         elif why[th].get('lifted_by'):
@@ -706,7 +882,13 @@ def pack(region, bluf, events=None, levels=None, now=None):
         ev = events.get(th) or {}
         row['new'] = bool(th in was or (ev and not ev.get('floor') and _hours(ev, now) <= NEW_HOURS))
         if len(rows) < 7:
-            row['reports'] = _reports(th, why[th], own)
+            row['reports'] = _reports(th, why[th], own, [(x.get('title'), x.get('source') or x.get('outlet')) for t, ss in by.items() if t != th
+                                                        for z in ss for x in (z.get('sources') or [])[:3] if isinstance(x, dict)]
+                                      + [(w.get('headline'), w.get('outlet')) for t, w in why.items() if t != th])
+            for r in row['reports']:             # the writer sees no web address, and AFP is a news agency to most readers
+                r['outlet'] = _site(r['outlet'])
+                if th == 'philippines' and r['outlet'].upper() != 'AFP':
+                    r['headline'] = re.sub(r'\bAFP\b(?! (?:photo|reports?)\b)', 'the Philippine military', r['headline'])
             matters = (h['why'] + [x for x in _vl.matters(bluf, th, 3) if x not in h['why']])[:5 if not rows else 3]
             if matters:
                 row['why_it_matters'] = matters
@@ -860,13 +1042,15 @@ def _ask(facts):
             print('[Regional voice] %s refused text (%s): %s' % (facts.get('region'), '; '.join(hard)[:300], json.dumps(view, ensure_ascii=False)[:1500]))
             fixed = repair(view, facts, [x[1]['headline'] for x in seen if x[1] is not view])
             if fixed:
-                kept.append((sum(len(_vl.sentences(view[f])) - len(_vl.sentences(fixed[f])) for f in ('so_what', 'read')), len(kept), fixed, hard))
-        if kept:                                 # the draft that loses the least
-            _n, _i, fixed, hard = min(kept)
+                fixed = polish(fixed, facts)
+                kept.append((sum(len(_vl.sentences(view[f])) - len(_vl.sentences(fixed[f])) for f in ('so_what', 'read')) + len(check(fixed, facts)[2]), len(kept), fixed, hard))
+        if kept:                                 # the draft that loses the least and has the fewest small faults
+            _n, _i, fixed, hard = min(kept, key=lambda x: x[:2])
             return complete(fixed, facts), check(fixed, facts)[2] + ['code took out: %s' % '; '.join(hard)[:200]], total
         raise Broken(seen[-1][2], seen[-1][1])
-    best = min(good, key=lambda x: len(x[3]))
-    return complete(best[1], facts), best[3], total
+    done = [polish(x[1], facts) for x in good]
+    best = min(done, key=lambda x: len(check(x, facts)[2]))
+    return complete(best, facts), check(best, facts)[2], total
 
 
 def _short_read(region, latest, on):
