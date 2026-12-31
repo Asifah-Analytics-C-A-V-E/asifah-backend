@@ -1741,8 +1741,9 @@ def _internal_front_prose(scan_data, isc, cw, tf, berri, rs):
         if front['quiet']:
             sit = 'INTERNAL FRONT (this is what drives the read): '
         else:
-            sit = ('Lebanon is under pressure on two fronts. The southern front is %s (L%d): %s. Inside Lebanon, '
-                   % (front['state'], south, front['why']))
+            north = scan_data.get('north_strike') or {}      # Dec 31 2026: a strike in the north is told here, with the claims
+            sit = ('Lebanon is under pressure on two fronts. The southern front is %s (L%d): %s. %sInside Lebanon, '
+                   % (front['state'], south, front['why'], north['situation'] + ' ' if north.get('on') else ''))
         sit += ('Hizballah supporters are confronting the army and '
                'the government -- %d outlets report street clashes and %d report pressure on the government seat, '
                'the airport road or the cabinet. Civil peace reads %s; civil-war pressure reads %s. '
@@ -2394,6 +2395,11 @@ def interpret_signals(scan_data):
             if _arms.get('on'):
                 _ki.insert(0, 'WEAPONS WATCH -- %s' % _arms['line'])
                 _wl.insert(0, _arms['watch'])
+            # v1.7.1 (Dec 31 2026): an Israeli strike in north Lebanon (lebanon_north_watch.py). It sets no level.
+            _north = scan_data.get('north_strike') or {}
+            if _north.get('on'):
+                _ki.insert(0, 'STRIKE IN THE NORTH -- %s' % ' '.join(x for x in (_north['act'], _north['detail'], _north['line']) if x))
+                _wl.insert(0, _north['watch'])
             _l5 = scan_data.get('l5_rule') or {}
             if _l5.get('on'):
                 _ki.insert(0, 'LEVEL 5 -- %s %s' % (_l5['reason'], _l5['comes_down']))
@@ -2424,6 +2430,8 @@ def interpret_signals(scan_data):
                 so_what['assessment'] = _int_ctx['assessment']
                 so_what['internal_front_driving'] = True
                 so_what['unasked_question'] = _int_ctx['unasked_question']
+            elif _north.get('on'):
+                so_what['situation'] = ' '.join(x for x in (_north['situation'], so_what.get('situation')) if x)
 
         breached    = [r for r in red_lines if r['status'] == 'BREACHED']
         approaching = [r for r in red_lines if r['status'] == 'APPROACHING']
@@ -2453,7 +2461,7 @@ def interpret_signals(scan_data):
             'berri_internal':      berri_internal,
             'berri_succession':    berri_succ,
             'rhetoric_shift':      rhet_shift,
-            'interpreter_version': '1.7.0',
+            'interpreter_version': '1.7.1',
             'interpreted_at':      datetime.now(timezone.utc).isoformat(),
         }
 

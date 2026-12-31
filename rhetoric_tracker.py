@@ -1966,6 +1966,24 @@ def read_weapons_watch(fresh_articles):
         return {'on': False, 'level_effect': 'none', 'error': str(e)[:120]}
 
 
+def read_north_strike(fresh_articles):
+    """Dec 31 2026: an Israeli strike in north Lebanon (lebanon_north_watch.py): what was hit, who claims what, why it
+    matters. It reads the news that this scan already has, and sets no level."""
+    try:
+        reports = []
+        for a in fresh_articles:
+            outlet = _ER.outlet_of(a)
+            reports.append(_NORTH.report(_ER.headline_of(a), a.get('url'), _parse_pub_date(a.get('publishedAt')), outlet, _outlet_display(a, outlet)))
+        stored = _redis_get(_NORTH.STORE_KEY) or {}
+        kept = _NORTH.keep(stored.get('reports'), reports)
+        card = _NORTH.state(kept, starts=stored.get('starts'))
+        _redis_set(_NORTH.STORE_KEY, {'reports': kept, 'starts': _NORTH.remember(stored.get('starts'), card), 'saved_at': datetime.now(timezone.utc).isoformat()}, ttl=2 * _NORTH.DAYS * 24 * 3600)
+        return card
+    except Exception as e:
+        print(f"[Lebanon Rhetoric] north strike skipped: {str(e)[:120]}")
+        return dict(_NORTH.OFF, error=str(e)[:120])
+
+
 def read_for_l5(article, scan_ev):
     """One headline for the airport and army rule (lebanon_l5_rule.py), kept with its cause.
     A headline can give a fact about each of Lebanon's two airports."""
@@ -2429,6 +2447,7 @@ def _peacekeeping_phrase(kw):
 # outlet, so the level fell back to L2/L3 whenever GDELT's copy left the feed.
 import evidence_rules as _ER
 import lebanon_l5_rule as _L5     # both airports out, or armed Hizballah fights the army
+import lebanon_north_watch as _NORTH    # an Israeli strike in north Lebanon: text, no level
 import lebanon_weapons_watch as _ARMS   # hidden explosives inside Lebanon: a card, no level
 import lebanon_officials_rule as _OFFICIAL   # a senior official killed: L5. A failed attempt or a confirmed plot: L4
 import unifil_exit as _UNIFIL      # the UN force leaves in 2027: an attack, a sudden exit or a vacuum, no level
@@ -2891,6 +2910,11 @@ def without_disputed_strikes(standing, card):
     return {th: {l: {o: named(o, i) for o, i in by_o.items()} for l, by_o in by_l.items()} for th, by_l in out.items()}
 
 
+# Dec 31 2026: "إسرائيل تستهدف حافلة في طرابلس" (Israel hits a bus in Tripoli) was read as nothing: the list has
+# only the noun and the past tense. Israel must be the subject, with at most two words between.
+_ISRAEL_HITS_AR_RX = re.compile(r"(?<!على )(?<!ضد )(?<!نحو )(?<!من )(?:(?<!\w)(?:إسرائيل|اسرائيل|الاحتلال|العدو)|(?:ال)?(?:إ|ا)سرائيلي(?:ة)?)\s+(?:(?!(?:لم|لن|لا|قد|سوف|يهدد|تهدد)\s)\S+\s+){0,2}?(?:ت|ي)(?:ستهدف|قصف|ضرب|غير على)(?!\w)")
+
+
 def kinetic_event(head, desc=''):
     """(level, kind, places) for a headline that reports a real strike or attack
     this week, or (0, None, []). `head` is the lower-cased headline without the
@@ -2938,7 +2962,7 @@ def kinetic_event(head, desc=''):
     # v2.4.1: "Israel says it hit Hezbollah arms storage site" is a strike too;
     # "Israel hit by rockets" is not.
     struck = _has_any(_STRIKE_WORDS, head) or (_has_any(['hit', 'hits'], head) and 'hit by' not in head)
-    struck = struck or bool(_ISRAEL_BOMBS_RX.search(head) and not _ONLY_MONEY_RX.search(head))
+    struck = struck or bool(_ISRAEL_BOMBS_RX.search(head) and not _ONLY_MONEY_RX.search(head)) or bool(_ISRAEL_HITS_AR_RX.search(head))
     if isr_at >= 0 and struck and not elsewhere:
         if leb_place or (hez_at >= 0 and not _has_any(['syria', 'iraq', 'yemen', 'iran', 'gaza',
                                                        'سوريا', 'סוריה'], head)):
@@ -3172,6 +3196,9 @@ _THREAD_WORDS = {
 }
 
 
+_NORTH_PLACES = ('tripoli', 'north lebanon', 'akkar', 'zgharta', 'batroun')
+
+
 def _join(names, most=3):
     names = [n for i, n in enumerate(names) if n and n not in names[:i]][:most]
     if len(names) <= 1:
@@ -3183,7 +3210,7 @@ def _outlet_label(item):
     return re.sub(r'(?<=\w):\d+$', '', str(item.get('outlet_name') or item.get('outlet') or '').strip())
 
 
-def lebanon_reason(level, merged, held_from=None):
+def lebanon_reason(level, merged, held_from=None, north=None):
     """{'sentence', 'headline', 'outlet', 'thread'} for the level shown.
     merged: this week's evidence map. Only what the headlines say is used."""
     lv = max(0, min(6, int(level or 0)))
@@ -3233,6 +3260,12 @@ def lebanon_reason(level, merged, held_from=None):
             struck = [p for p in struck if p != less]
         places = _join([_PLACE_NAMES.get(p, '') for p in sorted(struck, key=lambda p: p != 'beirut')])      # Beirut first: only three are named
         second = ' Israel struck targets in %s this week.' % (places or 'Lebanon')
+        if (north or {}).get('on'):        # Dec 31 2026: a strike in the north is told first, with what was hit and the day
+            rest = [_PLACE_NAMES.get(p, '') for p in sorted(struck, key=lambda p: p != 'beirut') if p not in _NORTH_PLACES]
+            if 'beirut' in struck:         # ... but after a strike in the capital
+                second = ' Israel struck targets in %s this week. %s' % (_join(rest), north['act'])
+            else:
+                second = ' ' + north['act'] + (' It also struck targets in %s this week.' % _join(rest) if _join(rest) else '')
         third = (' %s reported the strikes.' % outlets) if outlets else ''
     elif kind == 'hizballah_attack':
         second = ' Hizballah attacked Israel this week.' if attacks >= 2 else ' One outlet reports a Hizballah attack on Israel this week.'
@@ -4609,7 +4642,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.7.4',   # Dec 31 2026: a funeral or a protest in Beirut after a strike is no strike in Beirut, and beirut_reports shows the reports | one outlet's "strike on Beirut" does not outweigh the many that say "near Beirut" | the level line can name Tripoli and other towns; "Israel bombs" and "Hezbollah blasts ... with rockets" are read; a strike south of Beirut is not one in Beirut, and what Hizballah rejects or condemns is not its attack | Dec 30 2026: the box of an L5 event shows L5, and the Litani red line needs Hizballah's own men or weapons there | Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.7.5',   # Dec 31 2026: a strike in north Lebanon is told with what was hit, who claims what and why it matters (lebanon_north_watch.py) | Dec 31 2026: a funeral or a protest in Beirut after a strike is no strike in Beirut, and beirut_reports shows the reports | one outlet's "strike on Beirut" does not outweigh the many that say "near Beirut" | the level line can name Tripoli and other towns; "Israel bombs" and "Hezbollah blasts ... with rockets" are read; a strike south of Beirut is not one in Beirut, and what Hizballah rejects or condemns is not its attack | Dec 30 2026: the box of an L5 event shows L5, and the Litani red line needs Hizballah's own men or weapons there | Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 
@@ -4628,6 +4661,7 @@ def run_rhetoric_scan(days=3):
     _before = _standing
     _standing = without_disputed_strikes(_standing, result['weapons_watch'])      # Dec 30 2026: for the text only
     result['beirut_reports'] = beirut_reports(_before, _standing)
+    result['north_strike'] = read_north_strike(_fresh_list)      # Dec 31 2026: text, no level
     _lead = lebanon_reason(theatre_level, _standing)
     level_evidence = []
     for _th, _by_l in _standing.items():
@@ -4680,7 +4714,7 @@ def run_rhetoric_scan(days=3):
         _lg = result.get('level_gate') or {}
         _raw_lv = _lg.get('raw_level')
         _why = lebanon_reason(theatre_level, _standing,
-                              held_from=_raw_lv if (_raw_lv or 0) > theatre_level else None)
+                              held_from=_raw_lv if (_raw_lv or 0) > theatre_level else None, north=result.get('north_strike'))
         if l5_rule['on'] and theatre_level == _L5.LEVEL:
             _why = l5_reason(l5_rule)
         elif l5_rule['other_cause']:
