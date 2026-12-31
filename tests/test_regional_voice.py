@@ -538,6 +538,48 @@ b_ = {'theatre_summary': {'philippines': {'level': 3, 'display': 'Philippines', 
 rep_ = R.pack('asia', b_)[0]['countries'][0]['reports'][0]
 ok('AFP in a Philippine report is the military, and the writer sees no web address', rep_ == {'outlet': 'One news site', 'headline': 'the Philippine military counts 13 vessels near a reef'}, rep_)
 
+# ── Dec 31 2026: a story of March became the Europe headline, and a new year ceasefire got one weak line ──
+print('-- old stories under another country, ceasefires, and a level that moves after the text')
+S_ = lambda th, title, src: {'theatre': th, 'level': 3, 'priority': 5, 'sources': [{'title': title, 'source': src}]}
+def sheet2(lv, outlet, ukraine='Ceasefire in Ukraine begins after strikes'):
+    b = {'theatre_summary': {'russia': {'level': 4, 'display': 'Russia', 'level_reason': W('The level comes from news on Russia\u2019s ground war in Ukraine.')},
+                             'ukraine': {'level': 4, 'display': 'Ukraine', 'level_reason': W('The level comes from news on Russian attacks on Ukraine.', ukraine, 'The Times')},
+                             'baltics': {'level': lv, 'display': 'Baltic States', 'level_reason': W('The level comes from news on drones.', 'Drones hit a chimney in the north after an attack on Russia\u2019s port', outlet)}}, 'signals': []}
+    return R.pack('europe', b)[0]['countries']
+rus = lambda *a: [r['headline'] for c in sheet2(*a) if c['id'] == 'russia' for r in c['reports']]
+ok('a headline of an L2 country does not become news on another country', not rus(2, 'Reuters') and not rus(3, 'Small Site'), rus(2, 'Reuters'))
+ok('... from an L3 country and a known newsroom it may', len(rus(3, 'Reuters')) == 1, rus(3, 'Reuters'))
+ok('of two countries at one level, the one with an event leads', sheet2(2, 'Reuters')[0]['id'] == 'ukraine', [c['id'] for c in sheet2(2, 'Reuters')])
+for t in ('New year ceasefire in Ukraine follows massive Russian strikes', 'Ukraine, Russia Begin US-Brokered 48-Hour Ceasefire', 'Truce comes into effect in the north', 'Two sides agree to a truce', 'Ceasefire begins after deadly strikes, prisoner swap'):
+    ok('a main event: "%s"' % t, R._tells(t) == (0, -10 ** 6), R._tells(t))
+for t in ('Ceasefire talks begin in the capital', 'Minister calls for a ceasefire', 'Strikes break the ceasefire', 'Ceasefire ends after 48 hours', 'No ceasefire as fighting starts', 'Rebels reject truce',
+          'Israel says truce in force as strikes kill 4 in Gaza', 'Truce signed, 12 killed hours later', 'Ukraine ceasefire holds on second day', 'Ceasefire agreed in 2025 marks anniversary',
+          'Truce agreed in 2025 leaves the border closed', 'Aid enters the city since the truce began', 'Truce took effect three weeks ago', 'Ceasefire signed last month faces a test', 'Truce in force, army says'):
+    ok('... and not: "%s"' % t, not R._truce(t))
+ok('a deadly strike comes before a truce that is in force', [r['headline'] for r in R._reports('ukraine', W('', 'Truce in force in Ukraine, army says', 'Reuters'), [S_('ukraine', 'Strike kills 4 in Ukraine', 'BBC')])][0] == 'Strike kills 4 in Ukraine')
+ok('... and a line with both ranks by its dead', R._tells('Truce signed, 12 killed hours later') == (0, -12) and R._tells('Israel says truce in force as strikes kill 4 in Gaza') == (0, -4), (R._tells('Truce signed, 12 killed hours later'), R._tells('Israel says truce in force as strikes kill 4 in Gaza')))
+got = R._at_level('Mozambique is at L4, a coercion posture, as is Burkina Faso.', [{'id': 'mozambique', 'country': 'Mozambique', 'level': 4}, {'id': 'burkina_faso', 'country': 'Burkina Faso', 'level': 4}])
+ok('"as is Burkina Faso" gives a level too, so code does not add it again', len(got) == 2, got)
+GULF = {'countries': [{'id': 'yemen', 'country': 'Yemen', 'level': 5, 'what_happened': ['Rebels fired missiles from Yemen this week.']},
+                      {'id': 'qatar', 'country': 'Qatar', 'level': 4, 'topic': 'gas exports', 'reports': [{'outlet': 'Doha News', 'headline': 'LNG carrier hit by drone near Qatar'}]},
+                      {'id': 'iran', 'country': 'Iran', 'level': 4, 'what_happened': ['Iran is at L4 because of the groups that it backs in Yemen.']}]}
+gulf = {'headline': 'Rebels in Yemen fired missiles this week', 'so_what': 'The missiles threaten ships near Yemen.', 'read': 'Yemen is at L5, an active conflict posture. Qatar and Iran are at L4, a coercion posture.', 'watch': ['Whether rebels in Yemen fire more missiles']}
+ok('sent back: a level for Qatar and not the ship that was hit', any(x.startswith('Qatar: the text gives the level') for x in R.check(gulf, GULF)[2]), R.check(gulf, GULF)[2])
+ok('... with the ship it passes', not any('gives the level and no event' in x for x in R.check(dict(gulf, read=gulf['read'] + ' A drone hit a gas ship near Qatar.'), GULF)[2]))
+anon = lambda head: R.pack('africa', {'theatre_summary': {'burkina_faso': {'level': 4, 'display': 'Burkina Faso', 'level_reason': W('Armed men killed 30 civilians in the east this week.', head, 'Africanews')}}, 'signals': [],
+    'convergence_panel': {'emanating': [{'country': 'burkina_faso', 'state': 'lit', 'level': 3, 'relationship_note': 'JNIM is the main insurgency in the country and pushes to the south and east.'}]}})[0]['countries'][0].get('background')
+ok('nobody named the attackers: the writer gets no group to put beside them', not anon('At least 30 civilians killed by armed men in Burkina Faso') and anon('JNIM kills 30 civilians in Burkina Faso'))
+v_ = dict(new_, so_what='The strike killed 80 people in Cuba. Cuba also stopped the flights from the US after the strike.') if (new_ := SAMPLES['wha']) else {}
+ok('"also" goes when the sentence before it went', R.repair(v_, packed('wha')[0])['so_what'].startswith('Cuba stopped the flights'), R.repair(v_, packed('wha')[0]))
+
+ASIA = {'japan': 3, 'philippines': 2, 'taiwan': 3, 'china': 3, 'india': 2}
+READ = ('Chinese ships operated near Japan, and Japan rose from L2 to L3. The Defense Post reports that Japan tracked the ships. Chinese ships pressed the Philippines at sea. It fired water at a boat. '
+        'China, Taiwan and the Philippines are at L3, a confrontation posture. India is quiet.')
+am = V.amended(READ, [{'id': 'philippines', 'was': 3, 'now': 2}], True, ASIA, {})
+ok('one level moved: the rest of the longer read stays, in the words of the writer', am == 'Chinese ships operated near Japan, and Japan rose from L2 to L3. The Defense Post reports that Japan tracked the ships. Chinese ships pressed the Philippines at sea. It fired water at a boat. '
+   'China and Taiwan are also at L3. The Philippines fell from L3 to L2 (warning). India is quiet.', am)
+ok('... and when too little would stay, code writes it anew', V.amended('Japan is at L3. The Philippines is at L3.', [{'id': 'philippines', 'was': 3, 'now': 2}], True, ASIA, {}) == '')
+
 # ── 6. the month's budget ───────────────────────────────────────────────
 ledger = {}
 

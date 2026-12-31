@@ -1,5 +1,6 @@
 """
 voice_levels.py -- Asifah Analytics -- ME backend
+v1.5.0 -- 31 December 2026: a level that moves no longer throws away the whole longer read
 v1.4.0 -- 30 December 2026: a level that comes from a subject shows its main report; a sum over years is never this week's toll
 v1.3.2 -- 28 December 2026: a count of outlets is not a part of the event; what an event can set off stays apart from what followed it
 v1.3.1 -- 28 December 2026: the description of a red line is never told as news; countries past the limit get their own level
@@ -49,7 +50,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-__version__ = '1.4.0'
+__version__ = '1.5.0'
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 BLUF_KEY = 'rhetoric:%s:regional_bluf'
@@ -401,7 +402,8 @@ def order(levels, reasons, moves=()):
     def rank(th):
         why = reasons.get(th) or {}
         return (-(levels[th] * 10 + (8 if th in up and levels[th] >= 3 else 0)
-                  + (3 if happened(th, why)['acts'] and not why.get('lifted_by') else 0)), th)
+                  + (3 if happened(th, why)['acts'] and not why.get('lifted_by') else
+                     2 if not why.get('lifted_by') and main_report(th, why, 1) else 0)), th)
     return sorted((t for t in levels if levels[t] >= 2), key=rank)
 
 
@@ -497,6 +499,35 @@ def _rest(levels, reasons, done, limit=10, region='', told=None):
     return ' '.join(out)
 
 
+def amended(read, moves, exact, levels, reasons):
+    """The longer read of the AI writer with only the moved countries put right, or '' when too little of it would stay.
+    Dec 31 2026: the Philippines went from L3 to L2 three minutes after the text was written, and code replaced all of it."""
+    import regional_voice as _rv
+    rows = [{'id': t, 'country': _cap(_name(t)) if not _name(t).startswith('the ') else _name(t)[4:], 'level': lv} for t, lv in levels.items()]
+    gone, keep, again = {m['id'] for m in moves}, [], {}
+    for one in sentences(read):
+        at = _rv._at_level(one, rows)
+        if gone & {t for t, _lv in at}:
+            for t, lv in at:
+                if t not in gone and levels.get(t) == lv:
+                    again.setdefault(lv, []).append(t)
+            drop = True
+        else:
+            drop = _POINTS_BACK.match(one) and drop if keep or again else False
+            if not drop:
+                keep.append(one)
+    if len(keep) < 3:
+        return ''
+    add = []
+    for lv in sorted(again, reverse=True):
+        ids = sorted(set(again[lv]))
+        known = re.search(r'\bL%d\b' % lv, ' '.join(keep))
+        add.append('%s %s also at L%d.' % (_cap(_join([_name(t) for t in ids])), 'is' if len(ids) == 1 and ids[0] != 'baltics' else 'are', lv) if known else _posture(ids, lv) + '.')
+    add += [_move_line(m, exact, reasons.get(m['id'])) for m in moves]
+    last = len(keep) - 1 if re.search(r'\bquiet\b|\bL2 or lower\b|^Asifah could not', keep[-1]) else len(keep)
+    return ' '.join(keep[:last] + add + keep[last:])
+
+
 def _why_line(lead, levels, reasons, moves, exact, bluf):
     """(sentences, country ids that they cover) under the headline: what followed the event, or why it
     matters, and then the levels that moved with it."""
@@ -535,7 +566,8 @@ def current_region(region, rec):
         reasons = {t: (x or {}).get('level_reason') or {} for t, x in (bluf.get('theatre_summary') or {}).items()}
         out, new = dict(rec), dict(view)
         gone = {m['id'] for m in moves}
-        new['read'] = _rest(levels, reasons, set(), region=region)
+        patched = '' if force or in_top or len(moves) >= MANY_MOVED else amended(view.get('read') or '', moves, exact, levels, reasons)
+        new['read'] = patched or _rest(levels, reasons, set(), region=region)
         new['watch'] = [w for w in (view.get('watch') or []) if not any(_named(t, w) for t in gone)]
         out['levels_moved'] = moves
         if force or in_top or len(moves) >= MANY_MOVED:
