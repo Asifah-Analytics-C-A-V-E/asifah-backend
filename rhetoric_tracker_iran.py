@@ -4379,6 +4379,14 @@ def run_iran_rhetoric_scan(days=3):
         print(f"[Iran Rhetoric] 🌐 Regime signals: {regime_signals['active_count']} active "
               f"({', '.join(active_dims)}) — max L{regime_signals['max']}")
 
+    # Dec 31 2026: the strike watch reads this scan's own stories, so its result is never older than the
+    # scan. Before, it ran only when a page asked for it, and this scan mostly found nothing.
+    try:
+        from iran_strike_window_detector import run_from_scan
+        run_from_scan(articles)
+    except Exception as _sw_err:
+        print(f"[Iran Rhetoric] strike watch skipped: {str(_sw_err)[:100]}")
+
     rhetoric_score = _calculate_rhetoric_score(
         theatre_summary, proxy_activation_level, actor_results, otp_count,
         regime_signals=regime_signals

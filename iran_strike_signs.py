@@ -1,0 +1,155 @@
+"""
+iran_strike_signs.py -- Asifah Analytics -- what the Iran strike watch reads from headlines and posts
+v1.0.0 -- 31 December 2026
+
+On Dec 31 2026 channels reported US tanker aircraft leaving Al Udeid, Israeli cities opened their
+shelters, and the press reported that Washington weighed new strikes. The strike watch saw none of
+the three. It did count six copies of one Iranian warning ("our forces are locked and loaded") as
+American preparation. This file reads:
+
+    planning   the US or Israel plans or weighs strikes on Iran (strike_signs.py does the reading)
+    clearing   US aircraft or staff leave a Gulf base that Iran can reach
+    shelters   Israeli cities open their shelters
+
+HOW IT COUNTS
+  * One story counts once: a forwarded post or the same headline in two papers is one report.
+  * Posts alone are a rumor. They weigh half, however many there are. One news outlet weighs 0.7,
+    two weigh 1.0.
+  * A sign has to be fresh: two days for a post or a move of aircraft, three days for the rest.
+  * No sign here sets a level. A base that empties is a step to protect aircraft. In January 2026
+    it came with no strike. In February 2026 the war began two days after it.
+
+It fetches nothing and calls no AI.
+"""
+
+import re
+from datetime import datetime, timedelta, timezone
+
+import banner_gate
+import strike_signs as S
+
+__version__ = '1.0.0'
+
+_IRAN = r"(?:\biran(?:ian|ians|'s)?\b|\btehran\b|\birgc\b|\bnatanz\b|\bfordow\b|\bpickaxe mountain\b|إيران|ايران|طهران|איראן|иран\w*|伊朗)"
+PROFILE = {'id': 'iran', 'name': 'Iran', 'actor': 'us', 'live': False, 'names': _IRAN, 'people': "iranian|iran's", 'bases': None, 'ripple': {}}
+PROFILE_ISRAEL = dict(PROFILE, actor='israel')
+
+# Gulf bases with US aircraft or staff, inside the reach of Iran's missiles.
+_BASE = re.compile(r"\bal[- ]?ud[ei]+d\b|\bal[- ]?dhafra\b|\bali al[- ]?salem\b|\bprince sultan (?:air ?base|ab)\b|\bcamp arifjan\b|\bnsa bahrain\b|\bfifth fleet\b|\b5th fleet\b|"
+                   r"\b(?:us|u\.s\.|american) (?:air ?)?bases? in (?:qatar|kuwait|bahrain|the uae|saudi arabia|the gulf)\b|\b(?:gulf|qatar|kuwait|bahrain) (?:air ?)?bases?\b|قاعدة العديد|العديد الجوية")
+_THING = re.compile(r"\bstratotankers?\b|\bkc-?\d+\w*|\b(?:refuel(?:l)?ing |aerial )?tankers?\b|\baircraft\b|\b(?:war)?planes?\b|\bjets?\b|\bc-?17\w*|\bpersonnel\b|\btroops\b|\bstaff\b|\bservice members\b|\bships?\b|طا[ئي]رات|جنود|قوات|[أا]فراد")          # fold() takes the hamza off
+_LEAVES = re.compile(r"\b(?:evacuat\w*|vacat\w*|leav(?:e|es|ing)|left|depart\w*|withdr\w+|pull(?:s|ed|ing)?(?: out)?|relocat\w*|clear(?:s|ed|ing)? out|empt(?:y|ies|ied|ying)|mov(?:e|es|ed|ing) (?:[\w'-]+ ){0,3}?(?:out|away)|flown out|fly(?:ing)? out)\b|"
+                     r"تغادر|مغادرة|غادرت|[إا]خلاء|تخلي|سحب|تسحب|انسحاب")
+_EMPTIES = re.compile(r"\b(?:us|u\.s\.|america|pentagon|washington) (?:evacuates?|vacates?|empties|clears out)\b")
+_CLEAR_NOT = re.compile(r"\b(?:return\w*|arriv\w*|back to|no (?:evacuation|sign)|den(?:y|ies|ied)|not (?:evacuat\w*|leaving|withdrawing)|false|routine|rotation|january|february|march|2025|years? ago|months? ago|anniversar\w*|"
+                        r"oil tankers?|crude|cargo ships?|merchant|deals?|sale)\b|\?")
+_SHELTER = re.compile(r"\b(?:open(?:s|ed|ing)?|unlock\w*|prepar\w+|ready(?:ing)?|keep(?:s|ing)?)\b(?: [\w'-]+){0,5} (?:shelters?|safe rooms)\b|\bshelters? (?:\w+ ){0,3}(?:open(?:s|ed)?|reopen\w*|unlocked)\b|פתיחת מקלטים|פותחת? (?:את )?(?:ה)?מקלטים|פתחו (?:את )?(?:ה)?מקלטים|المدن الإسرائيلية تفتح الملاجئ|تفتح الملاجئ")
+_ISRAEL = re.compile(r"\bisrael\w*|\btel aviv\b|\bramat gan\b|\bherzliya\b|\bhaifa\b|\bjerusalem\b|\bbeersheba\b|\bashdod\b|\bashkelon\b|מקלטים|إسرائيل")
+_SHELTER_NOT = re.compile(r"\b(?:homeless|animal|clos(?:e|es|ed|ing) (?:\w+ )?shelters|no need|not open\w*|storm|flood\w*|january|february|march|2025|years? ago)\b")
+
+# Iran speaks about its own forces. That is a warning, not American or Israeli preparation.
+_IRAN_SPEAKS = re.compile(r"\b(?:araghchi|araqchi|pezeshkian|ghalibaf|qalibaf|khamenei|irgc|sepah|iranian (?:army|foreign minister|military|navy|officials?|president|commander)|iran(?:'s)? (?:foreign minister|army|military|president|navy|armed forces)|"
+                          r"iran (?:says?|said|warns?|warned|vows?|declares?|insists?|claims?|threatens?))\b|عراقجي|عراقچی|بزشكيان")
+
+
+def _ready(items, now, days):
+    """The pool with a real outlet on each item, dated inside the window. Google's search words are no outlet."""
+    out = []
+    for a in items or []:
+        if not isinstance(a, dict):
+            continue
+        when = banner_gate._item_time(a)
+        if when is None or not (now - timedelta(days=days) <= when <= now + timedelta(hours=1)):
+            continue
+        social = banner_gate.is_social(a)
+        name = '' if social else str(a.get('outlet') or '').strip().lower()
+        if not social and not name:
+            url = banner_gate._url(a)
+            tail = banner_gate._TITLE_SUFFIX_RX.search(banner_gate._title(a))
+            name = tail.group(1).strip().lower() if tail and ('news.google' in url or not url) else banner_gate._host(url)
+        if not social and not name:
+            continue
+        b = dict(a, outlet=name or str(banner_gate._source_name(a)).lower(), feed_type='social' if social else 'rss', publishedAt=when.isoformat())
+        # The first sentence says what the post reports. The rest is background ("the last time this happened ...").
+        t = S.fold(a.get('title') or a.get('text') or '') if social else S.fold(S.headline(b, name))
+        out.append((b, social, re.split(r"(?<=[a-z0-9]{3})[.!] (?=[a-z\"'])", t)[0] if social else t, when))
+    return out
+
+
+def _forward(text, seen):
+    """A copy of a post: the same words, or one inside the other (a channel often cuts what it forwards)."""
+    bag = S._bag(text)
+    return any(S._same(bag, b) or (min(len(bag), len(b)) >= 6 and len(bag & b) >= 0.85 * min(len(bag), len(b))) for b in seen)
+
+
+def _count(rows):
+    """rows of one sign -> {'weight', 'grade', 'outlets', 'posts', 'items'}, or None."""
+    seen, news, posts, items = [], {}, 0, []
+    for b, social, text, when in sorted(rows, key=lambda r: (r[1], r[3])):       # news first
+        if _forward(text, seen):
+            continue
+        seen.append(S._bag(text))
+        if social:
+            posts += 1
+        elif b['outlet'] in news:
+            continue
+        else:
+            news[b['outlet']] = when
+        items.append(b)
+    if not items:
+        return None
+    n = len(news)
+    return {'weight': 1.0 if n >= 2 else 0.7 if n == 1 else 0.5, 'grade': 'two outlets' if n >= 2 else 'one outlet' if n == 1 else 'rumor',
+            'outlets': sorted(news), 'posts': posts, 'items': items}
+
+
+def _signal(got, rationale):
+    if not got:
+        return {'active': False}
+    return {'active': True, 'confidence': 'rumored' if got['grade'] == 'rumor' else 'osint', 'weight': got['weight'], 'grade': got['grade'], 'outlets': got['outlets'][:8],
+            'match_count': len(got['items']), 'rationale': rationale,
+            'top_matches': [{'title': (a.get('title') or '')[:140], 'url': a.get('url') or a.get('link') or '', 'source': a['outlet'], 'keyword': got['grade']} for a in got['items'][:4]]}
+
+
+def is_clearing(text):
+    return bool(_BASE.search(text) and (_THING.search(text) or _EMPTIES.search(text)) and _LEAVES.search(text) and not _CLEAR_NOT.search(text))
+
+
+def is_shelters(text):
+    return bool(_SHELTER.search(text) and _ISRAEL.search(text) and not _SHELTER_NOT.search(text))
+
+
+def iran_speaks(text):
+    return bool(_IRAN_SPEAKS.search(S.fold(text)))
+
+
+def base_clearing(items, now=None):
+    now = now or datetime.now(timezone.utc)
+    got = _count([r for r in _ready(items, now, 2) if is_clearing(r[2])])
+    how = {'two outlets': 'Two or more outlets report', 'one outlet': 'One outlet reports', 'rumor': 'Rumor, no news outlet yet: channels report'}
+    return _signal(got, got and ('%s that US aircraft or staff leave a base in the Gulf. This protects them from an Iranian answer. It came two days before the '
+                                 'war in February 2026, and with no strike in January 2026.' % how[got['grade']]))
+
+
+def shelters(items, now=None):
+    now = now or datetime.now(timezone.utc)
+    got = _count([r for r in _ready(items, now, 3) if is_shelters(r[2])])
+    how = {'two outlets': 'Two or more outlets report', 'one outlet': 'One outlet reports', 'rumor': 'Rumor, no news outlet yet: channels report'}
+    return _signal(got, got and '%s that Israeli cities open their shelters. City halls decide this. It is not an order from the army.' % how[got['grade']])
+
+
+def strike_planning(items, now=None):
+    """The US or Israel plans strikes on Iran, read by strike_signs.py from news headlines only. {'weight', 'grade', ...} or None."""
+    now = now or datetime.now(timezone.utc)
+    news = [r[0] for r in _ready(items, now, 3) if not r[1]]
+    best = None
+    for profile in (PROFILE, PROFILE_ISRAEL):
+        sign = S.read(news, profile, now=now, days=3)['signs'].get('planning')
+        if sign and (best is None or (sign['grade'] == 'corroborated') > (best['grade'] == 'corroborated')):
+            best = sign
+    if not best:
+        return None
+    sure = best['grade'] == 'corroborated'
+    return {'weight': 1.0 if sure else 0.5, 'sure': sure, 'outlets': best['outlets'], 'reports_by': best['reports_by'], 'items': best['items'],
+            'say': ('Two or more outlets, each with its own sources, report plans for strikes on Iran. A plan is not an order.' if sure else
+                    'Plans for strikes on Iran are reported, and the reports go back to one source.')}
