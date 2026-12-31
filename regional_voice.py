@@ -80,8 +80,8 @@ import requests
 import gpi_voice as _gv
 import voice_levels as _vl
 
-__version__ = '2.6.0'
-PROMPT_VERSION = 'regional-v10'   # a prompt upgrade rewrites each region once
+__version__ = '2.7.0'
+PROMPT_VERSION = 'regional-v11'   # a prompt upgrade rewrites each region once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 REGION_NAMES = {
@@ -148,6 +148,8 @@ FACTS
 - Take the place and the number of dead from one and the same report. Do not join the place of one attack to the deaths of another.
 - Write "more than one outlet" only for the exact fact that has it in the fact sheet.
 - Do not say what a group is not ("It is not Somalia's al-Shabaab"). Say in a few words what it is.
+- Every country at L4 or L5 gets its event, not only its level: "A drone hit a ship near Qatar. Qatar is also at L4." When "what_happened" tells the act, state it with no outlet.
+- A ceasefire that begins is a main event. Say who agreed on it and until when, if a report says so.
 - If no report says who did it, do not put the name of an armed group beside it.
 - A level rises after an event, not "after one news site reported" it.
 - A headline that does not fit the topic or the country is noise. Leave it out.
@@ -482,11 +484,21 @@ def check(obj, facts):
     out = _left_out(v, rows, 4)
     if out:
         soft.append('no word on %s. Say what happened there' % ' and '.join('%s (L%d)' % (c['country'], c['level']) for c in out))
+    whole = _vl.sentences(' '.join([v['headline'] + '.', v['so_what'], v['read']]))
+    bare = [c['country'] for c in rows if len(rows) > 1 and c['level'] >= 4 and c not in out and _has_event(c)
+            and not any(_named_in(x, [c]) and any(rx.search(_NO_NEWS_RX.sub('', x)) for rx in (_EVENT_RX, _DEAD_RX, _ACT_RX, _TRUCE_RX)) for x in whole)]
+    if bare:
+        soft.append('%s: the text gives the level and no event. Say what happened there' % ' and '.join(bare))
     if len(_LEVEL_RX.findall(v['so_what'])) > 1:
         soft.append('"so_what" gives levels. It must say why the event matters')
     if any(not w.startswith('Whether ') or n(w) > 22 for w in v['watch']):
         soft.append('each "watch" item starts with "Whether" and has 18 words at most')
     return v, hard, soft
+
+
+def _has_event(c):
+    """The facts hold an act in this country: the tracker's own sentence, or a headline that tells one."""
+    return any(not _LEVEL_RX.search(x) for x in c.get('what_happened') or []) or any(_tells(str(r.get('headline')))[0] <= 1 for r in c.get('reports') or [])
 
 
 def _left_out(v, rows, least):
@@ -533,6 +545,9 @@ def _at_level(one, rows):
                 break
             who += here
         out += [(c['id'], int(m.group(1))) for c in who]
+        like = re.search(r',? as (?:is|are) ([^.]+)', one[m.end():])                # "Mozambique is at L4, as is Burkina Faso"
+        if like:
+            out += [(c['id'], int(m.group(1))) for c in _named_in(like.group(1), rows)]
     return out
 
 
@@ -619,6 +634,9 @@ def repair(view, facts, spare=()):
     for _ in range(6):
         hard = check(v, facts)[1]
         if not hard:
+            if view['so_what'] != v['so_what']:  # "Cuba also stopped the flights" after the sentence before it went
+                first = _vl.sentences(v['so_what'])[0]
+                v['so_what'] = v['so_what'].replace(first, first.replace(' also ', ' ', 1), 1)
             return v
         best = None
         for f, few in least.items():
@@ -773,9 +791,21 @@ def _count_of(x):
     return int(x) if x.isdigit() else _TENS.get(x) or _NUMBERS.index(x) + 1
 
 
+# "New year ceasefire in Ukraine follows massive strikes" is the main event of a war. Talk about one, or its end, is other news.
+_TRUCE_RX = re.compile(r"\b(?:ceasefire|cease-fire|truce|peace (?:deal|agreement|treaty))\b", re.I)
+_TRUCE_ON_RX = re.compile(r"\b(?:begins?|began|starts?|started|(?:takes?|took|comes?|came|goes|went) into (?:effect|force)|takes? effect|took effect|in force|agrees? (?:to|on)|agreed|signs?|signed|follows|holds)\b", re.I)
+_TRUCE_NOT_RX = re.compile(r"\b(?:calls?|urges?|propos\w+|offers?|talks?|negotiat\w+|demands?|rejects?|rejected|refus\w+|breach\w*|violat\w+|br[eo]ak\w*|collaps\w+|ends?|ended|expir\w+|hopes?|could|may|might|if|before|no|not|nothing|near|close to|plan\w*|years? (?:ago|after|on))\b", re.I)
+
+
+def _truce(t):
+    return bool(_TRUCE_RX.search(t) and _TRUCE_ON_RX.search(t) and not _TRUCE_NOT_RX.search(t))
+
+
 def _tells(t):
     """How much a headline tells: 0 deaths, 1 an act, 2 other news, 3 a denial. Then the number of dead, the highest first.
     A total ('more than 200 dead this year') is no event, so its number does not count."""
+    if _truce(t):
+        return 0, -10 ** 6
     deny, dead = _DENY_RX.search(t), _DEAD_RX.search(t)
     if deny and not (dead and dead.start() < deny.start()):          # "Strike kills four, Israel denies it" still tells of deaths
         return 3, 0
@@ -789,6 +819,16 @@ def _outlet(x):
     """A search term ('IDF+strikes+operation+2026') or a feed name ('GoogleNews-EN') is no outlet."""
     x = _txt(x, 40)
     return '' if '+' in x or re.match(r'GoogleNews|Google News', x) else x
+
+
+def _near(lv, by, why, th):
+    """Headlines under other countries that may tell an act in this one. Only from a country at L3 or higher, and only
+    from a newsroom that a general reader knows. Dec 31 2026: an L2 record held a story of March with no date. It named
+    Russia's Primorsk, so it stood under Russia, and it became the headline of the Europe page."""
+    out = [(x.get('title'), x.get('source') or x.get('outlet')) for t, ss in by.items() if t != th and lv.get(t, 0) >= 3
+           for z in ss for x in (z.get('sources') or [])[:3] if isinstance(x, dict)]
+    out += [(w.get('headline'), w.get('outlet')) for t, w in why.items() if t != th and lv.get(t, 0) >= 3]
+    return [(t, o) for t, o in out if _KNOWN_RX.search(_outlet(o))]
 
 
 def _reports(th, why, own, others=()):
@@ -882,9 +922,7 @@ def pack(region, bluf, events=None, levels=None, now=None):
         ev = events.get(th) or {}
         row['new'] = bool(th in was or (ev and not ev.get('floor') and _hours(ev, now) <= NEW_HOURS))
         if len(rows) < 7:
-            row['reports'] = _reports(th, why[th], own, [(x.get('title'), x.get('source') or x.get('outlet')) for t, ss in by.items() if t != th
-                                                        for z in ss for x in (z.get('sources') or [])[:3] if isinstance(x, dict)]
-                                      + [(w.get('headline'), w.get('outlet')) for t, w in why.items() if t != th])
+            row['reports'] = _reports(th, why[th], own, _near(lv, by, why, th))
             for r in row['reports']:             # the writer sees no web address, and AFP is a news agency to most readers
                 r['outlet'] = _site(r['outlet'])
                 if th == 'philippines' and r['outlet'].upper() != 'AFP':
@@ -893,6 +931,12 @@ def pack(region, bluf, events=None, levels=None, now=None):
             if matters:
                 row['why_it_matters'] = matters
             standing = _background(bluf, th) if len(rows) < 5 else []
+            if re.match(r'(?:Armed men|Attackers|Gunmen|Unknown|Unidentified|People were)\b', (h['acts'] or [''])[0]):
+                told = ' '.join(r['headline'] for r in row['reports'])          # nobody named the attacker, so the text gets no group to put beside the act
+                keep = lambda x: not any(g.lower() not in told.lower() for g in re.findall(r"\b(?:JNIM|ISIS|ISWAP|IS [A-Z][a-z]+|Islamic State|al-Qaeda|al-Shabaab|Boko Haram|ADF|M23|ELN|FARC|RSF)\b", x))
+                standing = [x for x in standing if keep(x)]
+                if row.get('why_it_matters'):
+                    row['why_it_matters'] = [x for x in row['why_it_matters'] if keep(x)]
             if standing:
                 row['background'] = standing
         rows.append(row)
