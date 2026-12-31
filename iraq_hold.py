@@ -69,6 +69,7 @@ import re
 from datetime import datetime, timezone, timedelta
 
 import evidence_rules as _ER
+import handover                          # bodies that come back, and funerals
 import syria_flashpoints as _sf          # the shared readers of dates, outlets and links
 
 __version__ = '1.1.0'
@@ -352,6 +353,8 @@ def classify(head):
     militia, named = _MILITIA.search(h), _NAMED_MILITIA.search(h)
     if not (_IRAQ.search(h) or named) or _OLD.search(h) or _NOT_US.search(h):
         return ''
+    if handover.is_handover(h):
+        return ''                       # bodies that come back, or a funeral: the attack had its own headlines
     fact = _BACKGROUND.sub(' ', h)                  # "after threats" does not make the attack a threat
     sure, isis = not _MAYBE.search(fact), _ISIS.search(h)
     state = bool(_STATE.search(_NAMED_MILITIA.sub(' ', h)))
