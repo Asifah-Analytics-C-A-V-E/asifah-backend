@@ -142,7 +142,7 @@ import threading
 import requests
 from datetime import datetime, timezone
 
-__version__ = '1.16.0'   # Dec 27 2026 (b): Kuwait joins the Iran and US wheels, and one cross-border event can light every line that it touches (EVENT_LINES_KEY). 1.15.0 Dec 27 2026: South Africa joins the US, China, Russia and Israel wheels. 1.13.1 Dec 26 2026 (c): Brazil joins the China wheel. 1.13.0 Dec 26 2026 (b): Colombia joins the US, China and Israel wheels, and its armed groups are a small hub. 1.12.0 Dec 26 2026: three small hubs for Haiti (El Salvador, the Dominican Republic, Haiti's gangs); El Salvador joins the US wheel. 1.9.0 Dec 23 2026: readability -- a borrowed headline must name the hub AND the country; a spoke whose own tracker found no evidence is drawn quiet, not lit; text is cut at a word with an ellipsis. 1.8.0 Dec 21 2026 (b): panel text -- blank and design-note signals filled from each country's latest scan (top headline + outlet for the matching actor); relationship_note; plain headlines; converged = 2+ rim spokes (peers excluded); Ghana, Cote d'Ivoire, Benin, Togo mapped to Africa; display names. 1.7.3 Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
+__version__ = '1.17.0'   # Dec 31 2026: Ethiopia joins the US, China, Russia and Turkey wheels. 1.16.0 Dec 27 2026 (b): Kuwait joins the Iran and US wheels, and one cross-border event can light every line that it touches (EVENT_LINES_KEY). 1.15.0 Dec 27 2026: South Africa joins the US, China, Russia and Israel wheels. 1.13.1 Dec 26 2026 (c): Brazil joins the China wheel. 1.13.0 Dec 26 2026 (b): Colombia joins the US, China and Israel wheels, and its armed groups are a small hub. 1.12.0 Dec 26 2026: three small hubs for Haiti (El Salvador, the Dominican Republic, Haiti's gangs); El Salvador joins the US wheel. 1.9.0 Dec 23 2026: readability -- a borrowed headline must name the hub AND the country; a spoke whose own tracker found no evidence is drawn quiet, not lit; text is cut at a word with an ellipsis. 1.8.0 Dec 21 2026 (b): panel text -- blank and design-note signals filled from each country's latest scan (top headline + outlet for the matching actor); relationship_note; plain headlines; converged = 2+ rim spokes (peers excluded); Ghana, Cote d'Ivoire, Benin, Togo mapped to Africa; display names. 1.7.3 Dec 21 2026: Bolivia and Honduras join the China, Russia and US wheels (labels only; spokes written by rhetoric_tracker_bolivia / rhetoric_tracker_honduras). China: Bolivia 'resource_client' (lithium contracts), Honduras 'recognition_watch' (switched to Beijing Mar 2023; Taiwan question reopened). Russia: Bolivia 'resource_client' (Uranium One lithium contract, diesel), Honduras 'reported_interest' (diplomatic only, no mining stake found). US: both 'hemispheric_partner'. 1.7.2 Dec 6 2026 (b): China wheel gains Panama as 'ruptured' (left the Belt and Road Feb 2025; Hutchison ports annulled Jan 2026) -- spoke written by rhetoric_tracker_panama. 1.7.1 Dec 6 2026: Israel wheel gains Argentina and Paraguay (aligned_partner -- Jerusalem embassy states, spokes written by the WHA trackers); Hizballah wheel gains Brazil (the Tri-Border's third leg, written by hizballah_latam 1.1.0). 1.7.0 Dec 5 2026: NON-STATE HUBS (isis, aq) + Hizballah as a sub-hub of Iran; rivalry flag
 # v1.6.4 Nov 27 2026: UGANDA hub (small wheel); drc on the US and UAE wheels
 # v1.6.3 Nov 22 2026: RWANDA hub (mini wheel); car on the UAE, China and US wheels
 # v1.6.2 Nov 21 2026: lebanon on the Turkey wheel (expansion_vector)
@@ -184,6 +184,7 @@ HUB_REGISTRY = {
             'bolivia': 'resource_client',      # v1.7.3 -- Uranium One lithium contract (unapproved), Russian diesel
             'honduras': 'reported_interest',   # v1.7.3 -- diplomatic only; no Russian mining stake found (Dec 2026)
             'india': 'arms_client', 'afghanistan': 'recognised_government',   # v1.11.0
+            'ethiopia': 'arms_client',         # Dec 31 2026 -- Su-35 jets; Eritrea is a friend too
             'south_africa': 'brics_partner',   # v1.15.0 -- naval drills off Cape Town, Jan 2026
         },
     },
@@ -196,6 +197,7 @@ HUB_REGISTRY = {
             'syria': 'expeditionary_client', 'libya': 'expeditionary_client',
             'somalia': 'expeditionary_client', 'kazakhstan': 'turkic_affinity',
             'niger': 'arms_client',            # v1.6.1 -- drones, arms on credit, uranium interest
+            'ethiopia': 'arms_client',         # Dec 31 2026 -- TB2 and Akinci drones; Sudan's army flies Turkish drones too
             'lebanon': 'expansion_vector',     # v1.6.2 -- the Lebanon-vector ladder (Bilal Erdogan tour Nov 12-14 2026, post-UNIFIL offer)
         },
     },
@@ -246,6 +248,7 @@ HUB_REGISTRY = {
             'honduras': 'recognition_watch',   # v1.7.3 -- recognised Beijing Mar 2023; a switch back to Taiwan is the watch
             'drc': 'resource_client', 'zimbabwe': 'resource_client',
             'nigeria': 'resource_client',      # v1.14.0 -- Lekki port, rail loans, lithium
+            'ethiopia': 'bri_corridor',        # Dec 31 2026 -- the railway to Djibouti, Wing Loong III drones
             'south_africa': 'resource_client', # v1.15.0 -- largest trade partner, zero tariff since May 2026
             'niger': 'resource_client',        # v1.6.1 -- CNPC oil + the Benin pipeline (45-day ultimatum Oct 2026)
             'car': 'resource_client',          # v1.6.3 -- Chinese-run gold sites in the west
@@ -339,6 +342,7 @@ HUB_REGISTRY = {
             'pakistan': 'mediation', 'afghanistan': 'unrecognised_government',
             # Africa
             'nigeria': 'security_partner',     # v1.14.0 -- strikes with consent, intelligence; pressure over Christians
+            'ethiopia': 'pressed_partner',     # Dec 31 2026 -- loans and aid on one side, calls to end the border attacks on the other
             'south_africa': 'trade_dispute',   # v1.15.0 -- AGOA ends Jan 1 2027, visa limits, the refugee program
             'niger': 're_engaging',            # v1.6.1 -- DFC $414M Dasa uranium + equipment, after the 2024 exit
             'mali': 're_engaging', 'burkina_faso': 're_engaging',
@@ -1500,7 +1504,7 @@ _COUNTRY_HEADLINE_WORDS = {
     'armenia': ('armenian', 'yerevan'), 'azerbaijan': ('azerbaijani', 'azeri', 'baku'),
     'georgia': ('georgian', 'tbilisi'), 'serbia': ('serbian', 'belgrade'), 'hungary': ('hungarian', 'budapest'),
     'greece': ('greek', 'athens'), 'cyprus': ('cypriot', 'nicosia'), 'poland': ('polish', 'warsaw'),
-    'drc': ('congo', 'congolese', 'kinshasa', 'goma'), 'ethiopia': ('ethiopian', 'addis ababa'),
+    'drc': ('congo', 'congolese', 'kinshasa', 'goma'), 'ethiopia': ('ethiopian', 'addis ababa', 'tigray', 'amhara', 'abiy'),
 }
 _word_rx_cache = {}
 
@@ -1715,7 +1719,7 @@ _PLAIN_CLASS = {
     # v1.12.0 -- Haiti's lines
     'combat_partner': 'troops fighting there', 'border_pressure': 'border and deportations', 'home_base': 'home base',
     # v1.15.0 -- South Africa's lines
-    'trade_dispute': 'trade dispute', 'brics_partner': 'BRICS partner', 'legal_adversary': 'opponent in court',
+    'pressed_partner': 'partner under pressure', 'trade_dispute': 'trade dispute', 'brics_partner': 'BRICS partner', 'legal_adversary': 'opponent in court',
     'peer': 'another hub', 'unclassified': '',
 }
 

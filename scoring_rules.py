@@ -763,6 +763,30 @@ RULES += [
               'counts for Syria\u2019s border when Syrians are hurt in it. A strike on ISIS is not an attack by ISIS.')},
 ]
 
+# Dec 31 2026: Ethiopia joins the levels (Africa: ethiopia_hold.py, ethiopia_words.py, rhetoric_tracker_ethiopia.py;
+# this server: military_tracker.py 3.30.0). The site owner's rules.
+RULES += [
+    {'id': '2026-12-31et', 'at': '2026-12-31T20:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['ethiopia'],
+     'what': ('Ethiopia now has a level. It rests at L3 while the war in Tigray or the war in Amhara goes on. L4 and L5 need two outlets and end '
+              'seven days after the newest confirmed event. L4: one attack kills 10 or more civilians; an attack across a border does harm; a strike '
+              'hits Addis Ababa, a main airport or the way to Djibouti; another town of note changes hands; or an event that is not on this list has a '
+              'real effect outside Ethiopia. L5: its army and the army of Sudan or Eritrea fight each other; an armed group takes Addis Ababa or the '
+              'capital of a region; the government is forced out; or a foreign army strikes the Nile dam or enters the war. L2: a peace in both wars '
+              'and 30 days with no major attack. L1: L2 for 90 days, and embassies open again with Eritrea and Sudan. What one fighting side claims '
+              'sets no level. A rise in threats can lift the level to L3 and no higher.')},
+    {'id': '2026-12-31eu', 'at': '2026-12-31T20:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['wheels', 'world'],
+     'countries': ['ethiopia'], 'moves': 'up',
+     'what': ('Ethiopia joins the US, China, Russia and Turkey wheels. These lines stay at L3 at most: a sale, a visit or a warning is not an act of war.')},
+    {'id': '2026-12-31ev', 'at': '2026-12-31T20:00:00+00:00',
+     'until': '2027-01-04T06:00:00+00:00', 'scope': ['pressure'],
+     'countries': ['ethiopia'], 'moves': 'up',
+     'what': ('Ethiopia\u2019s landing card now counts the words that headlines about this war use, and its military card reads two news feeds for the '
+              'first time. The old words matched none of 79 stories. Both feed the pressure score, so the score can rise once with no new event.')},
+]
+
 # Dec 28 2026: events that bring L4 or L5.
 RULES += [
     {'id': '2026-12-28lo', 'at': '2026-12-28T19:48:00+00:00',
