@@ -1703,22 +1703,21 @@ def _write_crosstheater_signal(result):
             _hz = {aid: actors.get(aid, {}).get('max_escalation_level', 0) or 0
                    for aid in ('hezbollah_military', 'hezbollah_political')}
             _hz_lv = int(max(_hz.values()) if _hz else 0)
-            _top = ''
-            for aid in ('hezbollah_military', 'hezbollah_political'):
-                _arts = actors.get(aid, {}).get('top_articles', []) or []
-                if _arts:
-                    _top = _arts[0].get('title', '')
-                    break
-            _redis_set('spoke:hizballah:lebanon', {
+            # Dec 31 2026: a lit line shows a headline, its outlet and its link (group_quote.py).
+            # The stories that set the level come first. Lebanon's own level does not move.
+            _arts = [a for aid in _hz for a in (actors.get(aid, {}).get('top_articles') or [])]
+            _line = {
                 'ts': datetime.now(timezone.utc).isoformat(),
                 'hub': 'hizballah', 'country': 'lebanon', 'level': _hz_lv,
                 'node_class': 'home_base', 'relationship': 'home_base',
                 'actor_levels': _hz,
-                'top_signal': ('Lebanon: Hizballah at L%d%s' % (_hz_lv, (' -- "%s"' % _top[:110]) if _top else ''))[:180],
+                'top_signal': 'Lebanon: no act or threat by Hizballah stands out this week.',
                 'why': 'Hizballah\'s home base: its military wing, its political party and its constituency.',
                 'theatre_level': result.get('theatre_escalation_level', 0),
                 'source': 'rhetoric_tracker (Lebanon)',
-            }, ttl=30 * 3600)
+            }
+            import group_quote
+            _redis_set('spoke:hizballah:lebanon', group_quote.put(_line, _arts, 'hizballah', 'lebanon', 'Lebanon', 'Hizballah'), ttl=30 * 3600)
         except Exception as _e:
             print(f"[Lebanon Rhetoric] Hizballah spoke write error: {_e}")
         # Dec 28 2026: Hizballah's leader is attacked: Lebanon's lines on the Israel and Iran wheels

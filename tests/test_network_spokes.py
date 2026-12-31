@@ -365,6 +365,25 @@ class OwnSearch(unittest.TestCase):
             self.assertEqual(self.go(country, [])[0], [])
 
 
+class RightStory(unittest.TestCase):
+    """Dec 31 2026: Syria's Islamic State line quoted an arrest in the Netherlands, because the outlet's own
+    name ("| Syria TV", in Arabic) named Syria. Yemen's al-Qaeda line quoted a link page."""
+    def test_what_counts(self):
+        rows = [
+            (0, 'isis', 'syria', 'اعتقال سوري بشبهة التخطيط لهجوم في هولندا والسجن لآخرين بتهمة الترويج لـ"داعش" | تلفزيون سوريا', 'تلفزيون سوريا'),   # REAL
+            (0, 'isis', 'syria', 'Two Syrians arrested in Germany over Islamic State plot', 'DW'),
+            (0, 'isis', 'syria', 'Syrian arrested over Islamic State attack plan in the Netherlands', 'NL Times'),
+            (0, 'aq', 'yemen', 'Foiling Terrorist Plot in Sanaa; Exposing the Role of Al-Qaeda Elements | Raaz News', 'Howl.Link'),                       # REAL, shortened
+            (1, 'isis', 'syria', 'مقتل عنصر أمن سوري خلال مداهمة وكر لـ"داعش" في حلب', 'سبق'),                                                           # REAL
+            (1, 'isis', 'syria', 'Syrian forces arrest Islamic State cell in Aleppo', 'SANA'),
+            (1, 'isis', 'syria', 'ISIS claims attack on Syrian army patrol in Homs', 'AFP'),
+            (1, 'aq', 'yemen', 'AQAP attack kills three soldiers in Abyan, Yemen | Yemen News', 'South24'),
+            (1, 'isis', 'afghanistan', 'ISKP bombing kills six in Kabul | Afghanistan International', 'Afghanistan International'),
+        ]
+        for want, hub, country, title, outlet in rows:
+            self.assertEqual(b(hub, country, art(title, outlet))['items'], want, title)
+
+
 class Precedents(unittest.TestCase):
     """The GPI's "retaliation abroad" precedent is about the Americas, not Baghdad. Middle East backend only."""
 

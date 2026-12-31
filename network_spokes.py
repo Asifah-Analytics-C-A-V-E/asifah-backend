@@ -1,5 +1,6 @@
 """
 network_spokes.py -- Asifah Analytics -- SHARED MODULE
+v1.4.0 -- 31 December 2026 (a site's own name, and a country far away, place a story).
 v1.3.0 -- 27 December 2026 (more Arabic wordings of a total; a total that hides a new attack).
 v1.2.0 -- 26 December 2026 (totals and leftover weapons no longer light a line).
 v1.1.0 the same day: one search of its own for each al-Qaeda line. v1.0.0 the same day.
@@ -32,6 +33,9 @@ WHAT COUNTS
   Undated items never count.
   Named, but never counted (v1.2.0): a running total ("874 arrested in 10
   months"), weapons the group left behind, and an encyclopedia page.
+  v1.4.0: the name of the site at the end of a headline ("| Syria TV") does not
+  place the story. Nor does the nationality of a suspect ("Syrian arrested over a
+  plot in the Netherlands"). A page that only collects links is no outlet.
   v1.3.0: a headline that repeats a big count from a running total is the same
   total. A new attack that shares its headline with a yearly toll still counts.
 
@@ -70,7 +74,7 @@ from datetime import datetime, timezone, timedelta
 import us_spokes as _us
 import hub_spokes as _hub
 
-VERSION = '1.3.0'
+VERSION = '1.4.0'
 WINDOW_DAYS = 7
 SHOWN = 140
 LOG_MAX = 6                    # headlines a line may write to the log in one scan
@@ -118,7 +122,12 @@ _FACTIONS = _rx(r"\biraqi?\b", r"\bbaghdad\b", r"\bnujaba\b", r"\bkata['’]?[ie
 
 _IN = re.compile(r"(?:\b(?:in|across|inside|near|into)|في|بـ|در|په)\s+(?:\S+\s+){0,2}$", re.I)
 _ACROSS = re.compile(r"\b(?:hits?|strikes?|struck|bombs?|targets?|attacks?)\s+(?:\w+\s+){0,3}?pakistan|\bpakistan\w*\b(?=[^.]*\b(?:strikes?|taliban)\b)(?![^.]*\b(?:afghan\w*|kabul)\b)", re.I)
-_PERSON = re.compile(r"\b(?:syrian|iraqi|afghan|yemeni)[ -](?:man|men|woman|national|citizen|refugee|asylum|migrant|teen\w*|suspects?|born|american|origin|student|immigrant)s?\b", re.I)
+_PERSON = re.compile(r"\b(?:syrian|iraqi|afghan|yemeni)[ -](?:man|men|woman|national|citizen|refugee|asylum|migrant|teen\w*|suspects?|born|american|origin|student|immigrant)s?\b"
+                     r"|(?:\b(?:a|the|two|three|four|five|\d+) syrians?\b|^syrians?\b)(?=[^.]{0,40}\b(?:arrested|jailed|charged|detained|sentenced|held|suspected)\b)"
+                     r"|(?:اعتقال|توقيف|القبض على|سجن|محاكمة|ترحيل|شاب|رجل|لاجئ|مواطن|طالب|متهم|مشتبه به)\s+(?:\S+\s+)?(?:ال)?(?:سوري|عراقي|يمني|أفغاني)(?:ين|ان|ة)?(?!\w)", re.I)
+# A country that no tracker covers can still be where it happened. Read as "in <place>".
+_FAR = re.compile(r"\b(?:netherlands|germany|france|belgium|austria|sweden|denmark|norway|spain|italy|switzerland|britain|uk|england|london|paris|berlin|vienna|brussels|amsterdam|canada|australia|india|malaysia|indonesia|"
+                  r"europe|kenya|somalia|mali|niger|nigeria|mozambique|congo)\b|هولندا|ألمانيا|فرنسا|بلجيكا|النمسا|السويد|الدنمارك|النرويج|إسبانيا|إيطاليا|سويسرا|بريطانيا|كندا|أستراليا|أوروبا|الصومال|مالي|النيجر|نيجيريا", re.I)
 
 # Google News puts this week's date on this outlet's old English pages. On Dec
 # 26 2026 its stories from 2016 to 2018 ("24 Daesh terrorists killed in Syria
@@ -165,7 +174,7 @@ _ONE_EVENT = re.compile(r"\b(?:first|second|third|fourth|fifth|\d+(?:st|nd|rd|th
 _LEFT_BEHIND = re.compile(
     r"\bleft(?:[- ]over|[- ]behind)?\s+(?:behind\s+)?(?:by|from)\s+(?:the )?GRP|\bleftover\b|\babandoned by (?:the )?GRP|\bGRP[- ]?era\b|\bexplosive remnants\b|\bunexploded\b|\b(?:landmines?|mines?|remnants?) (?:of war|left)\b"
     r"|\bdat(?:es?|ing) (?:back )?to\b[^.]{0,30}GRP|مخلفات", re.I)
-_REFERENCE = re.compile(r"\bbritannica\b|\bwikipedia\b", re.I)
+_REFERENCE = re.compile(r"\bbritannica\b|\bwikipedia\b|\bhowl\.link\b|\blinktr\.ee\b", re.I)
 _DONE = re.compile(r"\bkill(?:s|ed)?\b|\bwound(?:s|ed)?\b|\bdead\b|\bclaim(?:s|ed)\b", re.I)
 _DENIED = re.compile(r"\b(?:no evidence|rules? out|ruled out|den(?:y|ies|ied)|hoax|fake|not (?:behind|linked|involved)|no)\b[^.]{0,30}\bGRP|\bfalse flag\b", re.I)
 _THREAT = re.compile(
@@ -299,7 +308,7 @@ def _placed_here(hub, country, raw, marked):
         return True                    # a tie between two places: Lebanon is often named too
     # Where it happened is the first "in <place>": "attack in Syria raises fears in Iraq" is Syria's.
     where = lambda rx: min([m.start() for m in rx.finditer(text) if _IN.search(text[max(0, m.start() - 30):m.start()])], default=10 ** 6)
-    return where(here) <= min(where(rx) for k, rx in _hub._COUNTRY.items() if k not in (country, 'us'))
+    return where(here) <= min([where(rx) for k, rx in _hub._COUNTRY.items() if k not in (country, 'us')] + [where(_FAR)])
 
 
 def _group_threads(t):
@@ -388,6 +397,14 @@ def threads_in(hub, country, text):
     return _hz_threads(country, marked) if hub == 'hizballah' else _group_threads(marked)
 
 
+def _no_site(title, outlet):
+    """The headline without the name of its site at the end: "... | Syria TV"."""
+    head, bar, tail = title.rpartition(' | ')
+    if bar and len(head) >= 20 and (tail.strip().lower() == str(outlet or '').strip().lower() or len(tail.split()) <= 4):
+        return head.strip()
+    return title
+
+
 def _outlet_key(name):
     n = re.sub(r"\.(?:com|net|org|co|tv|info|news)\b.*$", '', str(name or '').lower())
     return re.sub(r"\b(?:the|news|english|agency|online)\b|[\W_]+", '', n) or 'unnamed'
@@ -403,6 +420,7 @@ def read(hub, country, items, now=None):
             continue
         out['read'] += 1
         title, outlet = _us._split_title(it)
+        title = _no_site(title, outlet)
         key = re.sub(r'\W+', '', title.lower())[:80]
         if not key or key in seen:
             continue
