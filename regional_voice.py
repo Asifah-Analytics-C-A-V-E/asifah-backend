@@ -80,7 +80,7 @@ import requests
 import gpi_voice as _gv
 import voice_levels as _vl
 
-__version__ = '2.8.0'
+__version__ = '2.8.1'
 PROMPT_VERSION = 'regional-v12'   # a prompt upgrade rewrites each region once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
@@ -411,6 +411,8 @@ def check(obj, facts):
                 (soft if f == 'watch' else hard).append('"%s" gives deaths or injuries without the event: "%s"' % (f, one[:90]))
             own = _QUOTE_RX.sub(' ', one) if _SPEAKER_RX.search(one) else one      # a quote with its speaker may say it
             order = _vl.ORDERS_RX.search(own)
+            if order and re.search(r"\b(?:says?|said|told|wrote|warns?|warned)\b", own[:order.start()]):      # "the minister says elections must stay out of the talks": the speaker is named
+                order = None
             if order:
                 hard.append('"%s" says what someone "%s" do: "%s". Show a choice, or quote the speaker' % (f, order.group(0), one[:90]))
             for m in _MAYBE_RX.finditer(own):
@@ -564,6 +566,11 @@ def complete(v, facts):
     rows, add = _rows(facts), []
     out = _left_out(v, rows, 3)
     given = {x for one in _vl.sentences(v['read'] + ' ' + v['so_what']) if _LEVEL_RX.search(one) for x in _at_level(one, rows)}
+    told = _vl.sentences(v['read'])              # "Both countries are at L4" speaks of the two countries in the sentences before it
+    for i, one in enumerate(told):
+        m = re.match(r'(?:Both|The two)(?: countries| of them)? (?:are|stay|remain)\b.*?\bL(\d)\b', one)
+        if m:
+            given |= {(c['id'], c['level']) for c in _named_in(' '.join(told[max(0, i - 2):i]), rows) if c['level'] == int(m.group(1))}
     bare = [c for c in rows if c['level'] >= 3 and c not in out and (c['id'], c['level']) not in given]      # named, with no level
     for lv in sorted({c['level'] for c in out + bare}, reverse=True):
         ids = [c for c in rows if c['level'] == lv and c in out + bare]
@@ -802,8 +809,8 @@ def _count_of(x):
 
 # "New year ceasefire in Ukraine follows massive strikes" is the main event of a war. Talk about one, or its end, is other news.
 _TRUCE_RX = re.compile(r"\b(?:ceasefire|cease-fire|truce|peace (?:deal|agreement|treaty))\b", re.I)
-_TRUCE_ON_RX = re.compile(r"\b(?:begins?|began|starts?|started|(?:takes?|took|comes?|came|goes|went) into (?:effect|force)|takes? effect|took effect|agrees? (?:to|on)|agreed|signs?|signed|follows)\b", re.I)
-_TRUCE_NOT_RX = re.compile(r"\b(?:calls?|urges?|propos\w+|offers?|talks?|negotiat\w+|demands?|rejects?|rejected|refus\w+|breach\w*|violat\w+|br[eo]ak\w*|collaps\w+|ends?|ended|expir\w+|hopes?|could|may|might|if|before|no|not|nothing|near|close to|plan\w*|ago|years? (?:after|on)|anniversar\w+|since|still|remains?|continues?|last (?:week|month|year)|months?|that|which|faces?|fragile|shaky|strain\w*|(?:second|third|fourth|fifth|\d+(?:st|nd|rd|th)) (?:day|week))\b", re.I)
+_TRUCE_ON_RX = re.compile(r"\b(?:begins?|began|starts?|started|(?:takes?|took|comes?|came|goes|went) into (?:effect|force)|takes? effect|took effect|agrees? (?:to|on)|agreed|signs?|signed|follows)\b|\breports? an? (?:[\w-]+ ){0,4}(?:truce|ceasefire|cease-fire) this week\b", re.I)
+_TRUCE_NOT_RX = re.compile(r"\b(?:calls?|urges?|propos\w+|offers?|talks?|negotiat\w+|demands?|rejects?|rejected|refus\w+|breach\w*|violat\w+|br[eo]ak\w*|collaps\w+|ends?|ended|expir\w+|hopes?|could|may|might|if|before|no|not|nothing|near|close to|plan\w*|ago|years? (?:after|on)|anniversar\w+|since|still|remains?|continues?|last (?:week|month|year)|months?|that|which|faces?|fragile|shaky|possible|likely|strain\w*|(?:second|third|fourth|fifth|\d+(?:st|nd|rd|th)) (?:day|week))\b", re.I)
 
 
 def _truce(t):
