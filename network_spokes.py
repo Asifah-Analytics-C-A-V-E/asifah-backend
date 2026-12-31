@@ -1,6 +1,7 @@
 """
 network_spokes.py -- Asifah Analytics -- SHARED MODULE
-v1.4.0 -- 31 December 2026 (a site's own name, and a country far away, place a story).
+v1.4.1 -- 31 December 2026 (a headline that only asks a question is quoted last).
+v1.4.0 the same day (a site's own name, and a country far away, place a story).
 v1.3.0 -- 27 December 2026 (more Arabic wordings of a total; a total that hides a new attack).
 v1.2.0 -- 26 December 2026 (totals and leftover weapons no longer light a line).
 v1.1.0 the same day: one search of its own for each al-Qaeda line. v1.0.0 the same day.
@@ -74,7 +75,7 @@ from datetime import datetime, timezone, timedelta
 import us_spokes as _us
 import hub_spokes as _hub
 
-VERSION = '1.4.0'
+VERSION = '1.4.1'
 WINDOW_DAYS = 7
 SHOWN = 140
 LOG_MAX = 6                    # headlines a line may write to the log in one scan
@@ -261,7 +262,7 @@ LINES = {
         'node_class': 'ruptured',
         'plain': {'clash': 'Hizballah and Syrian forces are clashing.',
                   'joint': 'Hizballah is part of fighting in Syria.',
-                  'supply': 'Hizballah’s supply routes through Syria are in the news.',
+                  'supply': 'Hizballah’s weapons and supply links to Syria are in the news.',
                   'backing': 'Support for Hizballah inside Syria is in the news.',
                   'crackdown': 'Syria and Hizballah are at odds, with arrests, seizures or denials in the news.'},
         'why': 'Syria was Hizballah’s supply road from Iran until Assad fell in 2024. If the road stays shut, Hizballah cannot easily rearm. If it opens, Israel is likely to strike in Syria.',
@@ -487,6 +488,9 @@ def _grade(hub, ev):
     return level, basis, live
 
 
+_ASKS = '?'                    # "Does Hezbollah have chemical weapons? ..." reports less than a plain headline
+
+
 def _best(hub, ev, level, live):
     """The headline to show, and the thread it stands for. An L3 line must quote an act."""
     order = [t for t in THREADS[hub] if (t in live or not live)]
@@ -496,7 +500,7 @@ def _best(hub, ev, level, live):
         for t in (order if strict else THREADS[hub]):
             pool = [i for i in ev['items'] if t in i['head'] and (i['outlet'] and i['url'] or level < 2)]
             if pool:
-                return min(pool, key=lambda i: (0 if _us._english(i['title']) else 1, -i['when'].timestamp())), t
+                return min(pool, key=lambda i: (0 if _us._english(i['title']) else 1, _ASKS in i['title'], -i['when'].timestamp())), t
         if level >= 3:
             break
     return None, ''
@@ -533,7 +537,7 @@ def build(hub, country, items, now=None, source='', search_failed=False):
         signal, conf = signal + (' The search for %s did not answer, so this line hears less than usual.' % group if search_failed else ''), 'no_evidence'
     else:
         signal, conf = 'The tracker read no articles this cycle: unread, not calm.', 'no_evidence'
-    rows = sorted([i for i in ev['items'] if i['head'] and i['url']], key=lambda i: (thread not in i['head'], -i['when'].timestamp()))
+    rows = sorted([i for i in ev['items'] if i['head'] and i['url']], key=lambda i: (i is not top, thread not in i['head'], -i['when'].timestamp()))
     return {
         'ts': now.isoformat(), 'hub': hub, 'country': country, 'spoke': country, 'level': level, 'basis': basis,
         'node_class': cfg['node_class'], 'relationship': cfg['node_class'],

@@ -145,6 +145,25 @@ class Threads(unittest.TestCase):
         ])
 
 
+class Quote(unittest.TestCase):
+    def test_a_question_is_quoted_last(self):
+        out = b('hizballah', 'syria',
+                art('Does Hezbollah have chemical weapons? A NYT report says it hired Syrian experts, not that it has any', 'Nacionale', days=0.5),   # REAL
+                art("Hezbollah recruited Assad's chemical weapons experts and built a covert network in Syria, report says", 'Ynetnews', days=1),     # REAL
+                art('IDF strikes bus smuggling Hezbollah weapons between Syria, Lebanon near Tripoli', 'The Jerusalem Post', days=2))                 # REAL
+        self.assertEqual(out['level'], 2)
+        self.assertIn('covert network in Syria', out['top_signal'])
+        self.assertIn('Ynetnews', out['top_signal'])
+        self.assertEqual(out['signal_url'], out['evidence'][0]['url'])
+        self.assertEqual(out['plain'], 'Hizballah\u2019s weapons and supply links to Syria are in the news.')
+
+    def test_a_question_alone_is_still_quoted(self):
+        q = "Can Syria's new leadership successfully eliminate Hezbollah\u2019s weapons corridors?"
+        out = b('hizballah', 'syria', art(q, 'The Jerusalem Post'), art('Does Hezbollah send weapons to Syria? What we know', 'Reuters', days=2))
+        self.assertEqual(out['level'], 2)
+        self.assertIn(q, out['top_signal'])
+
+
 class Levels(unittest.TestCase):
     A = "ISIS attack kills policeman in Iraq's Hawija"
 

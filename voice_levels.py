@@ -50,7 +50,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-__version__ = '1.5.1'
+__version__ = '1.5.2'
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
 BLUF_KEY = 'rhetoric:%s:regional_bluf'
@@ -174,7 +174,7 @@ def _named(th, text):
 # Lines about the level rule itself. They are right on a country page; here they are not news.
 _RULE_LINE = re.compile(r"do(?:es)? not change the level|^L\d stays|^The level (?:rests|rule|holds)|^The newest report is from"
                         r"|^This week.s reports together|^No single event|^A higher level needs|^This pattern lifts"
-                        r"|keeps it at L\d or higher|^Reports show talk|^No report shows|takes the levels of the groups|levels? lifts? it", re.I)
+                        r"|keeps (?:it|[A-Z][a-z]+) at L\d or higher|^Reports show talk|^No report shows|takes the levels of the groups|levels? lifts? it", re.I)
 _TOPIC = re.compile(r"^The level comes from news on (.+?)\.?$")
 _WHY = re.compile(r"^In (?:the region|the world|Europe|Africa|Asia|the Americas)\b", re.I)
 
@@ -298,7 +298,7 @@ def main_report(th, why, most=2):
 
 
 def _low(t):
-    return t[:1].lower() + t[1:] if re.match(r'(?:More|Two|The|A|An|No|One|Several|Many|At least|Thousands|Police|Gangs|Armed|Attackers|Fighting|Violence|Roadblocks|Protesters'
+    return t[:1].lower() + t[1:] if re.match(r'(?:More|Two|The|There|A|An|No|One|Several|Many|At least|Thousands|Police|Gangs|Armed|Attackers|Fighting|Violence|Roadblocks|Protesters'
                                              r'|Soldiers|Militants|Rebels|Troops|Drones|Missiles|Workers|Investigators|People)\b', t) else t
 
 

@@ -21,6 +21,10 @@ Europe trackers measure the same way:
                      the publisher, plus the description with the publisher's
                      name taken out of it too. Outlets are still counted by
                      outlet_of(), which reads the publisher's name.
+  v1.1.1 (31 December 2026): tripwire_outlets() and hold_to_evidence() also
+                     work out, in the shadow only, what they would return if one
+                     paper read two ways counted once (shadow_count.py). What
+                     they return does not change.
 
 No network calls, no Redis, no cost.
 """
@@ -28,7 +32,7 @@ No network calls, no Redis, no cost.
 import re
 from urllib.parse import urlparse
 
-__version__ = '1.1.0'
+__version__ = '1.1.1'
 
 SCAN_WINDOW_DAYS = 7
 _ASCII_ONLY = re.compile(r'^[\x00-\x7f]+$')
@@ -115,17 +119,43 @@ def tripwire_outlets(phrase, articles, fold=None):
         if phrase_in(want, text) and not _past_event(want, text):
             out.add(outlet_of(a))
     out.discard('unknown')
+    _shadow_tripwire(phrase, out)
     return out
+
+
+def _shadow_tripwire(phrase, outlets):
+    """Shadow only: note a tripwire that has two outlets now but one paper under the key."""
+    try:
+        import shadow_count
+        if len(outlets) >= 2 and len(shadow_count.distinct(outlets)) < 2:
+            shadow_count.note('tripwire', phrase=str(phrase)[:60], outlets=sorted(outlets)[:6])
+    except Exception:
+        pass
 
 
 def hold_to_evidence(level, hits, tripwire=False):
     """Hold a summed level to what the stories say (the house rule: volume tops
     out at L2, and L3 or higher needs two outlets at that level).
     hits: every scored story, each with 'level', 'title' and 'source'."""
+    out = _hold(level, hits, tripwire, outlet_of)
+    if level > 2:
+        try:                                   # v1.1.1: shadow only, the return value is unchanged
+            import shadow_count
+            if shadow_count.enabled():
+                new = _hold(level, hits, tripwire, lambda h: shadow_count.outlet_key(outlet_of(h)) or outlet_of(h))
+                if new != out:
+                    shadow_count.note('hold', level_now=out, level_with_key=new,
+                                      outlets=sorted({outlet_of(h) for h in hits if (h.get('level') or 0) >= 3})[:6])
+        except Exception:
+            pass
+    return out
+
+
+def _hold(level, hits, tripwire, name_of):
     if level <= 2:
         return min(level, max([h.get('level') or 0 for h in hits] + [0])) if hits else level
     for lv in range(level, 2, -1):
-        if len({outlet_of(h) for h in hits if (h.get('level') or 0) >= lv}) >= 2:
+        if len({name_of(h) for h in hits if (h.get('level') or 0) >= lv}) >= 2:
             return lv
     return max(4 if tripwire else 0, min(2, max([h.get('level') or 0 for h in hits] + [0])))
 

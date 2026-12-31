@@ -1705,7 +1705,7 @@ def _write_crosstheater_signal(result):
             _hz_lv = int(max(_hz.values()) if _hz else 0)
             # Dec 31 2026: a lit line shows a headline, its outlet and its link (group_quote.py).
             # The stories that set the level come first. Lebanon's own level does not move.
-            _arts = [a for aid in _hz for a in (actors.get(aid, {}).get('top_articles') or [])]
+            _arts = [_named_paper(a) for aid in _hz for a in (actors.get(aid, {}).get('top_articles') or [])]
             _line = {
                 'ts': datetime.now(timezone.utc).isoformat(),
                 'hub': 'hizballah', 'country': 'lebanon', 'level': _hz_lv,
@@ -1854,6 +1854,18 @@ def _detect_crosstheater_coordination():
 # ========================================
 # DATA FETCHING
 # ========================================
+
+def _named_paper(item):
+    """A story as the Hizballah line quotes it: the paper that printed it, not our saved search.
+
+    Some feeds here are searches with a name of their own ("Ravid \u2014 Hezbollah Lebanon").
+    The paper is at the end of the title: "... killing | World News - Hindustan Times"."""
+    out = dict(item) if isinstance(item, dict) else {}
+    if ' \u2014 ' in str(out.get('source') or ''):
+        out['source'] = ''                                 # group_quote then reads the paper from the title
+    out['title'] = re.sub(r'\s+\|\s+[\w &-]{0,24}\bNews(?=\s+-\s+\S)', '', str(out.get('title') or ''))
+    return out
+
 
 def _fetch_rss(feed_url, source_name, max_items=20):
     articles = []

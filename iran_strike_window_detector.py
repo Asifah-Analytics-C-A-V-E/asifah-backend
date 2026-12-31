@@ -1,8 +1,25 @@
 """
 iran_strike_window_detector.py
 ================================================================
-ASIFAH ANALYTICS — Iran Strike Window Detector v1.3.0
+ASIFAH ANALYTICS — Iran Strike Window Detector v1.5.0
 ================================================================
+
+Updated Dec 31 2026 (v1.5.0): US FORCES THAT MOVE IN are a sign of their own (bombers, carriers,
+  tankers, fighters). The military tracker looks for fixed phrases, so "B-2 bombers deploy to Diego
+  Garcia" lit nothing. Full weight needs the same kind of force on two outlets, one of them a
+  newsroom. The watch also makes two free Google News searches of its own for each Iran scan.
+
+Updated Dec 31 2026 (v1.4.0):
+  (1) IT RUNS WITH EVERY IRAN SCAN. Before, it ran only when someone opened a page and no saved
+      result was left, so the Iran page read an empty box most of the time. The scan now hands over
+      the stories it already has. No new searches.
+  (2) IT READS THE NEWS, not only Telegram and Bluesky.
+  (3) THREE SIGNS IT COULD NOT READ (iran_strike_signs.py): reported plans for strikes, US aircraft or
+      staff that leave a Gulf base, and Israeli cities that open shelters. Posts alone are a rumor
+      and weigh half. Posts alone never lift the watch above normal: a news outlet has to show a sign.
+  (4) WHO SPEAKS. "Our forces are locked and loaded" from Iran's foreign minister counted as US
+      preparation, six times. Iran's own warnings are out, and one story counts once.
+  (5) THE ISRAELI GATE HAS PASSED: Eisenkot was sworn in on Dec 10 2026. The text said "pending".
 
 Updated Dec 5 2026 (v1.3.0):
   (1) MULTI-DAY RELIGIOUS WINDOWS. Hanukkah was stored as one day, so on its
@@ -132,6 +149,12 @@ except ImportError:
     BLUESKY_ME_AVAILABLE = False
     print("[Strike Window] Bluesky ME unavailable — degrading gracefully")
 
+try:
+    import iran_strike_signs as iss
+except ImportError as _iss_err:
+    iss = None
+    print("[Strike Window] iran_strike_signs unavailable: %s" % str(_iss_err)[:80])
+
 # Optional: pattern memory module
 try:
     from strike_window_history import save_snapshot, find_similar_events
@@ -148,9 +171,9 @@ UPSTASH_REDIS_URL   = os.environ.get('UPSTASH_REDIS_URL')   or os.environ.get('U
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('UPSTASH_REDIS_REST_TOKEN')
 
 STRIKE_WINDOW_CACHE_KEY  = 'iran_strike_window:current'
-STRIKE_WINDOW_CACHE_TTL  = 6 * 3600   # 6h
+STRIKE_WINDOW_CACHE_TTL  = 13 * 3600   # two Iran scans (every 6h) and an hour
 
-DETECTOR_VERSION = '1.3.1'
+DETECTOR_VERSION = '1.5.0'
 DEFAULT_HOURS_BACK = 48   # 2-day look-back for environmental signals
 
 OSINT_SIGNAL_WEIGHT  = 1.0
@@ -352,6 +375,7 @@ RUMORED_OSINT_HANDLES = [
     'clashreport', 'clash report',
     'intelslava', 'intel slava',
     'noelreports', 'noel reports',
+    'rageintel', 'rage intel', 'geopwatch', 'geopolitics watch',
 ]
 
 RUMORED_IRAN_KEYWORDS = [
@@ -422,6 +446,24 @@ def _article_text(art):
         art.get('content') or '',
     ]
     return ' '.join(pieces).lower()
+
+
+def _article_title(art):
+    return str(art.get('title') or art.get('text') or '') if isinstance(art, dict) else ''
+
+
+def _one_each(hits):
+    """v1.4.0: a forwarded post, or one headline in two papers, is one report."""
+    if not iss:
+        return hits
+    seen, out = [], []
+    for h in hits:
+        t = iss.S.fold(_article_title(h['article']))
+        if iss._forward(t, seen):
+            continue
+        seen.append(iss.S._bag(t))
+        out.append(h)
+    return out
 
 
 def _article_source(art):
@@ -854,13 +896,35 @@ def _preparation_from_pool(articles):
             continue
         if _is_hostility_article(t):
             continue   # v1.3.0: a downed jet is fighting, not preparation
+        if iss and iss.iran_speaks(_article_title(art)):
+            continue   # v1.4.0: Iran's warning about its own forces is not US preparation
+        if iss and iss.is_buildup(iss.S.fold(iss.S.headline(art) if isinstance(art, dict) else '')):
+            continue   # v1.5.0: forces that move in have a sign of their own
         kw = next((k for k in PREPARATION_KEYWORDS if k in t), None)
         if kw:
             hits.append({'article': art, 'keyword': kw})
-    return hits
+    return _one_each(hits)
 
 
 def detect_pre_strike_posture(articles=None):
+    got = _pre_strike_posture(articles)
+    # v1.4.0: reported plans for strikes, each newsroom with its own sources, count as preparation.
+    plan = None
+    if iss:
+        try:
+            plan = iss.strike_planning(articles)
+        except Exception as e:
+            print('[Strike Window] planning read skipped: %s' % str(e)[:100])
+    if plan:
+        got['planning'] = {'sure': plan['sure'], 'reports_by': plan['reports_by'], 'outlets': plan['outlets']}
+        if not got.get('active') or got.get('weight', 0) < plan['weight']:
+            got.update(active=True, confidence='osint', weight=OSINT_SIGNAL_WEIGHT * plan['weight'], severity='high' if plan['sure'] else 'elevated',
+                       pattern='reported_planning', matched_phrases=plan['reports_by'][:6], rationale=plan['say'],
+                       top_matches=[{'title': (a.get('title') or '')[:140], 'url': a.get('url', ''), 'source': a.get('outlet', ''), 'keyword': 'planning'} for a in plan['items'][:4]])
+    return got
+
+
+def _pre_strike_posture(articles=None):
     fp = _read_iran_kinetic_fingerprint()
     pool_hits = _preparation_from_pool(articles)
     if not fp.get('present'):
@@ -996,8 +1060,13 @@ def detect_rumored_signals(articles):
                     'keyword': '(influencer + iran context)',
                 })
 
-    all_matches = [m for m in (matches + influencer_matches)
-                   if not any(p in _article_text(m['article']) for p in ON_RECORD_PATTERNS)]
+    # v1.4.0: a post that a sign of its own reads (aircraft leave a base) is not counted here again,
+    # and Iran's own warning is no rumor of a strike.
+    def _elsewhere(a):
+        t = iss.S.fold(_article_title(a)) if iss else ''
+        return bool(iss) and (iss.is_clearing(t.split('. ')[0]) or iss.is_shelters(t) or iss.iran_speaks(t) or iss.is_buildup(t.split('. ')[0]))
+    all_matches = _one_each([m for m in (matches + influencer_matches)
+                             if not any(p in _article_text(m['article']) for p in ON_RECORD_PATTERNS) and not _elsewhere(m['article'])])
     if not all_matches:
         return {'active': False}
 
@@ -1025,7 +1094,7 @@ def detect_rumored_signals(articles):
         ],
         'rationale': (
             f'{len(unique)} rumored signal(s) from OSINT influencer accounts '
-            f'(OSINTdefender, ClashReport, WarTranslated, IntelSlava). '
+            f'(OSINTdefender, ClashReport, WarTranslated, IntelSlava, Rage Intel, Geopolitics Watch). '
             f'RUMORED CONFIDENCE — flagged accordingly, weight 0.5.'
         ),
     }
@@ -1051,6 +1120,8 @@ DECISION_GATES = [
         'label': 'New Israeli government (Eisenkot)',
         'opened': '2026-12-03',
         'expires': '2027-02-15',
+        # Met: sworn in on Dec 10 2026 (Times of Israel, Al Jazeera). It scored for a week. Now it is context.
+        'passed_on': '2026-12-10',
         'principal_statement': ('3 Dec 2026, US President (NewsNation): renewed Israeli strikes on Iran '
                                 'once a new Israeli government is formed "would certainly make sense".'),
         'context': ('On 3 Dec 2026 the US President said renewed Israeli strikes on Iran "would certainly '
@@ -1079,6 +1150,10 @@ DECISION_GATES = [
                     'delay new iran strikes', 'hold off on'],
     },
 ]
+
+
+def _gate_words(g):
+    return 'met on %s' % g['passed_on'] if g.get('passed_on') else g['stage'].replace('_', ' ')
 
 
 def detect_decision_gate(articles, now=None):
@@ -1125,12 +1200,17 @@ def detect_decision_gate(articles, now=None):
             if len(stage_src.get(stage, ())) >= need:
                 best = (stage, weight)
                 break
+        # v1.4.0: a gate that has passed stays passed when its news is old, and it scores for a week only.
+        passed = g.get('passed_on')
+        if passed and now.date() >= datetime.strptime(passed, '%Y-%m-%d').date():
+            week = (now.date() - datetime.strptime(passed, '%Y-%m-%d').date()).days <= 7
+            best = ('sworn_in', dict((st[0], st[1]) for st in g['stages'])['sworn_in'] if week else 0.0)
         # The gate exists BECAUSE a principal tied action to it on the record (dated in
         # 'principal_statement'); pool linkage is shown as corroboration, not required.
         principal_linked = bool(g.get('principal_statement')) or bool(linked)
         active = principal_linked and best[1] > 0
         out.append({
-            'id': g['id'], 'label': g['label'], 'stage': best[0],
+            'id': g['id'], 'label': g['label'], 'stage': best[0], 'passed_on': passed,
             'stages_order': [st for st in order],
             'outlets_by_stage': {k: len(v) for k, v in stage_src.items()},
             'principal_linkage_in_pool': len(set(linked)),
@@ -1141,8 +1221,7 @@ def detect_decision_gate(articles, now=None):
     live = [g for g in out if g['active']]
     if not live:
         return {'active': False, 'gates': out,
-                'rationale': ('Decision gate(s) pending: ' + '; '.join('%s -- %s' % (g['label'], g['stage'])
-                                                                         for g in out)) if out else ''}
+                'rationale': '; '.join('%s: %s' % (g['label'], _gate_words(g)) for g in out)}
     top = max(live, key=lambda g: g['weight'])
     return {
         'active': True, 'confidence': 'osint', 'weight': OSINT_SIGNAL_WEIGHT * top['weight'],
@@ -1415,11 +1494,37 @@ def _ingest_signals(hours_back=DEFAULT_HOURS_BACK, extra_articles=None):
 # MAIN DETECTION FUNCTION
 # ════════════════════════════════════════════════════════════════════════
 
-def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=None):
+def _news_backs_it(articles, now):
+    """v1.4.0: does a news outlet, or a reading that is no post (the military tracker, an embassy level),
+    show at least one sign? Posts alone, however many, never lift the watch above normal."""
+    import banner_gate
+    news = [a for a in articles or [] if not banner_gate.is_social(a)]
+    reads = [lambda: detect_iran_airspace(news), lambda: detect_pre_strike_posture(news), detect_embassy_posture,
+             lambda: detect_adversary_defensive(news), lambda: detect_principal_friction(news)]
+    if iss:
+        reads += [lambda: iss.base_clearing(news, now), lambda: iss.shelters(news, now),
+                  lambda: {'active': (iss.buildup(news, now) or {}).get('sure')}]
+    return any((read() or {}).get('active') for read in reads)
+
+
+def run_from_scan(articles, hours_back=72):
+    """v1.4.0: the Iran scan hands over its own stories. v1.5.0: two small searches of the watch's own
+    are added here, for the watch only. Never raises."""
+    try:
+        import banner_gate
+        now = datetime.now(timezone.utc)
+        fresh = [a for a in list(articles or []) + (iss.own_news() if iss else []) if banner_gate.is_fresh(a, hours_back, now)]
+        return run_strike_window_detection(hours_back=hours_back, extra_articles=fresh, fetch=False)
+    except Exception as e:
+        print('[Strike Window] scan read skipped: %s' % str(e)[:150])
+        return None
+
+
+def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=None, fetch=True):
     print(f"[Strike Window] Running detection ({hours_back}h look-back)")
     now = datetime.now(timezone.utc)
 
-    articles = _ingest_signals(hours_back=hours_back, extra_articles=extra_articles)
+    articles = _ingest_signals(hours_back=hours_back, extra_articles=extra_articles) if fetch else list(extra_articles or [])
 
     signals = {
         'iran_airspace':       detect_iran_airspace(articles),
@@ -1431,6 +1536,15 @@ def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=No
         'rumored':             detect_rumored_signals(articles),
         'decision_gate':       detect_decision_gate(articles, now),
     }
+    for _name in ('base_clearing', 'shelters', 'buildup'):          # v1.4.0, v1.5.0
+        try:
+            signals[_name] = getattr(iss, _name)(articles, now) if iss else {'active': False}
+        except Exception as e:
+            print('[Strike Window] %s read skipped: %s' % (_name, str(e)[:100]))
+            signals[_name] = {'active': False}
+    # v1.5.0: the military tracker can read the same bombers. They count once.
+    if signals['buildup'].get('active') and signals['pre_strike_posture'].get('pattern') == 'bomber_posture':
+        signals['buildup'].update(weight=0.0, note='Counted in the military posture sign.')
     hostilities = detect_active_hostilities(articles)
     leadership_churn = _read_leadership_churn()
 
@@ -1479,6 +1593,16 @@ def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=No
     else:
         severity = 'normal'
 
+    held_at_normal = False
+    if severity != 'normal':
+        try:
+            held_at_normal = not _news_backs_it(articles, now)
+        except Exception as e:
+            print('[Strike Window] news check failed, posts count as posts: %s' % str(e)[:100])
+            held_at_normal = True
+        if held_at_normal:
+            severity = 'normal'
+
     active_signals = [k for k, s in signals.items() if s.get('active')]
     active_multipliers = [k for k, m in calendar_multipliers.items() if m.get('active')]
 
@@ -1504,6 +1628,9 @@ def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=No
             f"Normal — {len(active_signals)} active signal(s). "
             f"No convergence pattern detected."
         )
+        if held_at_normal:
+            rationale = (f"Normal: {len(active_signals)} sign(s), all of them from posts. "
+                         f"No news outlet reports one yet, so the watch does not rise.")
 
     disclaimer = (
         "ANALYTICAL DISCLAIMER: This composite score is a CONVERGENCE indicator, "
@@ -1524,7 +1651,7 @@ def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=No
     _dg = signals.get('decision_gate') or {}
     if _dg.get('gates'):
         rationale = f"{rationale} | GATE: " + '; '.join(
-            '%s -- %s' % (g['label'], g['stage'].replace('_', ' ')) for g in _dg['gates'])
+            '%s -- %s' % (g['label'], _gate_words(g)) for g in _dg['gates'])
 
     result = {
         'timestamp': now.isoformat(),
@@ -1546,12 +1673,17 @@ def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=No
         'rationale': rationale,
         'disclaimer': disclaimer,
         'articles_analyzed': len(articles),
+        'reads_news': not fetch,               # v1.4.0: True when the Iran scan handed over its news
+        'held_at_normal': held_at_normal,      # v1.4.0: posts alone reached a band
         # v1.3.0 context (never scored)
         'hostilities_active': hostilities,
         'leadership_churn': leadership_churn,
     }
 
-    _redis_set(STRIKE_WINDOW_CACHE_KEY, result, ttl=STRIKE_WINDOW_CACHE_TTL)
+    # v1.4.0: a run that a page starts reads posts only. It must not replace a scan result that read the news.
+    saved = (get_cached_strike_window() or {}) if fetch else {}
+    if not saved.get('reads_news'):
+        _redis_set(STRIKE_WINDOW_CACHE_KEY, result, ttl=STRIKE_WINDOW_CACHE_TTL)
 
     if HISTORY_AVAILABLE and severity in ('elevated', 'high', 'critical'):
         try:
