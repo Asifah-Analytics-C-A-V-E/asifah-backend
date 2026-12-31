@@ -33,6 +33,15 @@ class Line(unittest.TestCase):
         self.assertEqual((got['level'], got['signal_url']), (3, 'https://paper.example/2'))
         self.assertEqual(got['top_signal'], 'Lebanon: "Hezbollah threatens to block the government in Lebanon" (Outlet B)')
 
+    def test_a_saved_search_is_not_the_paper(self):
+        """The line on December 31 named a saved search as the paper. The headline is REAL."""
+        story = art("Fresh Israeli strikes reported in Beirut day after Hezbollah commander's killing | World News", 'Hindustan Times', 3)
+        got, result = line(4, [dict(story, source='Ravid \u2014 Hezbollah Lebanon')])
+        self.assertEqual(got['top_signal'], 'Lebanon: "Fresh Israeli strikes reported in Beirut day after Hezbollah commander\'s killing" (Hindustan Times)')
+        self.assertEqual((got['level'], got['signal_url']), (4, 'https://paper.example/3'))
+        self.assertEqual(story['source'], 'Hindustan Times')                       # the story itself is left alone
+        self.assertEqual(result['actors']['hezbollah_military']['top_articles'][0]['source'], 'Ravid \u2014 Hezbollah Lebanon')
+
     def test_no_headline(self):
         got, result = line(3, [art('Hezbollah threatens to block the government in Lebanon', 'Outlet B', 2, days=30)])
         self.assertEqual((got['level'], got['theatre_level'], result['theatre_escalation_level']), (1, 4, 4))
