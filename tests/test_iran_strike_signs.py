@@ -50,11 +50,77 @@ SHELTERS = """\
 *Israeli Cities Prepare as Some Shelters Open
 *Ramat Gan, Herzliya Open Shelters as Iran Tensions Rise
 *2 Israeli cities open public shelters amid reports of possible renewed US strikes on Iran
+*Central Israel cities open bomb shelters for drill amid heightened Iran tensions
+*Amid fears of war with Iran: Two Israeli cities open bomb shelters for weekend
+*‘We won't be caught by surprise’: Israeli cities open bomb shelters amid Iran war fears
+*Israeli security forces placed on high alert as bomb shelters reopen
+*Iran tensions: Ramat Gan and Herzliya open bomb shelters
 *Central Israeli Cities Open Public Bomb Shelters for Weekend Readiness Drill Amid Iran Tensions""".splitlines()
 NOT_SHELTERS = """\
 Tel Aviv opens shelters for homeless as storm hits
 Israel closes public shelters as calm returns
 Ukraine opens shelters in Kyiv after attack""".splitlines()
+BUILDUP = """\
+B-2 bombers deploy to Diego Garcia amid Iran tension
+US sends B-52 bombers to Gulf as Iran talks fail
+US B-2 stealth bombers land at Diego Garcia, satellite images show
+Second US aircraft carrier heads to Middle East as Trump weighs Iran strikes
+USS Gerald R. Ford leaves Norfolk for the Middle East
+Dozens of US Air Force tankers pour into Middle East
+US moves F-22 fighter jets to Israel ahead of possible Iran strikes
+Pentagon orders second carrier strike group to Arabian Sea
+US Navy destroyer arrives in Red Sea to reinforce fleet
+US surges refueling tankers to the Middle East: flight data
+F-22 Raptors arrive in Israel as US builds up forces
+Hegseth sends more warplanes to Middle East
+US deploys F-16s to Jordan amid Iran tensions
+B-1 bombers arrive at RAF Fairford en route to Middle East
+Pentagon extends carrier's stay in Middle East
+الولايات المتحدة ترسل قاذفات إلى الشرق الأوسط
+*US Deploys Six B-52 Bombers to Middle East Amid Rising Tensions
+*US deploys over 50 fighter jets, including F-22s, F-35s, F-16s, to Middle East in military buildup against Iran
+*US expands forces near Iran with carriers, jets and defense assets
+*US surges airpower to Middle East as tensions with Iran escalate
+*US military assembles largest force of warships, aircraft in Middle East in decades
+*Open-source data indicates more than 300 US military aircraft deployed to CENTCOM
+""".splitlines()
+NOT_BUILDUP = """\
+US carrier heads home from Middle East after nine months
+US B-1 bombers return home from Diego Garcia
+US bombers strike Iranian missile sites near Hormuz
+Two US Navy F-18 jets crash in Red Sea
+Oil tankers divert from Strait of Hormuz as US Navy warns
+US Navy escorts oil tankers through Strait of Hormuz
+Iran seizes US-linked tanker in Gulf of Oman
+US approves sale of F-35 jets to Saudi Arabia
+US moves carrier from the Middle East to the Caribbean
+No sign of US bombers moving to Middle East, analysts say
+US bombers fly to Guam as China drills near Taiwan
+Houthis claim attack on US aircraft carrier in Red Sea
+Iran warns US warships in the Gulf will be targeted
+US could send bombers to Diego Garcia, analysts say
+Iranian fighter jets deployed near Strait of Hormuz
+British F-35s arrive in Cyprus
+Four KC-135 tankers leave Al Udeid heading west
+US refueling tankers arrive in Florida as Cuba tension grows
+Seven US sailors killed as destroyer hits mine in Gulf
+US sends envoy to Middle East as Iran talks stall
+US Navy destroyer shoots down Houthi drones in Red Sea
+Why the US sends carriers to the Middle East
+US carriers resume flights to Israel
+United Airlines and Delta extend halt of flights to Israel
+Trump sends Vance to Israel aboard Air Force jet
+*Iran Flexes Air Power, Deploys Fighter Jets Near US-Allied Arab Nations; Trump Weighs Fresh Strikes
+*A Bomber Task Force Trades Guam's Permanent Bombers for Surprise Visits Around the World
+*American supercarrier heads in for major refit
+*8 dead after Air Force B-52 bomber crashes shortly after takeoff in California
+*U.S. Strikes Three Iranian Oil Tankers After Missile Attacks on Navy Warships
+*UK police arrest 5 men under terrorism, explosives acts close to US air base
+*Uzbekistan’s Saida Mirziyoyeva visits US aircraft carrier off India
+*Iran says mines hit seven Hormuz tankers as Trump weighs strikes
+*How US Military Buildup Near Cuba Compares to Venezuela Operations
+*PENTAGON DISCLOSES $25 BILLION AS USS GERALD R. FORD HEADS HOME..
+""".splitlines()
 IRAN_SPEAKS = """\
 *Iran’s Foreign Minister Abbas Araghchi: Our Powerful Armed Forces are locked and loaded.
 *Iran says it is ‘locked and loaded’ after reports Trump is planning large-scale attack
@@ -70,6 +136,10 @@ for h in SHELTERS:
     check('shelters: ' + h, X.is_shelters(fold(h.lstrip('*'))), True)
 for h in NOT_SHELTERS:
     check('not shelters: ' + h, X.is_shelters(fold(h.lstrip('*'))), False)
+for h in BUILDUP:
+    check('buildup: ' + h, X.is_buildup(fold(h.lstrip('*'))), True)
+for h in NOT_BUILDUP:
+    check('not buildup: ' + h, X.is_buildup(fold(h.lstrip('*'))), False)
 for h in IRAN_SPEAKS:
     check('Iran speaks: ' + h, X.iran_speaks(h.lstrip('*')), True)
 for h in US_SPEAKS:
@@ -96,6 +166,17 @@ check('two outlets', (got['grade'], got['weight']), ('two outlets', 1.0))
 got = X.base_clearing([art('Four US tankers leave Al Udeid air base', 'Reuters', 1), art('Four US tankers leave Al Udeid air base', 'Yahoo', 1)], NOW)
 check('one story in two papers', got['grade'], 'one outlet')
 check('an old post is no sign', X.base_clearing([art(EVAC, 'geopwatch', 60, social=True)], NOW)['active'], False)
+BOMBERS = [art('B-2 bombers deploy to Diego Garcia amid Iran tension', 'Reuters', 2), art('US sends B-52 bombers to Gulf as Iran talks fail', 'AP News', 2)]
+# Both stood on Google News on Dec 31 2026 as two days old. The first is a story from the spring.
+OLD = [art('US Deploys Third Aircraft Carrier to Middle East as Tensions with Iran Rise', 'UG Diplomat', 48), art('US sends additional fighter jets to Middle East', 'Bota Sot', 48)]
+got = X.buildup(BOMBERS, NOW)
+check('bombers on two outlets', (got['sure'], got['kinds'], got['weight']), (True, ['bombers'], 1.0))
+got = X.buildup(BOMBERS[:1], NOW)
+check('bombers on one outlet', (got['sure'], got['weight']), (False, 0.5))
+got = X.buildup(OLD, NOW)
+check('two small sites, two kinds of force', (got['active'], got['sure'], got['weight']), (True, False, 0.5))
+got = X.buildup([art('US sends second aircraft carrier to Middle East', 'Small Site A', 2), art('Second US carrier deployed to the Middle East', 'Small Site B', 2)], NOW)
+check('two small sites, no newsroom', got['sure'], False)
 check('no items', X.base_clearing([], NOW), {'active': False})
 check('shelters, two outlets', X.shelters(NEWS, NOW)['weight'], 1.0)
 plan = X.strike_planning(NEWS, NOW)
@@ -121,6 +202,13 @@ r = D.run_strike_window_detection(extra_articles=POSTS + NEWS, fetch=False)
 print('Dec 31, posts and news:', r['severity'], r['composite_score'], r['active_signals'])
 check('band', r['severity'], 'elevated')
 check('signs', sorted(r['active_signals']), ['base_clearing', 'pre_strike_posture', 'rumored', 'shelters'])
+for what, more, band in (('and the old carrier stories', OLD, 'elevated'), ('and bombers on two outlets', BOMBERS, 'high')):
+    r = D.run_strike_window_detection(extra_articles=POSTS + NEWS + more, fetch=False)
+    print('Dec 31,', what + ':', r['severity'], r['composite_score'], r['active_signals'])
+    check(what, r['severity'], band)
+r = D.run_strike_window_detection(extra_articles=BOMBERS, fetch=False)
+print('Bombers alone:', r['severity'], r['composite_score'], r['active_signals'])
+check('bombers alone', (r['severity'], r['active_signals']), ('normal', ['buildup']))
 r = D.run_strike_window_detection(extra_articles=POSTS, fetch=False)
 print('Dec 31, posts only:', r['severity'], r['composite_score'], r['active_signals'])
 check('posts alone never leave normal', r['severity'], 'normal')
@@ -143,6 +231,14 @@ check('one outlet with a sign lets it rise', r['severity'] != 'normal', True)
 r = D.run_strike_window_detection(extra_articles=LOUD + [art('Iran football team wins in Doha', 'Reuters', 1)], fetch=False)
 check('news with no sign does not', r['severity'], 'normal')
 D._is_us_long_weekend, D._is_religious_window, D._is_dark_lunar_window = keep
+
+# The watch's own searches go to the watch only, and a failure there stops nothing.
+X.own_news = lambda: [dict(a, feed_type='rss') for a in BOMBERS]
+r = D.run_from_scan(POSTS + NEWS)
+check('own searches reach the watch', r['signals']['buildup'].get('sure'), True)
+X.own_news = lambda: []
+r = D.run_from_scan(POSTS + NEWS)
+check('no result from them, same read as before', (r['severity'], r['composite_score']), ('elevated', 3.6))
 
 # A page refresh reads posts only. It does not replace a scan result that read the news.
 saved = []

@@ -1,6 +1,6 @@
 """
 iran_strike_signs.py -- Asifah Analytics -- what the Iran strike watch reads from headlines and posts
-v1.0.0 -- 31 December 2026
+v1.1.0 -- 31 December 2026
 
 On Dec 31 2026 channels reported US tanker aircraft leaving Al Udeid, Israeli cities opened their
 shelters, and the press reported that Washington weighed new strikes. The strike watch saw none of
@@ -10,6 +10,9 @@ American preparation. This file reads:
     planning   the US or Israel plans or weighs strikes on Iran (strike_signs.py does the reading)
     clearing   US aircraft or staff leave a Gulf base that Iran can reach
     shelters   Israeli cities open their shelters
+    buildup    US bombers, fighters, tankers or carriers move toward the region (v1.1.0). The military
+               tracker looks for fixed phrases ("diego garcia b-2"), so it missed "B-2 bombers deploy
+               to Diego Garcia"
 
 HOW IT COUNTS
   * One story counts once: a forwarded post or the same headline in two papers is one report.
@@ -19,7 +22,11 @@ HOW IT COUNTS
   * No sign here sets a level. A base that empties is a step to protect aircraft. In January 2026
     it came with no strike. In February 2026 the war began two days after it.
 
-It fetches nothing and calls no AI.
+  * SEARCHES are two free Google News searches for each Iran scan (v1.1.0). The scan's own searches
+    ask about the war, the talks and Hormuz, and none asks about bombers, Al Udeid or shelters. What
+    they find goes to the strike watch only, so it cannot move Iran's level.
+
+It calls no AI.
 """
 
 import re
@@ -28,10 +35,13 @@ from datetime import datetime, timedelta, timezone
 import banner_gate
 import strike_signs as S
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 _IRAN = r"(?:\biran(?:ian|ians|'s)?\b|\btehran\b|\birgc\b|\bnatanz\b|\bfordow\b|\bpickaxe mountain\b|إيران|ايران|طهران|איראן|иран\w*|伊朗)"
 PROFILE = {'id': 'iran', 'name': 'Iran', 'actor': 'us', 'live': False, 'names': _IRAN, 'people': "iranian|iran's", 'bases': None, 'ripple': {}}
+SEARCHES = {'id': 'iran', 'searches': (
+    ('en', '(Iran OR "Middle East") ("US bombers" OR "B-2" OR "B-52" OR "aircraft carrier" OR "F-22" OR "refueling tankers" OR "Al Udeid")'),
+    ('en', 'Israel Iran shelters (open OR opens OR reopen)'))}
 PROFILE_ISRAEL = dict(PROFILE, actor='israel')
 
 # Gulf bases with US aircraft or staff, inside the reach of Iran's missiles.
@@ -46,6 +56,23 @@ _CLEAR_NOT = re.compile(r"\b(?:return\w*|arriv\w*|back to|no (?:evacuation|sign)
 _SHELTER = re.compile(r"\b(?:open(?:s|ed|ing)?|unlock\w*|prepar\w+|ready(?:ing)?|keep(?:s|ing)?)\b(?: [\w'-]+){0,5} (?:shelters?|safe rooms)\b|\bshelters? (?:\w+ ){0,3}(?:open(?:s|ed)?|reopen\w*|unlocked)\b|פתיחת מקלטים|פותחת? (?:את )?(?:ה)?מקלטים|פתחו (?:את )?(?:ה)?מקלטים|المدن الإسرائيلية تفتح الملاجئ|تفتح الملاجئ")
 _ISRAEL = re.compile(r"\bisrael\w*|\btel aviv\b|\bramat gan\b|\bherzliya\b|\bhaifa\b|\bjerusalem\b|\bbeersheba\b|\bashdod\b|\bashkelon\b|מקלטים|إسرائيل")
 _SHELTER_NOT = re.compile(r"\b(?:homeless|animal|clos(?:e|es|ed|ing) (?:\w+ )?shelters|no need|not open\w*|storm|flood\w*|january|february|march|2025|years? ago)\b")
+
+# US forces move toward the region. strike_signs.py knows the aircraft and the ships. Here: which place, and which way.
+_REGION = re.compile(r"\b(?:middle east|mideast|diego garcia|(?:persian|arabian) gulf|gulf of oman|arabian sea|red sea|strait of hormuz|centcom|central command|al[- ]?ud[ei]+d|al[- ]?dhafra|prince sultan|muwaffaq salti|near iran|"
+                     r"israel\w*|nevatim|ovda|ben gurion|qatar|bahrain|kuwait|uae|emirates|saudi arabia|jordan|iraq|cyprus|akrotiri|oman)\b|\bgulf\b(?! (?:of (?:mexico|america|aden|guinea|california)|coast))|الشرق الأوسط|الشرق الاوسط|دييغو غارسيا|الخليج|המזרח התיכון")
+_TO = (r"\b(?:arriv\w*|touch(?:es|ed)? down|assembl\w*|expands?|expanded|ramps? up|build(?:s|ing) up|deploy\w*|send(?:s|ing)?|sent|surg(?:e|es|ed|ing)|pour\w*|stream\w*|flock\w*|rush\w*|dispatch\w*|reinforc\w*|bolster\w*|build-?up|builds up|amass\w*|mass(?:es|ed|ing)|gather\w*|converg\w*|"
+       r"reposition\w*|position(?:s|ed|ing)|station(?:s|ed|ing)|forward[- ]deployed|land(?:s|ed|ing)?|spotted|order(?:s|ed) \w+|add(?:s|ed|ing)?|extend(?:s|ed|ing)?|join(?:s|ed|ing)?|enter(?:s|ed|ing)?|"
+       r"(?:mov(?:e|es|ed|ing)|fl(?:y|ies|ew|ying|own)|head(?:s|ed|ing)?|bound|en route|sail(?:s|ed|ing)?|steam(?:s|ed|ing)?|leav(?:e|es|ing)|depart\w*|on (?:its|their|the) way|shift(?:s|ed|ing)?|transit\w*)(?: [\w'.-]+){0,6}? (?:to|toward|towards|into|for|in|near))\b|"
+       r"وصول|تصل|ترسل|إرسال|ارسال|نشر|تنشر|تعزيز|نحو|إلى|الى")
+_US_FORCE = re.compile(S._US + r"|\buss [a-z]|\bb-?(?:1b?|2|21|52h?)s?\b|\bf-?22s?\b|\bkc-?(?:135|46|10)\w*|\bstratotankers?\b|\bair force\b|\bnavy\b|\bnavy's\b|الاميركي\w*|الأميركي\w*|امريكي\w*|واشنطن|الولايات المتحدة")
+_SHIPS = re.compile(r"\b(?:aircraft carriers?|carrier(?:'s)? (?:stay|tour|deployment)|carriers,? (?:and )?(?:jets|warships|bombers|destroyers)|(?:second|third|another|navy|nuclear|supercarrier|us|u\.s\.|american) carriers?|supercarriers?|carrier (?:strike )?groups?|strike groups?|uss [a-z][\w.]*|amphibious (?:\w+ )?(?:ships?|group)|warships?|destroyers?|(?:guided-missile|cruise-missile|ohio-class|missile) submarines?)\b|حاملة (?:ال)?طائرات")
+_AIR_MORE = re.compile(r"\b(?:military aircraft|air ?power|(?:air|naval) assets|b-?52s?|b-?2s?)\b|قاذفات|طائرات التزود|مقاتلات")
+_BUILD_NOT = re.compile(r"\b(?:from the (?:middle east|gulf|region)|out of the (?:middle east|gulf|region)|from (?:al[- ]?ud[ei]+d|qatar|bahrain|kuwait|diego garcia)|(?:head|return|sail|go|come)\w* (?:back )?home|homecoming|homeport|back to (?:the )?(?:us|united states|norfolk|san diego|guam)|"
+                        r"withdr\w+|pull(?:s|ed|ing)? (?:out|back)|draw ?down|no (?:sign|plans?|bombers|new|forward)|not (?:sending|send|deploy\w*|mov\w*|seen)|den(?:y|ies|ied)|without|yet to|halt\w*|cancel\w*|delay\w*|caribbean|cuba|havana|venezuela|pacific|taiwan|"
+                        r"sale|sells?|sold|buys?|deal|crash\w*|shot down|shoots? down|collid\w*|struck|hits?|bomb(?:s|ed|ing|ard\w*)|strikes? (?:on|hit|targets?)|launched strikes|intercept\w*|museum|air ?show|exercises?|drills?|retir\w+|"
+                        r"what is|how |why |explain\w*|history|anniversar\w*|years? ago|months? ago|2025|january|february|march|april|may 20\d\d|june|could|might|may|if|should|"
+                        r"(?<!near )(?:iran(?:ian)?|houthis?|irgc|russian?|chinese|israeli|british|uk|french|indian|german|greek|italian|turkish) (?:\w+ )?(?:bombers?|jets?|warplanes?|fighters?|tankers?|warships?|destroyers?|carriers?|frigates?|navy))\b|\?")
+_CARGO = re.compile(r"\b(?:oil|crude|lng|fuel|cargo|merchant|barrels?|petrol\w*|seiz\w*|mines?|mined|shadow fleet|escort\w*|convoys?|shipping|airlines?|flights|passengers?|routes?)\b")
 
 # Iran speaks about its own forces. That is a warning, not American or Israeli preparation.
 _IRAN_SPEAKS = re.compile(r"\b(?:araghchi|araqchi|pezeshkian|ghalibaf|qalibaf|khamenei|irgc|sepah|iranian (?:army|foreign minister|military|navy|officials?|president|commander)|iran(?:'s)? (?:foreign minister|army|military|president|navy|armed forces)|"
@@ -119,6 +146,39 @@ def is_shelters(text):
     return bool(_SHELTER.search(text) and _ISRAEL.search(text) and not _SHELTER_NOT.search(text))
 
 
+def is_buildup(text):
+    """US bombers, fighters, tankers, carriers or warships move toward the region. Text folded, headline only."""
+    air = (S._PLANE.search(text) and not re.search(r"\bairlines?\b|\bpassengers?\b", text)) or _AIR_MORE.search(text) or (S._TANKERS.search(text) and not _CARGO.search(text))
+    sea = _SHIPS.search(text) and not _CARGO.search(text)
+    return bool((air or sea) and _REGION.search(text) and _US_FORCE.search(text) and re.search(_TO, text) and not _BUILD_NOT.search(text) and not is_clearing(text))
+
+
+_KINDS = (('bombers', re.compile(r"\bbombers?\b|\bb-?(?:1b?|2|21|52h?)s?\b|قاذفات")), ('carriers', re.compile(r"\bcarriers?\b|\bstrike groups?\b|حاملة")),
+          ('tankers', re.compile(r"\btankers?\b|\bkc-?\d+|\bstratotankers?\b|طائرات التزود")), ('fighters', re.compile(r"\bfighters?\b|\bf-?\d\d\w?s?\b|\bjets?\b|\bwarplanes?\b|مقاتلات")))
+
+
+def own_news():
+    """The strike watch's own two searches. [] when they fail."""
+    try:
+        import time
+        import requests
+
+        def get(url):
+            got = requests.get(url, timeout=12, headers={'User-Agent': 'Mozilla/5.0'})
+            return got.content if got.status_code == 200 else None
+        out = S.feeds(SEARCHES, get, lambda: time.sleep(0.4))
+        try:
+            from redated import is_redated
+            out = [a for a in out if not is_redated(a)]
+        except Exception as e:
+            print('[Strike Window] old-date check skipped: %s' % str(e)[:80])
+        print('[Strike Window] own searches: %d headlines' % len(out))
+        return out
+    except Exception as e:
+        print('[Strike Window] own searches skipped: %s' % str(e)[:100])
+        return []
+
+
 def iran_speaks(text):
     return bool(_IRAN_SPEAKS.search(S.fold(text)))
 
@@ -136,6 +196,34 @@ def shelters(items, now=None):
     got = _count([r for r in _ready(items, now, 3) if is_shelters(r[2])])
     how = {'two outlets': 'Two or more outlets report', 'one outlet': 'One outlet reports', 'rumor': 'Rumor, no news outlet yet: channels report'}
     return _signal(got, got and '%s that Israeli cities open their shelters. City halls decide this. It is not an order from the army.' % how[got['grade']])
+
+
+def buildup(items, now=None):
+    """US forces move toward the region. Full weight only when two outlets report the same kind of force (bombers,
+    carriers, tankers, fighters) and one of them is a newsroom with its own sources. Google News puts new dates on
+    old stories: on Dec 31 2026 "US Deploys Third Aircraft Carrier to Middle East" stood there as two days old, from
+    one small site, and it was a story from the spring. Without the second outlet it weighs half, as a rumor does."""
+    now = now or datetime.now(timezone.utc)
+    rows = [r for r in _ready(items, now, 3) if is_buildup(r[2])]
+    sure = []
+    for name, rx in _KINDS:
+        same = [r for r in rows if rx.search(r[2])]
+        one = _count(same)
+        if one and one['grade'] == 'two outlets' and any(S.origin(o, '') for o in one['outlets']):
+            sure.append(name)
+    got = _count(rows)
+    if not got:
+        return {'active': False}
+    if not sure:
+        got.update(weight=0.5, grade='one outlet' if got['outlets'] else 'rumor')
+    else:
+        got.update(weight=1.0, grade='two outlets')
+    out = _signal(got, ('Two or more outlets report that US %s move toward the region.' % ' and '.join(sure) if sure else
+                        'Not confirmed: a report says that US aircraft or warships move toward the region. No second outlet reports the same move yet.' if got['outlets'] else
+                        'Rumor, no news outlet yet: channels report that US aircraft or warships move toward the region.')
+                  + ' They can carry out or support a strike. They can also be pressure alone.')
+    out.update(sure=bool(sure), kinds=sure)
+    return out
 
 
 def strike_planning(items, now=None):
