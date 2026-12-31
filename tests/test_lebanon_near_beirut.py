@@ -59,7 +59,7 @@ got = line(NEAR + IN + BUS + new, CARD)
 check('a real strike on Beirut four days later is named', 'struck targets in Beirut' in got, got)
 got = line(NEAR + BUS + new[:2], CARD)
 check('... from three outlets, while this week also has a strike near the city', 'in Beirut' not in got, got)
-got = line(NEAR[:2] + [(o, '12-27T0%d:00' % n, 'Israeli strike hits central Beirut') for n, o in enumerate(('Reuters', 'AP', 'BBC', 'CNN'))])
+got = line(NEAR[:2] + [(o, '12-27T0%d:00' % n, h) for n, (o, h) in enumerate((('Reuters', 'Israeli strike hits central Beirut'), ('AP', 'Israel strikes building in Beirut'), ('BBC', 'Israeli air strike on Beirut kills two'), ('CNN', 'Israeli jets pound Beirut')))])
 check('... and on the same day when more outlets say "in Beirut"', 'in Beirut' in got, got)
 got = line(BUS + [('MEMO', '12-30T12:00', 'Hezbollah suspects Israeli sabotage strike behind south Beirut blasts')], CARD)
 check('a report that looks back at the denied blasts is no strike in Beirut', 'in Beirut' not in got, got)
@@ -67,6 +67,45 @@ got = line(BUS + [('Kan', '12-30T18:00', 'Explosions heard as Israeli strikes hi
 check('... a new strike with explosions is one', 'in Beirut' in got, got)
 got = line(NEAR + IN)
 check('only strikes near Beirut: the line says Lebanon', 'struck targets in Lebanon this week' in got, got)
+
+got = line(NEAR + BUS + [('site%d.com' % n, '12-29T0%d:00' % (n % 9), 'Israeli strike hits Beirut') for n in range(40)], CARD)
+check('forty sites with one agency text are one headline', 'in Beirut' not in got, got)
+capital = [('PBS', '12-26T20:00', "Israel says it struck a Hezbollah official in the first attack near Lebanon's capital in months"), ('AP', '12-26T20:10', 'Israel says it targets Hezbollah official in the first strike near the Lebanese capital in months')]
+got = line(capital + IN[:1] + BUS)
+check('"near the Lebanese capital" is near Beirut', 'in Beirut' not in got, got)
+
+# ── What happens in Beirut after a strike is no strike in Beirut ────────
+AFTER = ('Hezbollah buries military chief in Beirut after Israeli strike', "Mourners gather in Beirut's southern suburbs for funeral of Hezbollah chief killed by Israeli strike", 'In Beirut, thousands attend funeral of Hezbollah military chief killed in Israeli airstrike',
+         'Thousands mourn Hezbollah commander killed in Israeli strike at Beirut funeral', 'Hezbollah supporters block roads in Beirut after Israeli strike kills commander', 'Hezbollah supporters clash with army in Beirut after Israeli strike',
+         'Beirut condemns Israeli strike on bus', 'Beirut residents fear war after Israeli strikes on Lebanon', 'Israeli strike on bus in northern Lebanon, Beirut condemns attack', 'US envoy arrives in Beirut after Israeli strikes on Bekaa',
+         'Israeli strikes hit Bekaa, protesters in Beirut block airport road', 'Israel strikes bus and Beirut condemns attack', 'تشييع القيادي في حزب الله في الضاحية الجنوبية بعد غارة إسرائيلية')
+STRUCK = ('More than a hundred people killed in one wave of Israeli strikes on Baalbek, Tyre and Beirut suburbs', '134 killed as Israeli jets pound Baalbek, Tyre and Dahiyeh', 'Israeli strikes on Tyre and Beirut kill five', 'انفجارات في الضاحية نتيجة غارات إسرائيلية',
+          'Israel targets senior Hezbollah commander in strike on Beirut suburb', 'Beirut suburb hit by Israeli strike', "Israeli jets pound Beirut's southern suburbs", 'Israeli airstrikes rock Beirut', 'Israel launches strikes on Beirut', 'IDF strikes Dahieh',
+          'Explosions rock Beirut as Israel strikes southern suburbs', 'Israeli strike shuts Beirut airport', 'Beirut airstrike kills four, Israel says it targeted Hezbollah', 'Israel kills Hezbollah commander in Beirut suburb strike',
+          'غارة إسرائيلية تستهدف الضاحية الجنوبية لبيروت', 'غارات إسرائيلية عنيفة على الضاحية', 'תקיפה ישראלית בדאחייה', 'צה"ל תקף בביירות')
+for want, heads in ((False, AFTER), (True, STRUCK)):
+    for h in heads:
+        k = RT.kinetic_event(h.lower())
+        check('%s: %s' % ('Beirut' if want else 'not Beirut', h), k[1] == 'israeli_strike' and ('beirut' in k[2]) == want, k)
+check('the southern suburbs are not south Lebanon', RT.kinetic_event('غارة إسرائيلية على الضاحية الجنوبية لبيروت')[2] == ['beirut'], RT.kinetic_event('غارة إسرائيلية على الضاحية الجنوبية لبيروت'))
+check('... the south is', RT.kinetic_event('غارة إسرائيلية على بلدة في الجنوب')[2] == ['south lebanon'])
+got = line([('Outlet %d' % n, '12-28T1%d:00' % (n % 10), h) for n, h in enumerate(AFTER)] + BUS)
+check('thirteen outlets on the funeral and the protests: no strike in Beirut', 'Beirut' not in got, got)
+HE = 'פיצוצים בביירות: בתחילה האשימו את ישראל, אחר כך דיברו על שרפה במפעל נעליים, סוכנות הידיעות דיווחה על תקיפה ישראלית'      # the start is real
+got = line(BUS + [('arabworld', '12-29T08:18', HE)], CARD)
+check('a Hebrew report on the blasts is no strike either', 'in Beirut' not in got, got)
+
+# Kept by the version that is live now: the headline that named Beirut is gone, or its report has no date
+live = {'v:rockets': {'4': {'a': {'title': AFTER[0], 'kind': 'israeli_strike', 'pub': when('12-28T12:00').isoformat(), 'places': ['beirut'], 'where': {'beirut': when('12-28T12:00').isoformat()}, 'near': ''},
+                            'b': {'title': BUS[0][2], 'kind': 'israeli_strike', 'pub': when('12-30T15:00').isoformat(), 'places': ['beirut', 'north lebanon'], 'where': {'beirut': '', 'north lebanon': when('12-30T15:00').isoformat()}, 'near': ''}}}}
+kept_ = RT.drop_misread_attacks(live)
+got = RT.lebanon_reason(4, RT.without_disputed_strikes(kept_, CARD))['sentence']
+check('what the live version kept is read again', 'Beirut' not in got and 'north Lebanon' in got, got)
+ev = {}
+for r in NEAR + IN + BUS:
+    put(ev, *r)
+b = RT.beirut_reports(ev, RT.without_disputed_strikes(ev, CARD))
+check('the API shows which reports name Beirut', not b['named'] and b['headlines'] == 2 and b['near_outlets'] == 5 and b['reports'][0]['title'] == IN[0][2], b)
 
 # a report kept by the version before this one has no "near"
 kept = {'v:rockets': {'4': {str(n): {'title': r[2], 'kind': 'israeli_strike', 'pub': when(r[1]).isoformat(), 'places': RT.kinetic_event(r[2].lower())[2],
