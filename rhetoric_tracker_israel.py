@@ -4945,8 +4945,12 @@ def run_israel_rhetoric_scan(days=3):
     # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
     try:
         import war_floor
+        import l4_memory
+        _own_rule = (STRIKE_POSTURE_TRIGGERS, BALLISTIC_TRIGGERS, NORTHERN_FRONT_TRIGGERS, ASYMMETRIC_TRIGGERS)
         result = war_floor.hold(result, 'israel', articles, _redis_get, _redis_set, ladder=ESCALATION_LEVELS,
-                                level_keys=('theatre_level', 'theatre_escalation_level', 'inbound_max_level'))
+                                level_keys=('theatre_level', 'theatre_escalation_level', 'inbound_max_level'),
+                                # Jan 1 2027: a confirmed L4 stays for 48 hours through a scan that lost it (l4_memory.py)
+                                reads=l4_memory.phrases(*_own_rule), rule=_own_rule)
         overall_max = result.get('theatre_escalation_level', overall_max)
         result['theatre_escalation_description'] = ESCALATION_LEVELS.get(overall_max, {}).get('description', '')
         scores['overall_max'] = overall_max

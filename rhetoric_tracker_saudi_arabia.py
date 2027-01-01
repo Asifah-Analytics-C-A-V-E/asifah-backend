@@ -2529,6 +2529,7 @@ def scan_saudi_rhetoric(force=False, days=7):
     # trackers: volume reaches L2; L3 needs changing rhetoric or converging
     # threads; L4+ needs two kinds of support. The raw level stays in
     # result['level_gate'].
+    _act = None
     try:
         import level_gate
         _act = _VH.confirmed_act(tw_map, confirmed_tripwires, SAUDI_ACT_TRIPWIRES)
@@ -2578,9 +2579,12 @@ def scan_saudi_rhetoric(force=False, days=7):
     # Dec 28 2026, the site owner's rule: a country at war rests at L3. L4 and L5 keep their own
     # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
     try:
+        import saudi_l5
         import war_floor
         result = war_floor.hold(result, 'saudi_arabia', all_articles, _redis_get, lambda k, v, ttl: _redis_set(k, v, ttl_hours=ttl / 3600.0),
-                                ladder={k: {'label': v} for k, v in label_map_saudi_arabia.items()})
+                                ladder={k: {'label': v} for k, v in label_map_saudi_arabia.items()},
+                                # Jan 1 2027: a confirmed L4 stays for 48 hours through a scan that lost it (l4_memory.py)
+                                own=_act, rule=(TRIPWIRES, SAUDI_ACT_TRIPWIRES, saudi_l5))
         if result.get('theatre_level', theatre_level) != theatre_level:
             theatre_level = result['theatre_level']
             result['theatre_label'] = label_map_saudi_arabia.get(theatre_level, 'Monitoring')

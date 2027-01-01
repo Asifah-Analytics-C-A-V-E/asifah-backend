@@ -810,6 +810,18 @@ RULES += [
      'what': ('Nicaragua has a landing card and a small military card for the first time. Both feed the pressure score, so the score starts from nothing.')},
 ]
 
+# Jan 1 2027: a confirmed L4 stays for 48 hours in every country at war (war_floor.py 1.3.0 and l4_memory.py on three servers).
+# The memory starts empty, so no level moves on the day that it goes live.
+RULES += [
+    {'id': '2027-01-01wm', 'at': '2027-01-01T18:00:00+00:00',
+     'until': '2027-01-03T06:00:00+00:00', 'scope': ['levels', 'world'],
+     'countries': ['afghanistan', 'burkina_faso', 'drc', 'iran', 'israel', 'lebanon', 'mali', 'mozambique', 'niger', 'pakistan', 'saudi_arabia', 'somalia', 'yemen'],
+     'moves': 'up', 'sets': [4], 'rests': True,
+     'what': ('In a country at war, L4 now stays for up to 48 hours when a scan loses the story behind it. This holds for an attack that killed 10 or more, or '
+              'another act that the country\u2019s own rule counts for L4, on two outlets. It ends at once when two outlets correct the report or report a peace, '
+              'and when the country\u2019s own rule for L4 changes. Before, only Mali had this.')},
+]
+
 # Dec 28 2026: events that bring L4 or L5.
 RULES += [
     {'id': '2026-12-28lo', 'at': '2026-12-28T19:48:00+00:00',

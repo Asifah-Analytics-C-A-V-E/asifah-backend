@@ -2123,6 +2123,7 @@ def run_houthi_rhetoric_scan(days=3):
     # trackers: volume reaches L2; L3 needs changing rhetoric or converging
     # threads; L4+ needs two kinds of support. The raw level stays in
     # result['level_gate'].
+    _city_act = None
     try:
         import level_gate
         try:
@@ -2139,7 +2140,11 @@ def run_houthi_rhetoric_scan(days=3):
     # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
     try:
         import war_floor
-        result = war_floor.hold(result, 'yemen', articles, _redis_get, _redis_set, ladder=ESCALATION_LEVELS)
+        import l4_memory
+        _own_rule = (MARITIME_TRIGGERS, DIRECT_STRIKE_TRIGGERS, GROUND_TRIGGERS)
+        result = war_floor.hold(result, 'yemen', articles, _redis_get, _redis_set, ladder=ESCALATION_LEVELS,
+                                # Jan 1 2027: a confirmed L4 stays for 48 hours through a scan that lost it (l4_memory.py)
+                                own=_city_act, reads=l4_memory.phrases(*_own_rule), rule=_own_rule + (_CITY_RX, city_taken))
         max_level = result.get('theatre_escalation_level', max_level)
         result['theatre_level'] = ESCALATION_LEVELS.get(max_level, {}).get('label', 'Unknown')
     except Exception as _wf_err:

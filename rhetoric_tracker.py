@@ -4743,6 +4743,7 @@ def run_rhetoric_scan(days=3):
         print(f"[Lebanon Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 
     # v2.4.0: the level line names the news that sets the level (Minto, ASD-STE100).
+    _killed = None
     try:
         _lg = result.get('level_gate') or {}
         _raw_lv = _lg.get('raw_level')
@@ -4788,7 +4789,13 @@ def run_rhetoric_scan(days=3):
     # Israel's troops in the south keep Lebanon at L3 on their own, so L2 also needs them to leave.
     try:
         import war_floor
-        result = war_floor.hold(result, 'lebanon', _fresh_list, _redis_get, _redis_set, ladder=ESCALATION_LEVELS)
+        import act_watch
+        import l4_memory
+        _own_rule = (GROUND_OPS_TRIGGERS, ROCKETS_TRIGGERS, CROSSBORDER_TRIGGERS)
+        result = war_floor.hold(result, 'lebanon', _fresh_list, _redis_get, _redis_set, ladder=ESCALATION_LEVELS,
+                                # Jan 1 2027: a confirmed L4 stays for 48 hours through a scan that lost it (l4_memory.py)
+                                own=act_watch.as_act(_killed, 4), reads=l4_memory.phrases(*_own_rule),
+                                rule=_own_rule + (_WAR, _L5, _OFFICIAL))
         theatre_level = result.get('theatre_escalation_level', theatre_level)
         theatre_info = ESCALATION_LEVELS.get(theatre_level, theatre_info)
         if l5_rule['other_cause'] and l5_rule['other_cause'] not in result['level_explainer']['sentence']:

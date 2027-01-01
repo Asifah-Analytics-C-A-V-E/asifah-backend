@@ -4563,7 +4563,11 @@ def run_iran_rhetoric_scan(days=3):
     # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
     try:
         import war_floor
-        result = war_floor.hold(result, 'iran', articles, _redis_get, _redis_set, ladder=ESCALATION_LEVELS)
+        import l4_memory
+        _own_rule = (IRGC_DIRECT_TRIGGERS, NUCLEAR_INBOUND_TRIGGERS, REGIONAL_TRIGGERS)
+        result = war_floor.hold(result, 'iran', articles, _redis_get, _redis_set, ladder=ESCALATION_LEVELS,
+                                # Jan 1 2027: a confirmed L4 stays for 48 hours through a scan that lost it (l4_memory.py)
+                                reads=l4_memory.phrases(*_own_rule), rule=_own_rule + (us_iran_state,))
         max_level = result.get('theatre_escalation_level', max_level)
     except Exception as _wf_err:
         print(f"[War Floor] iran skipped: {str(_wf_err)[:80]}")

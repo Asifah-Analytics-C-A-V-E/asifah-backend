@@ -1,6 +1,6 @@
 """
 handover.py -- Asifah Analytics -- all five backends (keep the copies the same)
-v1.1.0 -- 31 December 2026
+v1.2.0 -- 1 January 2027
 
 A BODY THAT COMES HOME IS NOT A NEW ATTACK.
 
@@ -20,11 +20,13 @@ The attack itself had its own headlines on the day that it happened. Those still
 
 v1.1.0: confirmed_act.py and iraq_hold.py ask this file too, so the rule holds for every country.
 It now reads French, Spanish and Portuguese.
+v1.2.0: a headline that reports an attack and its funerals together is an attack: "18 soldiers killed in
+Balochistan attack, funerals held in Quetta".
 """
 
 import re
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 _BODIES = re.compile(r"\b(?:(?:dead )?bod(?:y|ies)|remains|corpses?|coffins?|caskets?)\b|جثامين|جثمان|جثث|جثة|رفات|גופות|גופת"
                      r"|\b(?:(?:les?|des?|du|cinq|six|sept|huit|neuf|dix|\d+) corps(?! d['\u2019]armée)|dépouilles?|cercueils?|cuerpos?|cadáver(?:es)?|féretros?|restos|corpos?|caix(?:ão|ões))\b", re.I)
@@ -65,6 +67,13 @@ _DEAD_AT_FUNERAL = re.compile(r"\b(?:killed|dead|dies?|died|shot|wounded|injured
                               r"|\bmourners\s+(?:(?:were|are|among)\s+)?(?:killed|dead|shot|wounded|injured|hit|attacked)\b|\b(?:kill|wound|injur|shoot|shot|hit|attack|target|strik|struck)\w*\s+(?:[\w,]+\s+){0,2}?mourners\b", re.I)
 
 
+# The attack itself, told in its own part of a headline that also names the funerals. The part starts with who died:
+# "18 soldiers killed in Balochistan attack". Not "killed in an attack" alone, and not the dead who are mourned.
+_ATTACK_TOLD = re.compile(r"^\W*(?:[\w'\u2019-]+\s*:\s*)?(?!(?:after|following|funerals?|victims?|families|relatives|those|people|men|the)\b)(?:(?:at least|more than|over|nearly|some|au moins|al menos|pelo menos)\s+)?"
+                          r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozens?|scores|several|many|[a-z]+teen|(?:twenty|thirty|forty|fifty)(?:-\w+)?|deux|trois|quatre|cinq|sept|huit|neuf|dix|\w+zaines?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+"
+                          r"(?:[\w'\u2019-]+\s+){0,4}?(?:killed|dead|die|died|slain|martyred|massacred|shot dead|gunned down|tués?|tuées?|morts|muertos|muertas|asesinados|mortos|mortas)\s+(?:in|by|as|when|after|during|dans|par|lors|en|por|em)\b(?!.*\b(?:mourn|remember|hono|laid|buried|pleur|lloran)\w*)", re.I)
+
+
 def is_handover(headline):
     """True when the headline tells only of bodies that come back, or of a funeral. Never raises."""
     try:
@@ -75,6 +84,8 @@ def is_handover(headline):
             return False
         for part in _NEXT.split(h):
             itself = _BODIES.search(part) and _MOVED.search(part) or _FUNERAL.search(part)
+            if not back and not itself and _ATTACK_TOLD.search(part) and _NEW.search(part):
+                return False                        # the attack has its own part of the headline
             if _NEW.search(_LOOKS_BACK.sub(' ', part)) or (not itself and _BODIES.search(part) and _FOUND.search(part)):
                 return False                        # and something new happened
         return True
