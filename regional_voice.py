@@ -80,7 +80,7 @@ import requests
 import gpi_voice as _gv
 import voice_levels as _vl
 
-__version__ = '2.8.1'
+__version__ = '2.8.2'
 PROMPT_VERSION = 'regional-v12'   # a prompt upgrade rewrites each region once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
@@ -102,8 +102,8 @@ REGION_EXTRA = {
     'asia': set(), 'europe': set(), 'wha': set(), 'africa': set(),
 }
 
-EVENT_REGION_CAP = int(os.environ.get('REGION_VOICE_EVENT_CAP', '4'))        # a region a day
-EVENT_TOTAL_CAP  = int(os.environ.get('REGION_VOICE_EVENT_TOTAL_CAP', '10'))   # all regions a day
+EVENT_REGION_CAP = int(os.environ.get('REGION_VOICE_EVENT_CAP', '5'))        # a region a day. Dec 31 2026: 4 and 10 left three pages on the short read by noon
+EVENT_TOTAL_CAP  = int(os.environ.get('REGION_VOICE_EVENT_TOTAL_CAP', '14'))   # all regions a day. The monthly stop in voice_budget.py is unchanged
 STORY_CAP        = 1                                                         # of those, for a new main event only
 STORY_AGE_SEC    = 4 * 3600
 OLDEST_SEC       = 26 * 3600                                                 # past this the page shows the short read, not the stored text

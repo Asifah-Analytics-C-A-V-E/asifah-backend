@@ -381,12 +381,12 @@ real_check, R.check = R.check, lambda obj, facts: (obj, [], [])          # the t
 store[R.CALLS_KEY % ('wha:event', R._today())] = {'n': 0}
 hot['theatre_summary']['haiti']['level'] = 4
 done = []
-for lv in (4, 5, 4, 5, 4):
+for lv in (4, 5, 4, 5, 4, 3):
     hot['theatre_summary']['cuba']['level'] = lv
     answers[:] = [SAMPLES['wha']]
     done.append(look(hot)['status'])
 R.check = real_check
-ok('at most three write-ups a day for changes in one region', done == ['reused', 'written', 'written', 'written', 'daily_cap_reached'], done)
+ok('at most four write-ups a day for changes in one region', done == ['reused', 'written', 'written', 'written', 'written', 'daily_cap_reached'], done)
 ok('... and then the page shows the short read, not the old text', R.latest('wha')['label'] == V.LABEL)
 hot['theatre_summary']['colombia']['level'] = 4
 answers[:] = [SAMPLES['wha']]
@@ -651,6 +651,8 @@ with quiet:
 ok('an empty month: everyone may write', ok_first)
 ok('ahead of the line: the world page waits, a regional page and an event do not, and tomorrow it goes on', a == (False, True, True, True), a)
 
+ok('14 news rewrites a day, 5 for one region; one and two of them stay free for a rise to L4 or higher',
+   R._caps('event', 'me') == [('me:event', 4), ('event', 12)] and R._caps('event', 'me', rise=True) == [('me:event', 5), ('event', 14)], (R._caps('event', 'me'), R._caps('event', 'me', rise=True)))
 # Every writer asks for all it may, every day of a 31-day month (cost a call: the highest in the logs).
 ledger.clear()
 ASK = [('gpi', 0.097, 5, False), ('gpi', 0.097, 1, True), ('tracker', 0.057, 4, False), ('country', 0.001, 44, False), ('shock', 0.0007, 28, False),
