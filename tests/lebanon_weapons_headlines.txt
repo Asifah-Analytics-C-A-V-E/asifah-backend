@@ -68,3 +68,10 @@ site | depot | Grenade and weapons depot explodes in Beirut suburb
 site | | Hezbollah drone explodes in workshop in Beirut suburb
 site | probe | *Beirut Blasts Linked To Hezbollah Drone Facility As Lebanese Army Investigates
 site | accident | *Hezbollah blamed a shoe factory, but its drone site blew up, Fox News reports
+strike | strike | Explosion of Israeli suicide drone on Choukine-Mayfadoun road
+site | depot | Army says stored grenades caused Beirut southern suburbs explosion
+site | | Grenades and rockets found at site of Beirut blast, army says
+site | depot | Grenade stockpile blew up in Beirut suburb, security source says
+site | | العثور على قنابل يدوية في موقع انفجار الضاحية
+- | | Man throws grenade at army patrol in Beirut, two wounded
+- | | Two hurt as hand grenade goes off in flat in Beirut's southern suburbs

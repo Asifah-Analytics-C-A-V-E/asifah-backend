@@ -83,10 +83,15 @@ def _area(head):
 # place joins the main event. A headline that speaks of a town or of a road between towns has a place.
 _TOWN = _rx(r"\b(?:town|village)s?\b|\b(?:road|highway) (?:between|from|near|linking)\b|\b\w+[-–]\w+ road\b", r"(?<!\w)[وفبل]{0,2}(?:بلدة|بلدات|قرية|قرى|قضاء)(?!\w)|طريق\s+(?:عام\s+)?[ء-ي]+\s*[-–]\s*[ء-ي]+|طريق عام")
 # The drone is the weapon. This is an Israeli attack, and the level rules read it.
-_ISRAEL_DRONE = _rx(r"\b(?:israeli|idf)\s+(?:[\w-]+\s+){0,3}?(?:drones?|quadcopters?|uavs?)\b[^,;:]{0,25}\b(?:explod\w*|detonat\w*|blew up|blows up)\b|\b(?:explosion|detonation|blast) of an? israeli (?:[\w-]+\s+){0,2}(?:drone|quadcopter|uav)\b",
+_ISRAEL_DRONE = _rx(r"\b(?:israeli|idf)\s+(?:[\w-]+\s+){0,3}?(?:drones?|quadcopters?|uavs?)\b[^,;:]{0,25}\b(?:explod\w*|detonat\w*|blew up|blows up)\b|\b(?:explosion|detonation|blast) of (?:an? |the )?israeli (?:[\w-]+\s+){0,2}(?:drone|quadcopter|uav)\b",
                     r"(?:انفجار|انفجرت|انفجر|تنفجر|سقوط وانفجار)\s+(?:\S+\s+){0,2}?(?:ال)?(?:درون|مسير(?:ة|ات)|محلق(?:ة|ات)|طائرة)\s+(?:\S+\s+){0,2}?(?:(?:ال)?[إا]سرائيلي\S*|معادي\S*|للعدو|للاحتلال)|(?<!\w)(?:ال)?(?:درون|مسير(?:ة|ات)|محلق(?:ة|ات))\s+(?:\S+\s+){0,2}?(?:(?:ال)?[إا]سرائيلي\S*|معادي\S*|للعدو|للاحتلال)\s+(?:\S+\s+){0,2}?(?:انفجر\S*|تنفجر)")
-# A hand grenade in a street or a flat is its own event.
-_GRENADE = _rx(r"\bgrenades?\b", r"قنبلة يدوية|قنابل يدوية|رمانة يدوية")
+# A grenade that someone throws, or that goes off in a street, a flat or a protest, is its own event.
+# Grenades that were stored, found, seized or named as the cause are news of the blast itself.
+_GRENADE = _rx(r"\b(?:hurl\w*|throw(?:s|n|ing)?|threw|toss\w*|lobb\w*|drop(?:s|ped)?)\b[^.;]{0,30}\bgrenades?\b|\bgrenades?\s+(?:\w+\s+){0,2}?(?:attacks?|blasts?|explosions?|explod\w+|detonat\w+|goes off|went off|accident|kill\w*|wound\w*|injur\w*|thrown|hurled|tossed)\b"
+               r"|\b(?:kill(?:s|ed)|dies|died|dead|wound(?:s|ed)|injur(?:es|ed)|hurt)\b[^.;]{0,40}\bgrenades?\b",
+               r"(?:انفجار|انفجرت|تنفجر|انفجر|إلقاء|ألقى|(?:ي|ت)?لقي|رمي|رمى|مقتل|جرح|إصابة)\s+(?:\S+\s+){0,4}?(?:قنبلة|رمانة|قنابل|رمانات) يدوية")
+_GRENADE_HERE = _rx(r"\b(?:stor(?:ed|ing|age)|stock\w*|stash\w*|hidden|found|finds?|discover\w*|seiz\w*|caus(?:e|es|ed|ing)|behind|set off|trigger\w*|trace\w*|rockets?|missiles?|ammunition|munitions?|ammo|boxes|crates?)\b",
+                    r"مخزن\S*|تخزين|مخزون|عثر|(?:ي|ت)عثر|العثور|ضبط|سبب\S*|تسبب\S*|مخبأ\S*|صواريخ|ذخائر|ذخيرة")
 
 
 # ── Not this week, not this subject ─────────────────────────────────────
@@ -119,7 +124,7 @@ _FIGURE = _rx(r"\b(?:(?:brink|edge|verge|danger|risk) of (?:an? )?(?:\w+ )?explo
 # ── What happened ───────────────────────────────────────────────────────
 _BLAST = _rx(r"\b(?:explosions?|blasts?|explode[sd]?|exploding|detonat\w+|blew up|blown up|blow(?:s|ing)? up|go(?:es)? off|went off|rips? through|ripped through)\b", r"انفجار|انفجارات|انفجر|تنفجر|ينفجر|دوي|تفجير(?!ي)", r"\bexplosions?\b|\bdéflagrations?\b")
 _FIRE = _rx(r"\b(?:factory|warehouse|building|depot|workshop) (?:fire|blaze)\b|\bfire (?:at|in|rips|hits|tears|caused|sparks|triggers)\b|\bchemical reaction\b", r"حريق")
-_ARMS = r"(?:weapons?|arms|ammunition|ammo|munitions?|explosives?|missiles?|rockets?|tnt|c-?4)"
+_ARMS = r"(?:weapons?|arms|grenades?|ammunition|ammo|munitions?|explosives?|missiles?|rockets?|tnt|c-?4)"
 _STORE = r"(?:depots?|stores?|storage(?: (?:site|facility|room))?|stockpiles?|caches?|warehouses?|dumps?|hideouts?|stash(?:es)?|arsenal)"
 _DEPOT = _rx(r"\b" + _ARMS + r"(?:[ -](?:and|or) \w+)?[ -]" + _STORE + r"\b", r"\b" + _STORE + r"\s+(?:\w+\s+){0,3}?(?:of|for|with|holding|housing|containing|used to store|full of)\s+(?:\w+\s+){0,3}?" + _ARMS + r"\b",
              r"\b" + _ARMS + r"\s+(?:(?:was|were|had been|being|are)\s+)?(?:stored|hidden|kept|stockpiled)\b", r"\b(?:stored|hidden|storing|hous(?:ed|ing))\s+(?:\w+\s+){0,3}?" + _ARMS + r"\b",
@@ -319,7 +324,7 @@ def _read(headline, outlet, when):
     israel = bool(_ISRAEL_ACTS.search(now_head)) and not not_strike
     if _ISRAEL_DRONE.search(head) and not not_strike and not _QUESTION.search(head):
         return dict(out, family='strike', claims=['strike']) if area else None
-    if _GRENADE.search(head) and not (_DEPOT.search(head) or _KEPT_OUT.search(head)):
+    if _GRENADE.search(head) and not (_GRENADE_HERE.search(head) or _DEPOT.search(head) or _KEPT_OUT.search(head)):
         return None
     if israel and area and _STRIKE.search(head) and _DENIED_LATER.search(head):      # "Sources: 3 Israeli strikes on Beirut, Israel denies"
         return dict(out, family='site', claims=['strike', 'not_strike'])
