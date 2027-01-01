@@ -134,7 +134,7 @@ def test_a_sharp_last_day_is_an_item_and_leads():
     assert facts['items_to_explain'][0] is day
     assert [m['commodity'] for m in day['facts']['moves']] == ['Copper', 'Oil']
     assert day['state'] == 'copper_up+oil_up'
-    assert 'Houthis strike Riyadh' in V.item_sentence(day)
+    assert 'Houthis strike Riyadh' in V.item_sentence(day) and '(December 31)' in V.item_sentence(day)
     assert V.fallback_view(facts)['headline'] == 'Copper rose 9% and oil rose 7% in one day'
 
 

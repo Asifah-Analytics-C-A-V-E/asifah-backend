@@ -607,6 +607,11 @@ def _day_moves(sparks, now=None):
     return rows[:5]
 
 
+def _day_words(iso):
+    d = datetime.strptime(iso, '%Y-%m-%d')
+    return '%s %d' % (d.strftime('%B'), d.day)
+
+
 def _day_move_item(rows):
     """One item for the day's sharp moves. Its state is which lines moved and which way."""
     said = _join(['%s %s %.1f%%' % (r['commodity'], r['direction'], abs(r['change_1d_pct'])) for r in rows])
@@ -614,7 +619,7 @@ def _day_move_item(rows):
         'day_move', 'last_day', 'Sharp moves on the last trading day',
         '+'.join(sorted('%s_%s' % (r['id'], r['direction']) for r in rows)),
         '%s in one day' % said,
-        'These lines moved %g%% or more in one trading day (%s): %s.' % (DAY_MOVE_PCT, rows[0]['day'], said),
+        'These lines moved %g%% or more in one trading day (%s): %s.' % (DAY_MOVE_PCT, _day_words(rows[0]['day']), said),
         {}, [], facts={'moves': [{k: v for k, v in r.items() if k != 'id' and v != ''} for r in rows]},
         basis='commodity price lines (one-day change)',
         extra={'not_implied': ['a trend: it is one day', 'a forecast of where the price goes next']})
