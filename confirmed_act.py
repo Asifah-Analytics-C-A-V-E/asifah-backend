@@ -355,6 +355,12 @@ def is_act(title):
             return False
     except Exception:
         pass
+    try:
+        import handover                          # bodies that come back, and funerals (Dec 31 2026)
+        if handover.is_handover(title):
+            return False
+    except Exception:
+        pass
     for rx in _ACTS:
         for m in rx.finditer(t):
             # Talk that governs the act: "threatens to strike", "warns of an attack".
