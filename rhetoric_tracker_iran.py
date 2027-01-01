@@ -4405,11 +4405,23 @@ def run_iran_rhetoric_scan(days=3):
     # ── Ceasefire phase + trajectory (v1.8.0, Oct 31 2026; was the Jun 2026 60-day read) ──
     # ── Does a US-Iran ceasefire hold? (us_iran_state.py, Dec 27 2026) One answer for every page. ──
     try:
-        us_iran = us_iran_state.state(articles, us_iran_state.redis_read, _redis_set)
+        try:
+            import own_news                # Jan 1 2027: a few outlets' own feeds, for this answer only
+            _own_links = own_news.stories()
+        except Exception as _one:
+            print(f"[Own News] skipped: {str(_one)[:80]}")
+            _own_links = []
+        us_iran = us_iran_state.state(articles + _own_links, us_iran_state.redis_read, _redis_set)
     except Exception as _use:
         print(f"[US-Iran State] error: {str(_use)[:120]}")
         us_iran = us_iran_state.payload(None)
     print(f"[US-Iran State] {us_iran['state']}: {us_iran['text'][:220]}")
+    # Jan 1 2027: the strike watch can say that strikes have begun.
+    try:
+        from iran_strike_window_detector import mark_begun
+        strike_window_state = mark_begun(us_iran_state.begun(us_iran)) or strike_window_state
+    except Exception as _mb_err:
+        print(f"[Iran Rhetoric] strike watch note skipped: {str(_mb_err)[:80]}")
     ceasefire_trajectory = _compute_ceasefire_trajectory(
         articles, deesc_ctx, max_level, max_regional,
         strike_window_state.get('severity'), us_iran)
@@ -4623,6 +4635,8 @@ def run_iran_rhetoric_scan(days=3):
     if strike_window_state and strike_window_state.get('severity') in ('elevated', 'high', 'critical'):
         result['strike_window'] = {
             'severity':              strike_window_state.get('severity'),
+            'label':                 strike_window_state.get('label'),       # "Strikes have begun", or None
+            'begun':                 strike_window_state.get('begun'),
             'composite_score':       strike_window_state.get('composite_score', 0),
             'active_signal_count':   strike_window_state.get('active_signal_count', 0),
             'active_signals':        strike_window_state.get('active_signals', []),

@@ -5,6 +5,10 @@ v1.1.0 -- 27 December 2026 (words are not strikes: "hits out", "slams", "fires b
           record is read again with the rules of today; two copies of one text are one report)
 v1.1.1 -- 27 December 2026 (an old story with a new date from Google News is not a new attack)
 v1.2.0 -- 27 December 2026 (large operations have one strict reading, and they set the level of Iran and the US)
+v1.3.0 -- 1 January 2027 (the US and Israel struck Iran again. Own links come first, and own_news.py adds more of them;
+          the tracker's own feeds were all called "rss" and counted as one outlet; one outlet under two names is one;
+          strikes on Tehran and other cities at once are large; "US think tank says", "no imminent strikes",
+          "decides to strike" and totals of an earlier war are no new strike)
 
 ONE LIVE ANSWER TO "DOES A US-IRAN CEASEFIRE HOLD?"
 
@@ -65,11 +69,12 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
+import direct_feeds as _DF
 import evidence_rules as _ER
 import iraq_hold as _H                    # shared readers: outlets, dates, old news, places
 import syria_flashpoints as _sf
 
-__version__ = '1.2.0'
+__version__ = '1.3.0'
 KEY = 'usiran:state'
 TTL = 400 * 24 * 3600
 WINDOW_DAYS = 14                          # how long one report of an attack keeps the state
@@ -151,8 +156,8 @@ _IRAN_HITS_SHIP = _rx(_IR + r"(?:['\u2019]s)?(?:\W+[\w'\u2019-]+){0,4}?\W+(?:str
 
 # ── Words that are not an event ─────────────────────────────────────────
 _NOT_YET = _rx(r"\b(?:could|would|should|will|may|might|if|unless|weigh\w*|mull\w*|consider\w*|plans?|planned|planning|prepar\w*|options?|threat\w*|fears?|risk\w*|possible|potential\w*|ready to|poised|about to|urg(?:e|es|ed|ing)|calls? (?:for|on)|called (?:for|on)|appeal\w*|"
-               r"den(?:y|ies|ied)|false\w*|rumou?r\w*|reject\w*|rules? out|ruled out|no longer|never|backtrack\w*|retract\w*|calls? off|called off|postpone\w*|halts? plans?|averts?|averted|foil\w*|thwart\w*|simulat\w*|war ?game\w*|predict\w*|odds|bet(?:s|ting|tors)?|polymarket|kalshi|poll|forecast\w*|outlook|scenario\w*)\b",
-               r"قد |ربما|يهدد|تهدد|تهديد|احتمال|تنفي(?!ذ)|ينفي|نفت|نفى|يدعو|تدعو|دعوات|يعتزم|تعتزم|سوف|خطة|خطط|(?:استئناف|تجدد|تكرار|أي) (?:\S+ ){1,6}?س[يتن](?!ستان|ريك)\w{2,}|(?:إذا|في حال) (?:\S+ )?(?:استؤنف|تجدد|هاجم|ضرب|قصف)\w*")
+               r"imminent(?:ly)?|decid(?:es?|ed) (?:to|on)|decisions? to|den(?:y|ies|ied)|false\w*|rumou?r\w*|reject\w*|rules? out|ruled out|no longer|never|backtrack\w*|retract\w*|calls? off|called off|postpone\w*|halts? plans?|averts?|averted|foil\w*|thwart\w*|simulat\w*|war ?game\w*|predict\w*|odds|bet(?:s|ting|tors)?|polymarket|kalshi|poll|forecast\w*|outlook|scenario\w*)\b",
+               r"قد |ربما|(?:ت|ي)درس |يهدد|تهدد|تهديد|احتمال|تنفي(?!ذ)|ينفي|نفت|نفى|يدعو|تدعو|دعوات|يعتزم|تعتزم|سوف|خطة|خطط|(?:استئناف|تجدد|تكرار|أي) (?:\S+ ){1,6}?س[يتن](?!ستان|ريك)\w{2,}|(?:إذا|في حال) (?:\S+ )?(?:استؤنف|تجدد|هاجم|ضرب|قصف)\w*")
 _VOWS = _rx(r"\b(?:warn\w*|vow\w*|intercept\w*|promis\w*|pledg\w*)\b", r"تحذر|يحذر|تتوعد|يتوعد")
 _OLD = _rx(_H._OLD.pattern, r"\b(?:months? (?:ago|after|since|on)|in (?:january|february|march|april|may|june|july|august|september|october)|(?:february|march|april|june|july|august) (?:strikes?|attacks?|truce|ceasefire|war)|look(?:ing)? back|recap|year in review|remember\w*|so far|day \d+ of|what happened|takeaways|key moments)\b")
 # "Oil falls after US strikes on Iran" reports the oil price, and not a new strike.
@@ -189,6 +194,8 @@ _OTHER_PAIR = _rx(r"\bisrael(?:i)?\W+(?:and\W+)?iran\w*\W+(?:\w+\W+){0,2}?" + _S
 _SHORT_OF = _rx(r"\b(?:short of|instead of|rather than|avoid\w*)\b")
 # "Hits Iran with tariffs" and "strikes a new tone on Iran" use no weapon.
 _NO_FORCE = _rx(r"\b(?:strikes?|struck) (?:a |an |the |his |her |its )?(?:\w+ )?(?:tone|deal|agreement|bargain|accord|pact|balance|note|stance|chord)\b", r"\b(?:tariffs?|sanctions?|sanctioned|embargo|cyber ?attacks?|cyber|hack\w*|lawsuit|criticis\w*|verbal|speech|rhetoric|human rights|visa\w*|airline|workers?|union|pilots?|walkout|earthquake|quake|storm|rain|floods?)\b", r"\bwe(?:['\u2019]ve)? (?:have )?(?:hit|struck|bombed|attacked)\b")
+# "US think tank says": the US here is an address, and not the one who acts.
+_US_GROUP = _rx(r"\b(?:(?<![\w.])u\.?s\.?(?!\w)|american|washington|israeli)(?:-based)? (?:think[- ]?tanks?|institutes?|watchdogs?|monitors?|monitoring groups?|rights groups?|researchers?|analysts?|experts?|scientists?|universit(?:y|ies)|newspapers?)\b")
 _LOW = _rx(r"\b(?:no|not|stops? short of|short of|instead of|rather than|avoid\w*)\b")
 
 
@@ -315,7 +322,11 @@ _SIZE = _rx(
 # Days in a row are not a size by themselves: the US struck one coast for ten days in November and December.
 # They count when the headline names Tehran or two or more places.
 _DAYS = _rx(r"\b" + _NTH + r" (?:(?:straight|consecutive|successive) )?(?:day|night|wave|round|week)\b", r"لليوم (?:الثاني|الثالث|الرابع|الخامس)|لليلة (?:الثانية|الثالثة|الرابعة)")
+# A total or a look back: "10,800 strikes in Iran in 2026 war".
+_PAST_WAR = _rx(r"\bin (?:the )?20\d\d\b", r"\b20\d\d (?:\w+ )?(?:war|campaign|conflict|strikes|operations?|offensive)\b")
 _CAPITAL = _rx(r"\b(?:tehran|iranian capital)\b", r"طهران")
+# Tehran and another city at once: "explosions rock Tehran, Mashhad". Not "Parchin, east of Tehran".
+_WIDE = _rx(r"\btehran\b(?:,| and|,? &) (?:the )?(?!tehran)" + _PLACE + r"\b", r"\btehran\b.*\bcities\b", r"\bcities\b.*\btehran\b")
 _WAR_FORCE = _rx(r"\b(?:operations?|campaign|(?:latest|new|fresh) wave) (?:in|on|against|over|across|inside)\b", r"\b(?:air ?strikes?|strikes|struck|strike|bomb(?:s|ed|ing|ings|ardment|ers?)?|pound(?:s|ed|ing)?|hits?|blitz|raids?|combat operations?|military operations?|air campaign|air war|warplanes?|jets|tomahawks?|munitions|war|full-scale fighting|offensive|bombardment|military campaign|attack|assault|hammer(?:s|ed|ing)?|striking)\b",
                  r"غارات|غارة|ضربات|ضربة|قصف\w*|(?:ت|ي)قصف|عمليات (?:قتالية|عسكرية)|حرب\w*|هجوم|هجمات|هجوما")
 _WAR_PLACE = _rx(r"\b(?:on|in|against|across|over|at|of|inside|with|pounds?|bombs?|hits?|strikes?|struck|bombed|pounded) (?:[\w-]+ ){0,3}?iran\b(?!(?:['\u2019]s)?\W+(?:\w+\W+){0,2}?(?:proxies|proxy|allies|backed|economy|tankers?|embassy|consulate|banks?|militias?))",
@@ -345,13 +356,13 @@ def large(h):
     """'us' or 'israel' when the headline says that large operations on Iranian soil go on now."""
     who = 'us' if _WHO_US.search(h) or re.search(r"\b(?:b-?2|netanyahu and trump)\b", h, re.I) else 'israel' if _WHO_ISR.search(h) or re.search(r"\b(?:iaf|netanyahu|israeli)\b", h, re.I) else ''
     places = {m.group(0).lower() for m in re.finditer(r"\b" + _PLACE + r"\b|" + _PLACE_AR + "|شيراز|أصفهان|تبريز", h, re.I)}
-    size = _SIZE.search(h) or len(places) >= 3 or (_DAYS.search(h) and (_CAPITAL.search(h) or len(places) >= 2))
+    size = _SIZE.search(h) or len(places) >= 3 or _WIDE.search(h) or (_DAYS.search(h) and (_CAPITAL.search(h) or len(places) >= 2))
     if not who or not size or not (_WAR_FORCE.search(h) and _WAR_PLACE.search(h)):
         return ''
     # One island or one stretch of coast is what the limited strikes of November hit. It needs a war word.
     if _COAST.search(h) and all(_COAST.search(x) for x in places) and not re.search(r"\b(?:war|campaign|combat|offensive|" + _NUM + r" (?:of )?(?:\w+ ){0,2}?targets)\b", h, re.I):
         return ''
-    if _NOT_WAR.search(h) or _NOT_YET.search(h) or _VOWS.search(h) or _NO_FORCE.search(h) or _H._WORDS_ONLY.search(h):
+    if _PAST_WAR.search(h) or _NOT_WAR.search(h) or _NOT_YET.search(h) or _VOWS.search(h) or _NO_FORCE.search(h) or _H._WORDS_ONLY.search(h):
         return ''
     if _THIRD_PLACE.search(h) or _OTHER_WAR.search(h) or _IRAN_FIRES.search(h) or _ON_US.search(h) or _H._MILITIA.search(_H._PRO_IRAN.sub(' ', h)):
         return ''
@@ -376,7 +387,7 @@ def classify(head):
     h = _clean(head)
     if not h or _OLD.search(h) or _H._FACT_CHECK.search(h) or _H._ISIS.search(h):
         return '', ''
-    h = _talk_out(h)
+    h = _talk_out(_US_GROUP.sub('a group', h))
     if _PAST_SITE.search(h) or _MONEY.search(h) or _PAPER.search(h):
         return '', ''
     fact = _BACKGROUND.sub(' ', h)
@@ -477,21 +488,41 @@ def article_dated(a, now=None):
         return False
 
 
+# One outlet under two names is one outlet: "jpost.com" and "The Jerusalem Post".
+_SAME = {'jpost': 'jerusalempost', 'aljazeeraenglish': 'aljazeera', 'iranintl': 'iraninternational', 'pbs': 'pbsnews', 'pbsnewshour': 'pbsnews', 'ft': 'financialtimes', 'timesofisrael': 'timesofisrael'}
+
+
+def _who(outlet):
+    b = _DF._brand(outlet) or str(outlet).lower()
+    return _SAME.get(b, b)
+
+
+def _named(a):
+    """(headline, outlet). The Iran tracker calls its direct feeds "RSS", so the link names the outlet."""
+    if a.get('feed_id') == 'direct' and a.get('outlet'):
+        return str(a.get('title') or '').strip(), str(a['outlet'])
+    if str(a.get('source') or '').strip().lower() == 'rss' and not _GOOGLE.match(str(a.get('url') or '')):
+        m = re.match(r"https?://(?:www\.)?([^/?#]+)", str(a.get('url') or ''), re.I)
+        return str(a.get('title') or '').strip(), (m.group(1).lower() if m else '')
+    return _ER.headline_of(a).strip(), _sf._outlet_name(a)
+
+
 def read(articles, now=None):
     """{kind: [reports]} from this week's articles. One bad article is skipped."""
     now = now or datetime.now(timezone.utc)
     got, seen = {k: [] for k in ('truce', 'over', 'act', 'war', 'claim')}, set()
-    for a in articles or []:
+    # Own links first: a copy from Google must not hide the same outlet's own story.
+    for a in sorted((x for x in articles or [] if isinstance(x, dict)), key=lambda x: bool(_GOOGLE.match(str(x.get('url') or '')))):
         try:
             if not isinstance(a, dict) or _sf._redated(a):
                 continue
-            head, outlet = _ER.headline_of(a).strip(), _sf._outlet_name(a)
+            head, outlet = _named(a)
             if not head or not outlet or outlet == 'unknown' or _H._SOCIAL.search(outlet) or _H._SOCIAL.search(str(a.get('source') or '')):
                 continue
             when = _sf._when(a, now)
             if when is None or when < now - timedelta(days=READ_DAYS) or when > now + timedelta(days=1):
                 continue
-            key = (re.sub(r'\W+', '', head.lower())[:90], outlet.lower())
+            key = (re.sub(r'\W+', '', head.lower())[:90], _who(outlet))
             if key in seen:
                 continue
             seen.add(key)
@@ -510,7 +541,7 @@ def _own(rows):
     out = {}
     for r in sorted(rows, key=lambda x: (not x['own'], _H._quote_order(x), x['outlet'])):
         text = re.sub(r'\W+', '', r['title'].lower())
-        out.setdefault(text[:80] if len(text) >= COPY_LEN else (text, r['outlet'].lower(), r['when']), r)
+        out.setdefault(text[:80] if len(text) >= COPY_LEN else (text, _who(r['outlet']), r['when']), r)
     return list(out.values())
 
 
@@ -522,7 +553,7 @@ def _backed(rows, own=1):
         near = {}
         for o in sorted(rows, key=lambda x: not x['own']):
             if abs(o['when'] - r['when']) <= timedelta(days=_H.SAME_EVENT_DAYS):
-                near.setdefault(o['outlet'].lower(), o)
+                near.setdefault(_who(o['outlet']), o)
         sure = sorted((o for o in near.values() if o['own']), key=_H._quote_order)
         if len(near) >= 2 and len(sure) >= own:
             return {'last': r['when'], 'first': min(o['when'] for o in sure), 'outlets': len(near), 'item': {k: sure[0][k] for k in ('title', 'outlet', 'url')}}
@@ -538,7 +569,7 @@ def _attack_days(rows, since):
     days = {}
     for r in _own(rows):
         if r['when'] >= since:
-            days.setdefault(r['when'].date().isoformat(), {}).setdefault(r['outlet'].lower(), {k: r[k] for k in ('title', 'outlet', 'by', 'own')})
+            days.setdefault(r['when'].date().isoformat(), {}).setdefault(_who(r['outlet']), {k: r[k] for k in ('title', 'outlet', 'by', 'own')})
     return {d: list(o.values())[:4] for d, o in days.items() if len(o) >= 2 and any(x['own'] for x in o.values())}
 
 
@@ -752,6 +783,25 @@ def current():
     if out['state'] != 'unread':
         _MEMO.update(at=time.time(), value=out)
     return out
+
+
+BEGUN_DAYS = 3                            # how long the strike watch says "strikes have begun" after the newest report
+
+
+def begun(value, now=None):
+    """For the strike watch: {'headline', 'text', 'newest'} while two outlets report large operations and the
+    newest report is at most three days old, or {}. Later the watch measures the signs of new strikes again."""
+    now = now or datetime.now(timezone.utc)
+    e = (value or {}).get('newest') if isinstance(value, dict) else None
+    try:
+        if not e or value.get('state') != 'war' or now - _H._ts(e['when']) > timedelta(days=BEGUN_DAYS):
+            return {}
+        us, isr = _WHO_US.search(e['title']), _WHO_ISR.search(e['title'])
+        who = 'US and Israeli' if us and isr else 'US' if us else 'Israeli'
+        return {'headline': 'Strikes have begun', 'newest': e,
+                'text': 'Strikes have begun. At least two outlets report large %s strikes on Iran. The newest report is from %s: %s.' % (who, _day(e['when'], now), _cite(e))}
+    except Exception:
+        return {}
 
 
 FLOOR = {'iran': 5, 'us': 4}
