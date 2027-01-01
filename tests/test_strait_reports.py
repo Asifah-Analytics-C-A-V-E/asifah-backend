@@ -68,6 +68,7 @@ MUST = [
     ('denied', 'bab_el_mandeb', 'Houthis deny laying mines in Red Sea'),                                      # made up
     ('taken_back', 'bab_el_mandeb', 'US Navy finds no mines in Red Sea after search'),                        # made up
     ('all_clear', 'bab_el_mandeb', 'Coalition says all mines cleared from Red Sea shipping lanes'),           # made up
+    ('all_clear', 'bab_el_mandeb', 'Coalition removes last Houthi mines from Red Sea'),           # made up
 ]
 MUST_NOT = [
     'Coalition says it removed 26 Houthi mines from Red Sea shipping routes - IJR News',

@@ -92,8 +92,8 @@ _SWEEP = re.compile(r"\b(?:clears?|cleared|clearing|clearance|remov\w+|sweep\w*|
 _NOT_NAVAL = re.compile(r"\b(?:gold|coal|lithium|copper|cobalt|coltan|iron|salt|silver|diamond|uranium|potash|phosphate|nickel|zinc|tin|sulfur|"
                         r"minerals?|metals?|nodules?|deposits?|ore|seabed|deep-sea|bitcoin|crypto\w*|miners?|land ?mines?|anti-personnel|"
                         r"drifting|floating|stray|wwii|ww2|world war|second world war)\b")
-_ALL_GONE = re.compile(r"\b(?:all|last|final|every)\b(?: \w+){0,3} mines?\b[^.]{0,30}\b(?:clear\w*|remov\w*|destroy\w*|gone)|"
-                       r"\b(?:clear\w*|remov\w*|destroy\w*)\b(?: of)? (?:all|the last|every)\b(?: \w+){0,3} mines?\b|"
+_ALL_GONE = re.compile(r"\b(?:all|last(?! (?:week|month|year|night))|final|every)\b(?: \w+){0,3} mines?\b[^.]{0,30}\b(?:clear\w*|remov\w*|destroy\w*|gone)|"
+                       r"\b(?:clear\w*|remov\w*|destroy\w*)\b(?: of)? (?:the )?(?:all|last(?! (?:week|month|year|night))|final|every)\b(?: \w+){0,3} mines?\b|"
                        r"\b(?:free|clear) of (?:\w+ )?mines\b|\bmine-free\b|\bmine threat (?:is )?over\b")
 _NOT_GONE = re.compile(r"\b(?:not|un|never|yet to|until|before|weeks|months|days|vows?|to) (?:\w+ ){0,2}(?:clear|free|all|remove|destroy)|\bhow long\b")
 _TAKEN_BACK = re.compile(r"\bno (?:\w+ )?mines?\b[^.]{0,20}\b(?:found|detected|seen|located)|\bf(?:ou|i)nds? no (?:\w+ ){0,2}mines?\b|"
