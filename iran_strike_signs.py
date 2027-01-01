@@ -1,6 +1,6 @@
 """
 iran_strike_signs.py -- Asifah Analytics -- what the Iran strike watch reads from headlines and posts
-v1.1.0 -- 31 December 2026
+v1.2.0 -- 1 January 2027
 
 On Dec 31 2026 channels reported US tanker aircraft leaving Al Udeid, Israeli cities opened their
 shelters, and the press reported that Washington weighed new strikes. The strike watch saw none of
@@ -35,7 +35,7 @@ from datetime import datetime, timedelta, timezone
 import banner_gate
 import strike_signs as S
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 _IRAN = r"(?:\biran(?:ian|ians|'s)?\b|\btehran\b|\birgc\b|\bnatanz\b|\bfordow\b|\bpickaxe mountain\b|إيران|ايران|طهران|איראן|иран\w*|伊朗)"
 PROFILE = {'id': 'iran', 'name': 'Iran', 'actor': 'us', 'live': False, 'names': _IRAN, 'people': "iranian|iran's", 'bases': None, 'ripple': {}}
@@ -162,6 +162,26 @@ def is_buildup(text):
 
 _KINDS = (('bombers', re.compile(r"\bbombers?\b|\bb-?(?:1b?|2|21|52h?)s?\b|قاذفات")), ('carriers', re.compile(r"\bcarriers?\b|\bstrike groups?\b|حاملة")),
           ('tankers', re.compile(r"\btankers?\b|\bkc-?\d+|\bstratotankers?\b|طا[ئي]رات التزود")), ('fighters', re.compile(r"\bfighters?\b|\bf-?\d\d\w?s?\b|\bjets?\b|\bwarplanes?\b|مقاتلات")))
+
+
+# The US or Israel says that no strike is planned, or quotes Iran's own warning back. On Jan 1 2027 "Trump says no
+# 'imminent' plans to strike Iran" counted as preparation for a strike.
+_SAYS_NO = re.compile(r"\b(?:no|nothing|not|without|isn't|aren't|never)\b(?: [\w'\"-]+){0,2}? ['\"]?(?:imminent|planned|plans?|preparing|planning|considering)\b"
+                      r"|\b(?:den(?:y|ies|ied)|call(?:s|ed) off|cancel\w*|shelv\w+|postpon\w*|back(?:s|ed) (?:away|down|off))\b"
+                      r"|(?<!not )(?<!n't )(?<!never )(?<!without )\brul(?:es|ed|ing) out\b"
+                      r"|\b(?:copied|used|stole|borrowed) my (?:term|words?|line|phrase)\b"
+                      r"|['\"]locked and loaded['\"] (?:remark|comment|line|phrase|term)")
+_CLAUSE = re.compile(r"[.;:,!?]+['\"]?\s+|\s[-|]\s|\b(?:but|as|while|after|even though|although|despite)\b")
+
+
+def says_no(text):
+    return bool(_SAYS_NO.search(S.fold(text)))
+
+
+def without_denials(title):
+    """The parts of a headline that deny nothing: "Trump says nothing imminent as Pentagon briefs strike options"
+    keeps its second part."""
+    return ' | '.join(c for c in _CLAUSE.split(S.fold(title)) if c and not _SAYS_NO.search(c))
 
 
 def own_news():
