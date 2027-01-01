@@ -50,3 +50,20 @@ beirut strike echo | Hezbollah buries chief killed in Israeli strike on Beirut
 - | Beirut explosions, first thought to be an Israeli strike, came from depot
 - | Israel says Iran plotting to kill US ambassador in Beirut
 - | Was it an Israeli strike on Beirut?
+# A place that only speaks or protests was not hit.
+- | Israeli strikes kill 10 in Gaza, Beirut condemns
+- | Israeli strikes kill 10 in Gaza; Beirut says ceasefire at risk
+- | Israeli strikes kill 10 in Gaza, Beirut and Damascus condemn
+- | Israeli strikes kill 10 in Gaza, Beirut's government condemns
+- | Israeli strikes on Gaza draw protests in Beirut
+- | غارات إسرائيلية على غزة وبيروت تدين
+south strike echo | Israeli airstrike hits Khiam, Beirut condemns
+north strike echo | Israeli strike on bus in northern Lebanon, Beirut condemns attack
+south strike | Beirut says Israeli strikes killed two in Nabatieh
+south strike | غارة إسرائيلية على الخيام وبيروت تدين
+# ... and these places were hit, whoever speaks next.
+beirut strike | Israeli strikes kill 10 in Gaza, three in Beirut
+beirut strike | Israeli strikes hit Gaza and Beirut
+north strike | Israeli strikes target Tripoli, Lebanon says
+south strike | Israeli strikes hit Khiam and Tyre, says army
+beirut strike echo | Israel strikes Beirut, Tehran condemns

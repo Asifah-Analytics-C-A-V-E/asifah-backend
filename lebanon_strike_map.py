@@ -165,8 +165,21 @@ def _count(text):
     return 0 if not m else int(m.group(1)) if m.group(1) else 2 if 'ان' in m.group(0) else 1
 
 
+# A place that only speaks or reacts was not hit: "Israeli strikes kill 10 in Gaza, Beirut condemns". "condemned" is left
+# out: "strike on Khiam condemned". A word like "on" or "hits" in front keeps the place: "strike on Khiam, says the army".
+_SPEAKS = re.compile(r"(?:['\u2019]s)?(?:\s+(?:and|&)\s+\w+)?\s+(?:(?:officials?|government|governor|mayor|leaders?|ministers?|residents?|also|now|strongly|sharply)\s+){0,2}"
+                     r"(?:condemns?|denounces?|slams?|decr(?:y|ies)|deplores?|blasts(?=\s+(?:israel|the|us|u\.s)\b)|says?|said|calls|urges?|demands?|warns?|vows?|rejects?|protests?|rall(?:y|ies)|mourns?|reacts?|responds?|accuses?|complains?|appeals?|summons|welcomes?|hails?|backs|fears?|holds)\b"
+                     r"|\s+(?:تدين|تستنكر|تندد|تشجب|تحذر|تقول|تطالب|تدعو|ترفض|تحتج)(?![ء-ي])", re.I)
+_PUT = re.compile(r"(?:\b(?:on|in|at|near|of|over|around|outside|towards?|the|and|hit(?:s|ting)?|struck|strikes?|striking|rock(?:s|ed)?|(?:bomb|shell|target|pound|attack|raid|kill)(?:s|ed|ing)?)|(?<![ء-ي])(?:في|على|قرب))\s+(?:al-)?$", re.I)
+
+
+def _speaks(text, start, end):
+    return bool(_SPEAKS.match(text, end)) and not _PUT.search(text[:start])
+
+
 def _here(text):
-    """[(start, end, area, town)] for the places in this text. "Nabatieh al-Fawqa" is not Nabatieh as well."""
+    """[(start, end, area, town)] for the places in this text. "Nabatieh al-Fawqa" is not Nabatieh as well.
+    A place that only speaks is not in the list."""
     found = []
     for area, town, rx in TOWNS:
         for m in rx.finditer(text):
@@ -176,9 +189,10 @@ def _here(text):
     for f in found:
         if not any(f[0] < o[1] and o[0] < f[1] for o in out):
             out.append(f)
-    return out
+    return [f for f in out if not _speaks(text, f[0], f[1])]
 
 
+_ELSEWHERE_FIRST = re.compile(r"\b(?:draws?|drew|sparks?|sparked|triggers?|prompts?|protest\w*|rall(?:y|ies)|funerals?|condemn\w*|denounc\w*|outrage|anger|vigils?|demonstrat\w*|reactions?)\b|(?<![ء-ي])(?:تظاهر\S*|احتجاج\S*|تضامن\S*)", re.I)
 _BY = _rx(r"\b(?:hit|struck|targeted|rocked|bombed|shelled|attacked|killed|pounded)\b|^\W*$")
 
 
@@ -190,6 +204,10 @@ def _struck(part):
         return []
     after = [p for p in places if p[0] >= act.start()]
     if after:
+        # "Israeli strikes on Gaza draw protests in Beirut": only Gaza was hit
+        gone = [m for m in _ABROAD.finditer(part, act.start(), after[0][0])]
+        if gone and _ELSEWHERE_FIRST.search(part[gone[-1].end():after[0][0]]):
+            return []
         # "strike on Khiam draws protests in Beirut": the list stops where something else starts
         out = [after[0]]
         for a, b in zip(after, after[1:]):
