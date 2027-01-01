@@ -86,7 +86,7 @@ REGIONAL_BASELINE_TEMPLATES = {
         ),
         'context_actors': ['venezuela', 'cuba', 'haiti', 'panama', 'colombia',
                            'mexico', 'brazil', 'argentina', 'paraguay', 'chile',
-                           'peru', 'canada', 'el_salvador'],
+                           'peru', 'canada', 'el_salvador', 'nicaragua'],
     },
     'global_northcom': {
         'display': 'Global / NORTHCOM',
@@ -181,6 +181,7 @@ COUNTRY_DISPLAY = {
     'cuba':          'Cuba',
     'haiti':         'Haiti',
     'el_salvador':   'El Salvador',
+    'nicaragua':     'Nicaragua',
     'panama':        'Panama',
     'colombia':      'Colombia',
     'mexico':        'Mexico',

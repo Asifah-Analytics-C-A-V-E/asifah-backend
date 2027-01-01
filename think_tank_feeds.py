@@ -329,6 +329,7 @@ _GLOBAL_EXTRA = {
     'panama':      ['panama canal', 'panamanian'],
     'haiti':       ['haiti', 'haitian', 'port-au-prince'],
     'el_salvador': ['el salvador', 'salvadoran', 'bukele'],
+    'nicaragua':   ['nicaragua', 'nicaraguan', 'managua', 'daniel ortega', 'rosario murillo'],
     'nigeria':     ['nigeria', 'nigerian', 'abuja', 'lagos'],
     'kenya':       ['kenya', 'kenyan', 'nairobi'],
     'us':          ['trump', 'white house', 'congress', 'senate', 'pentagon', 'טראמפ',

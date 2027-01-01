@@ -2915,6 +2915,13 @@ _set('honduras', 'gold', {'role': 'producer', 'weight': 0.5, 'data_as_of': '2026
              "back in Oct 2024 (existing contracts stay valid). No Chinese or Russian stake in a Honduran mine was found "
              "in open sources as of Dec 2026. Watch: open-pit permit decisions, San Andres output, raids on illegal gold."})
 
+# ── C3. NICARAGUA: gold (Jan 1 2027, with the Nicaragua rhetoric tracker) ──
+_set('nicaragua', 'gold', {'role': 'producer', 'weight': 0.4, 'data_as_of': '2026-12',
+     'note': "Gold sales were $2.27 billion from January to September 2026 (La Prensa, Dec 1). It is Nicaragua's largest export, and the United States "
+             "does not tax it so far. By our estimate the country mines well under 1% of the world's gold, so it does not move the price. It matters as a "
+             "target for sanctions. Chinese firms hold about 80 mining concessions, and illegal gold at Crucitas feeds a dispute with Costa Rica. "
+             "Watch: a US sanction or tariff on the gold."})
+
 # ── D. BOLIVIA: fuel (Dec 6 2026, with the WHA landing card) ──
 _set('bolivia', 'oil', {'role': 'consumer', 'weight': 1.0, 'data_as_of': '2026-12',
      'note': "Imports most of its diesel and gasoline as its own oil and gas output declines -- including Russian diesel by "
