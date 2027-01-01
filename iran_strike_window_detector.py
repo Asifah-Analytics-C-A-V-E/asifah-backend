@@ -173,7 +173,7 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('U
 STRIKE_WINDOW_CACHE_KEY  = 'iran_strike_window:current'
 STRIKE_WINDOW_CACHE_TTL  = 13 * 3600   # two Iran scans (every 6h) and an hour
 
-DETECTOR_VERSION = '1.5.2'
+DETECTOR_VERSION = '1.6.0'
 DEFAULT_HOURS_BACK = 48   # 2-day look-back for environmental signals
 
 OSINT_SIGNAL_WEIGHT  = 1.0
@@ -1718,6 +1718,29 @@ def run_strike_window_detection(hours_back=DEFAULT_HOURS_BACK, extra_articles=No
           f"composite {composite_score}, {len(active_signals)} signals, "
           f"{len(active_multipliers)} multipliers active")
     return result
+
+
+def mark_begun(begun):
+    """v1.6.0 (Jan 1 2027): the watch measures the signs BEFORE strikes. When us_iran_state.begun() says that
+    two outlets report large strikes, the saved result says so first, and it stays on the page. The score and
+    the signs stay as they were read. The Iran scan calls this after each run, so the next run starts clean.
+    Returns the result, or None when there is nothing to mark. Never raises."""
+    try:
+        if not begun:
+            return None
+        r = dict(get_cached_strike_window() or {'timestamp': datetime.now(timezone.utc).isoformat(), 'version': DETECTOR_VERSION,
+                                                'composite_score': 0, 'active_signal_count': 0, 'active_signals': [], 'active_multipliers': [], 'reads_news': True})
+        r['severity_before'] = r.get('severity', 'normal')
+        n = r.get('active_signal_count', 0)
+        r.update(severity='critical', label=begun['headline'], begun=begun,
+                 rationale='%s %s' % (begun['text'], ('The signs below are the signs that came before or with them (%d in this scan). They do not measure what comes next.' % n) if n else 'This scan found no other signs.'),
+                 disclaimer='This box reports strikes that two outlets confirm. It does not predict how long they last or what comes next.')
+        _redis_set(STRIKE_WINDOW_CACHE_KEY, r, ttl=STRIKE_WINDOW_CACHE_TTL)
+        print('[Strike Window] strikes have begun: %s' % begun['text'][:200])
+        return r
+    except Exception as e:
+        print('[Strike Window] begun note skipped: %s' % str(e)[:120])
+        return None
 
 
 def get_cached_strike_window():
