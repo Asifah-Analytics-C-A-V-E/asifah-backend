@@ -1002,7 +1002,9 @@ def fetch_rhetoric_articles(days=3):
                     'title': title,
                     'url': url,
                     'published': pub_str if isinstance(pub_str, str) else '',
-                    'description': desc[:300],
+                    # Jan 1 2027: tags and links go first. A cut at 300 left half of the outlet's name
+                    # ("Israel Nat"), and the story then counted as one about Israel.
+                    'description': re.sub(r'<[^>]+>|https?://\S+', ' ', desc)[:300],
                     # Dec 23 2026: the publisher, not the search query (was e.g. "Houthi+rhetoric+threat")
                     'source': _gn_publisher(item, title),
                     'feed': feed_url.split('q=')[1].split('&')[0] if 'q=' in feed_url else 'RSS',
