@@ -106,7 +106,25 @@ Four hurt in Israel as missile from Yemen hits Haifa
 Houthi hypersonic missile hits near Israel's main airport
 Missile from Yemen strikes Israel's Ben Gurion airport perimeter
 Houthi drone attack wounds 20 in Israel's Eilat
-Houthi missiles hit Riyadh and Israel''',
+Houthi missiles hit Riyadh and Israel
+One killed in Tel Aviv drone attack claimed by Houthis
+Two wounded in Eilat drone strike claimed by Yemen's Houthis
+Houthi missile breaches Israeli defenses, hits Haifa
+Houthi missile evades interceptors, hits Ben Gurion airport
+Houthi missile hits Tel Aviv, Israel vows revenge
+Houthi missile hits Tel Aviv as Israel strikes Sanaa
+Houthi missiles hit Riyadh, Israel hit by drone
+As Israel strikes Yemen, Houthi missile hits Tel Aviv
+Israel vows revenge after Houthi missile hits Haifa
+Houthi drones hit Eilat, Haifa
+Houthi missile hits apartment block in Haifa, killing three
+Houthi missile wounds dozens in Israel, medics say
+Direct hit in Tel Aviv from Houthi missile
+Israel: Houthi missile strikes Ashdod, 2 dead
+Israel's Eilat hit by Houthi drone, six hurt
+Houthi missile hits Israeli town, two hurt
+Houthi drone slams into building in Tel Aviv, one dead
+Houthi missile hits Tel Aviv, Saudi Arabia condemns attack''',
     4: '''Houthis launch ballistic missile at Israel, sirens in Tel Aviv
 IDF intercepts missile launched from Yemen
 Israeli military says it intercepted ballistic missile fired from Yemen
@@ -132,13 +150,32 @@ Israel says it shot down missile fired from Yemen
 Houthis claim drone strike on Israel's Haifa port
 Houthi-launched missile intercepted over Israel
 Flights halted at Ben Gurion airport after missile fired from Yemen
-Houthis claim attacks on Riyadh and Tel Aviv''',
+Houthis claim attacks on Riyadh and Tel Aviv
+Sirens sound in Tel Aviv as Houthis fire missile
+Sirens blare across central Israel after launch from Yemen
+Houthi missile sends Israelis to shelters in Tel Aviv
+IDF: Missile launched from Yemen shot down over Red Sea
+Missile fired from Yemen intercepted, Israeli army says
+Israeli military: drone launched from Yemen intercepted outside Israel
+Houthis fire missiles at Israel, Saudi Arabia
+Explosions in Eilat as Houthi drones hit hotel
+Houthi missile triggers sirens in Jerusalem
+Israel's Arrow system intercepts Houthi missile
+Houthi drone downed near Eilat
+Houthis fire second missile at Israel in a day
+Houthis say hypersonic missile hit Tel Aviv
+Yemen's Houthis claim missile attack on Haifa port
+Israel downs Houthi drone near Eilat
+Houthis fire missile at Tel Aviv, Israel says it was shot down
+Alarms in Beersheba after missile fired from Yemen''',
     3: '''Houthis threaten to resume attacks on Israel
 Houthis vow to strike Israel if Gaza war resumes
 Houthi leader warns of new attacks on Tel Aviv
 الحوثيون يهددون باستهداف تل أبيب
 Houthis threaten Israel over strikes on Hodeidah
-Houthi chief vows more strikes on Israel''',
+Houthi chief vows more strikes on Israel
+Houthis warn Israel of strikes on Tel Aviv
+Houthi leader threatens attacks on Haifa''',
     0: '''Israel strikes Hodeidah port after Houthi missile attack
 Israel strikes Houthi targets in Yemen
 Israel bombs Sanaa airport, Houthis say
@@ -201,7 +238,54 @@ Houthi attack on Saudi refinery lifts oil; Israel stocks fall
 Israeli analysts study Houthi missile that hit Riyadh
 Houthi missile debris falls in Sinai, Israel on alert
 Israel sends air defence to UAE after Houthi drone attack
-Houthis hit Saudi Arabia; Israel says it is ready''',
+Houthis hit Saudi Arabia; Israel says it is ready
+Houthi missile hits Riyadh, Israel condemns attack
+Houthi missile hits Riyadh as Israel vows support
+Houthi missile hits Riyadh; Israel on alert
+Houthi missile hits Riyadh - Israel condemns attack
+Houthi drones hit oil refinery, Israel offers help
+Houthi missile strikes airport, Israel says
+Houthis attack power station while Israel watches
+Houthi missile kills two, Israeli minister calls for action
+Houthi missile attack kills five and Israel sends condolences
+Houthis strike Saudi Arabia, Tel Aviv stocks fall
+Houthis fire missiles at Jeddah, Jerusalem on alert
+Houthi missile lands in Jordan, Israel investigates
+Houthi attack on Riyadh: Israel raises alert
+Houthis hit Kuwait base with drones, Israel warns
+After Houthi strike on Riyadh, Israel closes its airspace
+Houthi missile hits Aramco site, sirens in Dammam, Israel condemns
+IDF: Missile launched from Yemen hit Riyadh
+Israel says missile fired from Yemen at Saudi Arabia was intercepted
+Houthi leader killed in Sanaa, rockets hit Haifa from Lebanon
+Sirens sound in Haifa as Hezbollah fires rockets
+Sirens test in Tel Aviv, no link to Houthis could be found
+Houthi attack on Saudi airport kills three, Israel offers condolences
+Houthi missile kills two in Riyadh while Israel strikes Lebanon
+Houthis claim strike on Dubai, and Israel raises readiness
+Houthi drone hits Jazan port — Israel's navy deploys
+Houthi missile hits Riyadh after Israel bombs Hodeidah
+Saudi Arabia hit by Houthi missile, says Israel
+Houthi strike on Riyadh pushes Saudi Arabia closer to Israel
+Why Houthi strikes on Riyadh worry Israel
+Houthi missiles hit Riyadh, a warning to Israel
+Saudi-Israel talks go on despite Houthi missile strike
+Houthi attacks on Riyadh may draw in Israel
+Houthis hit Riyadh with missile Israel's Arrow could have stopped
+Houthis attack Taiz; sirens in northern Israel over Hezbollah rockets
+Israel: Houthi missile hit Riyadh from Saada
+Hamas praises Houthi attack on Riyadh, slams Israel
+Houthis bomb hospital, rights group says; Israel silent
+Houthi drones strike Saudi base, Israel shares intelligence
+Houthi missile hits school in Marib, Israel not involved
+Houthi attack on tanker: Israel blames Iran
+Houthis fire missile at Abu Dhabi, Israel and US help intercept
+Houthi strike on Riyadh, Israeli strike on Sanaa: a week of war
+Houthi missile hits Riyadh but Israel stays out
+Houthi missile fired at Riyadh is shot down with Israeli help
+Netanyahu condemns Houthi missile attack on Riyadh
+Houthis hit Saudi refinery hours after Israel struck Hodeidah
+Oil jumps as Houthi missile hits Yanbu, Israel shuts gas field''',
 }
 wrong = [(w, S.level(h), h) for w, t in HEADLINES.items() for h in t.split('\n') if S.level(h) != w]
 for w in wrong:
