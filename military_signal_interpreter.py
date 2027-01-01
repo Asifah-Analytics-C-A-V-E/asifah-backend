@@ -497,6 +497,11 @@ def build_chokepoint_prose(scan_result):
                 f"watch-state for the corridor."
             )
 
+        # Jan 1 2027: mines laid, or a ship hit (strait_reports). The text names who says it.
+        claim = _safe_dict(cp_data.get('strait_claim')).get('text')
+        if claim and level != 'disrupted':
+            prose = claim
+
         # Nov 15 2026: when SHIP COUNTS set the level (chokepoint_transits),
         # say so. "Detected this scan" is wrong for a strait that has been
         # near-halted for months -- that is a standing condition.
@@ -505,6 +510,8 @@ def build_chokepoint_prose(scan_result):
                      + cp_data['ship_traffic'])
         elif cp_data.get('ship_traffic') and level != 'open':
             prose += ' Ship counts: ' + cp_data['ship_traffic']
+        if claim and level == 'disrupted':
+            prose += ' ' + claim
 
         output[cp_id] = {
             'level':   level,

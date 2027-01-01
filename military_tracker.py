@@ -284,7 +284,7 @@ REGIONAL_THEATRES = {
         'label': 'Middle East & North Africa',
         'icon': '🕌',
         'order': 3,
-        'actors': ['israel', 'iran', 'iraq', 'bahrain', 'egypt', 'jordan', 'kuwait', 'oman', 'qatar', 'saudi_arabia', 'uae', 'algeria', 'libya', 'morocco', 'tunisia'],
+        'actors': ['israel', 'iran', 'houthis', 'iraq', 'bahrain', 'egypt', 'jordan', 'kuwait', 'oman', 'qatar', 'saudi_arabia', 'uae', 'algeria', 'libya', 'morocco', 'tunisia'],
         'description': 'CENTCOM area — Persian Gulf, Red Sea, Eastern Med, Levant, Iraq theatre. Libya cross-listed with Africa theater (AFRICOM AOR).'
     },
     # ──────────────────────────────────────────────────────────────────
@@ -391,6 +391,17 @@ NICARAGUA_ARMY_WORDS = (
     'ataque militar', 'accion militar', 'acci\u00f3n militar', 'golpe de estado', 'mandos militares', 'jefe del ej\u00e9rcito', 'jefe del ejercito', 'asesores militares', 'tropas rusas', 'tropas extranjeras',
     'buques de guerra', 'bombarderos', 'generales detenidos', 'halleslevens',
 )
+
+# Mines at sea, in the words that headlines use (Jan 1 2027). None names the Houthis, so each one counts only
+# when the same text names them (NEEDS_COUNTRY_NAME).
+HOUTHI_MINE_WORDS = (
+    'naval mines', 'sea mines', 'lay mines', 'laid mines', 'lays mines', 'laying mines', 'deploy mines', 'deploying mines', 'planting mines', 'planted mines',
+    'houthi mines', 'mining red sea', 'mining the red sea', 'mining southern red sea', '\u0623\u0644\u063a\u0627\u0645 \u0628\u062d\u0631\u064a\u0629',
+)
+HOUTHI_NAMES = ('houthi', 'houthis', 'ansar allah', 'ansarallah', '\u0627\u0644\u062d\u0648\u062b\u064a', '\u0627\u0644\u062d\u0648\u062b\u064a\u064a\u0646', '\u0623\u0646\u0635\u0627\u0631 \u0627\u0644\u0644\u0647')
+# A group inside a war that other cards already carry. Its reports set its own card, and nothing else: not a
+# target country, not a strait's score, not the count of active militaries, not the evacuation banner.
+OWN_CARD_ONLY_ACTORS = {'houthis'}
 
 MILITARY_ACTORS = {
     # ------------------------------------------------
@@ -1616,6 +1627,19 @@ MILITARY_ACTORS = {
     # ------------------------------------------------
     # TIER 3 — Regional actors (Middle East)
     # ------------------------------------------------
+    # v3.32.0 (Jan 1 2027): the Houthis fight Saudi Arabia, and a report on them counted only when it also named a
+    # watched country's forces. The name alone is politics, so it also needs a word of force (NEEDS_FORCE_WORD).
+    'houthis': {
+        'name': 'Houthis (Yemen)',
+        'flag': '\U0001F1FE\U0001F1EA',
+        'tier': 3,
+        'theatre': 'middle_east',
+        'weight': 0.6,
+        'feeds_into': ['regional_tension'],
+        'keywords': list(HOUTHI_MINE_WORDS + HOUTHI_NAMES),
+        'rss_feeds': []
+    },
+
     'saudi_arabia': {
         'name': 'Saudi Arabia',
         'flag': '🇸🇦',
@@ -5760,7 +5784,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.31.0'   # Jan 1 2027: Nicaragua -- Punta Huete, the Russian advisers, Corinto and the army's own politics; two news feeds limited to 7 days; its own signals set its own card. (3.30.0) Dec 31 2026: Ethiopia -- words that real headlines use (they count only beside an Ethiopian name), two news feeds limited to 7 days, the Sudan border, Su-35 jets and Wing Loong III drones; its own signals now set its own card. (3.29.0) Dec 30 2026: North Korea -- one story counts once on both Koreas' cards, an act that two outlets report (nuclear test, attack, launch, border crossing) sets a level by itself (story_once.py), and a story that only names Kim counts when it also has a military word. (3.28.0) Dec 27 2026 (c): Kuwait -- words that real headlines use (they count only beside a Kuwaiti name; Kuwait's words about attacks elsewhere, ships at sea and 1990 stay out), feeds limited to 7 days, a floor for this winter's attacks. (3.27.0) Dec 27 2026 (b): South Africa actor (Africa theatre, tier 3): soldiers beside the police at home, naval drills, troops abroad. (3.26.0) Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.32.0'   # Jan 1 2027 (b): the Houthis have their own card; mines or a ship hit in a strait, on two outlets, read Contested (strait_reports.py); an outlet's name is not a place. (3.31.0) Jan 1 2027: Nicaragua -- Punta Huete, the Russian advisers, Corinto and the army's own politics; two news feeds limited to 7 days; its own signals set its own card. (3.30.0) Dec 31 2026: Ethiopia -- words that real headlines use (they count only beside an Ethiopian name), two news feeds limited to 7 days, the Sudan border, Su-35 jets and Wing Loong III drones; its own signals now set its own card. (3.29.0) Dec 30 2026: North Korea -- one story counts once on both Koreas' cards, an act that two outlets report (nuclear test, attack, launch, border crossing) sets a level by itself (story_once.py), and a story that only names Kim counts when it also has a military word. (3.28.0) Dec 27 2026 (c): Kuwait -- words that real headlines use (they count only beside a Kuwaiti name; Kuwait's words about attacks elsewhere, ships at sea and 1990 stay out), feeds limited to 7 days, a floor for this winter's attacks. (3.27.0) Dec 27 2026 (b): South Africa actor (Africa theatre, tier 3): soldiers beside the police at home, naval drills, troops abroad. (3.26.0) Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -5951,8 +5975,23 @@ DEFENSE_RSS_FEEDS = {
     # v3.31.0 (Jan 1 2027)
     'Nicaragua Military (Google)': 'https://news.google.com/rss/search?q=nicaragua+(army+OR+military+OR+troops+OR+airstrike+OR+warship+OR+pentagon+OR+%22punta+huete%22)+when:7d&hl=en&gl=US&ceid=US:en',
     'Nicaragua Ejercito (Google)': 'https://news.google.com/rss/search?q=nicaragua+(ej%C3%A9rcito+OR+militares+OR+%22ataque+militar%22+OR+%22punta+huete%22+OR+halleslevens)+when:7d&hl=es-419&gl=US&ceid=US:es-419',
+    # v3.32.0 (Jan 1 2027): see OWN_FEED_ACTORS for what these two may score.
+    'Houthi Military (Google)': 'https://news.google.com/rss/search?q=(houthi+OR+houthis)+(missile+OR+drone+OR+mines+OR+attack+OR+airstrikes+OR+%22red+sea%22)+when:7d&hl=en&gl=US&ceid=US:en',
+    'Strait Mines and Ships (Google)': 'https://news.google.com/rss/search?q=(%22red+sea%22+OR+%22bab+el-mandeb%22+OR+hormuz+OR+%22black+sea%22)+(%22naval+mines%22+OR+%22laid+mines%22+OR+%22tanker+hit%22+OR+%22ship+hit%22+OR+%22vessel+struck%22+OR+ukmto)+when:7d&hl=en&gl=US&ceid=US:en',
     'INDOPACOM (Google)': 'https://news.google.com/rss/search?q=indopacom+OR+%22seventh+fleet%22+OR+%227th+fleet%22+deployed&hl=en&gl=US&ceid=US:en',
 }
+
+# A feed that only one rule asked for must not raise other cards. A story that another feed also carries
+# counts for everybody, as before.
+OWN_FEED_ACTORS = {'Houthi Military (Google)': {'houthis'}, 'Strait Mines and Ships (Google)': {'houthis'}}
+
+
+def _own_feed_only(article):
+    """The actors this article may score, or None for all of them."""
+    if article.get('also_seen_in') and not set(article['also_seen_in']) <= set(OWN_FEED_ACTORS):
+        return None
+    return OWN_FEED_ACTORS.get((article.get('source') or {}).get('name'))
+
 
 REDDIT_MILITARY_SUBREDDITS = [
     'CredibleDefense', 'LessCredibleDefence', 'geopolitics',
@@ -6211,6 +6250,41 @@ CHOKEPOINT_CONVERGENCE_PAIRS = {
                         'failover when Malacca contested.',
     },
 }
+
+
+def _read_strait_claims(articles):
+    """Mines laid and ships hit, per strait (strait_reports.py). {} on any error."""
+    try:
+        import strait_reports as _sr
+
+        def _load():
+            if not (UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN):
+                return {}, False
+            r = requests.get(f"{UPSTASH_REDIS_URL}/get/{_sr.REDIS_KEY}",
+                             headers={"Authorization": f"Bearer {UPSTASH_REDIS_TOKEN}"}, timeout=5)
+            if r.status_code != 200:
+                return {}, False
+            raw = r.json().get('result')
+            return ((json.loads(raw).get('straits') or {}) if raw else {}), True
+
+        claims = _sr.read(articles, CHOKEPOINT_LOCATION_MAP, _parse_article_date, _load,
+                          lambda st: _redis_fp_set(_sr.REDIS_KEY, {'straits': st}, _sr.TTL_SECONDS))
+        for cp, c in claims.items():
+            print(f"[Military] Strait report, {cp}: {c['level']} -- {c['text']}")
+        return claims
+    except Exception as e:
+        print(f"[Military] strait reports skipped: {str(e)[:120]}")
+        return {}
+
+
+def _apply_strait_claims(postures, claims):
+    """Raise a strait to its claim's level, before the ship counts set their floor."""
+    try:
+        import strait_reports as _sr
+        _sr.apply_levels(postures, claims, CHOKEPOINT_THRESHOLDS)
+    except Exception as e:
+        print(f"[Military] strait claims not applied: {str(e)[:120]}")
+    return postures
 
 
 def _apply_transit_floors(postures):
@@ -6515,6 +6589,8 @@ def _extract_chokepoint_signals(all_signals):
     """
     chokepoint_data = {}
     for sig in all_signals or []:
+        if sig.get('actor') in OWN_CARD_ONLY_ACTORS:      # strait_reports.py reads these headlines
+            continue
         loc = (sig.get('hotspot_location') or sig.get('matched_location') or '').lower()
         if not loc:
             continue
@@ -7059,6 +7135,7 @@ def _write_military_fingerprints(scan_result, all_signals):
                 'score':                 round(score, 2),
                 'top_signals':           cp_info['top_signals'],
             }
+        _apply_strait_claims(_fp_postures, scan_result.get('strait_claims'))
         # v3.19.0: ship counts set a floor (a near-halted strait reads
         # Disrupted however routine the reporting has become).
         _apply_transit_floors(_fp_postures)
@@ -8669,6 +8746,28 @@ def fetch_reddit_military(days=7):
 # CORE ANALYSIS ENGINE
 # ========================================
 
+# v3.32.0 (Jan 1 2027): an outlet's name is not a place. "The Jerusalem Post" doubled the weight of every story
+# that it carried. Only names that hold a place from LOCATION_MULTIPLIERS are here.
+_OUTLET_NAMES = _re.compile(
+    r"\b(?:the )?(?:jerusalem (?:post|strategic tribune|online)|doha news|cairo (?:24|scene)|(?:al[- ])?riyadh (?:daily|newspaper)|"
+    r"baltic times|arctic today|arctic business journal|eye on the arctic|kirkuk now|istanbul post|dubai eye|abu dhabi (?:media|tv)|haifa news)\b|"
+    r"\b(?:arctictoday|dohanews)(?:\.[a-z]+)?\b")
+_OUTLET_TAIL = _re.compile(r"\s[-\u2013\u2014|]\s([^|]{2,60}?)\s*$")
+
+
+def _text_for_places(text, article=None):
+    """The article's text without the names of outlets. A Google News headline ends with its outlet, whatever the
+    outlet is called, and the description repeats it. On any other feed only the known names go."""
+    article = article or {}
+    if 'news.google.com' in str(article.get('url') or '') or 'google' in str((article.get('source') or {}).get('name') or '').lower():
+        m = _OUTLET_TAIL.search(str(article.get('title') or ''))
+        if m:
+            tail = clean_match_text(m.group(1))
+            if tail and tail not in LOCATION_MULTIPLIERS:
+                text = text.replace(tail, ' ')
+    return _OUTLET_NAMES.sub(' ', text)
+
+
 def get_location_multiplier(text):
     """Scan article text for hotspot locations and return the highest multiplier."""
     max_multiplier = 1.0
@@ -9578,6 +9677,13 @@ NEEDS_COUNTRY_NAME = {
     },
 }
 
+NEEDS_COUNTRY_NAME['houthis'] = {
+    'names': r"\bhouthis?\b|\bansar ?allah\b|\u062d\u0648\u062b\u064a|\u0623\u0646\u0635\u0627\u0631 \u0627\u0644\u0644\u0647",
+    'keywords': HOUTHI_MINE_WORDS,
+    # Old stories under a new date.
+    'past': r"\b(?:2015|2016|2017|2018|2019|2022|2023|2024) (?:attacks?|strikes?|war|offensive)\b|\bgalaxy leader\b",
+}
+
 # "Car" stands for the Central African Republic in that country's list, and
 # long keywords match inside words: "Madagascar military" held "car military".
 NEEDS_COUNTRY_NAME['central_african_republic'] = {
@@ -9611,6 +9717,7 @@ NEEDS_FORCE_WORD = {
     'afghanistan': ('taliban', 'islamic emirate', 'islamic emirate of afghanistan',
                     'طالبان', 'د افغانستان'),
     'colombia': COLOMBIA_GROUP_WORDS,
+    'houthis': HOUTHI_NAMES,
     # Dec 28 2026: "Kim Jong Un opens ski resort" counted as military activity.
     'north_korea': ('kim jong un', 'kim jong-un', 'north korean leader', 'n. korean leader', 'kim vows'),
 }
@@ -10934,7 +11041,7 @@ def analyze_article_military(article):
         'hotspot_location': None
     }
 
-    loc_multiplier, hotspot = get_location_multiplier(text)
+    loc_multiplier, hotspot = get_location_multiplier(_text_for_places(text, article))
     result['location_multiplier'] = loc_multiplier
     result['hotspot_location'] = hotspot
 
@@ -11296,8 +11403,11 @@ def _run_full_scan(days=7):
     for article in all_articles:
         analysis = analyze_article_military(article)
         if analysis['signals']:
+            _only = _own_feed_only(article)
             for signal in analysis['signals']:
-                signal['targets'] = list(analysis['targets'])
+                if _only is not None and signal['actor'] not in _only:
+                    continue
+                signal['targets'] = [] if signal['actor'] in OWN_CARD_ONLY_ACTORS else list(analysis['targets'])
                 if signal['actor'] in ('north_korea', 'south_korea'):
                     signal['full_title'] = article.get('title', '')   # story_once.py needs the outlet at its end
                 raw_signals.append(signal)
@@ -11366,7 +11476,8 @@ def _run_full_scan(days=7):
           f"(key {MIL_CAPABILITY_FP_KEY.format(actor='<actor>')})")
 
     for signal in all_signals:
-        active_actors.add(signal['actor'])
+        if signal['actor'] not in OWN_CARD_ONLY_ACTORS:
+            active_actors.add(signal['actor'])
 
         _sig_targets = list(signal.get('targets') or [])
         # v3.19.3 (Dec 18 2026): WHA countries with no base in ASSET_TARGET_MAPPING score their own card.
@@ -11381,7 +11492,7 @@ def _run_full_scan(days=7):
         asset = signal['asset']
         asset_type_counts[asset] = asset_type_counts.get(asset, 0) + 1
 
-        if asset == 'base_evacuation':
+        if asset == 'base_evacuation' and actor not in OWN_CARD_ONLY_ACTORS:
             evacuation_signals.append(signal)
 
     # v3.3 - Apply DECAYED war footing floors (Redis-backed, half-life decay)
@@ -11636,6 +11747,10 @@ def _run_full_scan(days=7):
                 'top_signals': [], 'watched': True,
                 'note': 'Watched chokepoint: no signals matched this scan.',
             }
+
+    # v3.32.0 (Jan 1 2027): mines laid in a strait, or a ship hit there, on two outlets.
+    result['strait_claims'] = _read_strait_claims(all_articles)
+    _apply_strait_claims(chokepoint_postures, result['strait_claims'])
 
     # v3.19.0 (Nov 15 2026): SHIP COUNTS set a floor under the reporting read.
     _apply_transit_floors(chokepoint_postures)
