@@ -61,7 +61,7 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '1.2.0'   # Nov 22 2026 (b): ARCHIVE -- every day's fear pattern is banked (market:week:archive) + a week library (provisional: Nov 16-20 2026); 'echoes' = closest past weeks once the record has any. (1.1.0) Nov 22 2026: every instrument measured over the S&P's dates (bitcoin trades weekends); backup tickers (Israel, Saudi); credit explained in plain words with live 'signs it is changing'
+__version__ = '1.3.0'   # Jan 1 2027: the last day's own sharp moves are in the read, so a flat week that ends with a 7% oil day is not called calm. 1.2.0 Nov 22 2026 (b): ARCHIVE -- every day's fear pattern is banked (market:week:archive) + a week library (provisional: Nov 16-20 2026); 'echoes' = closest past weeks once the record has any. (1.1.0) Nov 22 2026: every instrument measured over the S&P's dates (bitcoin trades weekends); backup tickers (Israel, Saudi); credit explained in plain words with live 'signs it is changing'
 
 REDIS_KEY = 'market:week:latest'
 ARCHIVE_KEY = 'market:week:archive'      # v1.2.0: {as_of: compact fingerprint}
@@ -393,6 +393,26 @@ CLAUSE = {
 }
 
 
+# One day's move that is large for that kind of line (Jan 1 2027). Yields are left out.
+DAY_SHARP = {'vix': 25.0, 'vix3m': 15.0, 'btc': 8.0, 'nvda': 6.0, 'wti': 5.0, 'brent': 5.0, 'silver': 5.0,
+             'gold': 3.0, 'smh': 4.0, 'dxy': 1.0, 'hyg': 1.0, 'ief': 1.0}
+DAY_SHARP_STOCKS = 2.5
+
+
+def _last_day_moves(tape):
+    """[{'key','name','r1','as_of'}], biggest first against its own limit. Brent stands for oil."""
+    out = []
+    for k, rec in (tape or {}).items():
+        r1 = (rec or {}).get('r1')
+        if r1 is None or (k == 'wti' and ((tape.get('brent') or {}).get('r1') is not None)):
+            continue
+        limit = DAY_SHARP.get(k, DAY_SHARP_STOCKS)
+        if abs(r1) >= limit:
+            out.append({'key': k, 'name': rec.get('name') or k, 'r1': round(r1, 1), 'as_of': rec.get('as_of'),
+                        'times_limit': round(abs(r1) / limit, 2)})
+    return sorted(out, key=lambda x: -x['times_limit'])[:4]
+
+
 def read_week(tape, world, pm=None, transits=None):
     """Pure function: prices in, reading out. Tested offline."""
     eq = _v(tape, 'spx') if _v(tape, 'spx') is not None else _v(tape, 'spy')
@@ -621,11 +641,20 @@ def read_week(tape, world, pm=None, transits=None):
                     'funding.')
     elif 'credit_stress' in ids:
         summary += ' Credit is cracking too, which is what turns a market scare into an economic one.'
+    # Jan 1 2027: a flat week can end with a violent day. Brent was -0.35% over five
+    # sessions and +7.0% on the last one, under the words "Calm week".
+    last_day = _last_day_moves(tape)
+    if last_day:
+        said = ' and '.join('%s %s %.1f%%' % (x['name'], 'rose' if x['r1'] > 0 else 'fell', abs(x['r1']))
+                            for x in last_day[:2])
+        summary = ('On the last day alone (%s), %s. ' % (_nice(last_day[0]['as_of']), said) + summary).strip()
+        if band == 'calm':
+            words = 'Calm week, sharp last day'
     title = '%s this week (%s)' % (moves, span)
     return {'band': band, 'band_words': words, 'headline': headline, 'title': title, 'summary': summary,
             'credit_watch': credit_watch,
             'window': span, 'equities_r5': eq, 'fears': top, 'not_yet': not_yet,
-            'context': context, 'world': wb,
+            'context': context, 'world': wb, 'last_day': last_day,
             'fear_ids': sorted(ids)}
 
 
