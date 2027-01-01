@@ -37,6 +37,7 @@ import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (s
 from strike_denials import without_denied_attack   # "the Houthis deny a missile attack" is not an attack
 import pirate_story as _PS     # Dec 30 2026: a story about Somali pirates is not a Houthi act
 import israel_strike as _IS    # Jan 1 2027: a Houthi strike on Israel, as the news words it
+import sea_mines as _SM        # Jan 1 2027: who lays mines at sea, and a ship that hits one
 import shipping_story as _SS   # Dec 31 2026: a story about drones alone is not a story about ships
 import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 
@@ -153,6 +154,7 @@ ESCALATION_LEVELS = {
 # - Closure declarations / exclusion zones
 # - Specific ship/cargo classes targeted
 # - Insurance market signals
+# Jan 1 2027: sea mines are read by sea_mines.py, no longer by phrases here ("deny" and "cleared" count).
 MARITIME_TRIGGERS = {
     5: [  # Active Strike — vessel struck / sunk / seized
         'sank', 'ship sunk', 'tanker sunk', 'vessel sunk',
@@ -161,7 +163,6 @@ MARITIME_TRIGGERS = {
         'port struck', 'hodeidah hit', 'al-hudaydah struck',
         'shipping lane closed', 'red sea closed',
         'lng carrier hit', 'container ship sunk', 'bulk carrier hit',
-        'mines detonated', 'mine struck ship', 'vessel struck mine',
         'ارسلنا الصاروخ',  # "We sent the missile" Arabic
         'استهدفنا السفينة',  # "We targeted the ship"
         # v1.3.0 operational Arabic
@@ -176,8 +177,6 @@ MARITIME_TRIGGERS = {
         'targeted vessel', 'attacking ship', 'engaged vessel',
         'bab el-mandeb closure', 'bab el mandab closure',
         'red sea blockade declared', 'naval blockade activated',
-        'we have laid mines', 'placing mines', 'mines deployed',
-        'mining the strait', 'mined shipping lane',
         'shoot and kill small boats', 'small boat threat red sea',
         'attack on us navy', 'targeting us warship',
         'سنغرق السفن',  # "We will sink ships"
@@ -197,8 +196,8 @@ MARITIME_TRIGGERS = {
         'مدمرة أمريكية',                # American destroyer
     ],
     3: [  # Direct Threat — named targets, time-bounded
-        'will target ships', 'will sink', 'will mine',
-        'threaten shipping', 'threaten to mine', 'threaten to close',
+        'will target ships', 'will sink',
+        'threaten shipping', 'threaten to close',
         'close the strait', 'block bab el-mandeb', 'block bab el mandab',
         'ban israeli ships', 'ban us ships', 'ban uk ships',
         'all ships warned', 'maritime exclusion zone',
@@ -1212,7 +1211,8 @@ def classify_articles(articles):
                     matched_actors.append(aid)
                     break
 
-        if not matched_actors:
+        # Jan 1 2027: "Tanker hits mine in southern Red Sea" names nobody. It sets the shipping line, not an actor's level.
+        if not matched_actors and not (head_yemen and _SM.level(head)):
             continue
 
         for actor_id in matched_actors:
@@ -1243,6 +1243,9 @@ def classify_articles(articles):
 
         if head_yemen and _SS.level(head) > lv['maritime']:
             lv['maritime'], hit['maritime'] = _SS.level(head), 'Houthi threat to or attack on ports or ships'
+
+        if head_yemen and _SM.level(head) > lv['maritime']:
+            lv['maritime'], hit['maritime'] = _SM.level(head), 'sea mines'
 
         if head_yemen and _IS.level(head) > lv['direct_strike']:
             lv['direct_strike'], hit['direct_strike'] = _IS.level(head), 'Houthi strike on Israel'
@@ -1813,6 +1816,7 @@ def _corroborate_and_split(articles):
     vec = {'maritime': {}, 'direct_strike': {}, 'ground': {}, 'somaliland': {}}
     by_target = {t: {} for t in _Y_TARGETS}
     inbound = {a: {} for a in _Y_INB_ACTORS}
+    mines = {}
     try:
         taken = _taken_cities(articles or [])
     except Exception:
@@ -1834,6 +1838,9 @@ def _corroborate_and_split(articles):
                                 ('ground', GROUND_TRIGGERS), ('somaliland', SOMALILAND_TRIGGERS)):
             said, said_head = _strike_words(vname, text, head)
             sea = _SS.level(head) if vname == 'maritime' and head_yemen else 0      # Dec 31 2026, shipping_story.py
+            if vname == 'maritime' and head_yemen and _SM.level(head):              # Jan 1 2027, sea_mines.py
+                sea = max(sea, _SM.level(head))
+                mines.setdefault(_SM.level(head), {}).setdefault(outlet, head)
             isr = _IS.level(head) if vname == 'direct_strike' and head_yemen else 0  # Jan 1 2027, israel_strike.py
             if isr:
                 by_target['israel'].setdefault(isr, {}).setdefault(outlet, (title[:140], hv))
@@ -1861,7 +1868,7 @@ def _corroborate_and_split(articles):
                     continue
                 if _Y_PREP.search(tl):
                     # Dec 24 2026: a deployment to a peace / monitoring mission is not escalation
-                    if _PM.is_mission(tl):
+                    if _PM.is_mission(tl) or _SM.about(head):    # the Houthis "deploy" the mines, not the coalition
                         continue
                     lv = 3
                 elif _Y_KINETIC.search(without_denied_attack(tl)) and not _Y_THREAT.search(tl):
@@ -1871,7 +1878,7 @@ def _corroborate_and_split(articles):
                 else:
                     continue
                 inbound[aname].setdefault(lv, {}).setdefault(outlet, (title[:140], False))
-    out = {'vectors': {}, 'detail': {}}
+    out = {'vectors': {}, 'detail': {}, 'sea_mines': _SM.summary(mines)}
     for vname, hits in vec.items():
         g, raw, why = _y_gate(hits)
         out['vectors'][vname] = g
@@ -2115,6 +2122,7 @@ def run_houthi_rhetoric_scan(days=3):
                if k not in ('maritime', 'direct_strike', 'ground')},
         },
         'corroboration': corroboration.get('detail', {}),
+        'sea_mines': corroboration.get('sea_mines'),     # Jan 1 2027: None, or the line for the page
         'version': '2.3.0-yemen-ground-fronts'
     }
 

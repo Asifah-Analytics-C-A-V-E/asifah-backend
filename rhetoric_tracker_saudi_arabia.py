@@ -42,6 +42,7 @@ from datetime import datetime, timezone, timedelta
 
 import requests
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
+import sea_mines as _SM        # Jan 1 2027: Houthi mines in the Red Sea belong on the Houthi line
 import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 import volume_hold as _VH      # Dec 24 2026: volume tops out at L2; L3+ needs a two-outlet event
 try:                            # Dec 24 2026: threats aimed at the Kingdom (shared rule, SCORING_NOTES.md)
@@ -1462,6 +1463,9 @@ def _kw_match(kw, text, tokens):
     return all(_tok(p) if p.isascii() else (p in text) for p in parts)
 
 
+_COALITION = re.compile(r'\bcoalition\b|التحالف', re.I)
+
+
 def _classify_article_actor(article):
     """Match an article against actor keyword lists, COUNTRY-GATED.
 
@@ -1475,7 +1479,10 @@ def _classify_article_actor(article):
 
     # GATE FIRST. An article that never names Saudi Arabia is not a Saudi
     # signal, however many actor keywords it happens to contain.
-    if not _passes_country_gate(text):
+    # Jan 1 2027: "Coalition accuses Houthis of planting mines in Red Sea" is Saudi news without the word Saudi.
+    head  = _ER.headline_of(article)
+    mines = _SM.about(head)
+    if not _passes_country_gate(text) and not (mines and _SM.level(head) and _COALITION.search(head)):
         return []
 
     # v2.2.0: apostrophe dropped from the token class. "Riyadh's" was a single
@@ -1492,6 +1499,15 @@ def _classify_article_actor(article):
                 hit_count += 1
         if hit_count > 0:
             matches.append((actor_id, hit_count))
+    if mines:
+        # Filed on the Houthi line. Under the Royal Court only when the first line itself names the court:
+        # the crown prince's name in a comment below the news put the Dec 31 mine story there.
+        first = _normalize_text(head.split('\n')[0])
+        words = set(re.findall(r"[a-z0-9]+", first))
+        matches = [m for m in matches if m[0] != 'royal_court_mbs' or
+                   any(_kw_match(k, first, words) for k in ACTORS['royal_court_mbs']['keywords'])]
+        if not any(m[0] == 'houthi_yemen' for m in matches):
+            matches.append(('houthi_yemen', 1))
     return matches
 
 
