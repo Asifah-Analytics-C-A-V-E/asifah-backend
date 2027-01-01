@@ -41,6 +41,7 @@ _ISR_ARMY = r"(?:israel|idf|israeli (?:military|army|air force|air defen[cs]es?|
 _SIRENS = _rx(r"\b(?:sirens?|explosions?|blasts?|alarms?|air[ -]raid alerts?|shelters?)\b.{0,40}?\b%s.{0,40}?\b(?:houthis?|yemen)\b|\b%s.{0,30}?\b(?:sirens?|explosions?|blasts?|alarms?|shelters?)\b.{0,40}?\b(?:houthis?|yemen)\b|\b(?:houthis?|yemen)\b.{0,50}?\b(?:sirens?|explosions?|blasts?|alarms?|shelters?)\b.{0,25}?\b%s" % (_PLACE, _PLACE, _PLACE))
 _STOP = _rx(r"\b(?:intercept(?:s|ed|ing|ion|ions)?|shot down|shoots? down|downed|downs|thwart\w*|foil\w*|repel\w*|destroyed (?:a |the )?" + _WEAPON + r"|fell short|falls short)\b")
 _OTHER_ARMS = _rx(r"\b(?:hezbollah|hizballah|hizbullah|hamas|iran(?:ian)?|lebanon|gaza)\b")
+_SOMEWHERE = _rx(r"\b(?:in|at|on|hits?|strikes?|struck) (?:the )?(?:[\w'-]+ ){0,2}?(?:OTHER_|aqaba|sinai|taba|gulf|red sea|open area in (?:jordan|egypt))\b(?!.*\b%s.*\b%s)" % (_PLACE, _PLACE))
 _WAS_STOPPED = _rx(r"\b(?:was|were|been) (?:intercepted|shot down|downed)\b")
 _CLAIM = _rx(r"\b%s (?:[\w'-]+ ){0,2}?(?:claims?|claimed|say|says|said|announce[sd]?|tak(?:e|es)|took)\b" % _HOU)
 _MAYBE = _rx(r"\b(?:could|may|might|would|if|whether|possible|potential|fears? of|braces?|prepar\w+ for|ready to|readies|drill|exercise|simulat\w+|unless|until|can)\b")
@@ -79,6 +80,9 @@ def level(headline):
     h = ' '.join(str(headline or '').replace('\u2019', "'").replace('\u2018', "'").replace('\u201c', ' ').replace('\u201d', ' ').split())
     h = ' '.join(without_denied_attack(h).split())
     whole = h
+    # "lands in Aqaba, near Israel's Eilat": the place that was hit is the first one
+    h = re.sub(r"(?<=\w),? (?:near|close to|next to|across from|bordering|opposite|not far from|north of|south of) (?:the )?(?:border with )?%s(?: %s)?(?=\W|$)" % (_PLACE, _PLACE),
+               lambda m: m.group(0) if not _SOMEWHERE.search(h[:m.start()]) else ' ', h, flags=re.I)
     h = ' '.join(_ASIDE.sub(' ', h).split())
     h = re.sub(r"\b(?:riyadh|jeddah|saudi arabia|the uae|uae|abu dhabi)(?:,| and|, and) (?:on |at )?(?=%s)" % _PLACE, '', h, flags=re.I)   # "attacks on Riyadh and Tel Aviv"
     h = re.sub(r"\bnot (?:on |at |against )?%s" % _PLACE, ' ', h, flags=re.I)

@@ -124,7 +124,11 @@ Israel: Houthi missile strikes Ashdod, 2 dead
 Israel's Eilat hit by Houthi drone, six hurt
 Houthi missile hits Israeli town, two hurt
 Houthi drone slams into building in Tel Aviv, one dead
-Houthi missile hits Tel Aviv, Saudi Arabia condemns attack''',
+Houthi missile hits Tel Aviv, Saudi Arabia condemns attack
+Houthi missile lands near Israel's Ben Gurion airport
+Houthi missile hits near Tel Aviv
+Houthi drone hits hotel in Eilat, near Jordan border
+Houthi missile hits town near Haifa''',
     4: '''Houthis launch ballistic missile at Israel, sirens in Tel Aviv
 IDF intercepts missile launched from Yemen
 Israeli military says it intercepted ballistic missile fired from Yemen
@@ -285,7 +289,12 @@ Houthi missile hits Riyadh but Israel stays out
 Houthi missile fired at Riyadh is shot down with Israeli help
 Netanyahu condemns Houthi missile attack on Riyadh
 Houthis hit Saudi refinery hours after Israel struck Hodeidah
-Oil jumps as Houthi missile hits Yanbu, Israel shuts gas field''',
+Oil jumps as Houthi missile hits Yanbu, Israel shuts gas field
+Houthi missile lands in Aqaba, near Israel's Eilat
+Houthi drone crashes in Sinai near Israel border
+Houthi missile falls in Egypt's Taba, close to Eilat
+Houthi missile hits Jordan's Aqaba across from Eilat
+Houthi drone hits Aqaba hotel near Eilat''',
 }
 wrong = [(w, S.level(h), h) for w, t in HEADLINES.items() for h in t.split('\n') if S.level(h) != w]
 for w in wrong:
