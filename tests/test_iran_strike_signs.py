@@ -254,6 +254,15 @@ check('shelters, two outlets', X.shelters(NEWS, NOW)['weight'], 1.0)
 plan = X.strike_planning(NEWS, NOW)
 check('planning, each with its own sources', (plan['sure'], plan['weight']), (True, 1.0))
 check('planning never from posts', X.strike_planning(POSTS, NOW), None)
+# Jan 1 2027, on the live page: two denials stood among the planning reports.
+NO_PLAN = [art('Trump says no ‘imminent’ plans for Iran strikes as Gulf readies for conflict', 'The Times', 3), art("'Nothing imminent' planned against Iran, Trump says after reports he was weighing strikes", 'BBC', 3),
+           art('Trump says no ‘imminent’ plans to strike Iran but warns regime is ‘misbehaving’', 'CNN', 3)]
+check('denials plan nothing', X.strike_planning(NO_PLAN, NOW), None)
+more = X.strike_planning(NEWS + NO_PLAN, NOW)
+check('real planning stays, without the denials', (more['sure'], more['weight'], more['reports_by']), (True, 1.0, plan['reports_by']))
+for h in ('Trump Mulls New Iran Strikes While Pentagon Reworks Contingency Plans For A Retaliation From Cuba', 'Trump weighs resuming military operations against Iran: Reuters',
+          'Trump says nothing imminent as Pentagon prepares strikes on Iran'):
+    check('still planning: ' + h, bool(X.strike_planning([art(h, 'TWZ', 3)], NOW)), True)
 
 # The whole watch. Redis is not there in a test.
 D._redis_get = lambda k: None
@@ -317,6 +326,38 @@ for h in ('Trump says nothing imminent as Pentagon briefs strike options on Iran
     check('still preparation: ' + h, len(D._preparation_from_pool([art(h, 'Reuters', 3)])), 1)
 for h in SAYS_NO:
     check('no preparation: ' + h, len(D._preparation_from_pool([art(h.lstrip('*'), 'Reuters', 3)])), 0)
+
+# v1.5.2: every list of the watch, with a denial (nothing) and with a real report (still read).
+LISTS = {
+    'iran_airspace': (D.detect_iran_airspace, ('Iran denies Tehran airport closed', 'Reports of Tehran airport closed are false, officials say', 'No Tehran airspace closed, aviation agency says', 'طهران تنفي: Tehran airport closed'),
+                      ('Tehran airport closed until Sunday', 'Tehran airport closed as Iran denies attack', 'Iran airspace closed, no reason given', 'Iran has not said why Tehran airport closed')),
+    'regional_notams': (D.detect_regional_notams, ('Qatar denies Doha airport closed', 'Kuwait airport closed? Not true, says aviation authority'), ('Doha airport closed after alert', 'Iraq airspace closed as Baghdad denies attack')),
+    'adversary_defensive': (D.detect_adversary_defensive, ('Iran denies Natanz alert', 'No Fordow alert, Iranian agency says', 'Tehran dismisses reports of IRGC mobilization'), ('Natanz alert raised by Iran', 'IRGC mobilization ordered; Iran denies talks')),
+    'principal_friction': (D.detect_principal_friction, ('White House denies emergency NSC meeting', 'No urgent cabinet meeting tonight, Netanyahu office says', 'Report of Trump Netanyahu heated call is fake news, aide says'), ('Emergency NSC meeting on Iran tonight', 'Trump warns Netanyahu on Iran')),
+    'rumored': (D.detect_rumored_signals, ('US official denies Iran strike imminent', 'No Iran strike imminent, sources say'), ('Iran strike imminent, sources say', 'Iran strike imminent as Tehran denies talks')),
+    'rumored posts': (lambda a: D.detect_rumored_signals([dict(x, source='Telegram @clashreport') for x in a]), ("Trump on Iran:\n\nThey're really misbehaving. Nothing imminent, but Iran is misbehaving.\n\nREAD MORE", '— The Hormozgan Governor’s Office denies any impacts in Bandar Abbas, Sirik, or Qeshm. CENTCOM has also denied carrying out any strikes, according to U.S. media reports.',
+                      'There are no American strikes in Iran tonight', 'CENTCOM: no strikes on Iran tonight'), ('— Initial reports of U.S. airstrikes on Qeshm and Bandar Abbas, southern Iran.', 'Iran denies talks. US aircraft positioning for a strike on Iran')),
+    'preparation': (lambda a: {'active': bool(D._preparation_from_pool(a))}, ('No THAAD for Israel in Iran crisis, Pentagon says', 'Military options off the table on Iran, Vance says', 'Report on strike options for Iran is fake news, Hegseth says'),
+                    ("Trump won't rule out military options on Iran", 'Israel neither confirms nor denies strike plans for Iran', "Pentagon won't deny strike options on Iran", 'Trump: no decision yet on strike options for Iran',
+                    'US denies Iran access to funds as Pentagon reviews strike options', "Pentagon hasn't ruled out strike options on Iran", 'Munitions flown to Israel as Iran denies nuclear work')),
+    'planning': (lambda a: {'active': bool(X.strike_planning(a, NOW))}, ('Report that US plans strikes on Iran is false, Pentagon says', 'Trump denies planning strikes on Iran'), ('US plans strikes on Iran, officials say', 'Pentagon prepares strikes on Iran, officials say')),
+    'base_clearing': (lambda a: X.base_clearing(a, NOW), ('CENTCOM denies US aircraft leave Al Udeid', 'No plans to withdraw US personnel from Al Udeid', 'US troops are not being evacuated from Al Udeid, Qatar says', "US won't pull aircraft from Al Udeid"),
+                      ('US pulls aircraft from Al Udeid air base', 'US evacuates personnel from Al Udeid, denies strike plans')),
+    'shelters': (lambda a: X.shelters(a, NOW), ('Home Front Command denies ordering Israeli cities to open shelters', 'No order to open shelters, Israeli army says', 'Israeli cities have not been told to open shelters', 'Report that Israel opens shelters is false, mayor says'),
+                 ('Israeli cities open shelters, but the army did not order it', 'Israeli cities open public shelters as IDF denies change in guidelines')),
+    'buildup': (lambda a: X.buildup(a, NOW), ('Pentagon denies sending US bombers to Diego Garcia', 'No US carrier heading to Middle East, Navy says', "US isn't sending more bombers to Middle East", 'Hegseth rules out sending US bombers to Middle East', 'Report of US bombers landing at Diego Garcia is false'),
+                ('US bombers land at Diego Garcia', 'US sends bombers to Diego Garcia, denies strike plans')),
+    'hostilities': (lambda a: {'active': D._is_hostility_article(D._article_text(a[0]), D._article_text(a[0], raw=True))}, ('CENTCOM denies F-35 shot down by Iran', 'Claim that Iran downed US jet is false'), ('Iran says US drone shot down near Hormuz', 'Tanker hit near Hormuz as Iran denies role')),
+    'talks': (lambda a: {'active': bool(D._scan_keywords(a, D.DIPLOMATIC_SUPPRESSION_KEYWORDS))}, ('White House rules out direct talks with Iran', 'No direct talks with Iran, Vance says', 'Tehran denies Witkoff Tehran visit', 'Direct talks with Iran called off'), ('Direct talks with Iran begin in Doha', 'Iran nuclear talks resume as Trump rules out deal')),
+}
+for name, (read, deny, real) in LISTS.items():
+    for want, heads in ((False, deny), (True, real)):
+        for h in heads:
+            check('%s, %s: %s' % (name, 'real' if want else 'denied', h), bool((read([art(h, 'Reuters', 3)]) or {}).get('active')), want)
+# The denial can stand in the text under the headline.
+under = dict(art('Trump meets aides on Iran', 'Reuters', 3), description='He said there are no plans to strike Iran. Aides left at noon.')
+check('no preparation from the text below', len(D._preparation_from_pool([under])), 0)
+check('but a real one counts', len(D._preparation_from_pool([dict(under, description='Aides showed him strike options. He denies a decision.')])), 1)
 
 # The watch's own searches go to the watch only, and a failure there stops nothing.
 X.own_news = lambda: [dict(a, feed_type='rss') for a in BOMBERS]
