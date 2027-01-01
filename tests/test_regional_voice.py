@@ -629,6 +629,18 @@ ok('... and not the event of a country at L3', lead_('A strike hit a port in Egy
 quiet_ = lambda t: [x for x in eu_(so_what=t)[1] if 'quiet' in x]
 ok('"until a truce holds for 7 quiet days" calls nobody quiet', not quiet_('Ukraine stays at L4 until a truce holds for 7 quiet days.'), quiet_('Ukraine stays at L4 until a truce holds for 7 quiet days.'))
 ok('... and "Ukraine is quiet" is still refused', quiet_('Ukraine is quiet this week.'))
+ok('... also when the headline gives only the city', not lead_("Israel killed a commander in a strike outside Beirut and hit a bus near Tripoli"), lead_("Israel killed a commander in a strike outside Beirut and hit a bus near Tripoli"))
+ok('... but a group alone is no place', lead_('Israel killed a Hizballah commander'))
+MX = {'countries': [L4_('yemen', 'Yemen', 5), L4_('iraq', 'Iraq'), L4_('kuwait', 'Kuwait'), L4_('egypt', 'Egypt', 3)]}
+one_ = {'headline': 'A strike hit a port in Yemen', 'so_what': 'Ships leave the port of Aden. Food gets scarce in the south.', 'read': 'x', 'watch': ['Whether a second strike hits Yemen']}
+two_ = {'headline': 'A strike hit a factory in Egypt', 'so_what': 'Workers in the city lose their jobs.', 'read': 'A strike hit Yemen, which is at L5, active conflict. A strike hit Iraq. Iraq is at L4, a coercion posture. A strike hit Kuwait. Kuwait is also at L4. Egypt is at L3.', 'watch': ['Whether a second strike hits Yemen']}
+mend = R.repair(R.check(two_, MX)[0], MX, [one_])
+ok('a headline from the other draft brings its own "so_what"', mend and mend['headline'] == one_['headline'] and mend['so_what'] == one_['so_what'], mend)
+ok('... and the event of the old headline stays in "read"', mend and mend['read'].startswith('A strike hit a factory in Egypt. '), mend)
+MM = {'levels': {'yemen': 5}, 'events': {}, 'lead': 'yemen'}
+rec_ = lambda **kw: dict({'view': one_, 'prompt_version': R.PROMPT_VERSION, 'levels_at_write': {'yemen': 5}, 'fingerprint': R.fingerprint(MM), 'voice_version': '2.8.2'}, **kw)
+ok('a text that code mended is written again once by newer rules', R.decide(rec_(style_flags=['code took out: x']), MM, 0)[0] == 'upgrade')
+ok('... and no other text is', R.decide(rec_(style_flags=['Haiti: no event']), MM, 0)[0] == 'reuse' and R.decide(rec_(style_flags=['code took out: x'], voice_version=R.__version__), MM, 0)[0] == 'reuse')
 real_pm = sys.modules.get('prediction_markets')
 sys.modules['prediction_markets'] = types.SimpleNamespace(latest=lambda: {'items': [
     {'id': 'a', 'label': 'A strike', 'pages': ['region:me'], 'flags': [{'kind': 'move', 'text': 'up'}], 'headline': {'odds': 89, 'ends': soon(9), 'ends_label': 'Dec 31', 'question': 'Strike by Dec 31?'}},

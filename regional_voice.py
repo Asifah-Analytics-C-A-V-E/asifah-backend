@@ -80,7 +80,7 @@ import requests
 import gpi_voice as _gv
 import voice_levels as _vl
 
-__version__ = '2.8.2'
+__version__ = '2.8.3'
 PROMPT_VERSION = 'regional-v12'   # a prompt upgrade rewrites each region once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
@@ -366,7 +366,9 @@ def check(obj, facts):
     if _LEVEL_RX.search(v['headline']) or re.search(r'\b(?:high(?:est)?|top) level\b', v['headline'], re.I):
         hard.append('the headline gives a level. It must say what happened')
     # Jan 1 2027: seven countries at L4 stood in the order of the alphabet, and a headline on Lebanon's main event was refused three times.
-    if rows and not _named_in(v['headline'], rows[:3] + [c for c in rows[3:] if c['level'] >= 4]):
+    # "... in a strike outside Beirut" names Lebanon for the reader, so its place counts as its name.
+    top = rows[:3] + [c for c in rows[3:] if c['level'] >= 4]
+    if rows and not _named_in(v['headline'], top) and not any(_act_there(c['id'], v['headline']) for c in top):
         hard.append('the headline does not name %s' % ' or '.join(c['country'] for c in rows[:3]))
     if n(v['so_what']) > 75:
         hard.append('"so_what" has %d words, and 60 is the most' % n(v['so_what']))
@@ -636,13 +638,21 @@ def _headline_faults(v, facts):
 def repair(view, facts, spare=()):
     """A text that still breaks a hard rule after the second try: code takes out the sentences that break it.
     None when too little would be left. It adds no words of its own. A headline that breaks a rule gives way to the
-    writer's other headline (spare), or else to the tracker's own event."""
+    writer's other headline (spare), or else to the tracker's own event. "so_what" explains the headline, so it comes
+    with it from the same draft, and the old headline stays as a sentence of "read" when only its place was wrong."""
     v = dict(view)
     rows = _rows(facts)
-    if _headline_faults(v, facts):
+    faults = _headline_faults(v, facts)
+    if faults:
         event = next((x for x in (rows[0].get('what_happened') or []) if len(x.split()) <= 20), '') if rows else ''
-        for line in list(spare) + ([_vl.placed(rows[0]['id'], event).rstrip('.')] if event else []):
+        for other in list(spare) + ([_vl.placed(rows[0]['id'], event).rstrip('.')] if event else []):
+            line = other['headline'] if isinstance(other, dict) else other
             if not _headline_faults(dict(v, headline=line), facts):
+                if isinstance(other, dict):
+                    v['so_what'] = other['so_what']
+                    told = dict(v, headline=line, read=v['headline'] + '. ' + v['read'])
+                    if all('does not name' in x for x in faults) and len(check(told, facts)[1]) <= len(check(dict(v, headline=line), facts)[1]):
+                        v = told
                 v['headline'] = line
                 break
         else:
@@ -1071,6 +1081,8 @@ def decide(latest, meta, now):
     """('reuse' | 'upgrade' | 'event' | 'story' | 'page' | 'wait', the reason in words). No Redis, no call."""
     if not latest.get('view') or latest.get('prompt_version') != PROMPT_VERSION or not isinstance(latest.get('levels_at_write'), dict):
         return 'upgrade', 'no text by the present rules yet'
+    if latest.get('voice_version') != __version__ and any(str(x).startswith('code took out') for x in latest.get('style_flags') or []):
+        return 'upgrade', 'code mended this text, and the rules are newer now'        # two regions of Jan 1 2027, not all five
     if latest.get('fingerprint') == fingerprint(meta):
         return 'reuse', ''
     moves = _moves(latest['levels_at_write'], meta['levels'])
@@ -1128,7 +1140,7 @@ def _ask(facts):
         kept = []
         for obj, view, hard, soft in reversed(seen):
             print('[Regional voice] %s refused text (%s): %s' % (facts.get('region'), '; '.join(hard)[:300], json.dumps(view, ensure_ascii=False)[:1500]))
-            fixed = repair(view, facts, [x[1]['headline'] for x in seen if x[1] is not view])
+            fixed = repair(view, facts, [x[1] for x in seen if x[1] is not view])
             if fixed:
                 fixed = polish(fixed, facts)
                 kept.append((sum(len(_vl.sentences(view[f])) - len(_vl.sentences(fixed[f])) for f in ('so_what', 'read')) + len(check(fixed, facts)[2]), len(kept), fixed, hard))
