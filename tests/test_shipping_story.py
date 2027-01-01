@@ -203,8 +203,6 @@ for h, w in (('تحالف اليمن: تدمير ورش لتجميع مكونا�
     ok('drones: ' + h, S.names_sea(DRONES, h), w)
 ok('a troop carrier is no ship', S.names_sea(DRONES, 'مسيرات حوثية تستهدف ناقلة جند في تعز'), False)
 ok('an air crew is no ship crew', S.names_sea('firing on', 'Houthis firing on air crew over Taiz'), False)
-ok('land mines', S.names_sea('mines deployed', 'Houthi mines deployed around Taiz'), False)
-ok('sea mines', S.names_sea('mines deployed', 'Houthi mines deployed in Red Sea'), True)
 ok('a phrase about ships needs nothing more', S.names_sea('tanker sunk', 'Tanker sunk off Yemen'), True)
 
 

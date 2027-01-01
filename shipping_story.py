@@ -38,15 +38,12 @@ _PORT_AR = r"(?:ال|لل|بال|وال|ب|ل|و)?(?:ميناء|مينائي|م�
 _SEA = _rx(r"\b(?:" + _SHIP + "|" + _PORT + r"|(?<!air )(?<!news )(?<!tv )(?<!camera )(?<!film )(?<!ambulance )(?<!rescue )(?<!fire )(?<!medical )crews?|crew ?members|sailors?|seafarers?|mariners?|shipping|"
            r"straits?|bab[ -](?:el|al)[ -]manda?e?b|naval|navy|maritime)\b|"
            + _SHIP_AR + "|" + _PORT_AR + r"|مضيق|باب المندب|الملاح[ةه]|بحار[ةه]|طاقم (?:ال)?(?:سفين|ناقل)|حامل[ةه] (?:ال)?طائرات")
-_SEA_NAME = _rx(r"\bred sea\b|\bgulf of aden\b|\barabian sea\b|البحر ال[أا]حمر|خليج عدن|البحر العربي")
 
 # Phrases on the shipping list that say nothing about the sea.
 OPEN_WORDS = frozenset((
     'launching attack', 'firing on', 'threaten to close', 'no safe passage', 'passage denied',
     'ارسلنا الصاروخ', 'إصابة مباشرة', 'بيان القوات المسلحة اليمنية', 'عملية عسكرية', 'عملية نوعية',
     'طائرة مسيرة', 'مسيرات', 'أم الرشراش'))
-# Mines are laid on land too. Here the name of the sea is enough.
-MINE_WORDS = frozenset(('mines detonated', 'we have laid mines', 'placing mines', 'mines deployed', 'will mine', 'threaten to mine'))
 
 
 def _clean(headline):
@@ -55,10 +52,9 @@ def _clean(headline):
 
 def names_sea(phrase, headline):
     """May this phrase set the shipping line at L3 or higher in this headline?"""
-    if phrase not in OPEN_WORDS and phrase not in MINE_WORDS:
+    if phrase not in OPEN_WORDS:
         return True
-    h = _clean(headline)
-    return bool(_SEA.search(h)) or (phrase in MINE_WORDS and bool(_SEA_NAME.search(h)))
+    return bool(_SEA.search(_clean(headline)))
 
 
 _HOU = r"(?:houthis?|huthis?|ansar ?allah|ansarullah|saree|yemen(?:'s|i)? (?:rebels|armed forces))"

@@ -498,6 +498,9 @@ def _build_action_reads(scan_data, red_lines_triggered):
         bab_read = ('No closure-convergence signals this cycle -- Bab el-Mandeb traffic-threat '
                     'posture at baseline.')
         bab_color = '#6b7280'
+    mines_line = (scan_data.get('sea_mines') or {}).get('line', '')      # Jan 1 2027, sea_mines.py
+    if mines_line:
+        bab_read += ' ' + mines_line
 
     # ── Question 2: Direct strikes on Israel (Jan 1 2027: only strikes aimed at Israel) ──
     israel_strike = _strikes_on_israel(scan_data)
