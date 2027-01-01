@@ -67,7 +67,12 @@ rules, and it only ever raises a level:
   * Headlines in English and French are read. A peace in another language only is missed, and
     then the level stays at L3.
 
-    result = war_floor.hold(result, 'niger', articles, _redis_get, _redis_set, ladder=LADDER)
+    result = war_floor.hold(result, 'niger', articles, _redis_get, _redis_set, ladder=LADDER,
+                            reads=ladder_rung, rule=(_LADDER_RX,))
+
+A CONFIRMED L4 STAYS FOR 48 HOURS through a scan that lost its story (l4_memory.py says which
+attacks count). It ends at once when two outlets correct the report or report a peace, and when
+the country's own rule for L4 changes.
 
 No fetch, no AI call. One small Redis record per country: <tracker>:truce_state.
 """
@@ -75,7 +80,7 @@ No fetch, no AI call. One small Redis record per country: <tracker>:truce_state.
 import re
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.2.1'
+__version__ = '1.3.0'   # Jan 1 2027: a confirmed L4 stays for 48 hours in every country at war (l4_memory.py)
 
 QUIET_DAYS = 7
 BROKEN_AFTER_DAYS = 3
@@ -494,12 +499,13 @@ def _act_item(act, articles, now):
             'language': str(a.get('language') or 'en')[:2], 'published': min(when, now).isoformat()}
 
 
-def rest(tracker, articles, redis_get, redis_set, raw=0, act=None, loud=False, now=None):
+def rest(tracker, articles, redis_get, redis_set, raw=0, act=None, loud=False, now=None, rule=None):
     """(floor, reason, info) for level_gate.apply(). 3 while the war goes on, 2 after a peace
     and 30 quiet days, 4 when a scan lost an attack that set L4 in the last 48 hours.
       articles  this scan's stories about the country
       raw       the level that the tracker read from attacks, before level_gate.py
-      act       the attack that two outlets confirm (confirmed_act.find), or None
+      act       the attack that two outlets confirm (l4_memory.pick or confirmed_act.find), or None
+      rule      the fingerprint of the country's own rule for L4 (l4_memory.fingerprint), or None
       loud      two outlets report attacks, by the tracker's own reading. Or a function that says so:
                 it runs only once a peace is on record, because the count of quiet days needs it
     Fails closed at L3."""
@@ -556,14 +562,11 @@ def rest(tracker, articles, redis_get, redis_set, raw=0, act=None, loud=False, n
             gap = now if truce else gap                 # an empty scan is not a quiet one
 
         # An attack that two outlets confirmed set L4. Keep it through a scan that lost it.
-        item = _act_item(act, articles, now) if raw >= 4 else None
-        if item:
-            record['four'] = {'item': item, 'seen': now.isoformat()}
-        four = record.get('four') if isinstance(record.get('four'), dict) else None
-        seen, born = _ts(four, 'seen'), _ts((four or {}).get('item'), 'published')
-        if four and not (seen and born and now - seen <= timedelta(hours=KEEP_L4_HOURS) and now - born <= timedelta(days=L4_NEWS_DAYS)):
-            record.pop('four', None)
-            four = None
+        item = (act if act.get('titles') else _act_item(act, articles, now)) if raw >= 4 and isinstance(act, dict) else None
+        four, ended = _four(tracker, war, record, item, held, news, now, rule)
+        born = _ts((four or {}).get('item'), 'published')
+        if ended:
+            info['memory_ended'] = ended
 
         for k, v in (('truce_since', truce), ('last_loud', last_loud), ('gap_until', gap), ('last_scan', last_scan)):
             if v:
@@ -586,6 +589,42 @@ def rest(tracker, articles, redis_get, redis_set, raw=0, act=None, loud=False, n
     except Exception as e:
         print('[War Floor] %s failed closed at L%d: %s' % (tracker, REST_LEVEL, str(e)[:80]))
         return REST_LEVEL, war['reason'], dict(info, floor=REST_LEVEL)
+
+
+def _four(tracker, war, record, item, held, news, now, rule):
+    """(the kept attack or None, why the memory ended or ''). Changes the record. A country without
+    l4_memory.py beside it keeps the clock alone."""
+    if item:
+        record['four'] = dict({'item': item, 'seen': now.isoformat()}, **({'rule': rule} if rule else {}))
+    four, ended = record.get('four') if isinstance(record.get('four'), dict) else None, ''
+    if four:
+        seen, born = _ts(four, 'seen'), _ts(four.get('item'), 'published')
+        peace = [held[p[0]] for p in war['pairs'] if p[0] in held]
+        if not (seen and born and now - seen <= timedelta(hours=KEEP_L4_HOURS) and now - born <= timedelta(days=L4_NEWS_DAYS)):
+            ended = 'old'
+        elif rule and four.get('rule') != rule:
+            ended = 'rule'
+        elif len(peace) == len(war['pairs']) and max(peace) > born:
+            ended = 'peace'
+        else:
+            try:
+                import l4_memory
+                took_back = l4_memory.corrected(four['item'], news, tracker, now)
+            except Exception as e:
+                took_back = ''
+                print('[War Floor] %s: corrections not read (%s)' % (tracker, str(e)[:80]))
+            if took_back:
+                ended = 'corrected'
+                record['four_void'] = {'titles': four['item'].get('titles') or [four['item'].get('title') or ''], 'at': now.isoformat(), 'by': took_back[:200]}
+        if ended:
+            record.pop('four', None)
+            if ended != 'old':
+                print('[War Floor] %s: the kept L4 ended (%s). %s' % (tracker, ended, str(four['item'].get('title') or '')[:100]))
+            four = None
+    void = _ts(record.get('four_void'), 'at') if isinstance(record.get('four_void'), dict) else None
+    if record.get('four_void') and not (void and now - void <= timedelta(days=L4_NEWS_DAYS)):
+        record.pop('four_void', None)
+    return four, ended
 
 
 def _list(words):
@@ -645,9 +684,14 @@ def news_act(articles, says, now=None):
         return None
 
 
-def hold(result, tracker, articles, redis_get, redis_set, ladder=None, level_keys=None, name=None, now=None):
+def hold(result, tracker, articles, redis_get, redis_set, ladder=None, level_keys=None, name=None, now=None, own=None, reads=None, rule=None, attack_news=None):
     """The war rule for a finished result: after level_gate.apply() and the pattern rules. It raises a
-    level that is under the resting level, and says why. It never lowers one. Never raises an error."""
+    level that is under the resting level, and says why. It never lowers one. Never raises an error.
+    For the 48-hour memory of a confirmed L4 (l4_memory.py):
+      own          the act that the country's own rule found, as level_gate.apply(act=...) gets it
+      reads        the level that the country's own rule gives to one headline
+      rule         that rule itself: its word lists, patterns, functions or files. Without it, nothing is kept
+      attack_news  the stories that may confirm an attack, when not all may (Pakistan)"""
     if (tracker not in RESTS and tracker != 'russia') or not isinstance(result, dict):
         return result
     now = now or datetime.now(timezone.utc)
@@ -663,7 +707,18 @@ def hold(result, tracker, articles, redis_get, redis_set, ladder=None, level_key
         if tracker == 'russia':
             floor, reason, info = follow_ukraine(redis_get)
         else:
-            floor, reason, info = rest(tracker, news, redis_get, redis_set, loud=lambda: read >= REST_LEVEL or _fought(tracker, news, now), now=now)
+            kept, mark = None, None
+            if rule:
+                try:
+                    import l4_memory
+                    mark = l4_memory.fingerprint(rule)
+                    if level >= 4:
+                        void = (redis_get('%s:truce_state' % tracker) or {}).get('four_void')
+                        kept = l4_memory.pick(news if attack_news is None else attack_news, tracker, now, own=own, reads=reads, result=result, void=void)
+                except Exception as e:
+                    print('[War Floor] %s: no attack kept (%s)' % (tracker, str(e)[:80]))
+            floor, reason, info = rest(tracker, news, redis_get, redis_set, raw=level, act=kept, rule=mark,
+                                       loud=lambda: read >= REST_LEVEL or _fought(tracker, news, now), now=now)
         info['news_level'] = read           # what this week's news reads by itself
         result['war_floor'] = info
         says = result.get('level_explainer') if isinstance(result.get('level_explainer'), dict) else {}
@@ -682,8 +737,15 @@ def hold(result, tracker, articles, redis_get, redis_set, ladder=None, level_key
         weak = scan.get('scan') in ('thin', 'failed') or scan.get('state') in ('kept', 'no_reading')
         text = '%s is at L%d, a %s posture. %s%s' % (level_gate._display_name(tracker, name), floor, label.lower(), line,
                                                     ' Our newest scan found too little news, so it cannot show a change.' if weak else '')
-        top = {'headline': '', 'outlet': ''}
-        if read >= REST_LEVEL and level < REST_LEVEL and says.get('headline') and not weak:
+        top, kept = {'headline': '', 'outlet': ''}, info.get('attack') if floor == 4 else None
+        if kept:                          # the page names the attack that holds the level, not the week's top story
+            say = 'Two or more outlets reported the same attack on %s.' % _day(_ts(kept, 'published'))
+            title = _headline(kept).rstrip('.')
+            top = {'headline': title, 'outlet': kept.get('source') or ''}
+            text = '%s is at L4, a %s posture. %s The report: \u201c%s\u201d%s. %s' % (
+                level_gate._display_name(tracker, name), label.lower(), say, title, ' (%s)' % top['outlet'] if top['outlet'] else '', line)
+            result['level_act'] = {'at': 4, 'say': say, 'item': dict(kept, outlet=top['outlet'])}
+        if read >= REST_LEVEL and level < REST_LEVEL and says.get('headline') and not weak and not kept:
             # News of an act is there, but the shared level rule held it. The page names that news too.
             top = {'headline': says['headline'], 'outlet': says.get('outlet') or ''}
             text = '%s is at L%d, a %s posture. %s The top report this week is \u201c%s\u201d%s. One report or one topic is not enough for a higher level.' % (
