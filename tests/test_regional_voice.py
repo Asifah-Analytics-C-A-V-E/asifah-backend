@@ -631,6 +631,9 @@ ok('"until a truce holds for 7 quiet days" calls nobody quiet', not quiet_('Ukra
 ok('... and "Ukraine is quiet" is still refused', quiet_('Ukraine is quiet this week.'))
 ok('... also when the headline gives only the city', not lead_("Israel killed a commander in a strike outside Beirut and hit a bus near Tripoli"), lead_("Israel killed a commander in a strike outside Beirut and hit a bus near Tripoli"))
 ok('... but a group alone is no place', lead_('Israel killed a Hizballah commander'))
+city_ = R.check({'headline': 'Israel killed a commander in a strike outside Beirut', 'so_what': "The commander led Lebanon's largest armed group, so the group is weaker. People in the south fear more strikes.", 'read': 'x', 'watch': []},
+                {'countries': [L4_('israel', 'Israel', 3), L4_('lebanon', 'Lebanon')]})
+ok('a headline on Beirut keeps its explanation on Lebanon', 'leaves the event' not in ' '.join(city_[2]), city_[2])
 MX = {'countries': [L4_('yemen', 'Yemen', 5), L4_('iraq', 'Iraq'), L4_('kuwait', 'Kuwait'), L4_('egypt', 'Egypt', 3)]}
 one_ = {'headline': 'A strike hit a port in Yemen', 'so_what': 'Ships leave the port of Aden. Food gets scarce in the south.', 'read': 'x', 'watch': ['Whether a second strike hits Yemen']}
 two_ = {'headline': 'A strike hit a factory in Egypt', 'so_what': 'Workers in the city lose their jobs.', 'read': 'A strike hit Yemen, which is at L5, active conflict. A strike hit Iraq. Iraq is at L4, a coercion posture. A strike hit Kuwait. Kuwait is also at L4. Egypt is at L3.', 'watch': ['Whether a second strike hits Yemen']}

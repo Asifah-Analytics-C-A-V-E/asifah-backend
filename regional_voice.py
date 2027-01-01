@@ -244,6 +244,11 @@ def _named_in(text, rows):
     return [c for c in rows if _vl._named(c['id'], text) or re.search(r'(?<!\w)%s(?!\w)' % re.escape(c['country']), text)]
 
 
+def _told_of(headline, rows):
+    """The countries that a headline is on. "... in a strike outside Beirut" names Lebanon for the reader, so a place counts as its country."""
+    return [c for c in rows if _named_in(headline, [c]) or _act_there(c['id'], headline)]
+
+
 _SMALL = {'the', 'and', 'for', 'from', 'with', 'after', 'that', 'this', 'more', 'than', 'two', 'one', 'outlet', 'outlets', 'say', 'says', 'week', 'its',
           'their', 'has', 'have', 'are', 'was', 'were', 'rose', 'fell', 'posture', 'report', 'reports', 'reported'}
 
@@ -366,9 +371,7 @@ def check(obj, facts):
     if _LEVEL_RX.search(v['headline']) or re.search(r'\b(?:high(?:est)?|top) level\b', v['headline'], re.I):
         hard.append('the headline gives a level. It must say what happened')
     # Jan 1 2027: seven countries at L4 stood in the order of the alphabet, and a headline on Lebanon's main event was refused three times.
-    # "... in a strike outside Beirut" names Lebanon for the reader, so its place counts as its name.
-    top = rows[:3] + [c for c in rows[3:] if c['level'] >= 4]
-    if rows and not _named_in(v['headline'], top) and not any(_act_there(c['id'], v['headline']) for c in top):
+    if rows and not _told_of(v['headline'], rows[:3] + [c for c in rows[3:] if c['level'] >= 4]):
         hard.append('the headline does not name %s' % ' or '.join(c['country'] for c in rows[:3]))
     if n(v['so_what']) > 75:
         hard.append('"so_what" has %d words, and 60 is the most' % n(v['so_what']))
@@ -466,7 +469,7 @@ def check(obj, facts):
                 soft.append('"%s" says that a level rose after a report. It rose after the event: "%s"' % (f, one[:90]))
             if f == 'so_what' and rows and not _THE_EVENT_RX.search(one) and not _vl._POINTS_BACK.match(one):
                 about = [c for c in _named_in(one, rows) if c['level'] >= 3]
-                first = _named_in(v['headline'].split(', and ')[0], rows) or rows[:1]
+                first = _told_of(v['headline'].split(', and ')[0], rows) or rows[:1]
                 if about and not any(c['id'] in {x['id'] for x in first} for c in about):
                     soft.append('"so_what" leaves the event of the headline: "%s". Put it in "read"' % one[:90])
             levels = [int(x) for x in _LEVEL_RX.findall(one)]
