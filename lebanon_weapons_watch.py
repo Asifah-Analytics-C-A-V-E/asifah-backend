@@ -45,7 +45,7 @@ from datetime import datetime, timedelta, timezone
 import lebanon_l5_rule as _L5
 import strike_place as _PLACE
 
-__version__ = '1.3.0'      # Jan 1 2027: an Israeli drone that blows up, a grenade, and a blast in another town do not join the event in Beirut | Dec 31 2026: court news of the 2020 port blast, Israeli demolitions in the south and "danger of explosion" as a figure of speech are not this event | the start of an event is remembered, and each side's claims stay on the card
+__version__ = '1.3.1'      # Jan 1 2027: a bomb in a man's hand at a clash, and explosions in Iran, do not join either | Jan 1 2027: an Israeli drone that blows up, a grenade, and a blast in another town do not join the event in Beirut | Dec 31 2026: court news of the 2020 port blast, Israeli demolitions in the south and "danger of explosion" as a figure of speech are not this event | the start of an event is remembered, and each side's claims stay on the card
 
 DAYS = 7
 STORE_KEY = 'rhetoric:lebanon:weapons_watch:week'
@@ -89,9 +89,19 @@ _ISRAEL_DRONE = _rx(r"\b(?:israeli|idf)\s+(?:[\w-]+\s+){0,3}?(?:drones?|quadcopt
 # Grenades that were stored, found, seized or named as the cause are news of the blast itself.
 _GRENADE = _rx(r"\b(?:hurl\w*|throw(?:s|n|ing)?|threw|toss\w*|lobb\w*|drop(?:s|ped)?)\b[^.;]{0,30}\bgrenades?\b|\bgrenades?\s+(?:\w+\s+){0,2}?(?:attacks?|blasts?|explosions?|explod\w+|detonat\w+|goes off|went off|accident|kill\w*|wound\w*|injur\w*|thrown|hurled|tossed)\b"
                r"|\b(?:kill(?:s|ed)|dies|died|dead|wound(?:s|ed)|injur(?:es|ed)|hurt)\b[^.;]{0,40}\bgrenades?\b",
-               r"(?:انفجار|انفجرت|تنفجر|انفجر|إلقاء|ألقى|(?:ي|ت)?لقي|رمي|رمى|مقتل|جرح|إصابة)\s+(?:\S+\s+){0,4}?(?:قنبلة|رمانة|قنابل|رمانات) يدوية")
+               r"(?:انفجار|انفجرت|تنفجر|انفجر|إلقاء|ألقى|(?:ي|ت)?لقي|رمي|رمى|مقتل|جرح|إصابة)\s+(?:\S+\s+){0,4}?(?:قنبلة|رمانة|قنابل|رمانات) يدوية",
+               # with no word for "hand grenade": "a bomb goes off in the hand of a Hizballah supporter during clashes"
+               r"\b(?:bomb|device|explosive)\b[^.;]{0,30}\bin (?:the |his |her |their )?hands?\b|قنبلة\s+(?:كانت\s+)?(?:بيد(?:ه|يه|هم)?|في يد(?:ه)?|بين يدي(?:ه)?)(?!\w)"
+               r"|(?:إلقاء|ألقى|ألقوا|(?:ي|ت)لقي|رمي|رمى)\s+(?:\S+\s+){0,2}?(?:قنبلة|قنابل)(?!\w)|(?:قنبلة|قنابل)\s+(?:\S+\s+){0,5}?(?:خلال|أثناء)\s+(?:\S+\s+)?(?:مواجهات|اشتباك\S*|تظاهر\S*|احتجاج\S*|تشييع)")
 _GRENADE_HERE = _rx(r"\b(?:stor(?:ed|ing|age)|stock\w*|stash\w*|hidden|found|finds?|discover\w*|seiz\w*|caus(?:e|es|ed|ing)|behind|set off|trigger\w*|trace\w*|rockets?|missiles?|ammunition|munitions?|ammo|boxes|crates?)\b",
                     r"مخزن\S*|تخزين|مخزون|عثر|(?:ي|ت)عثر|العثور|ضبط|سبب\S*|تسبب\S*|مخبأ\S*|صواريخ|ذخائر|ذخيرة")
+
+
+# "Explosions shake Iran": a blast that the headline puts in another country. The name of a Lebanese outlet in the
+# headline ("Houna Loubnan | ...") made such a report look Lebanese.
+_ABROAD = (r"(?:iran|tehran|isfahan|israel|tel aviv|haifa|syria|damascus|homs|iraq|baghdad|erbil|gaza|yemen|sanaa|kuwait|bahrain|doha|qatar|dubai|riyadh)", r"(?:[إا]يران|طهران|أصفهان|[إا]سرائيل|تل أبيب|حيفا|سوريا|دمشق|حمص|العراق|بغداد|أربيل|غزة|اليمن|صنعاء|الكويت|البحرين|الدوحة|قطر|دبي|الرياض)")
+_BLAST_ABROAD = _rx(r"\b(?:explosions?|blasts?)\s+(?:\w+\s+){0,2}?(?:in|near|at|across|rocks?|rocked|shakes?|shook|hits?)\s+(?:\w+\s+)?%s\b" % _ABROAD[0],
+                    r"انفجار(?:ات)?\s+(?:\S+\s+){0,2}?(?:تهز|تهزّ|يهز|يهزّ|هزت|هزّت|هز|في|قرب|وسط|غرب|شرق|جنوب|شمال)\s+(?:(?:مدينة|العاصمة|محيط|وسط)\s+)?%s(?!\w)" % _ABROAD[1])
 
 
 # ── Not this week, not this subject ─────────────────────────────────────
@@ -313,6 +323,8 @@ def _read(headline, outlet, when):
     if not area and not _LEBANON.search(head) and (_AWAY.search(raw) or not _LEBANESE_OUTLET.search(str(outlet))):
         return None
     if _AWAY.search(raw) and not area and not re.search(r"\bleban|لبنان", head, re.I):
+        return None
+    if not area and _BLAST_ABROAD.search(head):
         return None
     if re.search(r"\b(?:explosions?|blasts?)\b[^.;]{0,30}\b(?:in|near|at) (?:syria|damascus|homs|iraq|baghdad|gaza|tehran)\b", head, re.I):
         return None
