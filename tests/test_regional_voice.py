@@ -375,6 +375,11 @@ hot = F.bluf('wha')
 hot['theatre_summary']['haiti']['level'] = 5
 answers[:] = [OLD['wha'], OLD['wha']]
 ok('broken twice: dropped, and not asked again for the same facts', look(hot)['status'] == 'broken_text' and look(hot)['status'] == 'broken_text' and len(calls) == 4, calls)
+store[R.LATEST_KEY % 'wha'].pop('broken_by')                                # as in a record of the day before
+store[R.LATEST_KEY % 'wha']['last_attempt_epoch'] -= R.MIN_GAP_SEC + 1
+answers[:] = [OLD['wha'], OLD['wha']]
+n_calls = len(calls)
+ok('... but a corrected checker asks once more', look(hot)['status'] == 'broken_text' and len(calls) == n_calls + 2 and store[R.LATEST_KEY % 'wha']['broken_by'] == R.__version__, (len(calls), n_calls))
 V._rget = lambda k: dict(hot, generated_at='2036-01-01T00:00:00+00:00') if k.endswith('regional_bluf') else None
 ok('... and the page shows the short read', R.latest('wha')['label'] == V.LABEL)
 real_check, R.check = R.check, lambda obj, facts: (obj, [], [])          # the text is not the subject here
@@ -616,6 +621,14 @@ bo = R.complete({'headline': 'Armed men killed 30 civilians in Burkina Faso', 's
 ok('"Both countries are at L4" is not said a second time', bo.endswith('Both countries are at L4, a coercion posture.'), bo)
 import voice_levels as VL_
 ok('"In DR Congo, there was fighting"', VL_.placed('drc', 'There was fighting in Uvira this week.') == 'In DR Congo, there was fighting in Uvira this week.', VL_.placed('drc', 'There was fighting in Uvira this week.'))
+L4_ = lambda i, c, lv=4: {'id': i, 'country': c, 'level': lv, 'what_happened': ['A strike hit %s.' % c]}
+SEVEN = {'countries': [L4_('yemen', 'Yemen', 5), L4_('iran', 'Iran'), L4_('iraq', 'Iraq'), L4_('kuwait', 'Kuwait'), L4_('lebanon', 'Lebanon'), L4_('egypt', 'Egypt', 3)]}
+lead_ = lambda h: [x for x in R.check({'headline': h, 'so_what': 'The strike tests the talks.', 'read': 'Yemen is at L5.', 'watch': []}, SEVEN)[1] if 'does not name' in x]
+ok('a headline may tell the main event of any country at L4 or higher, wherever the alphabet puts it', not lead_('A strike killed a commander outside Beirut, Lebanon') and not lead_('A strike hit Yemen'), lead_('A strike killed a commander outside Beirut, Lebanon'))
+ok('... and not the event of a country at L3', lead_('A strike hit a port in Egypt'))
+quiet_ = lambda t: [x for x in eu_(so_what=t)[1] if 'quiet' in x]
+ok('"until a truce holds for 7 quiet days" calls nobody quiet', not quiet_('Ukraine stays at L4 until a truce holds for 7 quiet days.'), quiet_('Ukraine stays at L4 until a truce holds for 7 quiet days.'))
+ok('... and "Ukraine is quiet" is still refused', quiet_('Ukraine is quiet this week.'))
 real_pm = sys.modules.get('prediction_markets')
 sys.modules['prediction_markets'] = types.SimpleNamespace(latest=lambda: {'items': [
     {'id': 'a', 'label': 'A strike', 'pages': ['region:me'], 'flags': [{'kind': 'move', 'text': 'up'}], 'headline': {'odds': 89, 'ends': soon(9), 'ends_label': 'Dec 31', 'question': 'Strike by Dec 31?'}},

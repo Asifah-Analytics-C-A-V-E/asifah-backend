@@ -263,7 +263,7 @@ def _us(t):
 _MOVE_RX = re.compile(r"\bfrom L\d to (?=L\d)|(?<=L\d),? from L\d\b")            # one move is one level
 _BOOKS_RX = re.compile(r",? and (?:all (?:\w+ )?countries (?:were|are|have been) read|Asifah (?:has )?read all (?:\w+ )?countries)(?: this week)?(?=[.,])", re.I)
 _BOOKS_LINE_RX = re.compile(r"^(?:Asifah (?:has )?read (?:all|every)\b|All (?:\w+ )?countries (?:were|are|have been) read\b)", re.I)
-_QUIET_RX = re.compile(r"\b(?:quiet|calm)\b", re.I)
+_QUIET_RX = re.compile(r"\b(?:quiet|calm)\b(?! (?:days?|weeks?)\b)", re.I)               # "until a truce holds for 7 quiet days" calls nobody quiet
 _IS_NOT_RX = re.compile(r"^(?:It|They|This group|The group) (?:is|are) not\b")          # "It is not Somalia's al-Shabaab" explains nothing to a general reader
 _APPROVAL_RX = re.compile(r"\bwithout (?:[\w-]+['\u2019]s|the (?:[\w-]+ )?government['\u2019]s) (?:approval|consent|permission)\b", re.I)
 _MANY_RX = re.compile(r"\b(?:more than one|several|two or more)(?: outlets?)? (?:have )?report(?:s|ed)?\b", re.I)
@@ -365,7 +365,8 @@ def check(obj, facts):
         soft.append('the headline has %d words, and 16 is the most' % n(v['headline']))
     if _LEVEL_RX.search(v['headline']) or re.search(r'\b(?:high(?:est)?|top) level\b', v['headline'], re.I):
         hard.append('the headline gives a level. It must say what happened')
-    if rows and not _named_in(v['headline'], rows[:3]):
+    # Jan 1 2027: seven countries at L4 stood in the order of the alphabet, and a headline on Lebanon's main event was refused three times.
+    if rows and not _named_in(v['headline'], rows[:3] + [c for c in rows[3:] if c['level'] >= 4]):
         hard.append('the headline does not name %s' % ' or '.join(c['country'] for c in rows[:3]))
     if n(v['so_what']) > 75:
         hard.append('"so_what" has %d words, and 60 is the most' % n(v['so_what']))
@@ -1168,7 +1169,7 @@ def _write_region(region, facts, meta, allow_call, reason):
         return {'status': 'disabled_no_key'}
     if reason != 'manual' and now - (latest.get('last_attempt_epoch') or 0) < MIN_GAP_SEC:
         return {'status': 'min_gap'}
-    if reason != 'manual' and latest.get('broken_fingerprint') == fp and now - (latest.get('last_attempt_epoch') or 0) < 6 * 3600:
+    if reason != 'manual' and latest.get('broken_fingerprint') == fp and latest.get('broken_by') == __version__ and now - (latest.get('last_attempt_epoch') or 0) < 6 * 3600:
         return {'status': 'broken_text', 'error': latest.get('last_error')}
     day = _today()
     rise = any(m['now'] >= 4 > m['was'] for m in _moves(latest.get('levels_at_write') or {}, meta['levels']))
@@ -1224,7 +1225,7 @@ def _write_region(region, facts, meta, allow_call, reason):
         latest.pop('held_by', None)
         latest['last_error_at'] = datetime.now(timezone.utc).isoformat()
         if isinstance(e, Broken):
-            latest['broken_fingerprint'] = fp
+            latest['broken_fingerprint'], latest['broken_by'] = fp, __version__       # a corrected checker may ask again
         latest['needs_short_read'] = True
         _gv._rset(LATEST_KEY % region, latest, VOICE_TTL)
         return {'status': 'broken_text' if isinstance(e, Broken) else 'call_failed', 'error': str(e)[:300]}
