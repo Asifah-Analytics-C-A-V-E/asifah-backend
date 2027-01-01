@@ -79,5 +79,174 @@ with contextlib.redirect_stdout(io.StringIO()):
 check('the story is read', bool(got) and tot['maritime_max_level'] == 3)
 check('"Israel National News" is the outlet, not Israel', res['israel']['statement_count'] == 0 and res['ksa']['statement_count'] == 1)
 
+# 4. a real strike on Israel is read, and nothing else is
+import israel_strike as S
+HEADLINES = {
+    5: '''Houthi missile hits Israel
+Houthi missile hits Ben Gurion airport, several injured
+Houthi drone strikes Eilat hotel, 20 wounded
+Houthi missile strike kills two in Tel Aviv
+Houthi missile attack on Israel injures six
+Missile from Yemen hits central Israel, 4 hurt
+Missile fired from Yemen lands near Ben Gurion airport
+Tel Aviv hit by Houthi missile, at least three dead
+Israel strikes Sanaa after Houthi missile hits Tel Aviv
+Yemen's Houthis strike Israel's Eilat with drones, wounding 12
+Israel's Ben Gurion airport struck by missile from Yemen
+Houthi drone hits Ramon airport in southern Israel
+مقتل شخصين في هجوم صاروخي حوثي على تل أبيب
+سقوط صاروخ أطلقه الحوثيون في تل أبيب وإصابة 3 أشخاص
+Houthi missile slams into Tel Aviv suburb
+Seven wounded as Houthi drone hits Eilat
+One killed in Houthi drone attack on Tel Aviv
+Houthi ballistic missile strikes near Tel Aviv
+Israel: Houthi missile hits empty school in Ramat Gan, central Israel
+Houthi missile hits Israel, first since truce
+Four hurt in Israel as missile from Yemen hits Haifa
+Houthi hypersonic missile hits near Israel's main airport
+Missile from Yemen strikes Israel's Ben Gurion airport perimeter
+Houthi drone attack wounds 20 in Israel's Eilat
+Houthi missiles hit Riyadh and Israel''',
+    4: '''Houthis launch ballistic missile at Israel, sirens in Tel Aviv
+IDF intercepts missile launched from Yemen
+Israeli military says it intercepted ballistic missile fired from Yemen
+Houthis claim attack on Israel's Eilat port
+Houthis claim responsibility for missile attack on Tel Aviv
+Israel shoots down two Houthi drones over Eilat
+Houthis fire missile at Israel, intercepted outside its airspace
+Houthis say they targeted Ben Gurion airport with hypersonic missile
+Yemen's Houthis say they attacked Israeli airport with drones
+Houthi missile targeting Israel intercepted, army says
+Israel intercepts Houthi missile
+الحوثيون يعلنون استهداف تل أبيب بصاروخ باليستي
+الجيش الإسرائيلي يعلن اعتراض صاروخ أطلق من اليمن باتجاه إيلات
+القوات المسلحة اليمنية تستهدف مطار بن غوريون بصاروخ فرط صوتي
+Sirens sound in Jerusalem after missile launched from Yemen
+Israeli air force intercepts drone launched from Yemen
+IDF: Missile from Yemen intercepted before entering Israel
+Houthis launch drones at Israel's Negev
+Houthis announce attack on Israel with hypersonic missile
+Israeli army intercepts two missiles from Yemen
+Houthis launch missile attack at Israel, IDF says it was intercepted
+Israel says it shot down missile fired from Yemen
+Houthis claim drone strike on Israel's Haifa port
+Houthi-launched missile intercepted over Israel
+Flights halted at Ben Gurion airport after missile fired from Yemen
+Houthis claim attacks on Riyadh and Tel Aviv''',
+    3: '''Houthis threaten to resume attacks on Israel
+Houthis vow to strike Israel if Gaza war resumes
+Houthi leader warns of new attacks on Tel Aviv
+الحوثيون يهددون باستهداف تل أبيب
+Houthis threaten Israel over strikes on Hodeidah
+Houthi chief vows more strikes on Israel''',
+    0: '''Israel strikes Hodeidah port after Houthi missile attack
+Israel strikes Houthi targets in Yemen
+Israel bombs Sanaa airport, Houthis say
+Houthi missile hits Riyadh, two killed
+Houthi missile hits Israeli-linked ship in Red Sea
+Houthis attack Israel-bound tanker
+Houthis demand evacuation of Saudi Arabia's Red Sea ports
+Houthis halt attacks on Israel after Gaza truce
+Houthis suspend missile strikes on Israel
+Houthis deny firing missile at Israel
+Houthis could attack Israel again, analysts say
+Israel braces for Houthi attack
+Iran's Houthi Front Is Becoming a Strategic Threat to Israel's Red Sea Future
+The Houthis Are Turning Saudi Arabia's Ports Into Weapons of Economic Pressure; Israel Is Next
+Israel says Houthi drones hit Saudi refinery
+Houthi attack on Riyadh raises fears in Israel
+Saudi Arabia intercepts Houthi missile, Israel watches closely
+Israel offers help to Saudi Arabia after Houthi missile strikes
+Two years since Houthi drone hit Tel Aviv
+Houthi missile attack kills three in Taiz as Israel votes
+Israel kills Houthi chief of staff in Sanaa strike
+Iranian missile hits Tel Aviv
+Hezbollah rockets hit Haifa
+UN envoy in Jerusalem discusses Houthi attacks
+How Israel views Houthi strikes on Saudi Arabia
+Bangladesh condemns Houthi missile attack on Riyadh that killed two
+Houthi spokesman: strikes on Saudi Arabia will go on, Israel not a target now
+غارات إسرائيلية على الحديدة بعد هجوم حوثي على إيلات
+الحوثيون: استهداف السفن المرتبطة بإسرائيل والولايات المتحدة وبريطانيا
+التحالف يعلن اعتراض صاروخ باليستي أطلقه الحوثيون باتجاه الرياض
+Israel vows response to Houthi attacks
+Israeli minister threatens Houthis after attack
+Israel attacks Houthi missile sites in Yemen
+Netanyahu: Israel will strike Houthis again
+Israeli strikes kill Houthi commander behind Tel Aviv attacks
+Houthis claim attacks on Saudi ports as Israel strikes Lebanon
+Saudi Arabia, Israel discuss Houthi missile threat
+Jerusalem Post: Houthis struck Aramco
+Houthis attack Saudi Arabia, not Israel, this time
+Houthi missile fired at Israel hits Saudi desert, Houthis say nothing
+US, Israel strike Houthi targets after attack on ship
+Yemeni government says Houthi missiles target civilians, not Israel
+Houthis release Israeli ship crew
+Houthi attack on Israeli-owned vessel kills two
+Yemen's Houthis mourn fighters killed by Israel
+Houthis sentence 17 to death for spying for Israel
+Houthi court: spies helped Israel target leaders
+Israel opens embassy in Somaliland, Houthis call it a target
+Houthi strikes on Israel: what we know about the group
+إسرائيل تشن غارات على صنعاء ردا على هجوم الحوثيين
+الحوثيون يعلنون وقف الهجمات على إسرائيل
+Israel's Katz warns Houthis of heavy price
+Trump says Houthis will stop attacks on Israel
+Iran and Houthis discuss Israel, Saudi Arabia
+Israel hits Houthi power station near Sanaa
+Israel, Houthis trade threats
+Israel condemns Houthi attack on Riyadh
+Israel Katz: Houthi attack on Saudi Arabia is a warning
+Houthi attack on Saudi refinery lifts oil; Israel stocks fall
+Israeli analysts study Houthi missile that hit Riyadh
+Houthi missile debris falls in Sinai, Israel on alert
+Israel sends air defence to UAE after Houthi drone attack
+Houthis hit Saudi Arabia; Israel says it is ready''',
+}
+wrong = [(w, S.level(h), h) for w, t in HEADLINES.items() for h in t.split('\n') if S.level(h) != w]
+for w in wrong:
+    print('     want %s got %s | %s' % w)
+check('%d headlines read right' % sum(len(t.split('\n')) for t in HEADLINES.values()), not wrong)
+
+
+# 5. from the feed to the red line. Country names in outlet names are never the target.
+def story(head, outlet, n=125, body=''):
+    u = 'https://news.google.com/rss/articles/' + 'x' * n + '?oc=5'
+    d = body or '<a href="%s" target="_blank">%s</a>&nbsp;&nbsp;<font color="#6f6f6f">%s</font>' % (u, head, outlet)
+    return {'title': '%s - %s' % (head, outlet), 'source': outlet, 'url': u, 'published': datetime.now(timezone.utc).isoformat(),
+            'description': Y.re.sub(r'<[^>]+>|https?://\S+', ' ', d)[:300]}
+
+
+def read(arts):
+    with contextlib.redirect_stdout(io.StringIO()):
+        res, tot = Y.classify_articles(arts)
+        vec = Y._corroborate_and_split(arts)['vectors']
+    return res, tot, vec, line({'direct_strike_level': vec['direct_strike'], 'vector_levels': vec,
+                                'actors': {'israel': {'escalation_level': 3}, 'houthis': {'top_articles': []}}})
+
+
+NAMES = ('Israel National News', 'Israel Hayom', 'The Times of Israel', 'The Jerusalem Post', 'Arab News', 'Iran International',
+         'Saudi Gazette', 'Yemen Monitor', 'Yemen Online', 'Tehran Times', 'Emirates News Agency')
+lit = []
+for name in NAMES:
+    for n in range(60, 260, 5):
+        res, _, vec, rl = read([story('Houthi missile attack kills three in Taiz', name, n)])
+        lit += [(name, a) for a, v in res.items() if v['statement_count'] and a not in ('houthis', 'yemen_govt')]
+        lit += [(name, k) for k, v in vec.items() if v and k.startswith(('strike_', 'inbound_'))]
+    if read([story('Houthi missile hits Riyadh, two killed', name), story('Houthi missile hits Riyadh, two dead', 'Reuters')])[3]:
+        lit.append((name, 'red line'))
+check('an outlet named after a country is never the place that was hit %s' % lit[:3], not lit)
+
+INN = story('Houthi missile hits Israel', 'Israel National News')
+_, tot, vec, rl = read([INN, story('Houthi missile hits Israel, four hurt', 'The Times of Israel')])
+check('"Houthi missile hits Israel" on two outlets breaches the line', (vec['strike_israel'], rl) == (5, 'BREACHED'))
+check('on Israel National News alone it is read (L5) and held at L2, like every single-outlet report',
+      (read([INN])[1]['direct_strike_max_level'], read([INN])[2]['strike_israel'], read([INN])[3]) == (5, 2, None))
+_, _, vec, rl = read([story('Israel intercepts Houthi missile', o) for o in ('Reuters', 'Israel Hayom')])
+check('intercepted on the way: approaching', (vec['strike_israel'], rl) == (4, 'APPROACHING'))
+_, _, vec, rl = read([story('Houthi missile hits Riyadh, two killed', o, body='Houthi missile hits Riyadh. Israel said it is on alert.') for o in ('Reuters', 'AP')]
+                     + [story('Houthi attack on Riyadh raises fears in Israel', o) for o in ('BBC', 'CNN')])
+check('a strike on Riyadh in a story that names Israel: Saudi line only', (vec['strike_saudi'], vec['strike_israel'], rl) == (5, 0, None))
+
 print('FAILED %d' % bad if bad else 'all passed')
 sys.exit(1 if bad else 0)
