@@ -61,7 +61,7 @@ from datetime import datetime, timezone
 
 import requests
 
-__version__ = '1.3.0'   # Jan 1 2027: the last day's own sharp moves are in the read, so a flat week that ends with a 7% oil day is not called calm. 1.2.0 Nov 22 2026 (b): ARCHIVE -- every day's fear pattern is banked (market:week:archive) + a week library (provisional: Nov 16-20 2026); 'echoes' = closest past weeks once the record has any. (1.1.0) Nov 22 2026: every instrument measured over the S&P's dates (bitcoin trades weekends); backup tickers (Israel, Saudi); credit explained in plain words with live 'signs it is changing'
+__version__ = '1.3.1'   # Jan 1 2027 (b): the one-day move of oil, gold and silver stays inside one futures contract. 1.3.0 Jan 1 2027: the last day's own sharp moves are in the read, so a flat week that ends with a 7% oil day is not called calm. 1.2.0 Nov 22 2026 (b): ARCHIVE -- every day's fear pattern is banked (market:week:archive) + a week library (provisional: Nov 16-20 2026); 'echoes' = closest past weeks once the record has any. (1.1.0) Nov 22 2026: every instrument measured over the S&P's dates (bitcoin trades weekends); backup tickers (Israel, Saudi); credit explained in plain words with live 'signs it is changing'
 
 REDIS_KEY = 'market:week:latest'
 ARCHIVE_KEY = 'market:week:archive'      # v1.2.0: {as_of: compact fingerprint}
@@ -285,6 +285,25 @@ def _summarise(series, kind, ref=None):
     return rec
 
 
+def _futures_day(rec, series, ticker):
+    """Put a futures line's one-day move on the contract that is quoted now.
+
+    The daily chart joins different contract months. On Dec 31 2026 it gave Brent +3.8% for the
+    day; the March contract rose 7.1%, which the Commodities page showed."""
+    if (not rec or rec.get('r1') is None or not str(ticker or '').endswith('=F')
+            or not series or rec.get('as_of') != series[-1][0]):
+        return rec
+    try:
+        from market_day_change import futures_previous_close
+        prev = futures_previous_close(ticker)
+    except Exception as e:
+        print('[Market week] %s previous close: %s' % (ticker, str(e)[:80]))
+        prev = None
+    if prev:
+        rec['r1'] = round((series[-1][1] / prev - 1) * 100, 2)
+    return rec
+
+
 def _fetch_all():
     tape, world, missing = {}, {}, []
     raw = {}
@@ -302,7 +321,7 @@ def _fetch_all():
         ref = (ref_s[-(SESSIONS + 1)][0], ref_s[-1][0])
     for k, (tk, name, kind) in TAPE.items():
         s, used, err = raw[k]
-        rec = _summarise(s, kind, ref)
+        rec = _futures_day(_summarise(s, kind, ref), s, used)
         if rec:
             rec.update(name=name, ticker=used, kind=kind)
             tape[k] = rec
