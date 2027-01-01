@@ -85,6 +85,8 @@ LIVE = [
      [bare('dprk', 'border_dyads', 'Border activity elevated', None, 'kinetic')], {'kinetic': 2}),
     # v1.2.1: a country's own war that goes on (the live data of Dec 31 2026). A neighbor's war is not one.
     ('mali', 3, 'The war between the army and armed groups, which began in 2012, goes on. No new major act is in this week\u2019s news.', [], {'kinetic': 3}),
+    # v1.2.2: the live data of 18:16Z the same day.
+    ('mali', 3, 'The army struck militant bases in Mali this week.', [], {'kinetic': 3}),
     ('mali', 3, 'The trade war between them slowed, and talk goes on.', [], {'economic': 3}),
     ('chad', 2, 'The level comes from news on the war in Sudan. Trade goes on.', [], {'economic': 2}),
     # nothing names a type, or only a quoted headline or a line that changes no level does: stay empty
@@ -184,3 +186,17 @@ gpi_map.map_countries = lambda *a: 1 / 0
 assert g._map_countries(BLUFS) == {}
 gpi_map.map_countries = g_real
 print('ok  a fault in the map list cannot stop the build')
+
+# v1.2.2: what the Africa and Asia pages write for one act of war, and near words that are not one.
+ACTS = ['The army struck militant bases in Gao in the north this week.', 'The army and JNIM fought in Kidal in the north this week.', 'Troops and armed groups fought in Mali this week.',
+        'The army says it took Tonka in the north this week.', 'Reports say JNIM took a town this week.', 'Reports say Kidal in the north changed hands this week.',
+        'A town or base in Mali changed hands this week.', 'JNIM pushed toward Bamako this week.', 'JNIM kept Kayes in the west under blockade this week.',
+        'A blockade or siege in Mali is in the news this week.', 'Kidnappings in Mali are in the news this week.', 'The threat from armed groups in Mali is in the news this week.',
+        'Roadblocks cut routes near Bamako this week.', 'The army says it freed 12 hostages this week.', 'Militants and troops fought in Kashmir this week.']
+for text in ACTS:
+    assert gpi_map._type_named(text) == 'kinetic', text
+for text, want in (('The parties fought in parliament over the budget this week.', 'governance'), ('The two leaders struck a deal this week.', ''), ('The new president took office this week.', ''),
+                   ('Reports say the general took power this week.', ''), ('The army says it took part in talks this week.', ''), ('The mine changed hands this week.', ''),
+                   ('The US blockade on fuel for Cuba is in the news this week.', ''), ('Lawyers fought in court over the vote this week.', 'governance'), ('A bank strike goes on.', '')):
+    assert gpi_map._type_named(text) == want, (text, gpi_map._type_named(text))
+print('ok  %d sentences for one act of war read as kinetic' % len(ACTS))
