@@ -314,7 +314,7 @@ REGIONAL_THEATRES = {
         # 'normal'. Chile and Peru join with their rhetoric trackers.
         # v3.19.2 (Dec 6 2026): Honduras and Bolivia join with their WHA landing cards.
         'actors': ['venezuela', 'cuba', 'haiti', 'panama', 'colombia', 'mexico', 'brazil',
-                   'argentina', 'paraguay', 'chile', 'peru', 'canada', 'honduras', 'bolivia', 'el_salvador'],
+                   'argentina', 'paraguay', 'chile', 'peru', 'canada', 'honduras', 'bolivia', 'el_salvador', 'nicaragua'],
         'description': 'SOUTHCOM area — Caribbean, Central America, South America, narco-military actors'
     }
 }
@@ -381,6 +381,15 @@ ETHIOPIA_WAR_WORDS = (
     'amass forces', 'amass troops', 'troops mass', 'redeploys troops', 'redeploys forces', 'troops deployed', 'army captures', 'army retakes', 'forces seize', 'forces capture', 'forces retake',
     'ambush', 'military offensive', 'soldiers killed', 'fighter jets', 'su-35', 'su-35s', 's-400', 's-400s', 'wing loong', 'mobilization', 'mobilisation', 'mobilizes', 'mobilises', 'military camp', 'rsf camp', 'rsf camps',
     'fano fighters', 'tigray forces', 'tigrayan forces', 'aggressor state', 'metema', 'gallabat',
+)
+
+# Nicaragua in the words that headlines use (Jan 1 2027), English and Spanish. None names the country, so each one
+# counts only when the same text names Nicaragua, its capital or its rulers (NEEDS_COUNTRY_NAME).
+NICARAGUA_ARMY_WORDS = (
+    'airstrike', 'airstrikes', 'air strike', 'air strikes', 'military action', 'military options', 'warships', 'warship', 'bombers', 'fighter jets', 'troops deployed', 'foreign troops',
+    'mutiny', 'military coup', 'generals arrested', 'army refuses', 'army chief', 'army commanders', 'military commanders', 'russian advisers', 'russian troops', 'military advisers',
+    'ataque militar', 'accion militar', 'acci\u00f3n militar', 'golpe de estado', 'mandos militares', 'jefe del ej\u00e9rcito', 'jefe del ejercito', 'asesores militares', 'tropas rusas', 'tropas extranjeras',
+    'buques de guerra', 'bombarderos', 'generales detenidos', 'halleslevens',
 )
 
 MILITARY_ACTORS = {
@@ -3074,6 +3083,24 @@ MILITARY_ACTORS = {
         ]
     },
 
+    # v3.31.0 (Jan 1 2027): Nicaragua -- a small entry. The army decides who follows Daniel Ortega. Russia has
+    # advisers and a police training center in Managua. A Chinese firm builds the long runway at Punta Huete.
+    'nicaragua': {
+        'name': 'Nicaragua',
+        'flag': '🇳🇮',
+        'tier': 3,
+        'theatre': 'western_hemisphere',
+        'weight': 0.4,
+        'feeds_into': ['regional_tension'],
+        'keywords': [
+            'nicaraguan army', "nicaragua's army", 'nicaragua\u2019s army', 'nicaragua army', 'nicaraguan military', 'nicaragua military', 'nicaraguan troops', 'nicaraguan soldiers', 'nicaraguan navy',
+            'ej\u00e9rcito de nicaragua', 'ejercito de nicaragua', 'fuerza naval de nicaragua', 'militares nicarag\u00fcenses', 'militares nicaraguenses',
+            'punta huete', 'russia nicaragua military', 'strike on nicaragua', 'strikes on nicaragua', 'strikes nicaragua', 'ataque a nicaragua', 'ataque contra nicaragua',
+            *NICARAGUA_ARMY_WORDS,
+        ],
+        'rss_feeds': [],     # its feeds are in the list that the scan reads: 'Nicaragua Military (Google)' and 'Nicaragua Ejercito (Google)'
+    },
+
     # v3.19.2 (Dec 6 2026): Honduras -- Soto Cano (JTF-Bravo, the main US air hub in
     # Central America), the state of exception against the gangs (since Dec 2022),
     # military police on the streets, cocaine flights through La Mosquitia.
@@ -5308,7 +5335,8 @@ LOCATION_MULTIPLIERS = {
 # Dec 26 2026 (e): Nigeria fights three wars at home, and none of them reached its card.
 # Dec 27 2026: South Africa's army works at home, beside the police, so its own signals set its own card.
 # Dec 31 2026: Ethiopia fights two wars at home and one front on its border, and its card could not show them.
-SELF_TARGET_ACTORS = {'honduras', 'bolivia', 'south_korea', 'el_salvador', 'colombia', 'brazil', 'nigeria', 'south_africa', 'ethiopia'}
+# Jan 1 2027: Nicaragua's question is its own army, so its own signals set its own card.
+SELF_TARGET_ACTORS = {'nicaragua', 'honduras', 'bolivia', 'south_korea', 'el_salvador', 'colombia', 'brazil', 'nigeria', 'south_africa', 'ethiopia'}
 
 ASSET_TARGET_MAPPING = {
     'centcom': {
@@ -5732,7 +5760,7 @@ ALERT_THRESHOLDS = {
 # to backstop is circular reasoning. A floor is renewed by a human.
 # ========================================
 
-MILITARY_TRACKER_VERSION = '3.30.0'   # Dec 31 2026: Ethiopia -- words that real headlines use (they count only beside an Ethiopian name), two news feeds limited to 7 days, the Sudan border, Su-35 jets and Wing Loong III drones; its own signals now set its own card. (3.29.0) Dec 30 2026: North Korea -- one story counts once on both Koreas' cards, an act that two outlets report (nuclear test, attack, launch, border crossing) sets a level by itself (story_once.py), and a story that only names Kim counts when it also has a military word. (3.28.0) Dec 27 2026 (c): Kuwait -- words that real headlines use (they count only beside a Kuwaiti name; Kuwait's words about attacks elsewhere, ships at sea and 1990 stay out), feeds limited to 7 days, a floor for this winter's attacks. (3.27.0) Dec 27 2026 (b): South Africa actor (Africa theatre, tier 3): soldiers beside the police at home, naval drills, troops abroad. (3.26.0) Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
+MILITARY_TRACKER_VERSION = '3.31.0'   # Jan 1 2027: Nicaragua -- Punta Huete, the Russian advisers, Corinto and the army's own politics; two news feeds limited to 7 days; its own signals set its own card. (3.30.0) Dec 31 2026: Ethiopia -- words that real headlines use (they count only beside an Ethiopian name), two news feeds limited to 7 days, the Sudan border, Su-35 jets and Wing Loong III drones; its own signals now set its own card. (3.29.0) Dec 30 2026: North Korea -- one story counts once on both Koreas' cards, an act that two outlets report (nuclear test, attack, launch, border crossing) sets a level by itself (story_once.py), and a story that only names Kim counts when it also has a military word. (3.28.0) Dec 27 2026 (c): Kuwait -- words that real headlines use (they count only beside a Kuwaiti name; Kuwait's words about attacks elsewhere, ships at sea and 1990 stay out), feeds limited to 7 days, a floor for this winter's attacks. (3.27.0) Dec 27 2026 (b): South Africa actor (Africa theatre, tier 3): soldiers beside the police at home, naval drills, troops abroad. (3.26.0) Dec 27 2026: the two Koreas get news feeds of their own, limited to 7 days, and old Korea stories stay out. (3.25.0) Dec 26 2026 (e): Nigeria -- words that real headlines use (they count only beside a Nigerian name; neighbors' news and old stories stay out), feeds limited to 7 days, and its own signals now set its own card. (3.24.0) Dec 26 2026 (d): Colombia -- words that real headlines use (they count only beside a Colombian name; neighbors' news, old stories and civilian drones stay out), and news feeds limited to 7 days, one of them Spanish. (3.23.0) Dec 26 2026 (c): Brazil -- words for the news of now, and its own signals now set its own card. (3.22.0) Dec 26 2026 (b): Colombia -- words for the drone war, the new government and the US role; its own signals now set its own card. (3.21.0) Dec 26 2026: El Salvador actor (its army fights in Haiti); Haiti's words follow the forces that are there now (Gang Suppression Force, Salvadoran troops), not the Kenya-led mission that ended. (3.20.0) Dec 24 2026: a word that names no country ('ship-to-ship transfer', 'trident', 'carrier strike group') counts for a country only when the text names that country. (3.19.3) Dec 18 2026: Honduras + Bolivia score their own posture cards (no base in ASSET_TARGET_MAPPING, so they always read Normal). (3.19.2) Dec 6 2026: Honduras + Bolivia actors (WHA theatre, tier 3). (3.19.1) Dec 5 2026: Ghana + Cote d'Ivoire actors (Africa theatre, tier 3). (3.19.0) Nov 15 2026: chokepoint SHIP COUNTS (IMF PortWatch vs the 2025 pre-war average) set a floor under the reporting read; standing vs step change. (3.18.0) Nov 4 2026: UK actor; Arctic + Magellan watched; NWP/NSR/Drake/Cape Horn terms; red_sea_arctic pair. (3.17.1) Nov 3 2026: theatre level = hottest actor (was summed score -> everything surged); Argentina, Paraguay, Canada, Chile, Peru actors; Panama Canal + Caribbean watched
 
 # Feature flags published in the scan result. These exist so "did my deploy
 # land" is one field to read instead of an archaeology exercise on downstream
@@ -5920,6 +5948,9 @@ DEFENSE_RSS_FEEDS = {
     # v3.30.0 (Dec 31 2026) -- the two feeds in Ethiopia's actor entry were never read.
     'Ethiopia Military (Google)': 'https://news.google.com/rss/search?q=(ethiopia+OR+tigray+OR+amhara+OR+fano)+(army+OR+%22drone+strike%22+OR+troops+OR+airstrike+OR+ambush+OR+%22fighter+jets%22)+when:7d&hl=en&gl=US&ceid=US:en',
     'Ethiopia Sudan Border (Google)': 'https://news.google.com/rss/search?q=ethiopia+(metema+OR+gallabat+OR+gedaref+OR+rsf+OR+eritrea)+(army+OR+shelling+OR+forces+OR+attack)+when:7d&hl=en&gl=US&ceid=US:en',
+    # v3.31.0 (Jan 1 2027)
+    'Nicaragua Military (Google)': 'https://news.google.com/rss/search?q=nicaragua+(army+OR+military+OR+troops+OR+airstrike+OR+warship+OR+pentagon+OR+%22punta+huete%22)+when:7d&hl=en&gl=US&ceid=US:en',
+    'Nicaragua Ejercito (Google)': 'https://news.google.com/rss/search?q=nicaragua+(ej%C3%A9rcito+OR+militares+OR+%22ataque+militar%22+OR+%22punta+huete%22+OR+halleslevens)+when:7d&hl=es-419&gl=US&ceid=US:es-419',
     'INDOPACOM (Google)': 'https://news.google.com/rss/search?q=indopacom+OR+%22seventh+fleet%22+OR+%227th+fleet%22+deployed&hl=en&gl=US&ceid=US:en',
 }
 
@@ -9500,6 +9531,15 @@ NEEDS_COUNTRY_NAME = {
         'home': r"\bsouth africa(?:n|ns)?\b|\bsandf\b|\bpretoria\b|\bjohannesburg\b|\bdurban\b|\bcape town\b|\bkwazulu-?natal\b|\bgauteng\b",
         # An old story under a new date: earlier presidents in office.
         'past': r"(?<!former )(?<!ex )(?<!ex-)\bpresident (?:jacob |thabo )?(?:zuma|mbeki)\b|\bmarikana\b",
+    },
+    'nicaragua': {
+        'names': r"\bnicaragu\w*|\bmanagua\b|\bdaniel ortega\b|\brosario murillo\b|\bortega[- ]murillo\b|\bpunta huete\b",
+        'keywords': NICARAGUA_ARMY_WORDS,
+        # An event in another country: "Nicaragua avoids naming the US after the strike on Cuba".
+        'elsewhere': r"\b(?:cuba\w*|havana|habana|venezuela\w*|caracas|iran\w*|ukrain\w*|ucrania|gaza|haiti|honduras|colombia)\b",
+        'home': r"\b(?:in|inside|on|against|to|from|northern|eastern|en|contra|sobre) nicaragua\b|\bnicaragu\w+ (?:army|military|troops|soldiers|forces|navy|generals?)\b|\b(?:army|military|generals?) (?:in|of) nicaragua\b|\bej[e\u00e9]rcito de nicaragua\b|\bpunta huete\b|\bhalleslevens\b|\bcorinto\b",
+        # Old stories under a new date: the revolution and the Contra war.
+        'past': r"\bcontras?\b(?! )|\bcontra war\b|\bsomoza\b|\b(?:1979|198\d|2018)\b|\biran-contra\b",
     },
     'ethiopia': {
         'names': r"\bethiopia(?:n|ns)?\b|\btigray(?:an|ans)?\b|\btplf\b|\bamhara\b|\bfano\b|\boromia\b|\bmekell?e\b|\baddis ababa\b|\babiy\b|\bmetema\b|\bgallabat\b|\bbahir dar\b|\bgondar\b|\bendf\b",

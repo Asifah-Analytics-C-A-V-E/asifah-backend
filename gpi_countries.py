@@ -105,7 +105,7 @@ _ROSTER = {
                'kazakhstan moldova poland romania russia turkey uk ukraine',
                'albania belgium lithuania latvia estonia turkmenistan'),
     'asia': ('afghanistan australia china dprk india japan pakistan philippines south_korea taiwan vietnam', ''),
-    'wha': ('argentina bolivia brazil canada chile colombia cuba el_salvador haiti honduras mexico panama paraguay peru us venezuela', ''),
+    'wha': ('argentina bolivia brazil canada chile colombia cuba el_salvador haiti honduras mexico nicaragua panama paraguay peru us venezuela', ''),
     'africa': ('burkina_faso car cote_d_ivoire drc ethiopia ghana mali mozambique niger nigeria rwanda somalia south_africa sudan',
                'uganda south_sudan kenya tanzania chad equatorial_guinea '
                'guinea madagascar'),
@@ -157,6 +157,7 @@ _WORDS = {
     'paraguay': 'paraguayan asuncion', 'peru': 'peruvian', 'venezuela': 'venezuelan caracas maduro',
     'brazil': 'brazilian brasilia lula embraer|comando vermelho|planalto', 'colombia': 'colombian bogota|de la espriella|clan del golfo|catatumbo', 'haiti': 'haitian|port-au-prince|viv ansanm',
     'el_salvador': 'salvadoran bukele|san salvador',
+    'nicaragua': 'nicaraguan nicaraguans managua|daniel ortega|rosario murillo',
     'burkina_faso': 'burkinabe ouagadougou|burkina', 'car': 'bangui|central african',
     'cote_d_ivoire': 'ivorian abidjan|ivory coast', 'drc': 'congo congolese kinshasa goma m23',
     'ghana': 'ghanaian accra', 'mali': 'malian bamako', 'mozambique': 'mozambican maputo|cabo delgado',

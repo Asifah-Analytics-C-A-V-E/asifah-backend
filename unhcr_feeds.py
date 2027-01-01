@@ -60,6 +60,7 @@ COUNTRY_ISO = {
     'bolivia': 'BOL', 'honduras': 'HND',
     # Dec 26 2026: haiti-stability.html and el_salvador-stability.html
     'haiti': 'HTI', 'el_salvador': 'SLV',
+    'nicaragua': 'NIC',    # Jan 1 2027: nicaragua-stability.html
     'colombia': 'COL',     # Dec 26 2026: colombia-stability.html
     # Asia-Pacific (Dec 24 2026): read by the Australia migration card. ISO codes, sent with
     # cf_type=ISO: in UNHCR's own codes AUS is Austria.

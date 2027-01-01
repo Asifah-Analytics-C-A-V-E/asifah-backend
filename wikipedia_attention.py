@@ -169,6 +169,7 @@ WATCHLIST = {
     'colombia':     [(_EN, 'Colombia'), ('es.wikipedia', 'Colombia')],
     'haiti':        [(_EN, 'Haiti')],
     'el_salvador':  [(_EN, 'El Salvador'), ('es.wikipedia', 'El Salvador')],
+    'nicaragua':    [(_EN, 'Nicaragua'), ('es.wikipedia', 'Daniel Ortega')],
     'panama':       [(_EN, 'Panama'), (_EN, 'Panama Canal')],
     'brazil':       [(_EN, 'Brazil'), ('pt.wikipedia', 'Brasil')],
     'argentina':    [(_EN, 'Argentina')],

@@ -787,6 +787,29 @@ RULES += [
               'first time. The old words matched none of 79 stories. Both feed the pressure score, so the score can rise once with no new event.')},
 ]
 
+# Jan 1 2027: Nicaragua joins the levels (Americas: nicaragua_hold.py, nicaragua_watch.py, rhetoric_tracker_nicaragua.py;
+# this server: military_tracker.py 3.31.0). The site owner's rules of Dec 31 2026.
+RULES += [
+    {'id': '2027-01-01ni', 'at': '2027-01-01T18:00:00+00:00',
+     'until': '2027-01-05T06:00:00+00:00', 'scope': ['levels', 'pressure', 'wheels', 'world'],
+     'countries': ['nicaragua'],
+     'what': ('Nicaragua now has a level. It rests at L2 while the US emergency measures and tariffs stand and it is not settled who rules after Daniel Ortega. '
+              'Each rule needs two outlets and ends seven days after the newest report. L3: a US official threatens force there by name; the army refuses or two people '
+              'claim power; army commanders are arrested; protests in several towns; Russia or China sends combat forces; a court or the police tie an attack on exiles to '
+              'Managua; or the US ends the trade agreement. L4: a US strike, raid or seizure on its soil; armed units shoot at each other over power; a crackdown kills 10 or '
+              'more; a deadly clash with a neighbor; 10,000 people flee in a week; or an event that is not on this list has a real effect outside Nicaragua. L5: the government '
+              'is forced out; US troops stay; armed units fight in several places; or violence kills 100 or more. L1: the US measures end, the prisoners are free, and 30 quiet '
+              'days pass. If Ortega dies and Rosario Murillo takes over quietly, the level stays at L2. A US strike counts from its own day: L4 for 7 days, then L3 to day 30.')},
+    {'id': '2027-01-01nj', 'at': '2027-01-01T18:00:00+00:00',
+     'until': '2027-01-05T06:00:00+00:00', 'scope': ['wheels', 'world'],
+     'countries': ['nicaragua'], 'moves': 'up',
+     'what': ('Nicaragua joins the US, China and Russia wheels. Lines to Honduras and Venezuela stay dark until something real happens: busy news alone never lights them.')},
+    {'id': '2027-01-01nk', 'at': '2027-01-01T18:00:00+00:00',
+     'until': '2027-01-05T06:00:00+00:00', 'scope': ['pressure'],
+     'countries': ['nicaragua'], 'moves': 'up',
+     'what': ('Nicaragua has a landing card and a small military card for the first time. Both feed the pressure score, so the score starts from nothing.')},
+]
+
 # Dec 28 2026: events that bring L4 or L5.
 RULES += [
     {'id': '2026-12-28lo', 'at': '2026-12-28T19:48:00+00:00',
