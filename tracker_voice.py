@@ -280,7 +280,11 @@ def pack_military(cache):
                                             else 'reporting'),
                            'standing_condition': bool(cp.get('standing')),
                            'ship_count_step_change': cp.get('step_change')}
-                          if cp.get('ship_traffic') else {}))))
+                          if cp.get('ship_traffic') else {}),
+                       # Jan 1 2027: mines laid or a ship hit. A claim stays a claim (strait_reports.py).
+                       **({'who_says_it': _d(cp.get('strait_claim')).get('text'),
+                           'who_says_it_rule': 'Name who says it, and say when no second side has confirmed it. Never state it as a fact.'}
+                          if cp.get('strait_claim') else {}))))
 
     # Coupled chokepoints
     for label, cv in _d(cache.get('chokepoint_convergences')).items():
@@ -1084,7 +1088,11 @@ def item_sentence(it):
             short = name.split(' /')[0]
             short = short if short.lower().startswith('the ') else 'The ' + short
             parts = ['%s %s.' % (short, M.CHOKEPOINT_STATE_SENTENCE.get(state, 'is being watched'))]
-            if ev:
+            if it.get('who_says_it'):
+                if state == 'monitored':        # its usual words say that nothing describes an attack
+                    parts = ['%s is being watched.' % short]
+                parts.append(it['who_says_it'])
+            elif ev:
                 parts.append('Recent reporting: \u201c%s.\u201d' % _bare(ev[0]).split(' - ')[0].rstrip('.'))
             pl = mb.get('plain', '')
             if pl:
