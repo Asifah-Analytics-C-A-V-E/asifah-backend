@@ -148,6 +148,15 @@ mixed, alone = show(*BLASTS + DENIAL + KEPT + OTHERS), show(*BLASTS + DENIAL + K
 text = json.dumps(mixed, ensure_ascii=False)
 check('a drone in the south, a grenade and a blast in another town: not on the Beirut card', mixed['on'] and len(mixed['events']) == 1 and not any(w in text for w in ('شوكين', 'Grenade', 'عين عرب')), text[:300])
 check('... and the card reads the same as without them', {k: v for k, v in mixed.items()} == {k: v for k, v in alone.items()})
+# Jan 1 2027, after the first fix: two more, in Arabic. A bomb in the hand of a man at a clash, and explosions in Iran.
+MORE = [rep('مصدر: انفجار قنبلة بيد مناصر لحزب الله خلال مواجهات مع القوى الأمنية في بيروت', 'Elaph', 1),
+        rep('هنا لبنان انفجارات تهز إيران مع انطلاقة 2027... واشنطن تنفي وترامب يدرس خياراته العسكرية', 'Howl.Link', 1)]
+check('a bomb in a hand at a clash, and explosions in Iran: the card reads the same as without them', show(*BLASTS + DENIAL + KEPT + MORE) == alone)
+for head, want in (('Bomb explodes in hand of Hezbollah supporter during clashes in Beirut', None), ('إلقاء قنبلة على مركز للقوات اللبنانية في زحلة', None), ('Lebanon 24: explosions rock Tehran', None),
+                   ('انفجارات تهز الضاحية الجنوبية لبيروت', 'site'), ('انفجار قنبلة في الضاحية الجنوبية لبيروت', 'site'), ('Explosions rock Beirut suburb as Israel denies strike', 'site'),
+                   ('Hezbollah says explosion in Dahiyeh has no link to Iran', 'site')):
+    got = W.read(head, 'X')
+    check('%s: %s' % (want, head), (got or {}).get('family') == want, got)
 check('... a report with no place still joins it', 'Fox News' in json.dumps(show(*BLASTS + DENIAL + KEPT + [rep('Hezbollah blamed a shoe factory, but its drone site blew up, Fox News reports', 'Inquisitr', 1)])))
 s = show(rep('Blast at Hezbollah weapons depot in south Lebanon', 'AP'), rep('انفجار مستودع ذخيرة لحزب الله في بلدة عين عرب', 'NNA'))
 check('a blast outside Beirut: a report that names only the town still counts for it', s['on'] and s['events'][0]['outlets'] == 2, s)
