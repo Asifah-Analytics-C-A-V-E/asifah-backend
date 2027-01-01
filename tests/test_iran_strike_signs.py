@@ -175,8 +175,17 @@ SAYS_NO = """\
 *Trump says nothing imminent on Iran strikes as Tehran seeks regional talks
 *They are misbehaving. They even used my term "locked and loaded." They copied my term.
 *“They're Misbehaving”: Trump Warns Iran With ‘Locked and Loaded’ Remark, Hints at Canada Deal
-Pentagon denies plans to strike Iran""".splitlines()
+Pentagon denies plans to strike Iran
+No plans to strike Iran and no carrier strike group moves
+Trump calls off strike on Iran
+Trump rules out military action against Iran and orders calm
+Iran strike plans shelved, officials say
+US backs away from plans to strike Iran""".splitlines()
 NOT_SAYS_NO = """\
+Trump rules out talks with Iran
+Trump cancels trip, Iran strike options on the table
+US strikes on Iran cannot be ruled out, official says
+Trump postpones Iran talks to weigh strike options
 *Trump Meets Top Aides on Whether to Resume Major Iran Strikes: Report
 Pentagon briefs strike options on Iran to Trump
 US moves munitions to Nevatim as Trump weighs Iran strikes
@@ -296,12 +305,15 @@ check('news with no sign does not', r['severity'], 'normal')
 D._is_us_long_weekend, D._is_religious_window, D._is_dark_lunar_window = keep
 
 # Jan 1 2027: headlines on "no imminent plans" are no preparation.
-r = D.run_strike_window_detection(extra_articles=[art(h.lstrip('*'), o, 3) for h, o in zip(SAYS_NO, ('CNN', 'AFP', 'Cyprus Mail', 'ClashReport', 'MEAWW', 'Reuters'))], fetch=False)
+r = D.run_strike_window_detection(extra_articles=[art(h.lstrip('*'), o, 3) for h, o in zip(SAYS_NO, ('CNN', 'AFP', 'Cyprus Mail', 'ClashReport', 'MEAWW') + ('Reuters',) * 9)], fetch=False)
 print('Denials only:', r['severity'], r['composite_score'], r['active_signals'])
 check('denials are no preparation', r['signals']['pre_strike_posture']['active'], False)
 # A headline that denies one thing and reports preparation in another part still counts.
 for h in ('Trump says nothing imminent as Pentagon briefs strike options on Iran', 'Iran denies nuclear weapons work, Pentagon briefs strike options on Iran',
-          'Trump cancels trip as Pentagon briefs strike options on Iran', 'Pentagon briefs strike options on Iran; Trump has no plans to travel'):
+          'Trump cancels trip as Pentagon briefs strike options on Iran', 'Pentagon briefs strike options on Iran; Trump has no plans to travel',
+          'Trump rules out talks with Iran and weighs military options', 'Trump postpones Iran talks and orders strike options',
+          'Israel readies strike plans for Iran though Trump says no plans', 'US moves munitions near Iran and denies strike plans',
+          'Trump cancels leave and Pentagon briefs strike options on Iran', 'Trump backs away from Iran talks and weighs strike options'):
     check('still preparation: ' + h, len(D._preparation_from_pool([art(h, 'Reuters', 3)])), 1)
 for h in SAYS_NO:
     check('no preparation: ' + h, len(D._preparation_from_pool([art(h.lstrip('*'), 'Reuters', 3)])), 0)

@@ -166,12 +166,21 @@ _KINDS = (('bombers', re.compile(r"\bbombers?\b|\bb-?(?:1b?|2|21|52h?)s?\b|قا�
 
 # The US or Israel says that no strike is planned, or quotes Iran's own warning back. On Jan 1 2027 "Trump says no
 # 'imminent' plans to strike Iran" counted as preparation for a strike.
+# "Rules out", "cancels" and "postpones" deny a strike only when a strike, an attack or a plan is what is ruled out:
+# not in "Trump rules out talks with Iran", and not in "strikes cannot be ruled out".
+_STRIKE = r"(?:air)?(?:strikes?|attacks?|operations?|bombing|invasion|war|military (?:action|options?)|plans?)\b"
+_BETWEEN = r"(?: (?!(?:talks?|deals?|negotiations?|meetings?|summits?|visits?|trips?|leave|diplomacy|to|not|never|cannot|no|\w+n't)\b)[\w'\"-]+){0,3}? "
 _SAYS_NO = re.compile(r"\b(?:no|nothing|not|without|isn't|aren't|never)\b(?: [\w'\"-]+){0,2}? ['\"]?(?:imminent|planned|plans?|preparing|planning|considering)\b"
-                      r"|\b(?:den(?:y|ies|ied)|call(?:s|ed) off|cancel\w*|shelv\w+|postpon\w*|back(?:s|ed) (?:away|down|off))\b"
-                      r"|(?<!not )(?<!n't )(?<!never )(?<!without )\brul(?:es|ed|ing) out\b"
+                      r"|\bden(?:y|ies|ied)\b"
+                      r"|(?<!not )(?<!n't )(?<!never )(?<!without )\b(?:rul(?:es|ed|ing) out|call(?:s|ed|ing) off|cancel\w*|shelv\w+|postpon\w*|back(?:s|ed|ing) (?:away|down|off))" + _BETWEEN + _STRIKE
+                      + r"|\b" + _STRIKE + _BETWEEN.replace('}? ', '} ') + r"(?:ruled out|called off|cancell?ed|shelved|postponed|put on hold)\b"
                       r"|\b(?:copied|used|stole|borrowed) my (?:term|words?|line|phrase)\b"
                       r"|['\"]locked and loaded['\"] (?:remark|comment|line|phrase|term)")
-_CLAUSE = re.compile(r"[.;:,!?]+['\"]?\s+|\s[-|]\s|\b(?:but|as|while|after|even though|although|despite)\b")
+# A headline splits at commas and joining words, and at "and" only when a new verb follows, with or without a new subject.
+_VERB = (r"(?:weigh|order|move|send|deploy|brief|read(?:y|ie)|prepare|review|consider|deny|denie|say|warn|position|approve|plan|put|boost|build|reinforce|rush|ship|fly|flie|"
+         r"draw|finali[sz]e|eye|threaten|vow|mull|stage|load|tell|ask|want|press|call|cancel|postpone|rule|back|push|keep|hold|discuss|present|receive|get|shift|transfer|deliver|pre-?position)(?:s|ed|d)?")
+_CLAUSE = re.compile(r"[.;:,!?]+['\"]?\s+|\s[-|]\s|\b(?:but|as|while|after|even though|though|although|despite|yet)\b"
+                     r"|\band\b(?= (?!(?:no|not|nor|never)\b)(?:[\w'-]+ ){0,2}?" + _VERB + r"\b)")
 
 
 def says_no(text):
