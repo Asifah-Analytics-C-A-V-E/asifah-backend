@@ -36,6 +36,7 @@ from flask import jsonify, request
 import evidence_rules as _ER   # Dec 24 2026: fresh, whole words, two outlets (shared rules)
 from strike_denials import without_denied_attack   # "the Houthis deny a missile attack" is not an attack
 import pirate_story as _PS     # Dec 30 2026: a story about Somali pirates is not a Houthi act
+import israel_strike as _IS    # Jan 1 2027: a Houthi strike on Israel, as the news words it
 import shipping_story as _SS   # Dec 31 2026: a story about drones alone is not a story about ships
 import peace_mission as _PM    # Dec 24 2026: a peace / verifier mission is not escalation
 
@@ -1002,7 +1003,9 @@ def fetch_rhetoric_articles(days=3):
                     'title': title,
                     'url': url,
                     'published': pub_str if isinstance(pub_str, str) else '',
-                    'description': desc[:300],
+                    # Jan 1 2027: tags and links go first. A cut at 300 left half of the outlet's name
+                    # ("Israel Nat"), and the story then counted as one about Israel.
+                    'description': re.sub(r'<[^>]+>|https?://\S+', ' ', desc)[:300],
                     # Dec 23 2026: the publisher, not the search query (was e.g. "Houthi+rhetoric+threat")
                     'source': _gn_publisher(item, title),
                     'feed': feed_url.split('q=')[1].split('&')[0] if 'q=' in feed_url else 'RSS',
@@ -1240,6 +1243,9 @@ def classify_articles(articles):
 
         if head_yemen and _SS.level(head) > lv['maritime']:
             lv['maritime'], hit['maritime'] = _SS.level(head), 'Houthi threat to or attack on ports or ships'
+
+        if head_yemen and _IS.level(head) > lv['direct_strike']:
+            lv['direct_strike'], hit['direct_strike'] = _IS.level(head), 'Houthi strike on Israel'
 
         if _PS.cap(head, lv['maritime']) < lv['maritime']:
             lv['maritime'], hit['maritime'] = _PS.cap(head, lv['maritime']), 'pirates, not the Houthis'
@@ -1828,12 +1834,20 @@ def _corroborate_and_split(articles):
                                 ('ground', GROUND_TRIGGERS), ('somaliland', SOMALILAND_TRIGGERS)):
             said, said_head = _strike_words(vname, text, head)
             sea = _SS.level(head) if vname == 'maritime' and head_yemen else 0      # Dec 31 2026, shipping_story.py
+            isr = _IS.level(head) if vname == 'direct_strike' and head_yemen else 0  # Jan 1 2027, israel_strike.py
+            if isr:
+                by_target['israel'].setdefault(isr, {}).setdefault(outlet, (title[:140], hv))
             for lv in range(5, 0, -1):
                 if any(_yemen_hit(kw, lv, said, said_head, head_yemen) for kw in triggers.get(lv, [])
-                       if vname != 'maritime' or lv < 3 or _SS.names_sea(kw, head)) or lv == sea or (vname == 'ground' and lv == 5 and head in taken):
+                       if vname != 'maritime' or lv < 3 or _SS.names_sea(kw, head)) or lv == sea or lv == isr or (vname == 'ground' and lv == 5 and head in taken):
                     vec[vname].setdefault(_PS.cap(head, lv) if vname == 'maritime' else lv, {}).setdefault(outlet, (title[:140], hv))
                     if vname == 'direct_strike':
                         for tname, trx in _Y_TARGETS.items():
+                            # Jan 1 2027: Israel is the target only where the headline says so and names no
+                            # other one. "Houthi attack on Riyadh raises fears in Israel" is a strike on Riyadh.
+                            if tname == 'israel' and (isr or not trx.search(said_head) or
+                                                      any(o.search(said_head) for n, o in _Y_TARGETS.items() if n != 'israel')):
+                                continue
                             if trx.search(said):
                                 by_target[tname].setdefault(lv, {}).setdefault(outlet, (title[:140], hv))
                     break
