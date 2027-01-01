@@ -81,6 +81,7 @@ CACHING:
 ENDPOINTS:
   - /api/rhetoric/lebanon — full analysis
   - /api/rhetoric/lebanon/summary — compact for card/index integration
+  - /api/rhetoric/lebanon/strikes — strikes and explosions by area and day (the map card)
   - /api/rhetoric/lebanon/trends — historical trend data
   - /api/rhetoric/lebanon/history — rolling history for chart rendering
 
@@ -1996,6 +1997,24 @@ def read_north_strike(fresh_articles):
         return dict(_NORTH.OFF, error=str(e)[:120])
 
 
+def read_strike_map(fresh_articles, weapons_card):
+    """Jan 1 2027: strikes and explosions by area and day (lebanon_strike_map.py), for a card with a map. It reads the
+    news that this scan already has, and sets no level."""
+    try:
+        reports = []
+        for a in fresh_articles:
+            outlet = _ER.outlet_of(a)
+            reports.append(_MAP.report(_ER.headline_of(a), a.get('url'), _parse_pub_date(a.get('publishedAt')), outlet, _outlet_display(a, outlet)))
+        stored = _redis_get(_MAP.STORE_KEY) or {}
+        kept, blasts = _MAP.keep(stored.get('reports'), reports), _MAP.blasts(weapons_card, stored.get('blasts'))
+        card = _MAP.state(kept, blasts, card=weapons_card, read_news=bool(fresh_articles))
+        _redis_set(_MAP.STORE_KEY, {'reports': kept, 'blasts': blasts, 'saved_at': datetime.now(timezone.utc).isoformat()}, ttl=(_MAP.DAYS + 5) * 24 * 3600)
+        return card
+    except Exception as e:
+        print(f"[Lebanon Rhetoric] strike map skipped: {str(e)[:120]}")
+        return {'on': False, 'level_effect': 'none', 'error': str(e)[:120]}
+
+
 def read_for_l5(article, scan_ev):
     """One headline for the airport and army rule (lebanon_l5_rule.py), kept with its cause.
     A headline can give a fact about each of Lebanon's two airports."""
@@ -2459,6 +2478,7 @@ def _peacekeeping_phrase(kw):
 # outlet, so the level fell back to L2/L3 whenever GDELT's copy left the feed.
 import evidence_rules as _ER
 import lebanon_l5_rule as _L5     # both airports out, or armed Hizballah fights the army
+import lebanon_strike_map as _MAP       # strikes and explosions by area and day: a card with a map, no level
 import lebanon_north_watch as _NORTH    # an Israeli strike in north Lebanon: text, no level
 import lebanon_weapons_watch as _ARMS   # hidden explosives inside Lebanon: a card, no level
 import lebanon_officials_rule as _OFFICIAL   # a senior official killed: L5. A failed attempt or a confirmed plot: L4
@@ -4654,7 +4674,7 @@ def run_rhetoric_scan(days=3):
 
         'coordination_alerts': coordination_alerts,
         'alerts': _build_alerts(actor_results, coordination_alerts),
-        'version': '2.7.5',   # Dec 31 2026: a strike in north Lebanon is told with what was hit, who claims what and why it matters (lebanon_north_watch.py) | Dec 31 2026: a funeral or a protest in Beirut after a strike is no strike in Beirut, and beirut_reports shows the reports | one outlet's "strike on Beirut" does not outweigh the many that say "near Beirut" | the level line can name Tripoli and other towns; "Israel bombs" and "Hezbollah blasts ... with rockets" are read; a strike south of Beirut is not one in Beirut, and what Hizballah rejects or condemns is not its attack | Dec 30 2026: the box of an L5 event shows L5, and the Litani red line needs Hizballah's own men or weapons there | Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
+        'version': '2.8.0',   # Jan 1 2027: strikes and explosions by area and day, for a card with a map (lebanon_strike_map.py) | Dec 31 2026: a strike in north Lebanon is told with what was hit, who claims what and why it matters (lebanon_north_watch.py) | Dec 31 2026: a funeral or a protest in Beirut after a strike is no strike in Beirut, and beirut_reports shows the reports | one outlet's "strike on Beirut" does not outweigh the many that say "near Beirut" | the level line can name Tripoli and other towns; "Israel bombs" and "Hezbollah blasts ... with rockets" are read; a strike south of Beirut is not one in Beirut, and what Hizballah rejects or condemns is not its attack | Dec 30 2026: the box of an L5 event shows L5, and the Litani red line needs Hizballah's own men or weapons there | Dec 28 2026: attacks on senior officials (lebanon_officials_rule.py) | Dec 27 2026: six more events bring L5 (lebanon_war_rules.py), and L5 needs a report with the outlet's own link and date | Lebanon has two airports: Beirut out = L4, both out = L5 | an Israeli act in a headline that names Hizballah first is not a Hizballah attack; that line needs two outlets | Dec 26 2026: airport searches for the L5 rule, which now gives the cause of a closure | L5 rule (airport stops all flights, armed Hizballah vs army) | who_acted lists strikes and attacks by outlet | threats and gunshots in Hebrew/Arabic are not attacks | IDF strikes on Hizballah = L4 | Dec 24 2026: shared scoring rule (fresh, whole words, two outlets, place); Golan/UNDOF is Syria; real strikes count; week evidence; level line
         # v2.3.6: peacekeeping/verifier stories are not escalation; Greece verifier line
     }
 
@@ -4674,6 +4694,7 @@ def run_rhetoric_scan(days=3):
     _standing = without_disputed_strikes(_standing, result['weapons_watch'])      # Dec 30 2026: for the text only
     result['beirut_reports'] = beirut_reports(_before, _standing)
     result['north_strike'] = read_north_strike(_fresh_list)      # Dec 31 2026: text, no level
+    result['strike_map'] = read_strike_map(_fresh_list, result['weapons_watch'])      # Jan 1 2027: a card with a map, no level
     _lead = lebanon_reason(theatre_level, _standing)
     level_evidence = []
     for _th, _by_l in _standing.items():
@@ -5158,6 +5179,15 @@ def register_rhetoric_endpoints(app):
 
         except Exception as e:
             return _cors_response({'error': str(e)[:200]}, 500)
+
+    @app.route('/api/rhetoric/lebanon/strikes', methods=['GET'])
+    def api_rhetoric_lebanon_strikes():
+        """Jan 1 2027: the card with the map alone, for the stability page. It reads the last scan and never starts one."""
+        try:
+            cached = _redis_get(RHETORIC_CACHE_KEY) or {}
+            return _cors_response({'success': bool(cached.get('strike_map')), 'strike_map': cached.get('strike_map') or {'on': False}, 'scanned_at': cached.get('scanned_at', '')})
+        except Exception as e:
+            return _cors_response({'success': False, 'strike_map': {'on': False}, 'error': str(e)[:200]}, 500)
 
     @app.route('/api/rhetoric/lebanon/trends', methods=['GET'])
     def api_rhetoric_lebanon_trends():
