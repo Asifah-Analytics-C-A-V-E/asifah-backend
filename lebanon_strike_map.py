@@ -453,7 +453,8 @@ def _tell(e):
     """One entry for the page, or None when its reports are not enough."""
     if e['hand']:
         h = e['hand']
-        more = [s for s in _sources(e['rows']) if s['source'] not in [n for n, _ in h['sources']]]
+        # Every row here tells of an Israeli strike, so none is a source for an explosion with no proved cause.
+        more = [] if h['kind'] == 'explosion' else [s for s in _sources(e['rows']) if s['source'] not in [n for n, _ in h['sources']]]
         label = 'confirmed' if h['label'] == 'one source' and len({_L5._newsroom(i['outlet']) for i in e['rows'] if not i['read']['echo'] and not i['read']['nna'] and not _L5._telegram(i.get('outlet'), i)}) >= 2 else h['label']
         return {'day': h['day'], 'area': h['area'], 'place': _place(h['area'], h['towns']), 'kind': h['kind'], 'type': _KINDS[h['kind']][1 if len(h['towns']) > 1 else 0], 'label': label, 'what': h['what'], 'who': h['who'] if label == h['label'] else h['who'] + ' Other outlets report strikes there too.',
                 'sources': [{'source': n, 'url': u} for n, u in h['sources']] + more[:2], 'by_hand': True}
