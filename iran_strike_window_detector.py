@@ -173,7 +173,7 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('U
 STRIKE_WINDOW_CACHE_KEY  = 'iran_strike_window:current'
 STRIKE_WINDOW_CACHE_TTL  = 13 * 3600   # two Iran scans (every 6h) and an hour
 
-DETECTOR_VERSION = '1.5.0'
+DETECTOR_VERSION = '1.5.1'
 DEFAULT_HOURS_BACK = 48   # 2-day look-back for environmental signals
 
 OSINT_SIGNAL_WEIGHT  = 1.0
@@ -896,6 +896,8 @@ def _preparation_from_pool(articles):
             continue
         if _is_hostility_article(t):
             continue   # v1.3.0: a downed jet is fighting, not preparation
+        if iss and iss.says_no(_article_title(art)):
+            t = iss.without_denials(_article_title(art))   # v1.5.1: "no imminent plans to strike" is not preparation
         if iss and iss.iran_speaks(_article_title(art)):
             continue   # v1.4.0: Iran's warning about its own forces is not US preparation
         if iss and iss.is_buildup(iss.S.fold(iss.S.headline(art) if isinstance(art, dict) else '')):
