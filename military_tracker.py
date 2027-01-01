@@ -7517,6 +7517,13 @@ def fetch_defense_rss(feed_name, feed_url, max_articles=15):
             print(f"[Military RSS] {feed_name}: HTTP {response.status_code}")
             return []
 
+        if feed_name == 'USNI News':      # Jan 1 2027: its weekly fleet list places the ships on the map
+            try:
+                import fleet_positions
+                fleet_positions.take_feed(response.content)
+            except Exception as e:
+                print(f"[Military RSS] fleet list skipped: {str(e)[:80]}")
+
         root = ET.fromstring(response.content)
         items = root.findall('.//item')
 
@@ -11803,6 +11810,12 @@ def register_military_endpoints(app, start_background=True):
                           Redis with a primary scanner (prevents duplicate
                           scans on backup/read replicas).
     """
+
+    try:
+        from fleet_positions import register_fleet_positions
+        register_fleet_positions(app)
+    except Exception as e:
+        print(f"[Military] fleet positions not registered: {str(e)[:100]}")
 
     @app.route('/api/military-posture', methods=['GET', 'OPTIONS'])
     def api_military_posture():

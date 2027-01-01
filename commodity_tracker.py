@@ -410,7 +410,7 @@ COMMODITY_TYPES = {
         'has_spot_price': True,
         'yahoo_ticker': 'NG=F',          # Henry Hub
         'yahoo_proxies': ['UNG'],         # Natural gas ETF
-        'unit': 'USD/MMBtu',
+        'unit': 'USD/MMBtu (US price)',
         'description': 'Henry Hub futures + TTF/JKM news context for European/Asian spot.',
         'chokepoints': [
             'turkstream', 'nord stream', 'yamal', 'tanap',
@@ -2849,6 +2849,24 @@ PRICE_PROXY = {
     'uranium':        'a uranium-miner fund',
 }
 
+# Jan 1 2027: nickel's own line (JJN) is gone, so Vale's shares answer, and the page
+# called $9.55 a nickel price. A stand-in is named whenever one answers.
+_STAND_IN_NAMES = {
+    'VALE': "Vale's shares, a miner of nickel and iron ore",
+    'BHP':  "BHP's shares, a large mining company",
+    'FCX':  "Freeport-McMoRan's shares, a copper miner",
+}
+
+
+def price_line_is(cid, spark=None):
+    """What the price line really is when it is not the commodity's own price, else None."""
+    if cid in PRICE_PROXY:
+        return PRICE_PROXY[cid]
+    if isinstance(spark, dict) and spark.get('fallback_used'):
+        tk = spark.get('source_ticker_used') or ''
+        return _STAND_IN_NAMES.get(tk, 'a stand-in fund or share (%s)' % (tk or 'unnamed'))
+    return None
+
 # ============================================================================
 # Nov 15 2026 -- EXPOSURE MATRIX REFRESH (Rachel-approved change list A-F)
 # ============================================================================
@@ -3639,6 +3657,54 @@ def is_sparkline_cache_fresh():
 # YAHOO FINANCE — Sparkline Fetcher
 # ========================================
 
+# Jan 1 2027: Yahoo quotes US grain, coffee and sugar futures in CENTS. The page said
+# "USD/bushel" beside 442.0, so corn read 100 times too high ($442, not $4.42).
+# Yahoo's own currency code decides ('USX' = US cents); this list only stands in
+# when that code is missing. Rice (ZR=F) is quoted in dollars and is not on it.
+_CENTS_CODES = ('USX', 'USd', 'USc')
+_CENTS_TICKERS = ('ZC=F', 'ZS=F', 'ZW=F', 'KC=F', 'SB=F')
+
+
+def _quoted_in_cents(ticker, currency):
+    if currency:
+        return currency in _CENTS_CODES
+    return str(ticker).upper() in _CENTS_TICKERS
+
+
+def _in_dollars(row):
+    """A sparkline row quoted in cents, as dollars. Percent changes do not move."""
+    out = dict(row)
+    for k in ('price', 'change_1d', 'change_30d'):
+        out[k] = round(row[k] / 100.0, 4)
+    out['spark'] = [round(c / 100.0, 4) for c in row['spark']]
+    out['quoted_in'] = 'US cents'
+    return out
+
+
+def _chart_closes(ticker, period='1mo'):
+    """(closes, dates, currency) straight from Yahoo's chart, or empty lists.
+
+    Jan 1 2027: the yfinance package has returned nothing for cocoa (CC=F) since it was
+    added, so a commodity with a public price showed none. This is the same public chart
+    the market modules read."""
+    from market_day_change import daily_points
+    from urllib.parse import quote
+    for host in ('query1', 'query2'):
+        try:
+            r = requests.get('https://%s.finance.yahoo.com/v8/finance/chart/%s?range=%s&interval=1d'
+                             % (host, quote(ticker, safe=''), period),
+                             headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}, timeout=12)
+            if r.status_code != 200:
+                continue
+            res = ((r.json().get('chart') or {}).get('result') or [None])[0]
+            points = daily_points(res)
+            if len(points) >= 2:
+                return [c for _, c in points], [d for d, _ in points], ((res.get('meta') or {}).get('currency') or '')
+        except Exception as e:
+            print(f"[Sparkline] {ticker} chart error: {str(e)[:100]}")
+    return [], [], ''
+
+
 def _fetch_yahoo_sparkline(ticker, period='1mo'):
     """
     Fetch 30-day OHLC for a single ticker via yfinance.
@@ -3664,12 +3730,18 @@ def _fetch_yahoo_sparkline(ticker, period='1mo'):
     try:
         t = yf.Ticker(ticker)
         hist = t.history(period=period)
-        if hist is None or hist.empty:
-            return None
-
-        close_days = hist['Close'].dropna()
-        closes = close_days.tolist()
-        if not closes or len(closes) < 2:
+        closes, dates, currency = [], [], ''
+        if hist is not None and not hist.empty:
+            close_days = hist['Close'].dropna()
+            closes = close_days.tolist()
+            dates = [d.date().isoformat() for d in close_days.index]
+            try:
+                currency = (getattr(t, 'history_metadata', None) or {}).get('currency') or ''
+            except Exception:
+                currency = ''
+        if len(closes) < 2:
+            closes, dates, currency = _chart_closes(ticker, period)
+        if len(closes) < 2:
             return None
 
         # Round closes for compact JSON payload
@@ -3684,7 +3756,7 @@ def _fetch_yahoo_sparkline(ticker, period='1mo'):
         first = closes_rounded[0]
         # Dec 27 2026: each recent day's own move, for "what the market did that day".
         # Futures joins make past days unsafe, so they are left out here.
-        days = [d.date().isoformat() for d in close_days.index]
+        days = dates
         day_moves = {} if str(ticker).endswith('=F') else {
             days[i]: round((closes[i] / closes[i - 1] - 1) * 100, 2) for i in range(max(1, len(closes) - 9), len(closes)) if closes[i - 1]}
 
@@ -3693,7 +3765,9 @@ def _fetch_yahoo_sparkline(ticker, period='1mo'):
         change_30d = round(latest - first, 2)
         change_30d_pct = round(((latest - first) / first) * 100, 2) if first else 0.0
 
-        return {
+        in_cents = _quoted_in_cents(ticker, currency)
+
+        row = {
             'ticker':         ticker,
             'price':          latest,
             'change_1d':      change_1d,
@@ -3702,11 +3776,12 @@ def _fetch_yahoo_sparkline(ticker, period='1mo'):
             'change_pct_30d': change_30d_pct,
             'spark':          closes_rounded,
             'point_count':    len(closes_rounded),
-            'currency':       'USD',
-            'price_date':     close_days.index[-1].date().isoformat(),   # the day this price traded
+            'currency':       'USD' if in_cents else (currency or 'USD'),
+            'price_date':     dates[-1],   # the day this price traded
             'day_moves':      day_moves,
             'last_updated':   datetime.now(timezone.utc).isoformat(),
         }
+        return _in_dollars(row) if in_cents else row
     except Exception as e:
         print(f"[Sparkline] {ticker} fetch error: {str(e)[:120]}")
         return None
@@ -3741,6 +3816,37 @@ def _fetch_with_failover(commodity_id, commodity_data):
     return None
 
 
+# Jan 1 2027: a price that is true in one place only. The natural gas line is the US
+# price (Henry Hub). Gas does not trade at one world price, so a fall in the US says
+# nothing about the bill in Berlin or Tokyo.
+PRICE_SCOPE = {
+    'natural_gas': {
+        'short': 'US price',
+        'note': ('This is the US price (Henry Hub). Europe and Asia pay their own, separate prices, '
+                 'so a fall here does not make gas cheaper there.'),
+    },
+}
+
+# Extra price lines shown beside a commodity. They are not commodities of their own
+# and carry no pressure score.
+PRICE_BENCHMARKS = {
+    'natural_gas_eu': {'of': 'natural_gas', 'ticker': 'TTF=F', 'name': 'Natural gas, Europe',
+                       'unit': 'EUR/MWh', 'note': 'Dutch TTF, the price most of Europe pays.'},
+}
+
+
+def _fetch_benchmarks():
+    out = {}
+    for bid, b in PRICE_BENCHMARKS.items():
+        row = _fetch_yahoo_sparkline(b['ticker'])
+        if row:
+            out[bid] = dict(row, name=b['name'], unit=b['unit'], note=b['note'], of=b['of'])
+        else:
+            print(f"[Sparkline] benchmark {bid}: {b['ticker']} returned no data")
+        time.sleep(0.3)
+    return out
+
+
 def fetch_all_sparklines(force=False):
     """
     Fetch sparklines for all commodities with public spot prices.
@@ -3759,7 +3865,7 @@ def fetch_all_sparklines(force=False):
         results[commodity_id] = spark   # may be None for potash, or on failure
         time.sleep(0.3)                  # polite pause between Yahoo calls
 
-    save_sparkline_cache({'sparklines': results})
+    save_sparkline_cache({'sparklines': results, 'benchmarks': _fetch_benchmarks()})
     _lv_api.bank_sparklines(results)
 
     success_count = sum(1 for v in results.values() if v is not None)
@@ -6034,8 +6140,10 @@ def _parse_ffpi_page(html):
     if not text:
         return None
 
-    # Headline FFPI value + month, e.g. "FFPI) averaged 125.3 points in February 2026"
-    m = re.search(r'FFPI\)\s*averaged\s+([\d.]+)\s+points\s+in\s+([A-Z][a-z]+\s+\d{4})', text)
+    # Headline FFPI value + month, e.g. "FFPI) averaged 125.3 points in February 2026".
+    # Jan 1 2027: since the September release FAO writes "(FFPI)* averaged", with a footnote
+    # star, and the page stayed on August for four months.
+    m = re.search(r'FFPI\)\s*(?:\*|\d)*\s*averaged\s+([\d.]+)\s+points\s+in\s+([A-Z][a-z]+\s+\d{4})', text)
     if not m:
         return None
 
@@ -6961,6 +7069,7 @@ def register_commodity_endpoints(app, start_background=True):
             payload = {
                 'success':       True,
                 'sparklines':    sparklines,
+                'benchmarks':    load_sparkline_cache().get('benchmarks') or {},   # Jan 1 2027
                 'commodity_meta': {
                     cid: {
                         'name':           c.get('name'),
@@ -6969,7 +7078,8 @@ def register_commodity_endpoints(app, start_background=True):
                         'category':       c.get('category'),
                         'has_spot_price': c.get('has_spot_price'),
                         'unit':           c.get('unit'),
-                        'price_proxy':    PRICE_PROXY.get(cid),   # Nov 15 2026
+                        'price_proxy':    price_line_is(cid, (sparklines or {}).get(cid)),   # Nov 15 2026; stand-ins Jan 1 2027
+                        'price_scope':    PRICE_SCOPE.get(cid),   # Jan 1 2027: true in one place only
                     } for cid, c in COMMODITY_TYPES.items()
                 },
                 'last_updated':  datetime.now(timezone.utc).isoformat(),

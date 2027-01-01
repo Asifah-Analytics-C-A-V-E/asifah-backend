@@ -95,7 +95,7 @@ except Exception as _lens_err:               # pragma: no cover
     LENS_AVAILABLE = False
     print(f'[Market BlackSwan] analog lens unavailable ({_lens_err})')
 
-VERSION = '1.8.0'   # Dec 27 2026: published CAPE instead of typed-in yearly figures; no match with an episode under a year old; a match needs two shared conditions (three for "strong"); the backtest reports its own hit and false-alarm rates; one scheduled scan a day | v1.7.1 Dec 19 2026: traders' odds on the 1973 and 1990 war-oil chains (war_oil_watch, added at request time) | Dec 5 2026: library review -- ai_unwind_2026 confirmed (credit HELD: filed beside 2018/2022, not 2008) and kept out of matching until 2027-03 via match_after; + four GEOPOLITICAL episodes (Gulf War 1990, Lebanon 2019, Ukraine 2022, SVB 2023) | v1.6.1 Nov 22 2026: PROVISIONAL episode 'ai_unwind_2026' (the week of Nov 16-20) -- carried, but excluded from matching and backtests until reviewed (Dec 5) | v1.6.0 Nov 11 2026 (pm): week-on-week match trend + who-carried-it to the GPI | v1.5.2 Nov 11 2026: + Paraguay ueno bank failure episode; library reseeds on a version change | v1.5.1 Nov 4 2026: the UK 10-year gilt reaches the lens (read from the Europe backend's
+VERSION = '1.8.1'   # Jan 1 2027: the backtest also carries the S&P 500 at each year's end (spx_by_year), for the line above the yearly strip; no score changes | v1.8.0 Dec 27 2026: published CAPE instead of typed-in yearly figures; no match with an episode under a year old; a match needs two shared conditions (three for "strong"); the backtest reports its own hit and false-alarm rates; one scheduled scan a day | v1.7.1 Dec 19 2026: traders' odds on the 1973 and 1990 war-oil chains (war_oil_watch, added at request time) | Dec 5 2026: library review -- ai_unwind_2026 confirmed (credit HELD: filed beside 2018/2022, not 2008) and kept out of matching until 2027-03 via match_after; + four GEOPOLITICAL episodes (Gulf War 1990, Lebanon 2019, Ukraine 2022, SVB 2023) | v1.6.1 Nov 22 2026: PROVISIONAL episode 'ai_unwind_2026' (the week of Nov 16-20) -- carried, but excluded from matching and backtests until reviewed (Dec 5) | v1.6.0 Nov 11 2026 (pm): week-on-week match trend + who-carried-it to the GPI | v1.5.2 Nov 11 2026: + Paraguay ueno bank failure episode; library reseeds on a version change | v1.5.1 Nov 4 2026: the UK 10-year gilt reaches the lens (read from the Europe backend's
                     # uk_city_pulse via shared Redis) | v1.5.0 Nov 3 2026: market-by-market reads (each market on its own index + currency, matched
                     # against every episode) and the analog lens (chain, interval, effects, live checks)
                     # via market_analog_lens.py | v1.4.0 Oct 5 2026: +4 majors (HSI/KOSPI/BVSP/TA35), +8 episodes
@@ -1422,6 +1422,12 @@ def run_backtest(data, start='1992-01'):
         rank = {'normal': 0, 'elevated': 1, 'high': 2, 'critical': 3}[t['band']]
         strip[y] = max(strip.get(y, 0), rank)
     band_strip = {y: 'NEHC'[r] for y, r in sorted(strip.items())}
+    # Jan 1 2027: the S&P 500 at the end of each year, so the page can draw what the
+    # market did above the yearly warning strip. The newest year is the last month read.
+    closes = {}
+    for m in months:
+        if spx.get(m):
+            closes[m[:4]] = round(float(spx[m]), 1)
 
     return {
         'generated_at': datetime.now(timezone.utc).isoformat(),
@@ -1438,6 +1444,8 @@ def run_backtest(data, start='1992-01'):
         'control_reads': control_reads,
         'track_record': _track_record(timeline, spx),
         'band_strip_by_year': band_strip,
+        'spx_by_year': closes,
+        'spx_last_month': months[-1] if months else None,
         'timeline': timeline,
         'disclaimer': DISCLAIMER,
     }

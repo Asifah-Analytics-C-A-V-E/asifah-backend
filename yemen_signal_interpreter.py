@@ -249,6 +249,11 @@ def _check_hormuz_from_iran(scan_data):
 # CORE SCORING FUNCTIONS
 # ============================================================
 
+def _strikes_on_israel(scan_data):
+    """The level of Houthi strikes aimed at Israel, after the two-outlet check."""
+    return (scan_data.get('vector_levels') or {}).get('strike_israel', 0) or 0
+
+
 def _score_red_lines(scan_data):
     """Evaluate Yemen signal state against each red line."""
     actors          = scan_data.get('actors', {})
@@ -260,7 +265,6 @@ def _score_red_lines(scan_data):
 
     houthi_level   = actors.get('houthis', {}).get('escalation_level', 0)
     us_level       = actors.get('usa', {}).get('escalation_level', 0)
-    israel_level   = actors.get('israel', {}).get('escalation_level', 0)
     iran_level     = actors.get('iran', {}).get('escalation_level', 0)
 
     iran_coordination = _get_iran_crosstheater(scan_data)
@@ -304,11 +308,14 @@ def _score_red_lines(scan_data):
                 break
 
     # ── Ballistic at Israel ──
-    if strike_level >= 4 and israel_level >= 3:
+    # Jan 1 2027: reads the strikes aimed at Israel, like the Saudi line below. It read any strike plus
+    # any mention of Israel, so a hit on Riyadh and an outlet named "Israel National News" breached it.
+    israel_strike = _strikes_on_israel(scan_data)
+    if israel_strike >= 4:
         triggered.append({
             **next(r for r in RED_LINES if r['id'] == 'ballistic_at_israel'),
-            'status':  'BREACHED' if strike_level >= 5 else 'APPROACHING',
-            'trigger': f'Strike L{strike_level} + Israel actor L{israel_level} -- ballistic posture elevated',
+            'status':  'BREACHED' if israel_strike >= 5 else 'APPROACHING',
+            'trigger': f'Strikes on Israel at L{israel_strike} (checked against two or more outlets)',
         })
 
     # ── Iran directive signal ──
@@ -367,7 +374,6 @@ def _match_historical(scan_data):
     ceasefire_level = scan_data.get('ceasefire_level', 0)
 
     us_level     = actors.get('usa', {}).get('escalation_level', 0)
-    israel_level = actors.get('israel', {}).get('escalation_level', 0)
 
     iran_coord   = _get_iran_crosstheater(scan_data)
     mandeb       = _check_mandeb_language(scan_data)
@@ -403,8 +409,10 @@ def _match_historical(scan_data):
                   f'US/CENTCOM L{us_level} >= L{sigs["us_level_min"]}', weight=2)
 
         if 'israel_level_min' in sigs:
-            check(israel_level >= sigs['israel_level_min'],
-                  f'Israel L{israel_level} >= L{sigs["israel_level_min"]}', weight=1)
+            # Jan 1 2027: strikes on Israel, not mentions of it -- a campaign against Israel needs them
+            _isr = _strikes_on_israel(scan_data)
+            check(_isr >= sigs['israel_level_min'],
+                  f'Strikes on Israel L{_isr} >= L{sigs["israel_level_min"]}', weight=3)
 
         if 'iran_coordination' in sigs:
             check(iran_coord == sigs['iran_coordination'],
@@ -491,26 +499,29 @@ def _build_action_reads(scan_data, red_lines_triggered):
                     'posture at baseline.')
         bab_color = '#6b7280'
 
-    # ── Question 2: Direct strikes on Israel ──
-    if strike_level >= 4 or ballistic_breached:
-        isr_read = (f'Direct-strike posture at L{strike_level} -- consistent with an active '
-                    'ballistic/drone campaign against Israeli or regional targets.')
+    # ── Question 2: Direct strikes on Israel (Jan 1 2027: only strikes aimed at Israel) ──
+    israel_strike = _strikes_on_israel(scan_data)
+    if israel_strike >= 4 or ballistic_breached:
+        isr_read = (f'Houthi strikes on Israel at L{israel_strike} -- consistent with an active '
+                    'missile and drone campaign against Israel.')
         isr_color = '#dc2626'
-    elif strike_level >= 3:
-        isr_read = (f'Direct-strike posture at L{strike_level} -- consistent with a resumption / '
+    elif israel_strike >= 3:
+        isr_read = (f'Direct-strike posture at L{israel_strike} -- consistent with a resumption / '
                     'retaliation posture toward Israel.')
         if lebanon_conditional:
             isr_read += (' Conditional "if Lebanon" framing is active -- the posture is tied to the '
                          'Lebanon tripwire, the historical trigger for Houthi entry.')
         isr_color = '#f97316'
-    elif strike_level >= 2:
-        isr_read = (f'Direct-strike signals at L{strike_level} -- threat language present but below '
+    elif israel_strike >= 2:
+        isr_read = (f'Direct-strike signals at L{israel_strike} -- threat language present but below '
                     'operational convergence; a rhetorical posture for now.')
         if lebanon_conditional:
             isr_read += ' Conditional "if Lebanon" framing is present -- a tripwire to watch.'
         isr_color = '#f59e0b'
     else:
-        isr_read = 'No direct-strike convergence this cycle -- posture toward Israel at baseline.'
+        isr_read = 'No report this cycle of a Houthi strike on Israel.'
+        if strike_level >= 4:
+            isr_read += ' The Houthi strikes now in the news are on other targets.'
         isr_color = '#6b7280'
 
     return [
@@ -524,7 +535,7 @@ def _build_action_reads(scan_data, red_lines_triggered):
         {
             'question': 'Direct strikes on Israel',
             'icon':     '\U0001f680',      # rocket
-            'level':    strike_level,
+            'level':    israel_strike,
             'read':     isr_read,
             'color':    isr_color,
         },
