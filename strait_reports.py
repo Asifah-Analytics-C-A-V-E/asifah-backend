@@ -1,6 +1,6 @@
 """
 strait_reports.py -- Asifah Analytics -- mines laid, and ships hit, in a watched strait
-v1.0.0 -- 1 January 2027
+v1.1.0 -- 1 January 2027
 
 On Dec 31 2026 the Saudi-led coalition said that the Houthis had laid naval mines in
 the southern Red Sea. Bab el-Mandeb still read Open, because a strait was scored only
@@ -20,6 +20,10 @@ THE WAY BACK
   * A denial by the side that is accused does not end it. The text shows the denial.
   * "Coalition removes 26 mines" is neither: it is not new mining, and not an all-clear.
 
+THE BLACK SEA (v1.1.0)
+  * Mines have drifted there since 2022, and three navies clear them. So a found mine is not
+    a laid mine, and "may have hit a mine" is not a hit. black_sea_mines.py reads these headlines.
+
 Headlines only. Redis keeps the last report between scans. Without Redis the rule still
 works on the week of news that the scan holds. Pure functions, and none of them raises.
 """
@@ -27,9 +31,10 @@ works on the week of news that the scan holds. Pure functions, and none of them 
 import re
 from datetime import datetime, timedelta, timezone
 
+import black_sea_mines
 from banner_gate import is_social, outlet_of
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 REDIS_KEY = 'military:strait_reports:v1'
 TTL_SECONDS = 30 * 24 * 3600
@@ -209,6 +214,33 @@ def strait_of(title, places):
     return max(hits)[1] if hits else None
 
 
+_PARTY_NAME = {'russia': 'Russia', 'ukraine': 'Ukraine'}
+_KEEP = ('denied', 'all_clear', 'taken_back')
+_OTHER_WEAPON = re.compile(r"\b(?:drones?|missiles?|usv|torpedo\w*|shelling|airstrikes?)\b")
+
+
+def black_sea_reading(title, strait, got):
+    """(strait, reading) for a headline about sea mines in the Black Sea or the Turkish Straits. Others come back
+    as they are. A headline that also names a drone or a missile keeps the usual reading."""
+    if strait not in (None, 'black_sea', 'bosporus') or not black_sea_mines.about(title):
+        return strait, got
+    strait = strait or 'black_sea'
+    if got and (got['kind'] in _KEEP or got['kind'] == 'ship_hit' and _OTHER_WEAPON.search(title)):
+        return strait, got
+    r = black_sea_mines.read(title)
+    kind = {'ship_hit': 'ship_hit', 'navy_hit': 'ship_hit', 'laid': 'mines_laid'}.get(r['kind']) if r else None
+    if not kind:
+        return strait, None
+    says = _speakers(title)
+    for side in r['says']:                            # "Ukraine: Russian jets drop sea mines"
+        if side not in {s['side'] for s in says}:
+            says.append({'side': side, 'name': _PARTY_NAME[side], 'plural': False, 'at': 0})
+    if r['by']:                                       # the side that lays the mines is not the side that reports it
+        says = [s for s in says if s['side'] != r['by'] or s['side'] in r['says']]
+    return strait, {'says': says, 'by': _PARTY_NAME.get(r['by']), 'kind': kind,
+                    'weapon': 'mine' if kind == 'ship_hit' else ''}
+
+
 def places_from(location_map):
     out = {}
     for strait, words in (location_map or {}).items():
@@ -239,12 +271,13 @@ def collect(articles, location_map, parse_date=_dt, now=None):
         try:
             title = _headline(a)
             strait = strait_of(title, places)
+            got = read_title(title) if strait else None
+            strait, got = black_sea_reading(title, strait, got)          # v1.1.0
             if not strait or is_social(a):
                 continue
             when = parse_date(a.get('publishedAt'))
             if when is None or when > now + timedelta(hours=6):
                 continue
-            got = read_title(title)
             outlet = _outlet(a)
             if not got or not outlet:
                 continue
