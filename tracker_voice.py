@@ -62,8 +62,8 @@ import requests
 
 import tracker_meanings as M
 
-__version__ = '1.6.2'   # Dec 6 2026: also registers the COUNTRY voice (country_voice.py -- /api/country-voice), so no ME app.py edit is needed. 1.6.1 Dec 5 2026: cocoa meaning + names. 1.6.0 Nov 21 2026 (b): the market desk leads with THE WEEK (market_week.py: five sessions of cross-asset prices read for which fears they fit). 1.5.1 Nov 21 2026: proxy lines (share prices) never called a commodity PRICE in the headline or So What either. 1.5.0 Nov 15 2026 (c): chokepoint SHIP COUNTS (IMF PortWatch) are facts on the military desk -- measured traffic outranks reporting; standing vs step change. 1.4.0 Nov 15 2026 (b): price moves say what they are USED FOR and what a rise or fall CAN mean; headlines must name the commodity; CHIP SUPPLY CHAIN watch (silicon + chips + rare earths + Taiwan Strait + the Market Watch semiconductor line) as one convergence item. 1.3.0: Nov 15 2026: PRICE MOVES lead the commodities read -- a commodity that moved 15%+ in 30 days is an item with why/who-feels-it facts, and a stock or fund proxy is named as one. 1.2.0: Nov 6 2026: lane status is a hard fact (no 'none disrupted' next to a Disrupted tile); chokepoint evidence picks headlines about the passage. 1.1.0 Nov 3 2026: prose first -- grouped items, sentences not labels, deterministic fallback read
-PROMPT_VERSION = 'tracker-v8'          # part of the fingerprint: a prompt upgrade rewrites once
+__version__ = '1.7.0'   # Jan 1 2027: the US gas price is named as US only (Europe's line beside it); a move of 5%+ on the last trading day is a fact, so a week with one is never called calm; the text is rewritten when a market warning sign goes on or off, not only when the band changes. 1.6.2 Dec 6 2026: also registers the COUNTRY voice (country_voice.py -- /api/country-voice), so no ME app.py edit is needed. 1.6.1 Dec 5 2026: cocoa meaning + names. 1.6.0 Nov 21 2026 (b): the market desk leads with THE WEEK (market_week.py: five sessions of cross-asset prices read for which fears they fit). 1.5.1 Nov 21 2026: proxy lines (share prices) never called a commodity PRICE in the headline or So What either. 1.5.0 Nov 15 2026 (c): chokepoint SHIP COUNTS (IMF PortWatch) are facts on the military desk -- measured traffic outranks reporting; standing vs step change. 1.4.0 Nov 15 2026 (b): price moves say what they are USED FOR and what a rise or fall CAN mean; headlines must name the commodity; CHIP SUPPLY CHAIN watch (silicon + chips + rare earths + Taiwan Strait + the Market Watch semiconductor line) as one convergence item. 1.3.0: Nov 15 2026: PRICE MOVES lead the commodities read -- a commodity that moved 15%+ in 30 days is an item with why/who-feels-it facts, and a stock or fund proxy is named as one. 1.2.0: Nov 6 2026: lane status is a hard fact (no 'none disrupted' next to a Disrupted tile); chokepoint evidence picks headlines about the passage. 1.1.0 Nov 3 2026: prose first -- grouped items, sentences not labels, deterministic fallback read
+PROMPT_VERSION = 'tracker-v9'          # part of the fingerprint: a prompt upgrade rewrites once
 
 DESKS = ('military', 'commodities', 'market')
 DESK_NAMES = {'military': 'Military Posture', 'commodities': 'Commodity Pressure',
@@ -537,9 +537,10 @@ def _price_moves(cs, sparks):
     try:
         import commodity_tracker as _ct
         types = getattr(_ct, 'COMMODITY_TYPES', {}) or {}
-        proxies = getattr(_ct, 'PRICE_PROXY', {}) or {}
+        line_is, scopes = _ct.price_line_is, _ct.PRICE_SCOPE
     except Exception:
-        types, proxies = {}, {}
+        types, scopes = {}, {}
+        line_is = lambda _cid, _sp=None: None
     rows = []
     for cid, sp in root.items():
         sp = _d(sp)
@@ -559,7 +560,8 @@ def _price_moves(cs, sparks):
             'change_1d_pct': sp.get('change_pct_1d'),
             'direction': 'up' if chg > 0 else 'down',
             'reporting_level': M.COMMODITY_LEVEL_WORDS.get(summ.get('alert_level'), summ.get('alert_level') or 'routine'),
-            'price_proxy': proxies.get(cid) or '',
+            'price_proxy': line_is(cid, sp) or '',
+            'price_scope': _d(scopes.get(cid)).get('note') or '',
             'what_it_is': _txt(desc.split('. ')[0], 220),
             'top_producers': [M.humanise_id(x) for x in _l(t.get('top_producers'))[:4]],
             'top_consumers': [M.humanise_id(x) for x in _l(t.get('top_consumers'))[:4]],
@@ -574,12 +576,73 @@ def _price_moves(cs, sparks):
     return rows[:6]
 
 
+DAY_MOVE_PCT = float(os.environ.get('TRACKER_VOICE_DAY_MOVE_PCT', '5'))
+
+
+def _day_moves(sparks, now=None):
+    """Jan 1 2027 -- commodities that moved DAY_MOVE_PCT or more on the last trading day.
+
+    Brent rose 7% on Dec 31 while its week read -0.35% and its month -4.7%, so neither
+    page mentioned it and one called the week calm. Old prices (over four days) are left out."""
+    root = _d(sparks)
+    root = _d(root.get('sparklines')) if isinstance(root.get('sparklines'), dict) else root
+    try:
+        import commodity_tracker as _ct
+        types, line_is, scopes = _ct.COMMODITY_TYPES, _ct.price_line_is, _ct.PRICE_SCOPE
+    except Exception:
+        types, scopes = {}, {}
+        line_is = lambda _cid, _sp=None: None
+    today = (now or datetime.now(timezone.utc)).date()
+    rows = []
+    for cid, sp in root.items():
+        sp = _d(sp)
+        try:
+            chg = float(sp.get('change_pct_1d'))
+            day = datetime.strptime(str(sp.get('price_date')), '%Y-%m-%d').date()
+        except (TypeError, ValueError):
+            continue
+        if abs(chg) < DAY_MOVE_PCT or (today - day).days > 4:
+            continue
+        rows.append({'id': cid, 'commodity': _d(types.get(cid)).get('name') or M.humanise_id(cid),
+                     'change_1d_pct': round(chg, 1), 'direction': 'up' if chg > 0 else 'down',
+                     'day': day.isoformat(), 'price_proxy': line_is(cid, sp) or '',
+                     'price_scope': _d(scopes.get(cid)).get('note') or ''})
+    rows.sort(key=lambda r: -abs(r['change_1d_pct']))
+    return rows[:5]
+
+
+def _day_words(iso):
+    d = datetime.strptime(iso, '%Y-%m-%d')
+    return '%s %d' % (d.strftime('%B'), d.day)
+
+
+def _day_move_item(rows):
+    """One item for the day's sharp moves. Its state is which lines moved and which way."""
+    said = _join(['%s %s %.1f%%' % (r['commodity'], r['direction'], abs(r['change_1d_pct'])) for r in rows])
+    return _item(
+        'day_move', 'last_day', 'Sharp moves on the last trading day',
+        '+'.join(sorted('%s_%s' % (r['id'], r['direction']) for r in rows)),
+        '%s in one day' % said,
+        'These lines moved %g%% or more in one trading day (%s): %s.' % (DAY_MOVE_PCT, _day_words(rows[0]['day']), said),
+        {}, [], facts={'moves': [{k: v for k, v in r.items() if k != 'id' and v != ''} for r in rows]},
+        basis='commodity price lines (one-day change)',
+        extra={'not_implied': ['a trend: it is one day', 'a forecast of where the price goes next']})
+
+
 def pack_commodities(cache, sparks=None, sources=None):
     cache = _d(cache)
     cs = _d(cache.get('commodity_summaries'))
     if not cs:
         return None, 'commodity cache empty or unread'
     items = []
+    day = _day_moves(sparks)
+    if day:
+        for r in day:                    # the headline that may say why
+            sig = _d(cs.get(r['id'])).get('top_signals')
+            why = [h for h in _titles(sig, 6) if _about(r['id'], r['commodity'], h)][:2]
+            if why:
+                r['headlines'] = why
+        items.append(_day_move_item(day))
     # v1.3.0 -- big price moves FIRST: they lead the read
     for r in _price_moves(cs, sparks):
         band = 'big' if abs(r['change_30d_pct']) < 25 else 'very_big'
@@ -590,13 +653,15 @@ def pack_commodities(cache, sparks=None, sources=None):
         items.append(_item(
             'price_move', r['id'], '%s price move' % r['commodity'], state,
             '%s %.0f%% in 30 days' % ('up' if r['direction'] == 'up' else 'down', abs(r['change_30d_pct'])),
-            plain, {}, r['headlines'],
+            plain + ((' ' + r['price_scope']) if r['price_scope'] else ''), {}, r['headlines'],
             facts={k: v for k, v in r.items() if k != 'id' and v not in ('', [], None)},
             basis='commodity price line (30-day change)',
             extra={'not_implied': ['a shortage or a glut on its own',
                                    'a forecast of where the price goes next']
                                   + (['a move in the commodity itself -- the line is a company share or fund']
-                                     if r['price_proxy'] else [])}))
+                                     if r['price_proxy'] else [])
+                                  + (['a change in what other regions pay -- this price holds in one place only']
+                                     if r['price_scope'] else [])}))
     # v1.4.0 -- chip supply chain watch (always listed; leads only when firing)
     try:
         _root = _d(sparks)
@@ -685,7 +750,9 @@ def pack_market(sources):
         fears = _l(wk.get('fears'))
         items.append(_item(
             'week', 'tape', 'The week in markets',
-            '%s:%s' % (wk.get('band'), '+'.join(_l(wk.get('fear_ids'))) or 'none'),
+            '%s:%s' % (wk.get('band'), '+'.join(_l(wk.get('fear_ids'))) or 'none')
+            + (':' + '+'.join(sorted('%s_%s' % (x.get('key'), 'up' if (x.get('r1') or 0) > 0 else 'down')
+                                     for x in _l(wk.get('last_day')))) if wk.get('last_day') else ''),
             wk.get('band_words'),
             ('What the last five trading sessions of prices -- stocks, chips, bonds, the dollar, gold, '
              'oil, crypto, junk bonds and world markets -- say investors are afraid of. A reading of '
@@ -702,6 +769,8 @@ def pack_market(sources):
                    'context_not_scored': [c.get('text') for c in _l(wk.get('context'))],
                    'world_markets_week_pct': ['%s %+.1f%%' % (w.get('name'), w.get('r5'))
                                               for w in _l(wk.get('world'))[:8] if w.get('r5') is not None],
+                   'sharp_moves_on_the_last_day': ['%s %+.1f%% on %s' % (x.get('name'), x.get('r1'), x.get('as_of'))
+                                                   for x in _l(wk.get('last_day'))],
                    'rule': ('Exposure, not instruction: explain what the prices reflect and where it can '
                             'travel. Never advise buying, selling, holding or checking anyone\'s savings.')},
             basis='market_week (daily closes, five sessions)'))
@@ -720,7 +789,9 @@ def pack_market(sources):
                    'data_scope': ('The ten conditions are measured on US markets (S&P 500, VIX, US '
                                   'credit spreads and rates). Other markets are read separately on '
                                   'their own index and currency (see any market_read items).')},
-            basis='market_blackswan_detector'))
+            basis='market_blackswan_detector',
+            extra={'rewrite_when': sorted(str(f.get('id') or f.get('name') or f.get('plain'))
+                                          for f in _l(bs.get('active_features')))}))
         lens = {x.get('id'): x for x in _l(bs.get('analog_lens'))}
         tn = M.TERMS['analog']
         for m in _l(bs.get('similarity_matches'))[:2]:
@@ -886,7 +957,10 @@ def apply_memory(facts, mem, now=None, mem_ok=True):
 
 
 def fingerprint(facts):
-    core = [(it.get('id'), it.get('state'), bool(it.get('is_new')))
+    # Jan 1 2027: 'rewrite_when' is what the text counts that the state does not show. The
+    # fragility band stayed 'normal' when one of two warning signs went off, so the page
+    # said two of ten beside one light for days.
+    core = [(it.get('id'), it.get('state'), bool(it.get('is_new'))) + ((it['rewrite_when'],) if it.get('rewrite_when') else ())
             for it in _l(facts.get('items_to_explain'))]
     blob = json.dumps({'p': PROMPT_VERSION, 'd': facts.get('desk'), 'i': sorted(core)},
                       sort_keys=True, default=str)
@@ -941,10 +1015,15 @@ PRICE MOVES (commodities desk)
 - Say what moved and by how much, then WHY: if its headlines explain the move, say so; if they do not, say the reporting does not explain it (that gap is itself a finding).
 - Then who feels it: the industries that use it ("what_it_is") and the producers and buyers named.
 - Make the "why it matters" unmissable: name what the commodity is USED IN ("used_in"), then what a move in this direction CAN mean ("a_fall_can_mean" / "a_rise_can_mean") -- as possibilities to weigh, never a forecast, and say which the headlines support, if any. End with where else to look ("watch_with").
+- A "day_move" item names every line that moved 5% or more on the last trading day. Name the biggest one and its size in the headline or the So What. Say it is one day. If its "headlines" explain it, say why; if not, say the reporting does not explain it.
+- If "price_scope" is set, the price holds in one place only. Name that place ("the US gas price fell"), and never write that the move helps or hurts buyers in another region.
 - Only quote a headline that is about the commodity. If none is supplied, say the reporting does not explain the move.
 - A "chain_watch" item reads several linked places together (the chip supply chain: silicon, chips, rare earths, the Taiwan Strait and the Market Watch semiconductor reading). When it is firing, it belongs in the So What: name the links that are moving and why their moving TOGETHER matters. When it is a standing watch, mention it only to say which link moved, if one did.
 - If "price_proxy" is set, the line is a company's shares or a fund, not the commodity price. Say so plainly in the first sentence about it, and that the move may be about that company (results, costs) rather than the commodity. Do not call it a commodity price move.
 - This applies to the HEADLINE and the So What too, not only the item text: never write "silicon prices" (or any proxied commodity's "price") when the line is a share price. When a proxy line and a real price line share a sentence, keep them apart: "silicon-linked shares and the nickel price both fell", never "silicon and nickel prices fell".
+
+THE WEEK (market desk)
+- If "sharp_moves_on_the_last_day" is not empty, name the biggest move and its day. Never call the week or the market "calm" or "quiet" without it in the same sentence: a flat week can end with a violent day.
 
 PATTERN RECOGNITION (market desk)
 - When an analog item is supplied, say how closely today matches (the share of conditions in common), WHICH conditions match ("shared_conditions") and which do not ("present_now_not_then", "present_then_not_now"), what the chain of events was then ("mechanism_then", "chain"), how long it took then ("interval_then"), and what the effects were ("effects"). Say plainly this describes what happened THEN, not what will happen now.
@@ -1117,6 +1196,9 @@ def item_sentence(it):
         if kind == 'price_move':
             out = '%s %s %.1f%% over 30 days' % (f.get('commodity') or name, 'rose' if f.get('direction') == 'up' else 'fell',
                                                 abs(f.get('change_30d_pct') or 0))
+            if f.get('price_scope'):
+                out = out.replace(f.get('commodity') or name, 'The US price of ' + (f.get('commodity') or name).lower(), 1) \
+                    if 'US price' in f['price_scope'] else out
             if f.get('price_proxy'):
                 out += ', but that line is %s, not the commodity price, so the move may be about the company or fund' % f['price_proxy']
             out += '. '
@@ -1134,6 +1216,13 @@ def item_sentence(it):
             if ww:
                 out += 'Watch with: %s.' % _join(ww[:3])
             return out.strip()
+        if kind == 'day_move':
+            rows = _l(f.get('moves'))
+            out = mb.get('plain', '') + ' That is one day, not a trend.'
+            hl = [h for r in rows for h in _l(r.get('headlines'))]
+            out += (' Reporting points to: \u201c%s.\u201d' % _bare(hl[0]).split(' - ')[0].rstrip('.')) if hl else \
+                   ' The reporting this scan does not explain it.'
+            return out
         if kind == 'chain_watch':
             links = _l(f.get('links'))
             bits = []
@@ -1240,6 +1329,11 @@ def fallback_view(facts):
         head = ('%s %s' % (hot[0]['name'], hot[0]['state']) if hot else 'No major shipping lane contested')
         if regs:
             head += '; military reporting heaviest in %s' % _join([r['region'] for r in regs[:2]])
+    elif desk == 'commodities' and by.get('day_move'):
+        top = _l(_d(by['day_move'][0].get('facts')).get('moves'))
+        head = '%s in one day' % _join(['%s %s %.0f%%' % (r['commodity'] if not n else _lc(r['commodity']),
+                                                          'rose' if r['direction'] == 'up' else 'fell',
+                                                          abs(r['change_1d_pct'])) for n, r in enumerate(top[:2])])
     elif desk == 'commodities' and by.get('price_move'):
         mv = by['price_move'][0]
         f = _d(mv.get('facts'))

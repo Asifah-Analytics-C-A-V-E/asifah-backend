@@ -1,6 +1,6 @@
 """
 iran_strike_signs.py -- Asifah Analytics -- what the Iran strike watch reads from headlines and posts
-v1.2.0 -- 1 January 2027
+v1.3.0 -- 1 January 2027
 
 On Dec 31 2026 channels reported US tanker aircraft leaving Al Udeid, Israeli cities opened their
 shelters, and the press reported that Washington weighed new strikes. The strike watch saw none of
@@ -26,16 +26,21 @@ HOW IT COUNTS
     ask about the war, the talks and Hormuz, and none asks about bombers, Al Udeid or shelters. What
     they find goes to the strike watch only, so it cannot move Iran's level.
 
+  * DENIALS (v1.3.0): a report that somebody denies, and a strike that nobody plans, count in no list of
+    the watch. A headline keeps its other part: "Trump says nothing imminent as Pentagon briefs strike
+    options" still reports the options. "Won't rule out" and "neither confirms nor denies" are no denials.
+
 It calls no AI.
 """
 
+import functools
 import re
 from datetime import datetime, timedelta, timezone
 
 import banner_gate
 import strike_signs as S
 
-__version__ = '1.2.0'
+__version__ = '1.3.0'
 
 _IRAN = r"(?:\biran(?:ian|ians|'s)?\b|\btehran\b|\birgc\b|\bnatanz\b|\bfordow\b|\bpickaxe mountain\b|إيران|ايران|طهران|איראן|иран\w*|伊朗)"
 PROFILE = {'id': 'iran', 'name': 'Iran', 'actor': 'us', 'live': False, 'names': _IRAN, 'people': "iranian|iran's", 'bases': None, 'ripple': {}}
@@ -52,10 +57,13 @@ _LEAVES = re.compile(r"\b(?:evacuat\w*|vacat\w*|leav(?:e|es|ing)|left|depart\w*|
                      r"تغادر|مغادرة|غادرت|[إا]خلاء|تخلي|سحب|تسحب|انسحاب")
 _EMPTIES = re.compile(r"\b(?:us|u\.s\.|america|pentagon|washington) (?:evacuates?|vacates?|empties|clears out)\b")
 _CLEAR_NOT = re.compile(r"\b(?:return\w*|arriv\w*|back to|no (?:evacuation|sign)|den(?:y|ies|ied)|not (?:evacuat\w*|leaving|withdrawing)|false|routine|rotation|january|february|march|2025|years? ago|months? ago|anniversar\w*|"
+                        r"no (?:plans?|need|withdrawal|pull-?out|us|u\.s\.|american|troops|aircraft|personnel)|(?:not|never|won't|isn't|aren't|hasn't|haven't|didn't) (?:being |been |plan\w* to |going to )?(?:evacuat\w*|vacat\w*|leav\w*|left|depart\w*|withdr\w*|pull\w*|relocat\w*|mov\w*)|(?:rules?|ruled) out|"
                         r"oil tankers?|crude|cargo ships?|merchant|deals?|sale)\b|\?")
 _SHELTER = re.compile(r"\b(?:open(?:s|ed|ing)?|unlock\w*|prepar\w+|ready(?:ing)?|keep(?:s|ing)?)\b(?: [\w'-]+){0,5} (?:shelters?|safe rooms)\b|\bshelters? (?:\w+ ){0,3}(?:open(?:s|ed)?|reopen\w*|unlocked)\b|פתיחת מקלטים|פותחת? (?:את )?(?:ה)?מקלטים|פתחו (?:את )?(?:ה)?מקלטים|المدن الإسرائيلية تفتح الملاجئ|تفتح الملاجئ")
 _ISRAEL = re.compile(r"\bisrael\w*|\btel aviv\b|\bramat gan\b|\bherzliya\b|\bhaifa\b|\bjerusalem\b|\bbeersheba\b|\bashdod\b|\bashkelon\b|מקלטים|إسرائيل")
 _SHELTER_NOT = re.compile(r"\b(?:homeless|animal|clos(?:e|es|ed|ing) (?:\w+ )?shelters|no need|not open\w*|storm|flood\w*|january|february|march|2025|years? ago)\b")
+
+_SHELTER_NEG = re.compile(r"\bno (?:new )?(?:orders?|instructions?|directives?|decisions?|plans?|calls?|requests?|guidance) to\b|\b(?:not|never|won't|isn't|aren't|hasn't|haven't|didn't|yet to|rules? out|ruled out) (?:[\w'-]+ ){0,2}?(?:open|order|prepar|ready|unlock|instruct|tell|told|ask)\w*")
 
 # US forces move toward the region. strike_signs.py knows the aircraft and the ships. Here: which place, and which way.
 _REGION = re.compile(r"\b(?:middle east|mideast|diego garcia|(?:persian|arabian) gulf|gulf of oman|arabian sea|red sea|strait of hormuz|centcom|central command|al[- ]?ud[ei]+d|al[- ]?dhafra|prince sultan|muwaffaq salti|near iran|"
@@ -68,7 +76,7 @@ _US_FORCE = re.compile(S._US + r"|\buss [a-z]|\bb-?(?:1b?|2|21|52h?)s?\b|\bf-?22
 _SHIPS = re.compile(r"\b(?:aircraft carriers?|carrier(?:'s)? (?:stay|tour|deployment)|carriers,? (?:and )?(?:jets|warships|bombers|destroyers)|(?:second|third|another|navy|nuclear|supercarrier|us|u\.s\.|american) carriers?|supercarriers?|carrier (?:strike )?groups?|strike groups?|uss [a-z][\w.]*|amphibious (?:\w+ )?(?:ships?|group)|warships?|destroyers?|(?:guided-missile|cruise-missile|ohio-class|missile) submarines?)\b|حاملة (?:ال)?طا[ئي]رات")
 _AIR_MORE = re.compile(r"\b(?:military aircraft|air ?power|(?:air|naval) assets|b-?52s?|b-?2s?)\b|قاذفات|طا[ئي]رات التزود|مقاتلات")
 _BUILD_NOT = re.compile(r"\b(?:from the (?:middle east|gulf|region)|out of the (?:middle east|gulf|region)|from (?:al[- ]?ud[ei]+d|qatar|bahrain|kuwait|diego garcia)|(?:head|return|sail|go|come)\w* (?:back )?home|homecoming|homeport|back to (?:the )?(?:us|united states|norfolk|san diego|guam)|"
-                        r"withdr\w+|pull(?:s|ed|ing)? (?:out|back)|draw ?down|no (?:sign|plans?|bombers|new|forward)|not (?:sending|send|deploy\w*|mov\w*|seen)|den(?:y|ies|ied)|without|yet to|halt\w*|cancel\w*|delay\w*|caribbean|cuba|havana|venezuela|(?:to|toward|towards|in|into|for) (?:the )?(?:[\w-]+ )?(?:indo-)?pacific|taiwan|"
+                        r"withdr\w+|pull(?:s|ed|ing)? (?:out|back)|draw ?down|no (?:sign|plans?|bombers|new|forward|us|u\.s\.|american|additional|extra|more|further|need)|(?:won't|isn't|aren't|hasn't|haven't|didn't) (?:send|deploy|mov|position|add|order)\w*|rul(?:es|ed|ing) out|not (?:sending|send|deploy\w*|mov\w*|seen)|den(?:y|ies|ied)|without|yet to|halt\w*|cancel\w*|delay\w*|caribbean|cuba|havana|venezuela|(?:to|toward|towards|in|into|for) (?:the )?(?:[\w-]+ )?(?:indo-)?pacific|taiwan|"
                         r"sale|sells?|sold|buys?|deal|crash\w*|shot down|shoots? down|collid\w*|struck|hits?|bomb(?:s|ed|ing|ard\w*)|strikes? (?:on|hit|targets?)|launched strikes|intercept\w*|museum|air ?show|exercises?|drills?|retir\w+|"
                         r"what is|how |why |explain\w*|history|anniversar\w*|years? ago|months? ago|2025|january|february|march|april|may 20\d\d|june|could|might|may|if|should|"
                         r"(?<!near )(?:iran(?:ian)?|houthis?|irgc|russian?|chinese|israeli|british|uk|french|indian|german|greek|italian|turkish) (?:\w+ )?(?:bombers?|jets?|warplanes?|fighters?|tankers?|warships?|destroyers?|carriers?|frigates?|navy))\b|\?")
@@ -105,7 +113,8 @@ def _ready(items, now, days):
         b = dict(a, outlet=name or str(banner_gate._source_name(a)).lower(), feed_type='social' if social else 'rss', publishedAt=when.isoformat())
         # The first sentence says what the post reports. The rest is background ("the last time this happened ...").
         t = S.fold(a.get('title') or a.get('text') or '') if social else S.fold(S.headline(b, name))
-        out.append((b, social, re.split(r"(?<=[a-z0-9]{3})[.!] (?=[a-z\"'])", t)[0] if social else t, when))
+        t = re.split(r"(?<=[a-z0-9]{3})[.!] (?=[a-z\"'])", t)[0] if social else t
+        out.append((b, social, told(t), when))
     return out
 
 
@@ -149,6 +158,8 @@ def is_clearing(text):
 
 
 def is_shelters(text):
+    if _SHELTER_NEG.search(text):
+        text = _rest(text, _SHELTER_NEG)      # "cities open shelters, but the army did not order it" keeps its first part
     return bool(_SHELTER.search(text) and _ISRAEL.search(text) and not _SHELTER_NOT.search(text))
 
 
@@ -170,8 +181,10 @@ _KINDS = (('bombers', re.compile(r"\bbombers?\b|\bb-?(?:1b?|2|21|52h?)s?\b|قا�
 # not in "Trump rules out talks with Iran", and not in "strikes cannot be ruled out".
 _STRIKE = r"(?:air)?(?:strikes?|attacks?|operations?|bombing|invasion|war|military (?:action|options?)|plans?)\b"
 _BETWEEN = r"(?: (?!(?:talks?|deals?|negotiations?|meetings?|summits?|visits?|trips?|leave|diplomacy|to|not|never|cannot|no|\w+n't)\b)[\w'\"-]+){0,3}? "
+# "Won't deny", "neither confirms nor denies" and "denied access" are no denial of a report.
+_DENY = r"(?<!nor )(?<!to )(?<!not )(?<!n't )(?<!cannot )(?<!no )\bden(?:y|ies|ied|ying|ials?)\b(?! (?:[\w'-]+ )?(?:access|entry|visas?|permission|overflight)\b)"
 _SAYS_NO = re.compile(r"\b(?:no|nothing|not|without|isn't|aren't|never)\b(?: [\w'\"-]+){0,2}? ['\"]?(?:imminent|planned|plans?|preparing|planning|considering)\b"
-                      r"|\bden(?:y|ies|ied)\b"
+                      r"|" + _DENY +
                       r"|(?<!not )(?<!n't )(?<!never )(?<!without )\b(?:rul(?:es|ed|ing) out|call(?:s|ed|ing) off|cancel\w*|shelv\w+|postpon\w*|back(?:s|ed|ing) (?:away|down|off))" + _BETWEEN + _STRIKE
                       + r"|\b" + _STRIKE + _BETWEEN.replace('}? ', '} ') + r"(?:ruled out|called off|cancell?ed|shelved|postponed|put on hold)\b"
                       r"|\b(?:copied|used|stole|borrowed) my (?:term|words?|line|phrase)\b"
@@ -183,14 +196,53 @@ _CLAUSE = re.compile(r"[.;:,!?]+['\"]?\s+|\s[-|]\s|\b(?:but|as|while|after|even 
                      r"|\band\b(?= (?!(?:no|not|nor|never)\b)(?:[\w'-]+ ){0,2}?" + _VERB + r"\b)")
 
 
+# v1.3.0: somebody denies the report itself, whatever it is about ("Iran denies that Tehran airport closed").
+_DENIED = re.compile(_DENY + r"|\b(?:refut|debunk)\w*\b|\b(?:dismiss|reject)(?:es|ed|ing)? (?:[\w'-]+ ){0,2}(?:reports?|claims?|rumou?rs?)\b|\b(?:false|fake) (?:reports?|claims?|rumou?rs?|news|alarms?)\b|"
+                     r"\b(?:reports?|claims?|rumou?rs?)(?: [\w'-]+){0,10} (?:is|are|was|were) (?:false|fake|wrong|not true|untrue)\b|\b(?:untrue|baseless|unfounded|not true|no truth|hoax)\b|"
+                     r"\b(?:there (?:are|were|have been) )?no (?:(?:us|u\.s\.|american|israeli) (?:air ?)?strikes?|(?:air ?)?strikes? (?:on|in|against) iran)\b|\b(?:ينفي|تنفي|ينفون|نفى|نفيا|لا صحة)\b|(?:تکذیب|تكذيب)|(?:מכחיש|הכחיש)")
+
+
+# "Airport closed? Not true" and "Tehran denies: airport closed" are one statement.
+_VERDICT = re.compile(r"[?!.:]['\"]? (?=(?:not true|false|untrue|fake|hoax|no truth)\b)|(?<=denies):(?= )|(?<=denied):(?= )|(?<=تنفي):(?= )|(?<=ينفي):(?= )|(?<=نفى):(?= )")
+
+
+def _rest(text, *rules):
+    """The parts of a folded text that match none of the rules."""
+    text = ' '.join(_VERDICT.sub(' ', text).split())
+    return ' | '.join(c for c in _CLAUSE.split(text) if c and not any(rx.search(c) for rx in rules))
+
+
 def says_no(text):
-    return bool(_SAYS_NO.search(S.fold(text)))
+    """No strike is planned, or the report is denied."""
+    t = S.fold(text)
+    return bool(_SAYS_NO.search(t) or _DENIED.search(t))
 
 
 def without_denials(title):
     """The parts of a headline that deny nothing: "Trump says nothing imminent as Pentagon briefs strike options"
     keeps its second part."""
-    return ' | '.join(c for c in _CLAUSE.split(S.fold(title)) if c and not _SAYS_NO.search(c))
+    return _rest(S.fold(title), _SAYS_NO, _DENIED)
+
+
+@functools.lru_cache(maxsize=16384)
+def told(text):
+    """The text without the reports that somebody denies. A text with no denial comes back as it is."""
+    return _rest(S.fold(text), _DENIED) if _DENIED.search(text.lower()) else text
+
+
+_NO_BEFORE = re.compile(r"(?:\b(?:no|not|never|without|[a-z]+n't)\b|(?<!not )(?<!n't )(?<!never )(?<!without )\b(?:rul(?:es|ed|ing) out|reject(?:s|ed|ing)?|refus(?:es|ed|ing)|declin(?:es|ed|ing)|cancel\w*|scrap(?:s|ped))\b)"
+                        r"(?: (?!(?:why|how|only|rul\w+|den\w+|decision|decided)\b)[\w'-]+){0,3}? ['\"]?$")
+_NO_AFTER = re.compile(r"^['\"]?(?: [\w'-]+){0,3}? (?<!not )(?<!n't )(?:ruled out|called off|cancell?ed|rejected|scrapped|off the table)\b")
+
+
+def says(text, phrase):
+    """Is the phrase there, and not only as "no ..." or "... ruled out"?"""
+    at = text.find(phrase)
+    while at >= 0:
+        if not _NO_BEFORE.search(text[max(0, at - 90):at]) and not _NO_AFTER.search(text[at + len(phrase):at + len(phrase) + 90]):
+            return True
+        at = text.find(phrase, at + 1)
+    return False
 
 
 def own_news():
@@ -265,10 +317,12 @@ def buildup(items, now=None):
 def strike_planning(items, now=None):
     """The US or Israel plans strikes on Iran, read by strike_signs.py from news headlines only. {'weight', 'grade', ...} or None."""
     now = now or datetime.now(timezone.utc)
-    news = [r[0] for r in _ready(items, now, 3) if not r[1]]
+    news = [(r[0], S.fold(S.headline(r[0], r[0]['outlet']))) for r in _ready(items, now, 3) if not r[1]]
     best = None
     for profile in (PROFILE, PROFILE_ISRAEL):
-        sign = S.read(news, profile, now=now, days=3)['signs'].get('planning')
+        # v1.3.0: "Trump says no 'imminent' plans for Iran strikes" plans nothing, unless its other part does.
+        left = [a for a, t in news if not says_no(t) or S.planning(without_denials(t), profile)]
+        sign = S.read(left, profile, now=now, days=3)['signs'].get('planning')
         if sign and (best is None or (sign['grade'] == 'corroborated') > (best['grade'] == 'corroborated')):
             best = sign
     if not best:

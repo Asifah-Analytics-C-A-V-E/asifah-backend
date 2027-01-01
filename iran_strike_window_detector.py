@@ -173,7 +173,7 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('U
 STRIKE_WINDOW_CACHE_KEY  = 'iran_strike_window:current'
 STRIKE_WINDOW_CACHE_TTL  = 13 * 3600   # two Iran scans (every 6h) and an hour
 
-DETECTOR_VERSION = '1.5.1'
+DETECTOR_VERSION = '1.5.2'
 DEFAULT_HOURS_BACK = 48   # 2-day look-back for environmental signals
 
 OSINT_SIGNAL_WEIGHT  = 1.0
@@ -437,7 +437,7 @@ def _redis_set(key, value, ttl=STRIKE_WINDOW_CACHE_TTL):
 # ARTICLE TEXT HELPERS
 # ════════════════════════════════════════════════════════════════════════
 
-def _article_text(art):
+def _article_text(art, raw=False):
     if not isinstance(art, dict):
         return ''
     pieces = [
@@ -445,7 +445,13 @@ def _article_text(art):
         art.get('description') or '',
         art.get('content') or '',
     ]
-    return ' '.join(pieces).lower()
+    # v1.5.2: what somebody denies is no report, in any list of this watch.
+    return ' '.join(iss.told(x) if iss and not raw else x for x in pieces if x).lower()
+
+
+def _says(text, kw):
+    """v1.5.2: the words are there, and not only as "no direct talks with Iran"."""
+    return iss.says(text, kw) if iss else kw in text
 
 
 def _article_title(art):
@@ -484,7 +490,7 @@ def _scan_keywords(articles, keyword_list, max_matches=10):
         if not text:
             continue
         for kw in keyword_list:
-            if kw in text:
+            if kw in text and _says(text, kw):
                 matches.append({'article': art, 'keyword': kw})
                 break
     return matches
@@ -892,17 +898,19 @@ def _preparation_from_pool(articles):
     hits = []
     for art in articles or []:
         t = _article_text(art)
-        if not t or not any(c in t for c in _IRAN_CTX):
+        if not t or not any(c in _article_text(art, raw=True) for c in _IRAN_CTX):
             continue
-        if _is_hostility_article(t):
+        if _is_hostility_article(t, _article_text(art, raw=True)):
             continue   # v1.3.0: a downed jet is fighting, not preparation
         if iss and iss.says_no(_article_title(art)):
             t = iss.without_denials(_article_title(art))   # v1.5.1: "no imminent plans to strike" is not preparation
+        elif iss and iss.says_no(t):
+            t = iss.without_denials(t)                      # v1.5.2: nor is it in the text under the headline
         if iss and iss.iran_speaks(_article_title(art)):
             continue   # v1.4.0: Iran's warning about its own forces is not US preparation
         if iss and iss.is_buildup(iss.S.fold(iss.S.headline(art) if isinstance(art, dict) else '')):
             continue   # v1.5.0: forces that move in have a sign of their own
-        kw = next((k for k in PREPARATION_KEYWORDS if k in t), None)
+        kw = next((k for k in PREPARATION_KEYWORDS if k in t and _says(t, k)), None)
         if kw:
             hits.append({'article': art, 'keyword': kw})
     return _one_each(hits)
@@ -1055,7 +1063,9 @@ def detect_rumored_signals(articles):
         src = _article_source(art)
         if any(handle in src for handle in RUMORED_OSINT_HANDLES):
             text = _article_text(art)
-            if 'iran' in text and any(w in text for w in ['strike', 'kinetic', 'imminent',
+            if iss and iss.says_no(text):
+                text = iss.without_denials(text)   # v1.5.2: "Nothing imminent, but Iran is misbehaving" is no rumor of a strike
+            if 'iran' in _article_text(art, raw=True) and any(w in text for w in ['strike', 'kinetic', 'imminent',
                                                           'positioning', 'staging', 'sortie']):
                 influencer_matches.append({
                     'article': art,
@@ -1244,8 +1254,8 @@ HOSTILITIES_PATTERNS = [
 _HOSTILITY_CTX = ('iran', 'hormuz', 'persian gulf', 'gulf of oman', 'fujairah', 'iranian', 'إيران', 'هرمز', 'الفجيرة')
 
 
-def _is_hostility_article(t):
-    return bool(t) and any(c in t for c in _HOSTILITY_CTX) and any(p in t for p in HOSTILITIES_PATTERNS)
+def _is_hostility_article(t, whole=None):
+    return bool(t) and any(c in (whole or t) for c in _HOSTILITY_CTX) and any(p in t for p in HOSTILITIES_PATTERNS)
 
 
 def detect_active_hostilities(articles):
@@ -1253,7 +1263,7 @@ def detect_active_hostilities(articles):
     srcs, ex = set(), []
     for art in articles or []:
         t = _article_text(art)
-        if _is_hostility_article(t):
+        if _is_hostility_article(t, _article_text(art, raw=True)):
             src = _article_source(art)
             if src not in srcs and len(ex) < 5:
                 ex.append({'title': (art.get('title') or '')[:140], 'source': src, 'url': art.get('url', '')})
