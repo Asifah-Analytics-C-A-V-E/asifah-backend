@@ -141,6 +141,17 @@ for name, reports in {
 }.items():
     check('no card for ' + name, not show(*reports)['on'], show(*reports).get('answer'))
 
+# Jan 1 2027: reports of other events were listed under the blasts in Beirut's suburbs
+OTHERS = [rep('انفجار درون اسرائيلية انتحارية على طريق عام شوكين - ميفدون في محيط سنتر درويش', 'Elnashra', 1), rep('Hezbollah Supporter Dies As Grenade Explodes In Beirut', 'Kurdistan24', 1),
+          rep('انفجار في مبنى في بلدة عين عرب اللبنانية', 'Al Jadeed', 1)]
+mixed, alone = show(*BLASTS + DENIAL + KEPT + OTHERS), show(*BLASTS + DENIAL + KEPT)
+text = json.dumps(mixed, ensure_ascii=False)
+check('a drone in the south, a grenade and a blast in another town: not on the Beirut card', mixed['on'] and len(mixed['events']) == 1 and not any(w in text for w in ('شوكين', 'Grenade', 'عين عرب')), text[:300])
+check('... and the card reads the same as without them', {k: v for k, v in mixed.items()} == {k: v for k, v in alone.items()})
+check('... a report with no place still joins it', 'Fox News' in json.dumps(show(*BLASTS + DENIAL + KEPT + [rep('Hezbollah blamed a shoe factory, but its drone site blew up, Fox News reports', 'Inquisitr', 1)])))
+s = show(rep('Blast at Hezbollah weapons depot in south Lebanon', 'AP'), rep('انفجار مستودع ذخيرة لحزب الله في بلدة عين عرب', 'NNA'))
+check('a blast outside Beirut: a report that names only the town still counts for it', s['on'] and s['events'][0]['outlets'] == 2, s)
+
 # The next events of this kind
 s = show(rep('Six Lebanese soldiers killed in blast at Hezbollah weapons depot near Tyre', 'AP'), rep('انفجار مستودع ذخيرة لحزب الله قرب صور', 'NNA'))
 check('a blast at an arms depot in the south: a card for that place', s['on'] and s['events'][0]['area'] == 'south Lebanon' and row(s, 'depot'), s)
