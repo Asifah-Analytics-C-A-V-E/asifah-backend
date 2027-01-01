@@ -57,3 +57,14 @@ site | | Residents say blasts in Beirut suburb sounded like an Israeli airstrike
 site | | الجيش لا يستبعد قصفاً إسرائيلياً وراء انفجار الضاحية
 strike | strike | ثلاث غارات إسرائيلية على الضاحية الجنوبية
 strike | strike | انفجارات في الضاحية نتيجة غارات إسرائيلية
+# v1.3.0, Jan 1 2027: an Israeli drone that blows up, and a grenade at a protest, are not the blasts in Beirut's suburbs
+strike | strike | *انفجار درون اسرائيلية انتحارية على طريق عام شوكين - ميفدون في محيط سنتر درويش
+strike | strike | Israeli suicide drone explodes on road in south Lebanon
+strike | strike | انفجار مسيّرة إسرائيلية في الضاحية
+- | | مسيّرة معادية انفجرت في بلدة لبنانية
+- | | *Hezbollah Supporter Dies As Grenade Explodes In Beirut
+- | | انفجار قنبلة يدوية في بيروت
+site | depot | Grenade and weapons depot explodes in Beirut suburb
+site | | Hezbollah drone explodes in workshop in Beirut suburb
+site | probe | *Beirut Blasts Linked To Hezbollah Drone Facility As Lebanese Army Investigates
+site | accident | *Hezbollah blamed a shoe factory, but its drone site blew up, Fox News reports

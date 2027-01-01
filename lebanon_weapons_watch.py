@@ -45,7 +45,7 @@ from datetime import datetime, timedelta, timezone
 import lebanon_l5_rule as _L5
 import strike_place as _PLACE
 
-__version__ = '1.2.1'      # Dec 31 2026: court news of the 2020 port blast, Israeli demolitions in the south and "danger of explosion" as a figure of speech are not this event | the start of an event is remembered, and each side's claims stay on the card
+__version__ = '1.3.0'      # Jan 1 2027: an Israeli drone that blows up, a grenade, and a blast in another town do not join the event in Beirut | Dec 31 2026: court news of the 2020 port blast, Israeli demolitions in the south and "danger of explosion" as a figure of speech are not this event | the start of an event is remembered, and each side's claims stay on the card
 
 DAYS = 7
 STORE_KEY = 'rhetoric:lebanon:weapons_watch:week'
@@ -61,8 +61,8 @@ _AREAS = (
     ("Beirut's southern suburbs", _rx(r"\b(?:southern suburbs?|south beirut|southern beirut|beirut(?:'s|’s)? (?:southern )?suburbs?|suburbs? of beirut|beirut'?s? south|dah?i(?:ye|ya|e)h?|haret hreik|hay m(?:aa?di|oawad)|laylaki|lailaki|hadath|galerie semaan|bir al-?abed|ghobeiry|choueifat|rouwais)\b",
                                       r"الضاحية|حي ماضي|حي معوض|حارة حريك|الليلكي|الحدث\b|بئر العبد|الغبيري|الشويفات|الرويس", r"banlieue[ -]sud")),
     ('Beirut', _rx(r"\bbeirut\b|\bbeyrouth\b|بيروت")),
-    ('south Lebanon', _rx(r"\b(?:south(?:ern)? lebanon|sud[ -]liban|tyre|sidon|saida|nabatieh|marjayoun|bint jbeil|khiam|jezzine|ain qana|litani|burj (?:al|el)-?shemali)\b",
-                          r"جنوب لبنان|الجنوب|صيدا|النبطية|(?<!\w)صور(?!\w)|عين قانا|البرج الشمالي|برج الشمالي|مرجعيون|جزين")),
+    ('south Lebanon', _rx(r"\b(?:south(?:ern)? lebanon|sud[ -]liban|tyre|sidon|saida|nabatieh|marjayoun|bint jbeil|khiam|jezzine|ain qana|litani|burj (?:al|el)-?shemali|(?:sh|ch)ou?kin|may?fadoun|naqoura|aitaroun|aita al-shaab|hasbaya|shebaa|kfar ?kila|qana|houla|maroun al-ras|yaroun|tebnine|nabatiyeh|kfar ?tebnit|zawtar)\b",
+                          r"جنوب لبنان|الجنوب|صيدا|النبطية|(?<!\w)صور(?!\w)|عين قانا|البرج الشمالي|برج الشمالي|مرجعيون|جزين|شوكين|ميفدون|الناقورة|عيترون|عيتا الشعب|حاصبيا|شبعا|كفركلا|بنت جبيل|الخيام|مارون الراس|يارون|تبنين|كفرتبنيت|زوطر")),
     ('the Bekaa', _rx(r"\b(?:beqaa|bekaa|bekka|baalbek|hermel|zahle|dahr (?:al|el)-?baidar|qasr|arsal|chtaura)\b", r"البقاع|بعلبك|الهرمل|زحلة|ضهر البيدر|ظهر البيدر|عرسال|شتورا")),
     ('north Lebanon', _rx(r"\b(?:north(?:ern)? lebanon|tripoli|akkar|zgharta|koura)\b", r"شمال لبنان|طرابلس|عكار|زغرتا")),
     ('Mount Lebanon', _rx(r"\b(?:mount lebanon|aley|chouf|jounieh|metn|keserwan|jbeil)\b", r"جبل لبنان|عاليه|الشوف|جونية|المتن|كسروان|جبيل")),
@@ -76,6 +76,17 @@ _AWAY = _rx(r"\b(?:syrian?|damascus|homs|aleppo|idlib|daraa|iraqi?|baghdad|gaza|
 
 def _area(head):
     return next((name for name, rx in _AREAS if rx.search(head)), '')
+
+
+# On Jan 1 2027 the card listed "an Israeli suicide drone exploded on the Choukine to Mayfadoun road" as
+# a report of the blasts in Beirut's suburbs. No rule knew those two towns, and a report with no known
+# place joins the main event. A headline that speaks of a town or of a road between towns has a place.
+_TOWN = _rx(r"\b(?:town|village)s?\b|\b(?:road|highway) (?:between|from|near|linking)\b|\b\w+[-–]\w+ road\b", r"(?<!\w)[وفبل]{0,2}(?:بلدة|بلدات|قرية|قرى|قضاء)(?!\w)|طريق\s+(?:عام\s+)?[ء-ي]+\s*[-–]\s*[ء-ي]+|طريق عام")
+# The drone is the weapon. This is an Israeli attack, and the level rules read it.
+_ISRAEL_DRONE = _rx(r"\b(?:israeli|idf)\s+(?:[\w-]+\s+){0,3}?(?:drones?|quadcopters?|uavs?)\b[^,;:]{0,25}\b(?:explod\w*|detonat\w*|blew up|blows up)\b|\b(?:explosion|detonation|blast) of an? israeli (?:[\w-]+\s+){0,2}(?:drone|quadcopter|uav)\b",
+                    r"(?:انفجار|انفجرت|انفجر|تنفجر|سقوط وانفجار)\s+(?:\S+\s+){0,2}?(?:ال)?(?:درون|مسير(?:ة|ات)|محلق(?:ة|ات)|طائرة)\s+(?:\S+\s+){0,2}?(?:(?:ال)?[إا]سرائيلي\S*|معادي\S*|للعدو|للاحتلال)|(?<!\w)(?:ال)?(?:درون|مسير(?:ة|ات)|محلق(?:ة|ات))\s+(?:\S+\s+){0,2}?(?:(?:ال)?[إا]سرائيلي\S*|معادي\S*|للعدو|للاحتلال)\s+(?:\S+\s+){0,2}?(?:انفجر\S*|تنفجر)")
+# A hand grenade in a street or a flat is its own event.
+_GRENADE = _rx(r"\bgrenades?\b", r"قنبلة يدوية|قنابل يدوية|رمانة يدوية")
 
 
 # ── Not this week, not this subject ─────────────────────────────────────
@@ -306,6 +317,10 @@ def _read(headline, outlet, when):
     now_head = _LIKENED.sub(' ', _EARLIER_STRIKE.sub(' ', head)) if _BLAST.search(head) else head
     now_head = _PLACE.without_elsewhere(now_head)          # "protests in Beirut, Israeli strikes in Gaza"
     israel = bool(_ISRAEL_ACTS.search(now_head)) and not not_strike
+    if _ISRAEL_DRONE.search(head) and not not_strike and not _QUESTION.search(head):
+        return dict(out, family='strike', claims=['strike']) if area else None
+    if _GRENADE.search(head) and not (_DEPOT.search(head) or _KEPT_OUT.search(head)):
+        return None
     if israel and area and _STRIKE.search(head) and _DENIED_LATER.search(head):      # "Sources: 3 Israeli strikes on Beirut, Israel denies"
         return dict(out, family='site', claims=['strike', 'not_strike'])
     claims = out['claims']
@@ -741,7 +756,11 @@ def state(kept, now=None, starts=None):
             groups.setdefault(zone(i['read']['area']), []).append(i)
     if groups:
         main = max(groups, key=lambda z: len(_rooms(groups[z])))
-        groups[main] += [i for i in site if not i['read']['area']]          # "the blast site", no place named
+        # A town that no rule knows is not Beirut. Its report joins the main event outside Beirut, if there is one.
+        towns = max((z for z in groups if z != 'beirut'), key=lambda z: len(_rooms(groups[z])), default='')
+        for i in site:
+            if not i['read']['area']:                                       # "the blast site", no place named
+                groups.setdefault(towns if main == 'beirut' and _TOWN.search(i['title']) else main, []).append(i)
     elif site:
         groups[''] = site
     for z, rows in groups.items():
