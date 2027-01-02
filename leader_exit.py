@@ -3,6 +3,8 @@ leader_exit.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 bac
 v1.0.0 -- 27 December 2026
 v1.0.1 -- 1 January 2027 ("Israel tried to assassinate Khamenei" in Arabic and Hebrew is an attempt, not a death. One story
           that two searches found is one outlet. A saved event is read again with the rules of today.)
+v1.0.2 -- 1 January 2027 (who does what to whom: "protests to topple the government" and "strikes to kill X" are aims, and "the
+          government ousted the rebels" has an object of its own. Two outlets must state the exit in stories of their own.)
 
 WHEN A LEADER FALLS, THE RIPPLE SETS THE LEVEL, NOT THE ACT.
 
@@ -52,7 +54,7 @@ from datetime import datetime, timedelta, timezone
 import banner_gate
 from look_back import _headline, _plain, is_look_back
 
-__version__ = '1.0.1'
+__version__ = '1.0.2'
 LEADERS_AS_OF = '2026-12-27'
 KEEP_DAYS = 7                 # the level stays this long after the newest report
 SPREAD_DAYS = 30              # effects are read this long after the exit
@@ -272,6 +274,8 @@ _LREM = r"(?:congreso|senado|parlamento|asamblea|parlement|assemblee|camara)\b(?
 _IDIOM = (r"(?! (?:short|behind|foul|silent|quiet|flat|ill|asleep|victim|prey|back|below|under|within|down|further|deeper|away|from grace|out (?:with|over|of)|in (?:line|step|love|with|(?:the )?(?:\w+ )?(?:polls?|ratings?|rankings?|popularity|esteem|approval))|"
           r"into (?:line|step|debt|deficit|recession|arrears|(?:a |the )?(?:\w+ )?trap)|to (?:(?:a |an |its |the )?(?:new |record |all-time |historic |lowest |low\b|third|second|fourth|last)|\d)|for (?:a |an |the )?(?:\w+ )?(?:scam|hoax|trick|trap|bait|lie|lies))\b)")
 
+# "The government was ousted", not "the government ousted the rebels": no object follows.
+_SUFFERS = (r"(?=\s*(?:$|[.,;:!|()\"'\u2013\u2014-])|\s(?:by|in|on|after|as|amid|over|at|following|because|due|with|and|when|today|tonight|overnight|just|hours|days|weeks|months)\b)")
 # A leader who gives up the post of party chair and stays in office. Used for every country but
 # China and North Korea, where the party post is the power.
 _PARTY = (r"(?:(?:[\w'-]+ ){0,4}(?:party|parti)|dpp|kmt|tpp|anc|da|ldp|bjp|congress|labour|labor|tor(?:y|ies)|conservatives?|liberals?|lib dems?|ndp|bloc|snp|plaid(?: cymru)?|dup|sinn fein|gop|republicans?|democrats?|democratic|maga|akp|chp|likud|amal(?: movement)?|"
@@ -330,7 +334,7 @@ def _build(slug, c):
     gov, names = c.get('gov') or {}, '|'.join(p[1] for p in c['people'])
     g = {}
     if 'falls' in gov:
-        g['falls'] = [r"\b(?:%s|(?:%s)(?:'s)?) (?:coalition |minority |ruling )*government (?:has |is |was )?(?:(?:falls|fell|fallen)" % (adj, names) + _IDIOM + r"|collapses|collapsed|toppled|resigns(?! itself)|resigned(?! to\b)|ousted|brought down|defeated(?! (?:in|on|over|by|at|as|after)\b(?!.{0,30}\bconfidence\b))|dissolved|loses (?:\w+ ){0,2}(?:no[- ])?confidence (?:vote|motion)|lost (?:\w+ ){0,2}(?:no[- ])?confidence (?:vote|motion))\b",
+        g['falls'] = [r"\b(?:%s|(?:%s)(?:'s)?) (?:coalition |minority |ruling )*government (?:has |is |was )?(?:(?:falls|fell|fallen)" % (adj, names) + _IDIOM + r"|collapses|collapsed|(?:toppled|ousted|brought down|dissolved)" + _SUFFERS + r"|resigns(?! itself)|resigned(?! to\b)|defeated(?= (?:in|on|over|by|at|as|after)\b.{0,30}\bconfidence\b)|loses (?:\w+ ){0,2}(?:no[- ])?confidence (?:vote|motion)|lost (?:\w+ ){0,2}(?:no[- ])?confidence (?:vote|motion))\b",
                       r"\b%s (?:parliament|lawmakers|mps|legislature) (?:topples|toppled|brings down|brought down|ousts|ousted) (?:the )?(?:\w+ )?government\b" % adj,
                       r"\bgovernment (?:falls|collapses|resigns|toppled) in (?:%s)\b(?!'s )" % place, r"\b(?:topples?|toppled|brings? down|brought down) (?:%s|(?:%s)(?:'s)?) (?:coalition |minority |ruling )*government\b(?!'s| (?:\w+ )?(?:debts?|borrowing|bonds?|yields?|spending|costs?|deficit|websites?|servers?|plans?|bills?|policy|policies|sites?|systems?|ban|rules?|appeal)\b)" % (adj, names),
                       r"\b(?:no[- ])?confidence (?:vote|motion) (?:topples|ousts|brings down|unseats) .{0,20}(?:%s)" % names]
@@ -340,7 +344,7 @@ def _build(slug, c):
         g['election'] = [r"\b(?:%s) (?:calls|triggers|announces) (?:a |an )?(?:snap|early) (?:federal |general |parliamentary )?election" % names, r"\b(?:%s) (?:calls|heads (?:to|for|into)|to hold|faces) (?:a |an )?(?:snap|early) (?:federal |general |parliamentary )?election" % place,
                          r"\b(?:snap|early) (?:federal |general )?election (?:is |has been )?called in (?:%s)\b" % place]
     if 'coup' in gov:
-        tail = r"(?:(?:seizes?|seized|takes?|took|grabs?|grabbed|assumes?) (?:over |full )?(?:power|control(?: of (?:the )?(?:country|government|state|capital))?|(?:the )?government)(?! (?:plant|grid|station|line|of (?!the (?:country|government|state|capital))))|(?:topples?|toppled|ousts?|ousted|overthrows?|overthrew|deposes?|deposed|arrests?|arrested|detains?|detained) (?:(?:%s) |the )?(?:president|government|leader|prime minister|supreme leader|(?:%s)%s))(?!')" % (adj, names, stop)
+        tail = r"(?:(?:seizes?|seized|takes?|took|grabs?|grabbed|assumes?) (?:over |full )?(?:power|control(?: of (?:the )?(?:country|government|state|capital))?|(?:the )?government)(?! (?:plant|grid|station|line|of (?!the (?:country|government|state|capital))))|(?:topples?|toppled|ousts?|ousted|overthrows?|overthrew|deposes?|deposed|arrests?|arrested|detains?|detained) (?:(?:%s) |the )?(?:president|government|leader|prime minister|supreme leader|(?:%s)%s))(?!'| (?:of|building|buildings|office|offices|headquarters|forces|troops|positions?|sites?|convoys?)\b)" % (adj, names, stop)
         g['coup'] = [r"\b(?:military |army |palace )?coup (?:is |was )?(?:under ?way |unfolds |takes place |launched |hits |rocks )?in (?:%s)\b(?! (?:trial|case|plot))" % place, r"\bcoup (?:topples|ousts|overthrows|removes|deposes) %s(?:%s|(?:%s) (?:president|government|leader))\b(?!')" % (lead, names, adj),
                      r"\b%s (?:%s) %s" % (adj, _ARMY, tail), r"\b%s (?:[\w']+ ){0,7}?(?:seizes?|seized|takes?|took) (?:over |power )in (?:%s)\b" % (_ARMY, place), r"\b(?:%s) coup(?=:| topples| ousts| underway| under way)" % place, r"\bcoup: .{0,40}\b(?:%s)%s" % (names, stop),
                      r"\b%s (?:detains?|detained|arrests?|arrested) %s(?:%s)%s" % (_ARMY, lead, names, stop), r"\b%s (?:topples?|ousts?|ousted|overthrows?|overthrew|deposes?|deposed) %s(?:%s)%s" % (_ARMY, lead, names, stop), r"\b%s (?:removes?|removed) %s(?:%s) from (?:power|office)\b" % (_ARMY, lead, names),
@@ -371,6 +375,18 @@ def _hedged(t):
     return bool(_NO.search(t))
 
 
+# An aim is not an exit: "Netanyahu mobilizes protests to topple the government". The clause goes, and the rest of the
+# headline is read. A vote is the act itself: "parliament votes to remove X", "votes 61-59 to oust X".
+_AIM = _c(r"\b(?:to|will|shall|can|cannot|can't|let's|lets?|helps?|helped) (?:\w+ly |also |soon |now |finally |then )?(?:topple|(?:bring|take)(?= (?:\S+ ){0,5}?down\b)|oust|overthrow|depose|unseat|remove|dismiss|sack|impeach|"
+          r"kill|assassinate|murder|eliminate|seize|grab|take (?:over|power|control)|arrest|detain|defeat|dissolve|replace|fall|collapse|die)\b"
+          r"(?:(?!\b(?:as|but|while|after|before|says?|said)\b)[^.;:!?|])*")
+_VOTED = _c(r"\bvot(?:e|es|ed) (?:\S+ ){0,3}$")
+
+
+def _no_aims(t):
+    return _AIM.sub(lambda m: m.group(0) if m.group(0).split()[0] == 'to' and _VOTED.search(t[:m.start()]) else ' ', t)
+
+
 # A quick look first: a headline with none of these words reports no exit, so the long lists are not read.
 _QUICK = _c(r"\b(?:die|dead|death|passing|passes|passed|succumb|kill|assassin|murder|slain|shot|shoot|resign|quit|step|stood|stand|abdicat|remov|oust|depos|overthr|toppl|unseat|convict|dismiss|sack|vot|strip|los|purg|impeach|"
             r"coup|power|military|army|troop|soldier|general|junta|officer|martial|govern|collaps|fall|fell|knesset|election|vance|cabinet|bring|brought|renunc|dimit|muer|muri|falle|asesin|mata|destitu|vaca|derroc|golpe|ejercit|militares|fuerza|"
@@ -384,6 +400,7 @@ def events(title, slug):
     t = _clean(title)
     if len(t) < 4 or not _QUICK.search(t) or _hedged(t) or is_look_back(title):
         return []
+    t = _no_aims(t)
     rx, out = _rx(slug), []
     party_only = slug not in ('china', 'dprk') and _PARTY_POST.search(t) and not _OFFICE.search(t)
     for i, (_, kinds) in enumerate(rx['people']):
@@ -461,8 +478,20 @@ def _item(row):
     return {'title': row[0][:240], 'url': str(a.get('url') or a.get('link') or ''), 'source': row[2][:60], 'outlet': row[2][:60], 'published': row[1].isoformat()}
 
 
-def _backed(rows):
-    """The newest report and the outlets, when 2 or more outlets carry it."""
+# Jan 1 2027: two false exits in one night rested on small sites that a news search found. An exit now needs two outlets with
+# the story on their own address. A missed exit for some hours is better than a false one. False = the rule before that.
+OWN_STORIES = True
+
+
+def _own(a):
+    host = banner_gate._host(banner_gate._url(a))
+    return bool(host) and not re.search(r'(?:^|\.)(?:google|bing|msn|yahoo)\.', host)
+
+
+def _backed(rows, own=False):
+    """The newest report and the outlets, when 2 or more outlets carry it. own: only stories on the outlet's own address."""
+    if own and OWN_STORIES:
+        rows = [r for r in rows if _own(r[3])]
     outs = list(dict.fromkeys(r[2] for r in rows))
     if len(outs) < 2:
         return None
@@ -499,7 +528,9 @@ def check(slug, articles, now=None, redis_get=None, redis_set=None):
         for (kind, i), rs in hits.items():
             lv = _level(slug, kind, i)
             same = rs + [r for (k2, i2), r2 in hits.items() if (k2, i2) != (kind, i) and (i2 == i or i2 is None or i is None) and _level(slug, k2, i2) >= lv and k2 != 'impeached' and kind != 'impeached' for r in r2]
-            got = _backed(same)
+            got = _backed(same, own=True)
+            # Each headline that reads as an exit goes to the log, so that a wrong one is found before a second outlet has it.
+            print('[Leader Exit] %s: %s%s: %s' % (slug, kind, '' if got else ' (not two own stories)', ' | '.join('%s%s: %s' % (banner_gate.outlet_of(r[3]) or '?', '*' if _own(r[3]) else '', r[0][:140]) for r in rs[:4])))
             if got:
                 fresh['%s:%s' % (kind, '' if i is None else i)] = dict(got, item=_item(max(rs, key=lambda r: r[1])))
         kept = rec.get('events') if isinstance(rec.get('events'), dict) else {}
