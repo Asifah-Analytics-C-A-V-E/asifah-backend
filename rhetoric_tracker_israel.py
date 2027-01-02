@@ -1703,7 +1703,13 @@ def _parse_alert_counts_from_telegram(telegram_messages, hours_back=24):
     # programme is not an incoming missile.
     alert_channels = {c.lower() for c in TZEVA_ADOM_CHANNELS} | {'pikudhaoref', 'tzevaadom_en'}
     not_live = ['drill', 'test alert', 'תרגיל', 'yesterday', 'recap', 'summary of', 'anniversary',
-                'last year', 'a year ago', 'בשנה שעברה', 'סיכום']
+                'last year', 'a year ago', 'בשנה שעברה', 'סיכום',
+                # Jan 1 2027: "Incident Ended" carries the channel's name, "Red Alert", so it counted as an alert.
+                'incident ended', 'incident has ended', 'event has ended', 'האירוע הסתיים']
+    # Jan 1 2027: a red alert does not name the weapon, so no alert was ever counted as ballistic, on a night of
+    # Iranian ballistic missiles. The early warning ("due to the detection of missile launches") comes minutes before
+    # the sirens, and the Home Front Command sends it for launches from far away. One warning counts as one ballistic alert.
+    early_warning = ['detection of missile launches', 'בעקבות זיהוי שיגורים', 'זיהוי שיגורים לעבר']
     counts['ignored_non_alert_channels'] = 0
 
     for msg in telegram_messages:
@@ -1726,6 +1732,8 @@ def _parse_alert_counts_from_telegram(telegram_messages, hours_back=24):
             continue
         if any(kw in text for kw in not_live):
             continue
+        if text.lstrip().startswith('•'):      # the second part of one long alert
+            continue
 
         counts['total'] += 1
         if not counts.get('newest_at') or pub_dt.isoformat() > counts['newest_at']:
@@ -1734,7 +1742,7 @@ def _parse_alert_counts_from_telegram(telegram_messages, hours_back=24):
         if age_hours <= 1: counts['recent_1h'] += 1
         if age_hours <= 6: counts['recent_6h'] += 1
 
-        if any(kw in text for kw in ballistic_keywords):
+        if any(kw in text for kw in ballistic_keywords) or any(kw in text for kw in early_warning):
             counts['ballistic'] += 1
         elif any(kw in text for kw in drone_keywords):
             counts['drones'] += 1
@@ -4649,17 +4657,21 @@ def classify_articles(articles):
 # ============================================
 # SCORING — TWO DASHBOARDS
 # ============================================
-def _israel_ladder_cap(alert_counts, inbound_fp, theatre_summary):
+def _israel_ladder_cap(alert_counts, inbound_fp, theatre_summary, iran_war=None):
     """v1.4.0 (Nov 11 2026): Israel's own ladder on top of the composite.
 
     Keyword composites and fingerprints kept Israel at L5 long after the war
     phase ended. L5 now needs one of:
       * Iran firing at Israel: 5+ ballistic alerts in 24h while Iran's own
         tracker reads L4+, or 10+ ballistic alerts on their own
+      * Iran firing missiles at Israel, on two outlets or on one outlet and the
+        Israeli army's own statement (israel_iran_war.py, Jan 1 2027)
       * all-out barrage: 150+ alerts in 24h
       * Intifada-like SUSTAINED unrest: Hamas / West Bank at L4+ now AND in
         most scans across at least the last 48 hours
     Otherwise the theatre caps at L4. Returns (cap, reason)."""
+    if (iran_war or {}).get('floor') == 5:
+        return 5, iran_war['reason']
     ballistic = alert_counts.get('ballistic', 0) or 0
     total = alert_counts.get('total', 0) or 0
     iran_lv = inbound_fp.get('iran_level', 0) or 0
@@ -4818,8 +4830,27 @@ def run_israel_rhetoric_scan(days=3):
     # Step 5: Compute scores
     scores = _calculate_scores(theatre_summary, inbound_fp, alert_counts, actor_results)
 
+    # Jan 1 2027: Iranian missiles at Israel now are L5, and large Israeli strikes on Iran are L4 (israel_iran_war.py).
+    iran_war = {}
+    try:
+        import israel_iran_war
+        import own_news
+        import us_iran_state
+        _ceasefire = us_iran_state.current()
+        iran_war = israel_iran_war.read(list(articles) + own_news.stories(outlets=own_news.ISRAEL_OUTLETS, seconds=60), tg_messages, _redis_get, _redis_set,
+                                        truce=_ceasefire.get('since') if _ceasefire.get('state') == 'ceasefire' else None)
+        if iran_war.get('state') in ('fire', 'after_fire'):
+            scores['inbound_max_level'] = max(scores['inbound_max_level'], iran_war['floor'])
+        if iran_war.get('strikes_on'):
+            scores['outbound_max_level'] = max(scores['outbound_max_level'], 4)
+            theatre_summary['strike_posture_max'] = max(theatre_summary['strike_posture_max'], 4)
+        scores['overall_max'] = max(scores['overall_max'], scores['inbound_max_level'], scores['outbound_max_level'])
+    except Exception as _iw_err:
+        iran_war = {}
+        print(f"[Israel-Iran War] skipped: {str(_iw_err)[:100]}")
+
     overall_raw = scores['overall_max']
-    level_cap, level_cap_reason = _israel_ladder_cap(alert_counts, inbound_fp, theatre_summary)
+    level_cap, level_cap_reason = _israel_ladder_cap(alert_counts, inbound_fp, theatre_summary, iran_war)
     overall_max = min(overall_raw, level_cap)
     scores['overall_max'] = overall_max
     # v1.4.1: the ME BLUF reads Israel's level from inbound_max_level, so the
@@ -4882,6 +4913,7 @@ def run_israel_rhetoric_scan(days=3):
         'inbound_max_level_raw': scores.get('inbound_max_level_raw'),
         'level_cap': level_cap,
         'level_cap_reason': level_cap_reason,
+        'iran_war': iran_war,
         # Article-detected inbound
         'ballistic_level': theatre_summary['ballistic_max'],
         'northern_front_level': theatre_summary['northern_max'],
@@ -4914,7 +4946,14 @@ def run_israel_rhetoric_scan(days=3):
         import level_gate
         result = level_gate.apply(result, 'israel', ladder=ESCALATION_LEVELS,
                                   level_keys=('theatre_level', 'theatre_escalation_level',
-                                              'inbound_max_level', 'outbound_max_level'), articles=articles)
+                                              'inbound_max_level', 'outbound_max_level'), articles=articles,
+                                  floor=iran_war.get('floor'), floor_reason=iran_war.get('reason', ''))
+        if iran_war.get('floor'):       # the floor speaks for the country; each dashboard keeps its own level
+            result['inbound_max_level'] = scores['inbound_max_level']
+            result['outbound_max_level'] = scores['outbound_max_level']
+            # When other signs hold the same level too, the page still names this event as the reason.
+            if result.get('theatre_escalation_level') == iran_war['floor'] and not (result.get('level_gate') or {}).get('floor_applied'):
+                result['level_explainer'] = dict(level_gate.explain('israel', iran_war['floor'], floor_note=iran_war['reason']), tracker='israel')
         overall_max = result.get('theatre_escalation_level', overall_max)
         result['theatre_escalation_description'] = ESCALATION_LEVELS.get(overall_max, {}).get('description', '')
         scores['overall_max'] = overall_max

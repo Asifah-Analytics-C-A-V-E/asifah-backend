@@ -1,6 +1,7 @@
 """
 own_news.py -- Asifah Analytics -- Middle East backend
 v1.0.0 -- 1 January 2027
+v1.1.0 -- 1 January 2027 (the Israel scan reads its own list of outlets, for israel_iran_war.py)
 
 NEWS WITH THE OUTLET'S OWN LINK AND DATE, FOR THE US-IRAN STATE.
 
@@ -21,7 +22,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 OUTLETS = [
     {'name': 'Axios',               'url': 'https://api.axios.com/feed/',                  'lang': 'en'},
@@ -32,12 +33,14 @@ OUTLETS = [
     {'name': 'The Jerusalem Post',  'url': 'https://www.jpost.com/rss/rssfeedsfrontpage.aspx', 'lang': 'en'},
     {'name': 'The Hill',            'url': 'https://thehill.com/news/feed/',               'lang': 'en'},
 ]
+# For Israel's scan: the outlets that the Iran scan did not reach in time on Jan 1 2027 come early here.
+ISRAEL_OUTLETS = [OUTLETS[i] for i in (3, 1, 5, 0, 4, 2, 6)]
 ABOUT = re.compile(r"\biran|\btehran\b|\birgc\b|\brevolutionary guards?\b|\bkhamenei\b|\bmashhad\b|\bisfahan\b|\bhormuz\b", re.I)
 DAYS = 3
 TOTAL_SECONDS = 40                # no new feed is opened after this
 
 
-def stories(download=None, now=None):
+def stories(download=None, now=None, outlets=None, seconds=TOTAL_SECONDS):
     """[article] in the shape of the trackers, each with the outlet's own link and date."""
     if os.environ.get('DIRECT_FEEDS') == '0':
         return []
@@ -48,8 +51,8 @@ def stories(download=None, now=None):
     except Exception as e:
         print('[Own News] skipped: %s' % str(e)[:80])
         return out
-    for feed in OUTLETS:
-        if time.time() - started > TOTAL_SECONDS:
+    for feed in outlets or OUTLETS:
+        if time.time() - started > seconds:
             print('[Own News] out of time before %s' % feed['name'])
             break
         try:
