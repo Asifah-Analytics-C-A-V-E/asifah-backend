@@ -1,5 +1,7 @@
 """
 regional_voice.py -- Asifah Analytics -- ME backend
+v2.8.4 -- 1 January 2027: a text that tells of a leader's or a government's exit goes when the tracker takes that report back. The page
+          shows the short read at once, and the next look writes a new text. Before, it could stay for a day.
 v2.6.0 -- 28 December 2026: after the third check of the live texts. The report that tells of the most deaths comes first, and a
           denial last. No text says "without Baghdad's approval": no report does. A country that a sentence only names has its level too.
 v2.5.0 -- 28 December 2026: after the second check of the live texts. Every country at L3 or higher has its level, the
@@ -80,7 +82,7 @@ import requests
 import gpi_voice as _gv
 import voice_levels as _vl
 
-__version__ = '2.8.3'
+__version__ = '2.8.4'
 PROMPT_VERSION = 'regional-v12'   # a prompt upgrade rewrites each region once
 
 REGIONS = ('me', 'asia', 'europe', 'wha', 'africa')
@@ -1008,7 +1010,7 @@ def pack(region, bluf, events=None, levels=None, now=None):
     if wide:
         facts['wider_pattern'] = wide[:1]
     meta = {'levels': lv, 'events': {r['id']: event_key(r['id'], why[r['id']]) for r in rows if r['level'] >= 3},
-            'lead': rows[0]['id'] if rows else ''}
+            'lead': rows[0]['id'] if rows else '', 'exits': exits(bluf)}
     return facts, meta
 
 
@@ -1080,12 +1082,36 @@ def _moves(then, now_levels):
             if isinstance(then.get(th), int) and then[th] != lv and max(then[th], lv) >= 3]
 
 
+# The sentences of leader_exit.py, as a tracker saves them and as event_key() keeps them.
+_EXIT_RX = re.compile(r"\btwo or more outlets report that\b[^.]*?\b(?:died|was killed|resigned|was removed from office|impeached|the army took power in|the government of [\w ]+ fell|an early election was called in)\b", re.I)
+
+
+def exits(bluf):
+    """The countries whose saved reason tells of a leader's or a government's exit."""
+    return sorted(th for th, t in ((bluf or {}).get('theatre_summary') or {}).items()
+                  if _EXIT_RX.search(re.sub(r"[,'\u2019]", ' ', str(((t or {}).get('level_reason') or {}).get('reason') or ''))))
+
+
+def withdrawn(latest, now_exits):
+    """The countries whose exit the stored text was given and the trackers no longer report."""
+    told = latest.get('exits_at_write')
+    if not isinstance(told, list):
+        told = [th for th, key in (latest.get('events_at_write') or {}).items() if _EXIT_RX.search(str(key))]
+        view = latest.get('view') or {}          # a text from before this rule: its own words, if the exit was not the main event
+        if not told and not now_exits and re.search(r"\boutlets report that (?:its|the) government (?:of [\w ]+ )?fell\b", '%s %s' % (view.get('so_what'), view.get('read'))):
+            return ['the government']
+    return sorted(set(told) - set(now_exits))
+
+
 def decide(latest, meta, now):
     """('reuse' | 'upgrade' | 'event' | 'story' | 'page' | 'wait', the reason in words). No Redis, no call."""
     if not latest.get('view') or latest.get('prompt_version') != PROMPT_VERSION or not isinstance(latest.get('levels_at_write'), dict):
         return 'upgrade', 'no text by the present rules yet'
     if latest.get('voice_version') != __version__ and any(str(x).startswith('code took out') for x in latest.get('style_flags') or []):
         return 'upgrade', 'code mended this text, and the rules are newer now'        # two regions of Jan 1 2027, not all five
+    gone = withdrawn(latest, meta['exits']) if isinstance(meta.get('exits'), list) else []
+    if gone:
+        return 'event', 'a report on an exit was taken back: %s' % ', '.join(gone)
     if latest.get('fingerprint') == fingerprint(meta):
         return 'reuse', ''
     moves = _moves(latest['levels_at_write'], meta['levels'])
@@ -1221,7 +1247,7 @@ def _write_region(region, facts, meta, allow_call, reason):
             'generated_at': datetime.now(timezone.utc).isoformat(), 'written_epoch': now,
             'bluf_generated_at': meta.get('as_of'),
             # voice_levels.py compares these with the current levels
-            'levels_at_write': meta['levels'], 'events_at_write': meta['events'], 'lead_at_write': meta['lead'],
+            'levels_at_write': meta['levels'], 'events_at_write': meta['events'], 'lead_at_write': meta['lead'], 'exits_at_write': meta.get('exits') or [],
             'model': _gv.VOICE_MODEL, 'voice_version': __version__,
             'usage': usage, 'seconds': round(time.time() - t0, 1), 'reason': reason, 'kind': kind, 'why': why,
             'last_attempt_epoch': now, 'needs_short_read': False,
@@ -1338,12 +1364,16 @@ def latest(region=None):
         rec = _gv._rget(LATEST_KEY % r) or {}
         if not rec.get('view'):
             return {'region': r, 'available': False, 'last_error': rec.get('last_error')}
-        hide = ('last_attempt_epoch', 'written_epoch', 'pending', 'broken_fingerprint', 'events_at_write', 'lead_at_write')
+        hide = ('last_attempt_epoch', 'written_epoch', 'pending', 'broken_fingerprint', 'events_at_write', 'lead_at_write', 'exits_at_write')
         out = {k: v for k, v in rec.items() if k not in hide}
         out['available'] = True
         old = rec.get('prompt_version') != PROMPT_VERSION or time.time() - (rec.get('written_epoch') or 0) > OLDEST_SEC
         if old:                                  # by older rules, or from yesterday: the page shows the short read from today's reports
             out['needs_short_read'] = True
+        elif rec.get('exits_at_write') != [] and withdrawn(rec, ()):   # the text tells of an exit: does the newest summary still report it?
+            bluf = _vl._rget(_vl.BLUF_KEY % r)
+            if (bluf or {}).get('theatre_summary') and withdrawn(rec, exits(bluf)):
+                out['needs_short_read'] = True
         # Dec 24 2026: a headline may not name a level a country has since left
         return _vl.current_region(r, out)
     if region:
