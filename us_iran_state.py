@@ -9,6 +9,8 @@ v1.3.0 -- 1 January 2027 (the US and Israel struck Iran again. Own links come fi
           the tracker's own feeds were all called "rss" and counted as one outlet; one outlet under two names is one;
           strikes on Tehran and other cities at once are large; "US think tank says", "no imminent strikes",
           "decides to strike" and totals of an earlier war are no new strike)
+v1.3.1 -- 1 January 2027 (the US and Israel striking Iran together is large without a size word: of the 21 stories of
+          that evening's scan only Axios' own counted, so Iran stayed at L4. Two outlets' own links are still needed)
 
 ONE LIVE ANSWER TO "DOES A US-IRAN CEASEFIRE HOLD?"
 
@@ -74,7 +76,7 @@ import evidence_rules as _ER
 import iraq_hold as _H                    # shared readers: outlets, dates, old news, places
 import syria_flashpoints as _sf
 
-__version__ = '1.3.0'
+__version__ = '1.3.1'
 KEY = 'usiran:state'
 TTL = 400 * 24 * 3600
 WINDOW_DAYS = 14                          # how long one report of an attack keeps the state
@@ -325,6 +327,14 @@ _DAYS = _rx(r"\b" + _NTH + r" (?:(?:straight|consecutive|successive) )?(?:day|ni
 # A total or a look back: "10,800 strikes in Iran in 2026 war".
 _PAST_WAR = _rx(r"\bin (?:the )?20\d\d\b", r"\b20\d\d (?:\w+ )?(?:war|campaign|conflict|strikes|operations?|offensive)\b")
 _CAPITAL = _rx(r"\b(?:tehran|iranian capital)\b", r"طهران")
+# The US and Israel striking Iran together is how this war began in February 2026, so it is large without a size
+# word: "US, Israel launch new strikes against Iran". The headline must tell it as news of now, with both as the
+# ones who strike. A past tense alone ("US and Israel struck Iran") can be a story that looks back.
+_BOTH = r"(?:\bu\.?s\.?|\bunited states|\bamerica)(?: and|,| &|-| ?/) ?israel(?:i(?: regime)?)?\b|\bisrael(?: and|,| &|-| ?/) ?(?:the )?(?:u\.?s\.?|united states|america)(?!\w)"
+_JOINT = _rx(
+    r"(?:" + _BOTH + r")(?: (?:jointly|again|now|both|forces|militaries|warplanes|jets))*(?: (?:launch|resume|renew|restart|begin|unleash|carry out|conduct)| (?:have |are )(?:jointly |again |now )?(?:launched|resumed|renewed|restarted|begun|unleashed|carried out|launching|resuming|renewing|conducting|carrying out)) (?:(?!(?:on|in|for|about|to|over|against|of)\b)[\w-]+ ){0,3}?(?:air ?strikes|strikes|attacks|raids|bombing|bombardment|offensive|assault)\b",
+    r"(?:" + _BOTH + r")(?: (?:jointly|again|now|both|forces|militaries|warplanes|jets))* (?:strike|bomb|pound|attack|hit|hammer) (?:targets in |sites in |cities in )?(?:iran|" + _PLACE + r")(?=\W*$|\W*[,;:|]| (?:as|after|while|following|overnight|amid)\b)",
+    r"(?:" + _BOTH + r") (?:joint |air ?)*(?:strikes|air ?strikes|attacks) (?:rock|hit|pound|hammer|pummel|shake) (?:iran|" + _PLACE + r")\b")
 # Tehran and another city at once: "explosions rock Tehran, Mashhad". Not "Parchin, east of Tehran".
 _WIDE = _rx(r"\btehran\b(?:,| and|,? &) (?:the )?(?!tehran)" + _PLACE + r"\b", r"\btehran\b.*\bcities\b", r"\bcities\b.*\btehran\b")
 _WAR_FORCE = _rx(r"\b(?:operations?|campaign|(?:latest|new|fresh) wave) (?:in|on|against|over|across|inside)\b", r"\b(?:air ?strikes?|strikes|struck|strike|bomb(?:s|ed|ing|ings|ardment|ers?)?|pound(?:s|ed|ing)?|hits?|blitz|raids?|combat operations?|military operations?|air campaign|air war|warplanes?|jets|tomahawks?|munitions|war|full-scale fighting|offensive|bombardment|military campaign|attack|assault|hammer(?:s|ed|ing)?|striking)\b",
@@ -356,8 +366,9 @@ def large(h):
     """'us' or 'israel' when the headline says that large operations on Iranian soil go on now."""
     who = 'us' if _WHO_US.search(h) or re.search(r"\b(?:b-?2|netanyahu and trump)\b", h, re.I) else 'israel' if _WHO_ISR.search(h) or re.search(r"\b(?:iaf|netanyahu|israeli)\b", h, re.I) else ''
     places = {m.group(0).lower() for m in re.finditer(r"\b" + _PLACE + r"\b|" + _PLACE_AR + "|شيراز|أصفهان|تبريز", h, re.I)}
-    size = _SIZE.search(h) or len(places) >= 3 or _WIDE.search(h) or (_DAYS.search(h) and (_CAPITAL.search(h) or len(places) >= 2))
-    if not who or not size or not (_WAR_FORCE.search(h) and _WAR_PLACE.search(h)):
+    joint = _JOINT.search(h) and not re.search(r"\b(?:fear\w*|worr\w*|could|would|should|if|unless|in case|scenario|even as)\b|\b(?:at|in|before) (?:the )?(?:u\.?n\.?|united nations|security council)(?!\w)", h, re.I)
+    size = _SIZE.search(h) or len(places) >= 3 or _WIDE.search(h) or (_DAYS.search(h) and (_CAPITAL.search(h) or len(places) >= 2)) or joint
+    if not who or not size or not ((_WAR_FORCE.search(h) or joint) and _WAR_PLACE.search(h)):
         return ''
     # One island or one stretch of coast is what the limited strikes of November hit. It needs a war word.
     if _COAST.search(h) and all(_COAST.search(x) for x in places) and not re.search(r"\b(?:war|campaign|combat|offensive|" + _NUM + r" (?:of )?(?:\w+ ){0,2}?targets)\b", h, re.I):
