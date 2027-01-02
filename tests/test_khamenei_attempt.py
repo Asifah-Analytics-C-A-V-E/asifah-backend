@@ -68,9 +68,11 @@ check('tonight\'s story through two searches says nothing', run([story(TONIGHT, 
 for tail in (' - الجزيرة', ' – رأي اليوم', ''):
     one = run([story(AR + tail, 'خامنئي+بيان+when:7d'), story(AR + tail, 'إيران+الحرس+الثوري+when:7d')])
     check('a death in one outlet, found by two searches, is not enough (%s)' % (tail.strip(' -–') or 'no outlet named'), one is None, one)
-two = run([story('Mojtaba Khamenei killed in Israeli strike - Reuters'), story(AR + ' – رأي اليوم', 'خامنئي+بيان+when:7d')])
+google = [story('Mojtaba Khamenei killed in Israeli strike - Reuters'), story(AR + ' – رأي اليوم', 'خامنئي+بيان+when:7d')]
+check('two outlets that only a news search shows are not enough', run(google) is None)
+two = run([story('Mojtaba Khamenei killed in Israeli strike', 'Reuters', 'https://www.reuters.com/a'), story(AR, 'رأي اليوم', 'https://www.raialyoum.com/b')] + google)
 check('a death in two outlets counts, and both name who did it', two and two['level'] == 5 and sorted(two['outlets']) == ['reuters', 'رأي اليوم'], two)
-plain = run([story('Mojtaba Khamenei killed - Reuters'), story('مقتل مجتبى خامنئي – رأي اليوم', 'خامنئي+بيان+when:7d')])
+plain = run([story('Mojtaba Khamenei killed', 'Reuters', 'https://www.reuters.com/a'), story('مقتل مجتبى خامنئي', 'رأي اليوم', 'https://www.raialyoum.com/b')])
 check('a death in two outlets, with nobody named, is L4', plain and plain['event'] == 'killed' and plain['level'] == 4, plain)
 own = run([story(DEAD[0], 'RSS', 'https://www.jpost.com/a'), story(DEAD[1], 'RSS', 'https://www.al-monitor.com/b')])
 check('two of a tracker\'s own feeds are two outlets', own and own['event'] == 'killed', own)
