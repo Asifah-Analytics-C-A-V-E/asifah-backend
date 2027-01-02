@@ -72,6 +72,11 @@ _OFFICIAL_DOMAIN_RX = re.compile(
 _TITLE_SUFFIX_RX = re.compile(r'\s[-\u2013\u2014|]\s([^-\u2013\u2014|]{2,60})$')
 
 
+# Some trackers name a Google search as the source: "iran+us+war+when:7d". That is not an outlet, and one story
+# that two searches found is still one outlet.
+_SEARCH_NAME_RX = re.compile(r'\w\+\w|\bwhen:\d')
+
+
 def _s(value):
     return str(value or '').strip()
 
@@ -122,7 +127,8 @@ def outlet_of(item):
     if explicit:
         return explicit
     name = _source_name(item).lower()
-    if name and not any(m in name for m in _AGGREGATOR_MARKERS):
+    search = bool(_SEARCH_NAME_RX.search(name))
+    if name and not search and not any(m in name for m in _AGGREGATOR_MARKERS):
         return name
     m = _TITLE_SUFFIX_RX.search(_title(item))
     if m:
@@ -130,7 +136,7 @@ def outlet_of(item):
     host = _host(_url(item))
     if host and not any(m in host for m in _AGGREGATOR_MARKERS):
         return host
-    return name
+    return '' if search else name
 
 
 def is_official(item):

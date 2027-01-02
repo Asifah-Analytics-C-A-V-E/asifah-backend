@@ -1,6 +1,8 @@
 """
 leader_exit.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 backends)
 v1.0.0 -- 27 December 2026
+v1.0.1 -- 1 January 2027 ("Israel tried to assassinate Khamenei" in Arabic and Hebrew is an attempt, not a death. One story
+          that two searches found is one outlet. A saved event is read again with the rules of today.)
 
 WHEN A LEADER FALLS, THE RIPPLE SETS THE LEVEL, NOT THE ACT.
 
@@ -50,7 +52,7 @@ from datetime import datetime, timedelta, timezone
 import banner_gate
 from look_back import _headline, _plain, is_look_back
 
-__version__ = '1.0.0'
+__version__ = '1.0.1'
 LEADERS_AS_OF = '2026-12-27'
 KEEP_DAYS = 7                 # the level stays this long after the newest report
 SPREAD_DAYS = 30              # effects are read this long after the exit
@@ -201,7 +203,7 @@ _NO = _c(
     r"motions? (?:to|filed|against|submitted|tabled)|articles of impeachment|bets?|odds|polymarket|kalshi|betting|scenarios?|what (?:happens|if|would|next)|who (?:will|would|could)|how|why|when|imagin\w*|novel|films?|movies?|books?|series|episode|"
     r"video game|simulat\w*|drills?|exercise|satir\w*|onion|polls?|survey|voters|anniversar\w*|commemorat\w*|ago|decades?|(?:years?|months?|weeks?|days) (?:since|after|on)|since|former|ex-\w+|ex|late|then|recalls|recalled|recalling|remember\w*|memoir|"
     r"unconfirmed|alleged\w*|claims?|claimed|reportedly|fear\w*|believed|thought|almost|nearly|wish\w*|pray\w*|hopes?|wants?|before|until|trials?|sentenc\w*|jailed|suspects?|threatens|warn\w*|joke\w*|mock\w*|ready|willing|offers?|consider\w*|weigh\w*|"
-    r"supporters?|lookalike|impersonator|statue|effigy|career|politically|dream|last (?:january|february|march|april|may|june|july|august|september|october|november|december|year|month)|in (?:january|february|march|april|june|july|august|september|october|november|december)|"
+    r"unclear|unknown|fate|sought to|supporters?|lookalike|impersonator|statue|effigy|career|politically|dream|last (?:january|february|march|april|may|june|july|august|september|october|november|december|year|month)|in (?:january|february|march|april|june|july|august|september|october|november|december)|"
     r"19\d\d|20[01]\d|202[0-5]|202[7-9]|20[3-9]\d)\b"
     # Spanish, French, Turkish
     r"|\b(?:podria\w*|si|piden?|pide|pedido|exig\w+|llaman?|rumor\w*|falso\w*|bulo|niega\w*|desmient\w+|descart\w+|intento|amenaz\w*|hace \w+ anos|aniversario|ex|expresident\w*|pourrait|reclam\w+|appel\w* a|exige\w*|dement\w*|rumeur\w*|tentative|menac\w*|ancien\w*|il y a|"
@@ -209,8 +211,8 @@ _NO = _c(
     # Russian, Ukrainian
     r"|если|якщо|может|могут|може\b|слух|чутк|фейк|опроверг|спростув|покуш|замах|попытк|спроб|призва|заклик|требу|вимага|предсказ|пророч|прогноз|годовщин|річниц|бывш|колишн|когда|коли\b|кто |хто |угроз|погроз|после смерти|сериал|фильм|кино|соболезн|співчутт|\bне\b|якобы|нібито"
     # Arabic, Persian, Urdu, Hebrew
-    r"|محاول[ةه]|احباط|شايع|اشاع|ينف[يى]|نف[يى]|تنف[يى]|ذكر[يى]|(?<!\w)(?:هل|لو|اذا|قد) |يدعو|تدعو|دعوات|مطالب|يطالب|تطالب|يطلب|تهديد|يهدد|نجا|مزاعم|انباء عن|السابق|الراحل|يعز[يى]|تعاز[يى]|تعزي[ةه]|عزاء|تسليت|پيام|تكذيب|اگر|شايعه|تكذيب|سالگرد|تهد[يی]د|ترد[یي]د|افواہ|مطالبہ|سابق|"
-    r"ניסיון|(?<!\w)(?:אם|לא|האם) |שמועות|הכחיש|מכחיש|קורא |קוראים|דורש|אזכרה|לזכר|רבין|לשעבר|איום|האם|עלול|עשוי|יתפטר אם"
+    r"|محاول[ةه]|(?<!\w)[وف]?(?:[تي]?حاول\w*|[تي]?سع[يى](?!\w)|سعت(?!\w)|فشل\w*|مصير\w*|مجهول\w*|نافرجام|ناكام\w*|تلاش\w*|سرنوشت|نامعلوم)|احباط|شايع|اشاع|ينف[يى]|نف[يى]|تنف[يى]|ذكر[يى]|(?<!\w)(?:هل|لو|اذا|قد) |يدعو|تدعو|دعوات|مطالب|يطالب|تطالب|يطلب|تهديد|يهدد|نجا|مزاعم|انباء عن|السابق|الراحل|يعز[يى]|تعاز[يى]|تعزي[ةه]|عزاء|تسليت|پيام|تكذيب|اگر|شايعه|تكذيب|سالگرد|تهد[يی]د|ترد[یي]د|افواہ|مطالبہ|سابق|"
+    r"ניסיון|(?<!\w)(?:ניסתה|ניסו|ניסה|מנסה|ניסינו|נכשל\w*) |(?<!\w)(?:אם|לא|האם) |שמועות|הכחיש|מכחיש|קורא |קוראים|דורש|אזכרה|לזכר|רבין|לשעבר|איום|האם|עלול|עשוי|יתפטר אם"
     # Chinese, Korean
     r"|传闻|傳聞|谣|謠|若|如果|假如|是否|可能|促|要求|呼吁|呼籲|未|没有|沒有|不会|不會|拒|否认|否認|图谋|圖謀|未遂|周年|週年|唁电|唁電|致电|致電|慰问|慰問|조의|조문|前總統|前总统|预言|預言|후계|만약|설\b|촉구|요구|부인|가짜|루머|시도|전 대통령|기각|부결|될까|하나|추진")
 
@@ -443,6 +445,8 @@ def _rows(articles, now):
             continue
         at, key = banner_gate._item_time(a), str(banner_gate.outlet_of(a) or '').strip().lower()
         key = re.sub(r"^the |\.(?:com|net|org|co\.\w+)$", '', key)
+        if key == 'rss':                      # a tracker's name for its own feeds: the link names the outlet
+            key = banner_gate._host(banner_gate._url(a)) or key
         if not at or not key or at - now > timedelta(days=1) or now - at > timedelta(days=KEEP_DAYS):
             continue
         title = _headline(a)
@@ -499,12 +503,21 @@ def check(slug, articles, now=None, redis_get=None, redis_set=None):
             if got:
                 fresh['%s:%s' % (kind, '' if i is None else i)] = dict(got, item=_item(max(rs, key=lambda r: r[1])))
         kept = rec.get('events') if isinstance(rec.get('events'), dict) else {}
+        # A saved event whose own headline does not say it by the rules of today goes.
+        kept = {k: v for k, v in kept.items() if not (v.get('item') or {}).get('title') or k.split(':')[0] in {e for e, _ in events(v['item']['title'], slug)}}
         live = {}
         for k in set(kept) | set(fresh):
             row = _merge(kept.get(k), fresh.get(k), now, SPREAD_DAYS)
             if row and k.split(':')[0] in _SAYS:
                 live[k] = row
         old = rec.get('spread') if isinstance(rec.get('spread'), dict) else {}
+        # A saved effect that rests on a death goes too, when its headline does not report that death.
+        for k, v in list(old.items()):
+            row = (T[slug].get('spread') or [])[int(k):int(k) + 1]
+            same = row[0][3].get('same') if row and len(row[0]) > 3 else None
+            title = (v.get('item') or {}).get('title')
+            if same and title and same not in {e for e, _ in events(title, slug)}:
+                old = {x: y for x, y in old.items() if x != k}
         effects = {}
         for i, row in enumerate(T[slug].get('spread') or []):
             limit = row[3] if len(row) > 3 else {}
@@ -545,7 +558,10 @@ def check(slug, articles, now=None, redis_get=None, redis_set=None):
 def _of(raw):
     raw = raw if isinstance(raw, dict) else {}
     e = raw.get('leader_exit') or (raw.get('level_gate') or {}).get('leader_exit')
-    return e if isinstance(e, dict) and e.get('say') and isinstance(e.get('item'), dict) else None
+    if not (isinstance(e, dict) and e.get('say') and isinstance(e.get('item'), dict)):
+        return None
+    # A result saved before this rule changed: an attempt is not shown as a death, also before the next scan.
+    return None if e.get('event') in GONE and _hedged(_clean(e['item'].get('title') or '')) else e
 
 
 def reason(raw, level):
