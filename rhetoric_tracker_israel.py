@@ -4269,9 +4269,22 @@ def _dur_topline(ctx):
         why.append("Netanyahu's street protests have turned violent")
     if ctx['budget_close']:
         why.append('the budget deadline is %d days away' % ctx['days_to_pass'])
+    # Every lane that can light this state names itself. Before Jan 2 2027 these had no
+    # words, so the page said "under strain: ." with no reason.
+    if L['dissolution']['firsthand'] and ctx['state'] not in ('dissolution', 'campaign'):
+        why.append('news reports speak of early elections or of a vote to dissolve the Knesset')
+    if L['budget']['firsthand'] and not ctx['budget_close']:
+        why.append('the 2027 budget is in dispute' if L['budget']['strong_firsthand']
+                   else 'the 2027 budget still has to pass')
+    if L['confidence']['strong_firsthand']:
+        why.append('a no-confidence motion is in the news')
+    if ctx['budget_missed']:
+        why.append('the budget deadline has passed')
+    if not why and ctx['state'] == 'coalition_crisis':
+        why.append('the coalition is in an open dispute')
     if not why and p == 'holding':
         why.append('no partner is reported walking out, and opposition motions to topple it are failing')
-    s = lead + ': ' + '; '.join(why[:3]) + '.'
+    s = lead + (': ' + '; '.join(why[:3]) if why else '') + '.'
     s += (' It is a minority government: %s seats, short of the 61 needed, or %s with Ra\'am voting from '
           'outside. Day %s in office.' % (seats, (seats or 0) + (out_s or 0), days))
     return s
