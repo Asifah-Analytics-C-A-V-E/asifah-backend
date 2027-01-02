@@ -141,5 +141,38 @@ def broken(url):
 
 check('dead feeds cost nothing', O.stories(download=broken, now=NOW) == [])
 
+# 8. the stories that the live scans really read (v1.3.1). "own" and "google" as the scan logged them.
+REAL = [r.rstrip('\n').split('\t') for r in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strikes_jan1_headlines.tsv'), encoding='utf-8') if r.strip() and r[0] != '#']
+HOST = {'Axios': 'www.axios.com', 'Middle East Eye': 'www.middleeasteye.net', 'Al Jazeera': 'www.aljazeera.com'}
+
+
+def rows(kind, own=None):
+    out = []
+    for i, (k, how, outlet, title) in enumerate(REAL):
+        if k == kind:
+            is_own = how == 'own' if own is None else own
+            out.append(story(title, 'https://%s/news/story-%d' % (HOST.get(outlet, outlet if '.' in outlet else 'site%d.example' % i), i), source='RSS' if '.' in outlet else outlet) if is_own else google(title, outlet))
+    return out
+
+
+tonight = rows('live')
+war = [x for x in S.read(tonight, NOW)['war']]
+mine = sorted({S._who(x['outlet']) for x in war if x['own']})
+check('the live list: five outlets count with their own story', len(mine) == 5, mine)
+print('     ', mine, '|', len(war), 'of', len(tonight), 'stories read as large')
+p = run(tonight)
+check('the live list: Iran L5, the US L4', p['state'] == 'war' and S.floor('iran', p, NOW).get('floor') == 5 and S.floor('us', p, NOW).get('floor') == 4, p)
+check('the live list: L5 holds without Axios and without the story that quotes Axios', run([a for a in tonight if 'axios' not in (a['url'] + a['title']).lower()])['state'] == 'war')
+check('the live list with Google links only moves nothing', run(rows('live', own=False))['state'] != 'war')
+check('the live list with February links moves nothing', run([dict(a, url=a['url'].replace('/news/', '/2026/02/28/')) for a in tonight])['state'] != 'war')
+quiet = rows('quiet')
+check('Dec 31 and Jan 1 before the strikes, %d stories: no L5' % len(quiet), run(quiet)['state'] != 'war' and not S.floor('iran', run(quiet), NOW))
+p = run(rows('quiet', own=True))
+check('the same stories, even if every one were an own link of today: no L5', p['state'] != 'war' and not S.floor('iran', p, NOW), p)
+bad = [r[3] for r in REAL if r[0] == 'no' and S.classify(r[3])[0] == 'war']
+check('%d look-alikes (plans, drills, Iraq, the UN, look-backs) are no war' % len([r for r in REAL if r[0] == 'no']), not bad, bad)
+bad = [r[3] for r in REAL if r[0] == 'yes' and S.classify(r[3])[0] != 'war']
+check('joint strikes told as news of now are large', not bad, bad)
+
 print('\n%d failed' % len(fails) if fails else '\nall passed')
 sys.exit(1 if fails else 0)
