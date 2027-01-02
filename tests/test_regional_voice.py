@@ -339,6 +339,35 @@ story = dict(meta, events=dict(meta['events'], cuba='a second us strike hits cub
 ok('a new main event at the same level: after four hours', kind(base, story) == 'wait' and kind(base, story, 5) == 'story')
 ok('new writing rules: each region is written once', kind(dict(base, prompt_version='regional-v4'), meta) == 'upgrade' and R._caps('upgrade', 'wha') == [('upgrade:' + R.PROMPT_VERSION, 8)])
 
+# A report on an exit that the tracker took back (Middle East page, January 1 2027): the page drops the text at once
+FELL = 'Two lines of news point the same way. Two or more outlets report that the government of Israel fell.'
+SAID = {'israel': FELL, 'iran': 'Two or more outlets report that Iran\u2019s supreme leader, Mojtaba Khamenei, was killed. It matters because all follow.', 'syria': 'Two or more outlets report that US planes move toward the region.',
+        'turkey': 'Two or more outlets report that the last UN troops left Lebanon.'}
+with_exit = {'generated_at': '2027-01-02T01:44:00+00:00', 'theatre_summary': {t: {'level': 5, 'level_reason': {'reason': x}} for t, x in SAID.items()}}
+clean = {'generated_at': '2027-01-02T02:05:00+00:00', 'theatre_summary': {t: {'level': 5, 'level_reason': {'reason': 'Iran fired missiles at Israel.'}} for t in SAID}}
+ok('an exit is known in the saved reason, and other reports are not taken for one', R.exits(with_exit) == ['iran', 'israel'] and R.exits(clean) == [] and R.exits(None) == [], R.exits(with_exit))
+mw, mc = (dict(R.pack('me', x, {}, {}, NOW)[1]) for x in (with_exit, clean))
+old_text = {'view': SAMPLES['wha'], 'prompt_version': R.PROMPT_VERSION, 'levels_at_write': mw['levels'], 'events_at_write': mw['events'], 'lead_at_write': mw['lead'], 'fingerprint': R.fingerprint(mw), 'written_epoch': t0}
+new_text = dict(old_text, exits_at_write=mw['exits'])
+ok('the report went: a new text at the next look, also for a text from before this rule', R.decide(new_text, mc, t0 + 900) == ('event', 'a report on an exit was taken back: iran, israel')
+   and R.decide(old_text, mc, t0 + 900) == ('event', 'a report on an exit was taken back: iran'), R.decide(old_text, mc, t0 + 900))
+LIVE = 'Israel rose from L4 to L5 on January 2. Two or more outlets report that its government fell. One outlet reports indefinite protests.'
+live_text = dict(old_text, view=dict(SAMPLES['wha'], read=LIVE), events_at_write={'israel': 'two lines of news point the same way'})
+ok("tonight's live text goes too: the exit was not its main event", R.decide(live_text, mc, t0 + 900) == ('event', 'a report on an exit was taken back: the government') and R.withdrawn(dict(live_text, exits_at_write=[]), []) == [] and not R.withdrawn(live_text, ['israel']))
+ok('the report stands: the text stays', R.decide(new_text, mw, t0 + 900)[0] == 'reuse' and R.decide(old_text, mw, t0 + 900)[0] == 'reuse')
+ok('a text without an exit asks for nothing', R.decide(dict(new_text, exits_at_write=[], events_at_write=mc['events'], fingerprint=R.fingerprint(mc)), mc, t0 + 900)[0] == 'reuse')
+import time as _t  # noqa: E402
+_keep = (R._gv._rget, V._rget)
+live = {'view': {'headline': 'Israel fights', 'so_what': 'x', 'read': 'Two or more outlets report that its government fell.', 'watch': []}, 'prompt_version': R.PROMPT_VERSION, 'written_epoch': _t.time(),
+        'generated_at': '2027-01-02T01:47:00+00:00', 'levels_at_write': mw['levels'], 'events_at_write': {'israel': 'two lines of news point the same way'}}
+R._gv._rget = lambda k: live
+V._rget = lambda k: clean if k.endswith('regional_bluf') else None
+shown = R.latest('me')
+ok('the page shows the short read as soon as the summary is clean', shown.get('rebuilt') and 'fell' not in str(shown['view']) and 'events_at_write' not in shown, shown)
+V._rget = lambda k: with_exit if k.endswith('regional_bluf') else None
+ok('... and keeps the text while the report stands', 'fell' in str(R.latest('me')['view']) and not R.latest('me').get('rebuilt'))
+R._gv._rget, V._rget = _keep
+
 # ── 5. one write-up from end to end, with a stand-in for the AI model ───
 store, calls, answers = {}, [], []
 _was = {t: dict(rec, since=(datetime.now(timezone.utc) - timedelta(hours=9)).isoformat()) for t, rec in memory('wha').items()}
